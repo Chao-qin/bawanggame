@@ -4,3 +4,4 @@
 *.jar binary
 *.wasm binary
 *.png binary
+*.otf binary

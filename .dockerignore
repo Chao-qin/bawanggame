@@ -26,6 +26,9 @@
 !runtime/j2me/**
 !runtime/mrp/
 !runtime/mrp/mrp-runtime.js
+!runtime/flash/
+!runtime/flash/fonts/
+!runtime/flash/fonts/**
 !games/
 !games/jar/
 !games/jar/.keep

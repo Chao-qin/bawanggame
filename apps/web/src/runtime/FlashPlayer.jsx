@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
-import { createRuntimeSession, loadClassic } from './loadScript.js'
+import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
 import { FlashKeypad, useFlashKeys } from './FlashKeypad.jsx'
@@ -24,6 +24,8 @@ function destroyDetachedPlayer(element) {
   document.body.appendChild(element)
   element.remove()
 }
+
+const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'japaneseGothicMono', 'japaneseMincho']
 
 // The key a Flash gamepad action sends in this game (its 「本游戏按键」 choice).
 function codeForAction(keys, action) {
@@ -108,12 +110,17 @@ export function FlashPlayer({ game, onCleanupReady, onExit }) {
         window.RufflePlayer = window.RufflePlayer || {}
         window.RufflePlayer.config = {
           ...window.RufflePlayer.config,
-          backgroundColor: '#05070a',
+          // 不覆盖 backgroundColor：舞台用 SWF 自带的背景色，否则白底动画上的黑色内容会看不见。
           scale: 'showAll',
           letterbox: 'on',
           align: 'center',
           // 触屏长按不弹 Ruffle 菜单，桌面右键保留。
           contextMenu: 'rightClickOnly',
+          // Ruffle 自带的默认字体只有拉丁字形，使用设备字体（_sans、宋体等）的中文文本会整段不显示。
+          // 附带中文字体并把默认字体都指向它；未知字体名在 Ruffle 里回退到 _sans，同样用这份字体。
+          // 不改用 deviceFontRenderer: 'canvas'：Ruffle 在该模式下不应用 defaultFonts，_sans 仍无中文。
+          fontSources: [versioned('/ruffle/fonts/NotoSansSC-Regular-subset.otf')],
+          defaultFonts: Object.fromEntries(DEFAULT_FONT_SLOTS.map((slot) => [slot, ['Noto Sans SC']])),
         }
         if (!window.RufflePlayer.newest) await loadClassic('/ruffle/ruffle.js', session)
         ensureActive()

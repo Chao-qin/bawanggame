@@ -9,7 +9,7 @@ import { J2ME_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../c
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.otf': 'font/otf',
   '.jar': 'application/java-archive', '.mrp': 'application/octet-stream',
 }
 
@@ -45,12 +45,12 @@ function mappedPath(urlPath: string) {
 // are fetched on every MRP launch. JARs, MRPs and images are already compressed.
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.wasm', '.uc2', '.ext'])
 
-// Names that change whenever their content does: Vite's hashed bundles (/assets/), Ruffle's hashed core and wasm
+// Names that change whenever their content does: Vite's hashed bundles (/assets/), Ruffle's hashed wasm
 // (/ruffle/, staged by apps/web/scripts/stage-flash-assets.mjs) and runtime scripts requested with the runtime
 // version (?v=, apps/web/src/runtime/loadScript.js; /ruffle/ruffle.js is one of them). Bump RUNTIME_VERSION whenever
 // a runtime script changes or Ruffle is upgraded. The browser may keep these without revalidating — a launch
 // otherwise spends one round trip per runtime file on 304s.
-const HASHED_RUFFLE = /^\/ruffle\/(core\.ruffle\.[0-9a-f]{16,}\.js|[0-9a-f]{16,}\.wasm)$/
+const HASHED_RUFFLE = /^\/ruffle\/ruffle_web[\w-]*\.[A-Z0-9]{8}\.wasm$/
 function immutableRequest(url: URL) {
   return url.searchParams.has('v') || url.pathname.startsWith('/assets/') || HASHED_RUFFLE.test(url.pathname)
 }
