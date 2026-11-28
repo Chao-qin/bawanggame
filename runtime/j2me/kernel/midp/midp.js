@@ -1018,7 +1018,7 @@
     return v ? Math.max(0, window.innerHeight - v.height | 0) : 0;
   }
   return {isVKVisible:isVKVisible, manifest:manifest, sendNativeEventToForeground:FG.sendNativeEventToForeground, sendCommandEvent:sendCommandEvent, sendVirtualKeyboardEvent:sendVirtualKeyboardEvent, sendEndOfMediaEvent:sendEndOfMediaEvent, sendMediaSnapshotFinishedEvent:sendMediaSnapshotFinishedEvent, sendKeyPress:sendKeyPress, sendKeyRelease:sendKeyRelease, sendKeyRepeat:sendKeyRepeat, sendDestroyMIDletEvent:sendDestroyMIDletEvent, setDestroyedForRestart:setDestroyedForRestart, registerDestroyedListener:registerDestroyedListener, sendExecuteMIDletEvent:sendExecuteMIDletEvent, deviceContext:deviceContext, 
-  updatePhysicalScreenSize:updatePhysicalScreenSize, updateCanvas:updateCanvas, localizedStrings:localizedStrings};
+  updatePhysicalScreenSize:updatePhysicalScreenSize, updateCanvas:updateCanvas, localizedStrings:localizedStrings, getEventPoint:getEventPoint};
 }();
 
 window.MIDP=MIDP;
