@@ -24,6 +24,8 @@ type Session = {
   started_at: string
   /** Server time of the latest acknowledgement (any event of the session or play). */
   last_ack_at: number
+  /** Server time this session last took an event (absent in state saved before it was kept); retention counts from it. */
+  seen_at?: number
   last_seq: number
   acks: number
   active_ms: number
@@ -73,24 +75,30 @@ export class SessionTracker {
     })
   }
 
-  private acknowledge(kind: SessionKind, id: string, record: ReportRecord, at: number) {
+  /** `at` is when the event happened, on the server's clock; `now` is when it arrived. */
+  private acknowledge(kind: SessionKind, id: string, record: ReportRecord, at: number, now: number) {
     const key = keyOf(kind, id)
     let session = this.sessions.get(key)
     if (!session) {
-      session = { kind, id, environment: record.environment, device_id: record.device_id, platform: record.platform, session_id: record.session_id, started_at: record.received_at, last_ack_at: at, last_seq: 0, acks: 0, active_ms: 0, status: '进行中', rev: 0, synced: 0 }
+      session = { kind, id, environment: record.environment, device_id: record.device_id, platform: record.platform, session_id: record.session_id, started_at: new Date(at).toISOString(), last_ack_at: at, last_seq: 0, acks: 0, active_ms: 0, status: '进行中', rev: 0, synced: 0 }
       this.sessions.set(key, session)
     }
     if (kind === '游玩') session.game ??= record.game
-    session.last_ack_at = at
+    // Events of a backlog can arrive out of order: the start only moves earlier and the acknowledgement only later.
+    const time = new Date(at).toISOString()
+    if (time < session.started_at) session.started_at = time
+    session.last_ack_at = Math.max(session.last_ack_at, at)
+    session.seen_at = now
     session.acks++
     session.last_seq = Math.max(session.last_seq, record.seq ?? 0)
     session.active_ms += record.active_ms ?? 0
     session.rev++
     if (kind === '游玩' && record.type === 'game_end') {
       session.status = '已退出'
-      session.ended_at = record.received_at
+      session.ended_at = time
     } else if (session.status === '超时结束') {
-      // The page came back (it was only in the background): the same session continues.
+      // The page came back (it was only in the background): the same session continues. A late backlog revives it only
+      // until the next sync, which ends it again at its (now later) last acknowledgement.
       session.status = '进行中'
       session.ended_at = undefined
     }
@@ -99,11 +107,16 @@ export class SessionTracker {
   /** Takes newly accepted records (duplicates already removed by the report store). */
   async observe(records: ReportRecord[]): Promise<void> {
     await this.initialize()
-    const at = this.now()
+    const now = this.now()
     for (const record of records) {
       if (record.category === 'server' || !record.session_id) continue
-      this.acknowledge('应用', record.session_id, record, at)
-      if (record.play_id && record.category === 'usage') this.acknowledge('游玩', record.play_id, record, at)
+      // An event that waited in the client's queue (offline, or a farewell beacon that was lost) is dated when it happened:
+      // the wait is a difference of two client timestamps, so a wrong device clock does not shift it. A wait longer than
+      // the 7-day deduplication window (or a device clock reset in between) is not trusted: the event is dated on arrival.
+      const waited = (record.sent_at ?? record.ts) - record.ts
+      const at = now - (waited > 0 && waited <= RETENTION ? waited : 0)
+      this.acknowledge('应用', record.session_id, record, at, now)
+      if (record.play_id && record.category === 'usage') this.acknowledge('游玩', record.play_id, record, at, now)
     }
   }
 
@@ -122,7 +135,7 @@ export class SessionTracker {
         }
         // Without a session sheet nothing is ever synced; ended sessions are still dropped after the retention period.
         const written = session.rev === session.synced || !this.sink.sessionsEnabled
-        if (session.status !== '进行中' && written && at - session.last_ack_at > RETENTION) this.sessions.delete(key)
+        if (session.status !== '进行中' && written && at - (session.seen_at ?? session.last_ack_at) > RETENTION) this.sessions.delete(key)
       }
       try {
         if (this.sink.sessionsEnabled) await this.write()

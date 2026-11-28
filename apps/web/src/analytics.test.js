@@ -255,14 +255,20 @@ test('a backlog goes out batch after batch once the endpoint takes it', async ()
   assert.equal(env.storage.has('xiaochao-analytics-queue'), false)
 })
 
-test('reconnecting sends what was queued offline', async () => {
+test('reconnecting sends what was queued offline, stamped with when it is sent', async () => {
   const env = fakeWindow({ fetchOk: 'throw' })
   start(env)
   await settle()
+  const opened = env.now()
+  env.advance(10 * 60_000)
+  env.posts.length = 0
   env.win.fetch = async (url, init) => { env.posts.push({ url, init, body: JSON.parse(init.body) }); return { ok: true } }
   env.online()
   await settle()
   assert.equal(env.storage.has('xiaochao-analytics-queue'), false)
+  // The server dates the event by how long it waited here (sent_at − ts), on this device's clock.
+  assert.equal(env.posts[0].body.events[0].ts, opened)
+  assert.equal(env.posts[0].body.sent_at, env.now())
 })
 
 test('beacon acceptance retains the queue until fetch confirms HTTP success', async () => {

@@ -23,6 +23,9 @@ describe('report protocol and Feishu sink', () => {
     expect(record.environment).toBe('test')
     for (const events of [[{ ...event, type: 'unknown' }], [{ ...event, ts: Infinity }], [{ ...event, type: 'game_end' }], Array(51).fill(event)]) expect(() => parseReports({ ...envelope, events })).toThrow()
     expect(() => parseReports({ ...envelope, device_id: null })).toThrow()
+    // The send time is optional: a missing or bad value only drops the queue-delay correction.
+    expect(parseReports({ ...envelope, sent_at: 5000 })[0].sent_at).toBe(5000)
+    for (const sent_at of [undefined, 1.5, '5000']) expect(parseReports({ ...envelope, sent_at })[0].sent_at).toBeUndefined()
   })
 
   it('redacts credentials, circular values and URL queries', () => {

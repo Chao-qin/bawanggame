@@ -64,7 +64,8 @@ export function createAnalytics({ endpoint, win = window, now = Date.now, elapse
 
   const visible = () => hostActive && win.document?.visibilityState !== 'hidden'
   const save = () => writeStorage(storage, QUEUE_KEY, queue.length ? JSON.stringify(queue) : null)
-  const envelope = (events) => JSON.stringify({ v: PROTOCOL_VERSION, device_id: identity.deviceId, platform: identity.platform, events })
+  // sent_at (same clock as ts) tells the server how long each event waited here, so a late backlog is dated when it happened.
+  const envelope = (events) => JSON.stringify({ v: PROTOCOL_VERSION, device_id: identity.deviceId, platform: identity.platform, sent_at: now(), events })
   // Events wait in the queue until the device is known.
   const ready = () => (identity ??= deviceIdentity(win)) !== null
 
