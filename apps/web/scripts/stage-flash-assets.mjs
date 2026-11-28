@@ -5,11 +5,10 @@ const repoRoot = path.resolve(import.meta.dirname, '../../..')
 const ruffleRoot = path.join(repoRoot, 'apps/web/node_modules/@ruffle-rs/ruffle')
 const publicRoot = path.join(repoRoot, 'public')
 const ruffleFiles = fs.existsSync(ruffleRoot) ? fs.readdirSync(ruffleRoot) : []
-const coreFiles = ruffleFiles.filter((name) => /^core\.ruffle\..+\.js$/.test(name))
 const wasmFiles = ruffleFiles.filter((name) => name.endsWith('.wasm'))
 
-if (!ruffleFiles.includes('ruffle.js') || !ruffleFiles.includes('LICENSE_MIT') || !ruffleFiles.includes('LICENSE_APACHE') || coreFiles.length !== 2 || wasmFiles.length !== 2) {
-  throw new Error('Ruffle package assets are incomplete; expected loader, two cores, two WASM files, and both licenses')
+if (!ruffleFiles.includes('ruffle.js') || !ruffleFiles.includes('LICENSE_MIT') || !ruffleFiles.includes('LICENSE_APACHE') || wasmFiles.length !== 2) {
+  throw new Error('Ruffle package assets are incomplete; expected loader, two WASM files, and both licenses')
 }
 
 const ruffleDest = path.join(publicRoot, 'ruffle')
@@ -17,7 +16,7 @@ const flashDest = path.join(publicRoot, 'flash')
 fs.mkdirSync(ruffleDest, { recursive: true })
 fs.mkdirSync(flashDest, { recursive: true })
 
-for (const name of ['ruffle.js', 'LICENSE_MIT', 'LICENSE_APACHE', ...coreFiles, ...wasmFiles]) {
+for (const name of ['ruffle.js', 'LICENSE_MIT', 'LICENSE_APACHE', ...wasmFiles]) {
   fs.copyFileSync(path.join(ruffleRoot, name), path.join(ruffleDest, name))
 }
 
@@ -41,6 +40,16 @@ for (const game of games) {
   const source = path.join(repoRoot, game.source)
   if (!fs.existsSync(source)) throw new Error(`Missing bundled Flash game: ${game.source}`)
   fs.copyFileSync(source, path.join(flashDest, game.destination))
+}
+
+// Chinese device font for Ruffle (FlashPlayer.jsx fontSources).
+const fontRoot = path.join(repoRoot, 'runtime/flash/fonts')
+const fontDest = path.join(ruffleDest, 'fonts')
+fs.mkdirSync(fontDest, { recursive: true })
+for (const name of ['NotoSansSC-Regular-subset.otf', 'LICENSE']) {
+  const source = path.join(fontRoot, name)
+  if (!fs.existsSync(source)) throw new Error(`Missing Flash device font file: runtime/flash/fonts/${name}`)
+  fs.copyFileSync(source, path.join(fontDest, name))
 }
 
 fs.copyFileSync(
