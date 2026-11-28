@@ -289,7 +289,7 @@ Native["com/sun/cldc/i18n/j2me/Conv.sizeOfByteInUnicode.(I[BII)I"] = function(ad
 
 
 Native["java/lang/System.currentTimeMillis.()J"] = function(addr) {
-  return J2ME.returnLongValue(Date.now());
+  return J2ME.returnLongValue(VMClock.wall());
 };
 Native["com/sun/cldchi/jvm/JVM.unchecked_char_arraycopy.([CI[CII)V"] = function(addr, srcAddr, srcOffset, dstAddr, dstOffset, length) {
   var src = (srcAddr + J2ME.Constants.ARRAY_HDR_SIZE >> 1) + srcOffset;
@@ -317,8 +317,19 @@ Native["com/sun/cldchi/jvm/JVM.unchecked_obj_arraycopy.([Ljava/lang/Object;I[Lja
   }
 };
 Native["com/sun/cldchi/jvm/JVM.monotonicTimeMillis.()J"] = function(addr) {
-  return J2ME.returnLongValue(performance.now());
+  return J2ME.returnLongValue(VMClock.mono());
 };
+// Thread.sleep and Object.wait (nat.ts) take the timeout as a long; at a game speed other than 1 pass the scaled one.
+["java/lang/Thread.sleep.(J)V", "java/lang/Object.wait.(J)V"].forEach(function(key) {
+  var unscaled = Native[key];
+  Native[key] = function(addr, low, high) {
+    if (VMClock.speed() === 1) {
+      return unscaled.apply(this, arguments);
+    }
+    var ms = VMClock.delay(J2ME.longToNumber(low, high));
+    return unscaled.call(this, addr, ms % 4294967296 | 0, Math.floor(ms / 4294967296));
+  };
+});
 Native["java/lang/Object.getClass.()Ljava/lang/Class;"] = function(addr) {
   //console.log("getClass ",addr,J2ME.getClassInfo(addr))
   return $.getClassObjectAddress(J2ME.getClassInfo(addr));

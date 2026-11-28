@@ -36,3 +36,47 @@
     clearTimeout(id);
   };
 })();
+
+// Project-only: game speed. The time the game sees (System.currentTimeMillis, JVM.monotonicTimeMillis, and the
+// Thread.sleep / Object.wait timeouts in native.js; java.util.Timer runs on the last two) passes `speed` times as fast
+// as real time. Until the speed first changes both clocks return the real clock unchanged. A change rebases at the
+// current instant, so the game's time never jumps or runs backwards.
+var VMClock = (function() {
+  var speed = 1;
+  function clock(real) {
+    var base = null, realBase = 0;
+    return {
+      now: function() {
+        var t = real();
+        return base === null ? t : base + (t - realBase) * speed;
+      },
+      rebase: function() {
+        var t = real();
+        base = base === null ? t : base + (t - realBase) * speed;
+        realBase = t;
+      }
+    };
+  }
+  var wall = clock(function() { return Date.now(); });
+  var mono = clock(function() { return performance.now(); });
+  return {
+    speed: function() {
+      return speed;
+    },
+    setSpeed: function(s) {
+      s = +s > 0 ? +s : 1;
+      if (s === speed) return;
+      wall.rebase();
+      mono.rebase();
+      speed = s;
+    },
+    wall: function() {
+      return Math.floor(wall.now());
+    },
+    mono: mono.now,
+    // A game timeout of ms milliseconds lasts this many real milliseconds; never 0 for ms > 0, as wait(0) waits forever.
+    delay: function(ms) {
+      return ms > 0 ? Math.max(1, Math.round(ms / speed)) : ms;
+    }
+  };
+})();

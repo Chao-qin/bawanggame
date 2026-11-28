@@ -111,6 +111,48 @@ Native["com/sun/mmedia/DefaultConfiguration.nListProtocolsClose.(I)V"] = functio
   Media.ListCache.remove(hdlr);
 };
 Media.PlayerCache = {};
+// MIDI player per game (settings 「MIDI 音源」): "tinysynth" (libs/webaudio-tinysynth.min.js) or "pico"
+// (libs/picoaudio-synth.js, PicoAudio behind the same calls). panel.js sets it before the game starts.
+Media.midiPlayer = "tinysynth";
+var spareTinySynths = [];
+Media.newSynth = function() {
+  if (Media.midiPlayer === "pico" && window.PicoSynth) {
+    return new PicoSynth();
+  }
+  if (spareTinySynths.length) {
+    return spareTinySynths.pop();
+  }
+  var synth;
+  do {
+    synth = new WebAudioTinySynth();
+  } while (window.PicoSynth && synth instanceof PicoSynth); // bld/media.js pools closed players' synths of both kinds
+  return synth;
+};
+// Switching restarts each loaded MIDI track from the beginning on the new player, playing again if it was playing.
+Media.setMidiPlayer = function(kind) {
+  if (kind === Media.midiPlayer) {
+    return;
+  }
+  Media.midiPlayer = kind;
+  Object.keys(Media.PlayerCache).forEach(function(id) {
+    var p = Media.PlayerCache[id], old = p.tinysynth;
+    if (!old || !old.song) {
+      return;
+    }
+    var playing = old.playing;
+    p.pause();
+    if (!(window.PicoSynth && old instanceof PicoSynth)) {
+      spareTinySynths.push(old); // a tinysynth keeps its timers running, so reuse it rather than drop it
+    }
+    p.tinysynth = Media.newSynth();
+    p.tinysynth.loadMIDI(p.data.slice(0, p.contentSize).buffer);
+    p.tinysynth.setLoop(old.loop);
+    p.setMediaTime(0);
+    if (playing) {
+      p.start();
+    }
+  });
+};
 function AudioPlayer(playerContainer) {
   this.playerContainer = playerContainer;
   this.messageHandlers = {mediaTime:[], duration:[]};
@@ -563,10 +605,11 @@ PlayerContainer.prototype.realize = function(contentType) {
   }.bind(this));
 };
 PlayerContainer.prototype.close = function() {
+  var format = this.getMediaFormat(); // bld/media.js sniffs the format from this.data
   this.data = null;
-  if(this.getMediaFormat()!='mid') 
+  if(format!='mid')
   {
-    if(this.getMediaFormat()=='amr')
+    if(format=='amr')
     {
 
       this.amr.stop();   
@@ -817,7 +860,7 @@ PlayerContainer.prototype.writeBuffer = function(buffer,resolve,bufferSize) {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
-    if(!this.tinysynth) this.tinysynth = new WebAudioTinySynth();
+    if(!this.tinysynth) this.tinysynth = Media.newSynth();
     { 
       this.tinysynth.loadMIDI(uint8);
       resolve(bufferSize);
@@ -1309,9 +1352,22 @@ Native["com/sun/mmedia/DirectMIDI.nStart.(I)V"] = function(addr,handle) {
   player.start();
 };
 
+// DirectMIDI (every sampled and MIDI player) never calls nTerm: its doClose() calls nStop as doStop() does. stop()
+// reaches nStop only in the STARTED state (400) and close() stops a started player first, so any other state means
+// close. Release the player then; otherwise every closed player keeps its decoded audio, and its synth with the synth's
+// timers, until the page closes.
+var basicPlayerStateOffset = 0;
 Native["com/sun/mmedia/DirectMIDI.nStop.(I)V"] = function(addr,handle) {
   var player = getPlayer(handle);
-  player.pause();
+  if (!basicPlayerStateOffset) {
+    basicPlayerStateOffset = J2ME.getClassInfo(addr).getFieldByName(J2ME.toUTF8("state"), J2ME.toUTF8("I"), false).byteOffset;
+  }
+  if (i32[addr + basicPlayerStateOffset >> 2] === 400) {
+    player.pause();
+    return;
+  }
+  player.close();
+  delete Media.PlayerCache[handle];
 };
 
 Native["com/sun/mmedia/DirectMIDI.nSetLoopCount.(II)V"] = function(addr,handle,count) {
