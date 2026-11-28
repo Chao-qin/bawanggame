@@ -198,6 +198,9 @@ importers:
       typescript:
         specifier: 1.5.3
         version: 1.5.3
+      wabt:
+        specifier: 1.0.39
+        version: 1.0.39
 
 packages:
 
@@ -4993,6 +4996,10 @@ packages:
 
   vlq@1.0.1:
     resolution: {integrity: sha512-gQpnTgkubC6hQgdIcRdYGDSDc+SaujOdyesZQMv6JlfQee/9Mp0Qhnys6WxDWvQnL5WZdT7o2Ul187aSt0Rq+w==}
+
+  wabt@1.0.39:
+    resolution: {integrity: sha512-ba+dRL/75VQQY7RkU/CgriGbkoWAfS8TDyUlJfJhJ8KhtXgMl5dhNvoPNUcQ9IWRhW8u41glMSuZeTvsYq2rRg==}
+    hasBin: true
 
   walker@1.0.8:
     resolution: {integrity: sha512-ts/8E8l5b7kY0vlWLewOkDXMmPdLcVV4GmOQLyxuSswIJsweeFZtAsMF7k1Nszz+TYBQrlYRmzOnr398y1JemQ==}
@@ -10925,6 +10932,8 @@ snapshots:
       - terser
 
   vlq@1.0.1: {}
+
+  wabt@1.0.39: {}
 
   walker@1.0.8:
     dependencies:

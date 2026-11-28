@@ -3,7 +3,7 @@
 //   ../bld/main-all.js + main-all.js.map  the JS sources below, concatenated in MAIN_JS order
 // Both maps use paths relative to bld/ ("../kernel/..."); the dev server serves runtime/j2me/kernel.
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -123,6 +123,26 @@ function buildMainAll() {
   writeFileSync(join(bldDir, "main-all.js.map"), JSON.stringify(map));
 }
 
+// Every wasm/<name>.wat is assembled to ../bld/<name>.wasm.
+async function buildWasm() {
+  const wasmDir = join(kernelDir, "wasm");
+  const sources = readdirSync(wasmDir).filter((name) => name.endsWith(".wat")).sort();
+  if (!sources.length) return [];
+  const wabt = await require("wabt")();
+  return sources.map((name) => {
+    const module = wabt.parseWat(name, readFileSync(join(wasmDir, name), "utf8"));
+    try {
+      module.validate();
+      const out = name.replace(/\.wat$/, ".wasm");
+      writeFileSync(join(bldDir, out), Buffer.from(module.toBinary({}).buffer));
+      return out;
+    } finally {
+      module.destroy();
+    }
+  });
+}
+
 buildJ2me();
 buildMainAll();
-console.log("built bld/j2me.js, bld/main-all.js and their source maps");
+const wasm = await buildWasm();
+console.log("built bld/j2me.js, bld/main-all.js and their source maps" + wasm.map((name) => ", bld/" + name).join(""));

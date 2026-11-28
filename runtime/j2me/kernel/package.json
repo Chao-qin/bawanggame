@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "acorn": "8.19.0",
-    "typescript": "1.5.3"
+    "typescript": "1.5.3",
+    "wabt": "1.0.39"
   }
 }
