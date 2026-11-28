@@ -4,6 +4,31 @@ var jvm = new JVM;
 
 var jars = config.jars ? [config.jars] : [];
 var runtimeLoadFailed = false;
+// JIT output saved by earlier launches: the database opens while the jars download, and the methods saved for
+// [java/classes.jar, game jar] are restored before the VM starts (libs/compiled-method-cache.js).
+var compiledMethodCacheDatabase = CompiledMethodCache.open();
+var compiledMethodCacheScope = [];
+
+// bld/long.wasm (kernel/wasm/long.wat) takes over long multiply, divide and remainder once it is instantiated; until
+// then, or if it fails, the asm.js versions keep working. It is requested with this script's ?v= so it is cached the
+// same way.
+if (typeof WebAssembly === "object") {
+  (function() {
+    var script = document.currentScript && document.currentScript.src ? new URL(document.currentScript.src) : null;
+    var url = script ? new URL("long.wasm", script) : new URL("bld/long.wasm", location.href);
+    if (script) url.search = script.search;
+    fetch(url.href).then(function(response) {
+      if (!response.ok) throw new Error(url.href + ": HTTP " + response.status);
+      return response.arrayBuffer();
+    }).then(function(bytes) {
+      return WebAssembly.instantiate(bytes);
+    }).then(function(result) {
+      J2ME.useWasmLong(result.instance.exports);
+    }).catch(function(e) {
+      console.warn("long.wasm unavailable, using asm.js: " + e);
+    });
+  })();
+}
 
 
 var mobileInfo = {icc:{}, network:{}};
@@ -14,12 +39,14 @@ var mobileInfo = {icc:{}, network:{}};
   var loadingPromises = [initFS];
   loadingPromises.push(load("java/classes.jar", "arraybuffer").then(function(data) {
     JARStore.addBuiltIn("java/classes.jar", data);
+    compiledMethodCacheScope[0] = CompiledMethodCache.jarIdentity(data);
     CLASSES.initializeBuiltinClasses();
   }));
 }
 jars.forEach(function(jar) {
   loadingMIDletPromises.push((LocalJars.isLocal(jar) ? LocalJars.load(jar) : load(encodeURI(jar).replace(/[#?]/g, encodeURIComponent), "arraybuffer")).then(function(data) {
     JARStore.addBuiltIn(jar, data, false);
+    compiledMethodCacheScope[1] = CompiledMethodCache.jarIdentity(data);
     ScreenSetup.jarLoaded(jar, data);
     // After a failed load the download screen carries the error; leave it there.
     if (!runtimeLoadFailed) {
@@ -241,11 +268,14 @@ function start() {
       return;
     }
     clearInterval(interval);
-    chooseMIDlet(function() {
-      J2ME.Context.setWriters(new J2ME.IndentingWriter);
-      bigBang = performance.now();
-      ScreenSetup.started();
-      jvm.startIsolate0(config.main, config.args);
+    CompiledMethodCache.restore(compiledMethodCacheDatabase, compiledMethodCacheScope).then(function(cache) {
+      J2ME.compiledMethodCache = cache;
+      chooseMIDlet(function() {
+        J2ME.Context.setWriters(new J2ME.IndentingWriter);
+        bigBang = performance.now();
+        ScreenSetup.started();
+        jvm.startIsolate0(config.main, config.args);
+      });
     });
   }, 0);
 }

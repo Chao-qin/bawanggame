@@ -1273,7 +1273,7 @@ module J2ME {
             if (i32[sp - 2] === 0 && i32[sp - 1] === 0) {
               thread.throwException(fp, sp, opPC, ExceptionType.ArithmeticException);
             }
-            ASM._lDiv(sp - 4 << 2, sp - 4 << 2, sp - 2 << 2); sp -= 2;
+            i32[sp - 4] = ldiv(i32[sp - 4], i32[sp - 3], i32[sp - 2], i32[sp - 1]); i32[sp - 3] = tempReturn0; sp -= 2;
             continue;
           case Bytecodes.FDIV:
             f32[sp - 2] = Math.fround(f32[sp - 2] / f32[sp - 1]); sp--;
@@ -1298,7 +1298,7 @@ module J2ME {
             if (i32[sp - 2] === 0 && i32[sp - 1] === 0) {
               thread.throwException(fp, sp, opPC, ExceptionType.ArithmeticException);
             }
-            ASM._lRem(sp - 4 << 2, sp - 4 << 2, sp - 2 << 2); sp -= 2;
+            i32[sp - 4] = lrem(i32[sp - 4], i32[sp - 3], i32[sp - 2], i32[sp - 1]); i32[sp - 3] = tempReturn0; sp -= 2;
             continue;
           case Bytecodes.FREM:
             f32[sp - 2] = Math.fround(f32[sp - 2] % f32[sp - 1]); sp--;

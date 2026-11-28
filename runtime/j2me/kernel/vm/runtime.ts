@@ -73,9 +73,10 @@ module J2ME {
   export var enableOnStackReplacement = true;
 
   /**
-   * Turns on caching of JIT-compiled methods.
+   * Turns on caching of JIT-compiled methods. main.js sets it once libs/compiled-method-cache.js has restored the
+   * methods saved for this game; while it is null every method is compiled as before.
    */
-
+  export var compiledMethodCache: CompiledMethodCache = null;
 
   /**
    * Traces method execution.
@@ -1237,6 +1238,23 @@ module J2ME {
       methodInfo.state = MethodState.NotCompiled;
       return;
     }
+    var cache = compiledMethodCache;
+    var cached = cache && cache.get(methodInfo.implKey);
+    if (cached) {
+      // The compiled source is relocatable: classes and methods are symbols resolved by linkMethodSource. Only the
+      // referenced classes have to be loaded, which compiling would have done.
+      try {
+        var referencedClasses = [];
+        for (var i = 0; i < cached.referencedClasses.length; i++) {
+          referencedClasses.push(CLASSES.getClass(cached.referencedClasses[i]));
+        }
+        linkMethodSource(methodInfo, cached.args, cached.body, referencedClasses, cached.onStackReplacementEntryPoints);
+        cachedMethodCount++;
+        return;
+      } catch (e) {
+        // Compile it instead.
+      }
+    }
     var compiled;
     var t = performance.now();
     try {
@@ -1249,6 +1267,15 @@ module J2ME {
     }
     totalJITTime += performance.now() - t;
     jitCount = (jitCount || 0) + 1;
+    if (cache) {
+      cache.put({
+        key: methodInfo.implKey,
+        args: compiled.args,
+        body: compiled.body,
+        referencedClasses: compiled.referencedClasses.map(function(v) { return v.getClassNameSlow() }),
+        onStackReplacementEntryPoints: compiled.onStackReplacementEntryPoints
+      });
+    }
   }
 
   /**
@@ -2028,6 +2055,20 @@ module J2ME {
 
   var tmpAddress = gcMallocUncollectable(32);
 
+  // Exports of bld/long.wasm (wasm/long.wat) once main.js has instantiated it. Until then, and where WebAssembly is
+  // missing, lmul, ldiv and lrem use the asm.js functions of bld/native.js. Both give the same results.
+  var wasmMul = null;
+  var wasmDiv = null;
+  var wasmRem = null;
+  var wasmHigh: Int32Array = null;
+
+  export function useWasmLong(exports: any) {
+    wasmHigh = new Int32Array(exports.memory.buffer, 0, 1);
+    wasmMul = exports.mul;
+    wasmDiv = exports.div;
+    wasmRem = exports.rem;
+  }
+
   export function lcmp(al: number, ah: number, bl: number, bh: number) {
     i32[tmpAddress +  0 >> 2] = al;
     i32[tmpAddress +  4 >> 2] = ah;
@@ -2058,6 +2099,11 @@ module J2ME {
   }
 
   export function lmul(al: number, ah: number, bl: number, bh: number) {
+    if (wasmMul !== null) {
+      var low = wasmMul(al, ah, bl, bh);
+      tempReturn0 = wasmHigh[0];
+      return low;
+    }
     i32[tmpAddress +  0 >> 2] = al;
     i32[tmpAddress +  4 >> 2] = ah;
     i32[tmpAddress +  8 >> 2] = bl;
@@ -2068,6 +2114,11 @@ module J2ME {
   }
 
   export function ldiv(al: number, ah: number, bl: number, bh: number) {
+    if (wasmDiv !== null) {
+      var low = wasmDiv(al, ah, bl, bh);
+      tempReturn0 = wasmHigh[0];
+      return low;
+    }
     i32[tmpAddress +  0 >> 2] = al;
     i32[tmpAddress +  4 >> 2] = ah;
     i32[tmpAddress +  8 >> 2] = bl;
@@ -2078,6 +2129,11 @@ module J2ME {
   }
 
   export function lrem(al: number, ah: number, bl: number, bh: number) {
+    if (wasmRem !== null) {
+      var low = wasmRem(al, ah, bl, bh);
+      tempReturn0 = wasmHigh[0];
+      return low;
+    }
     i32[tmpAddress +  0 >> 2] = al;
     i32[tmpAddress +  4 >> 2] = ah;
     i32[tmpAddress +  8 >> 2] = bl;
