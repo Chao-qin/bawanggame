@@ -27,6 +27,7 @@ public final class GLES20 {
     public static final int GL_ONE = 1;
     public static final int GL_ONE_MINUS_SRC_ALPHA = 771;
     public static final int GL_POINTS = 0;
+    public static final int GL_RGBA = 6408;
     public static final int GL_SCISSOR_TEST = 3089;
     public static final int GL_SRC_ALPHA = 770;
     public static final int GL_STATIC_DRAW = 35044;
@@ -86,6 +87,8 @@ public final class GLES20 {
     public static native void glUniform2f(int location, float x, float y);
     public static native void glUniform3f(int location, float x, float y, float z);
     public static native void glUseProgram(int program);
+    public static native void glVertexAttrib2f(int index, float x, float y);
+    public static native void glVertexAttrib3f(int index, float x, float y, float z);
     public static native void glViewport(int x, int y, int w, int h);
 
     private static native void genObjects(int kind, int n, int[] ids, int offset);
@@ -95,6 +98,8 @@ public final class GLES20 {
     private static native void attribPointer0(int index, int size, int type, boolean normalized, int stride, Object data, int offset);
     private static native void uniformMatrix4fv0(int location, int count, float[] value, int offset);
     private static native void uniform3fv0(int location, int count, float[] value, int offset);
+    private static native void uniformMatrix3fv0(int location, int count, float[] value, int offset);
+    private static native void texImage2D0(int target, int level, int internalformat, int width, int height, int format, int type, Object pixels, int offset);
 
     public static void glGenTextures(int n, int[] ids, int offset) { genObjects(0, n, ids, offset); }
     public static void glGenBuffers(int n, int[] ids, int offset) { genObjects(1, n, ids, offset); }
@@ -117,6 +122,14 @@ public final class GLES20 {
 
     public static void glUniformMatrix4fv(int location, int count, boolean transpose, float[] value, int offset) {
         uniformMatrix4fv0(location, count, value, offset);
+    }
+
+    public static void glUniformMatrix3fv(int location, int count, boolean transpose, float[] value, int offset) {
+        uniformMatrix3fv0(location, count, value, offset);
+    }
+
+    public static void glTexImage2D(int target, int level, int internalformat, int width, int height, int border, int format, int type, Buffer pixels) {
+        texImage2D0(target, level, internalformat, width, height, format, type, pixels == null ? null : pixels.backingArray(), pixels == null ? 0 : pixels.position() * pixels.elementSize());
     }
 
     public static void glUniform3fv(int location, int count, java.nio.FloatBuffer v) {

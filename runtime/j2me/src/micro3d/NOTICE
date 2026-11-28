@@ -1,5 +1,15 @@
-com/mascotcapsule/micro3d/v3 is ported from J2ME Loader
-(https://github.com/nikita36078/J2ME-Loader), Copyright 2020 Yury Kharchenko,
-licensed under the Apache License 2.0 (see LICENSE-J2ME-Loader).
-Changes: adapted to CLDC (no generics, lambdas, java.nio, Android APIs),
-OpenGL ES / EGL replaced by WebGL natives in bld/micro3d.js.
+com/mascotcapsule/micro3d/v3 and ru/woesss/j2me/micro3d are ported from JL-Mod
+(https://github.com/woesss/JL-Mod, commit f723a190c0bdb44b31c3bc0ead6f8665c7ea517d,
+2026-04-11), Copyright 2020-2025 Yury Kharchenko, licensed under the Apache License 2.0
+(see LICENSE-J2ME-Loader; JL-Mod ships the same license text). The bone parent check in
+ru/woesss/j2me/micro3d/Loader.java comes from J2ME Loader
+(https://github.com/nikita36078/J2ME-Loader, commit c09100d8), same license.
+The previous port in this directory came from J2ME Loader commit 24ac5189 (2022-06-23).
+
+Changes: adapted to CLDC (no generics, lambdas, annotations, Arrays, String.format,
+Math.round, array clone()); java.nio and android.* replaced by the array-backed stubs in
+this directory; OpenGL ES / EGL replaced by the WebGL natives in bld/micro3d.js;
+SoftBank-only entry points (render to texture, flushToBuffer, TextureImpl(Image)),
+toast / preference hooks and the texture-filter system properties are left out;
+COMMAND_AMBIENT_LIGHT / COMMAND_DIRECTION_LIGHT in command lists read their arguments
+instead of the list index.

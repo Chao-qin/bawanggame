@@ -12,73 +12,44 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for the web J2ME runtime of this project, see NOTICE.
  */
 
 package com.mascotcapsule.micro3d.v3;
 
-import static com.mascotcapsule.micro3d.v3.Util3D.TAG;
-
-import android.util.Log;
-
 import java.io.IOException;
+
+import ru.woesss.j2me.micro3d.ActTableImpl;
+
 public class ActionTable {
-	Action[] actions;
+	final ActTableImpl impl;
 
 	public ActionTable(byte[] b) {
-		if (b == null) {
-			throw new NullPointerException();
-		}
-		try {
-			actions = Loader.loadMtraData(b);
-		} catch (IOException e) {
-			Log.e(TAG, "Error loading data", e);
-			throw new RuntimeException(e.toString());
-		}
+		impl = new ActTableImpl(b);
 	}
 
 	public ActionTable(String name) throws IOException {
-		if (name == null) {
-			throw new NullPointerException();
-		}
-		byte[] bytes = Utils.getResourceAsBytes(name);
-		if (bytes == null) {
-			throw new IOException();
-		}
-		try {
-			actions = Loader.loadMtraData(bytes);
-		} catch (IOException e) {
-			Log.e(TAG, "Error loading data from [" + name + "]", e);
-			throw new RuntimeException(e.toString());
-		}
+		impl = new ActTableImpl(name);
 	}
 
 	public final void dispose() {
-		actions = null;
+		impl.dispose();
 	}
 
 	public final int getNumAction() {
-		return getNumActions();
+		return impl.getNumActions();
 	}
 
 	public final int getNumActions() {
-		checkDisposed();
-		return actions.length;
+		return impl.getNumActions();
 	}
 
 	public final int getNumFrame(int idx) {
-		return getNumFrames(idx);
+		return impl.getNumFrames(idx);
 	}
 
 	public final int getNumFrames(int idx) {
-		checkDisposed();
-		if (idx < 0 || idx >= actions.length) {
-			throw new IllegalArgumentException();
-		}
-		return actions[idx].keyframes << 16;
+		return impl.getNumFrames(idx);
 	}
-
-	void checkDisposed() {
-		if (actions == null) throw new IllegalStateException("ActionTable disposed!");
-	}
-
 }
