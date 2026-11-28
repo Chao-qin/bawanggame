@@ -483,6 +483,9 @@ var currentlyFocusedTextEditor;
     var defaultSize = config.fontSize ? config.fontSize : Math.max(12, Math.min(19, Math.round(longSide * 19 / 320)), offscreenCanvas.height / 35 | 0);
     if (size & SIZE_SMALL) {
       size = defaultSize / 1.25;
+      if (!config.fontSize) {
+        size = Math.max(12, size); // the same 12px floor as the default size
+      }
     } else {
       if (size & SIZE_LARGE) {
         size = defaultSize * 1.25;

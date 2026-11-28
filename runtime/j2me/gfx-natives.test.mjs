@@ -174,7 +174,7 @@ class FakeCanvas {
 }
 
 // Loads gfx.js. wasm: true serves bld/pixels.wasm and counts its calls; false makes the fetch fail (JS fallback).
-async function loadGfx({ wasm = false, emoji = null, strings = {} } = {}) {
+async function loadGfx({ wasm = false, emoji = null, strings = {}, screen = [240, 320] } = {}) {
   const env = { puts: [], strokes: 0, wasmCalls: 0, warnings: [] }
   const handles = new Map(), arrays = new Map()
   let next = 16
@@ -225,7 +225,7 @@ async function loadGfx({ wasm = false, emoji = null, strings = {} } = {}) {
       ? Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(pixelsWasm.slice()) })
       : Promise.reject(new Error('offline'))),
   }
-  context.MIDP = { deviceContext: new FakeCanvas(env, 240, 320).getContext() }
+  context.MIDP = { deviceContext: new FakeCanvas(env, screen[0], screen[1]).getContext() }
   function alloc(object) {
     const addr = next++
     handles.set(addr, object)
@@ -248,6 +248,7 @@ async function loadGfx({ wasm = false, emoji = null, strings = {} } = {}) {
       return addr
     },
     alloc,
+    nativeOf: (addr) => NativeMap.get(addr),
     // A mutable image (white, as Image.createImage makes it) with a Graphics drawing on it.
     image(width, height) {
       const imageData = alloc({})
@@ -535,4 +536,20 @@ test('drawString draws each emoji once, also when the anchor needs the text widt
   const HCENTER_TOP = 1 | 16
   gfx.call('javax/microedition/lcdui/Graphics.drawString.(Ljava/lang/String;III)V', graphics, 1, 40, 0, HCENTER_TOP)
   assert.equal(drawn, 2)
+})
+
+test('default font sizes: 19px from 320px on the long side, scaled down with a 12px floor below', async () => {
+  const SMALL = 8, MEDIUM = 0, LARGE = 16
+  const sizes = async (screen) => {
+    const gfx = await loadGfx({ screen })
+    return [SMALL, MEDIUM, LARGE].map((size) => {
+      const addr = gfx.alloc({})
+      gfx.call('javax/microedition/lcdui/Font.init.(III)V', addr, 0, 0, size)
+      return gfx.nativeOf(addr).fontSize
+    })
+  }
+  assert.deepEqual(await sizes([240, 320]), [15, 19, 23])
+  assert.deepEqual(await sizes([320, 240]), [15, 19, 23])
+  assert.deepEqual(await sizes([176, 208]), [12, 12, 15])
+  assert.deepEqual(await sizes([128, 160]), [12, 12, 15])
 })
