@@ -190,6 +190,15 @@ importers:
         specifier: ^5.4.11
         version: 5.4.21(@types/node@22.20.5)(terser@5.51.2)
 
+  runtime/j2me/kernel:
+    devDependencies:
+      acorn:
+        specifier: 8.19.0
+        version: 8.19.0
+      typescript:
+        specifier: 1.5.3
+        version: 1.5.3
+
 packages:
 
   '@antfu/install-pkg@2.1.0':
@@ -4807,6 +4816,11 @@ packages:
 
   typedarray@0.0.6:
     resolution: {integrity: sha512-/aCDEGatGvZ2BIk+HmLf4ifCJFwvKFNb9/JeZPMulfgFracn9QFcAf5GO8B/mweUjSoblS5In0cWhqpfs/5PQA==}
+
+  typescript@1.5.3:
+    resolution: {integrity: sha512-Wux4s7AfnapjkjEQ9gWRqKBAon83Zott4rr8q/QNEyBz8gT5u88O/HbjMifu1ad5GIm9q0vqEG1Pvn20/rFxKQ==}
+    engines: {node: '>=0.8.0'}
+    hasBin: true
 
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
@@ -10732,6 +10746,8 @@ snapshots:
       reflect.getprototypeof: 1.0.10
 
   typedarray@0.0.6: {}
+
+  typescript@1.5.3: {}
 
   typescript@5.9.3: {}
 

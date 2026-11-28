@@ -1,3 +1,4 @@
+// Project-only (no upstream counterpart): globals and shims the rest of the runtime expects.
 
 var isLoadJarFinished = false;
 var myflushAll=undefined;
@@ -25,6 +26,26 @@ if (inBrowser && !HTMLCanvasElement.prototype.toBlob) {
     callback(new Blob([arr], {type:type || "image/png"}));
   }});
 }
+// Copyright Mathias Bynens <https://mathiasbynens.be/>
+//
+// Permission is hereby granted, free of charge, to any person obtaining
+// a copy of this software and associated documentation files (the
+// "Software"), to deal in the Software without restriction, including
+// without limitation the rights to use, copy, modify, merge, publish,
+// distribute, sublicense, and/or sell copies of the Software, and to
+// permit persons to whom the Software is furnished to do so, subject to
+// the following conditions:
+//
+// The above copyright notice and this permission notice shall be
+// included in all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+// LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+// OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+// WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ;if (!String.fromCodePoint) {
   (function() {
     var defineProperty = function() {
@@ -76,6 +97,26 @@ if (inBrowser && !HTMLCanvasElement.prototype.toBlob) {
     }
   })();
 }
+// Copyright Mathias Bynens <https://mathiasbynens.be/>
+//
+// Permission is hereby granted, free of charge, to any person obtaining
+// a copy of this software and associated documentation files (the
+// "Software"), to deal in the Software without restriction, including
+// without limitation the rights to use, copy, modify, merge, publish,
+// distribute, sublicense, and/or sell copies of the Software, and to
+// permit persons to whom the Software is furnished to do so, subject to
+// the following conditions:
+//
+// The above copyright notice and this permission notice shall be
+// included in all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+// NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+// LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+// OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+// WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ;if (!String.prototype.codePointAt) {
   (function() {
     var defineProperty = function() {
@@ -222,6 +263,7 @@ function throwPause() {
   window.addEventListener("message", recv, true);
   window.nextTickDuringEvents = window.postMessage ? nextTickDuringEvents : setTimeout;
 })();
+// Project-only (no upstream counterpart): worker-backed vmSetTimeout/vmSetInterval/vmClearTimeout.
 (function() {
   var fns = {}, seq = 0, worker = null;
   try {
@@ -1683,6 +1725,19 @@ if (typeof module === "object") {
 if (typeof module === "object") {
   module.exports.JARStore = JARStore;
 }
+// Copyright 2014 Joshua Bell. All rights reserved.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 ;if (typeof module !== "undefined" && module.exports) {
   this["encoding-indexes"] = require("./encoding-indexes.js")["encoding-indexes"];
 }
@@ -3860,6 +3915,13 @@ var initFS = (new Promise(function(resolve, reject) {
   });
   return Promise.all(filePromises);
 });
+/**
+ * Utility functions for web applications.
+ *
+ * @author Dave Longley
+ *
+ * Copyright (c) 2010-2014 Digital Bazaar, Inc.
+ */
 (function() {
   function initModule(forge) {
     var util = forge.util = forge.util || {};
@@ -4189,6 +4251,13 @@ var initFS = (new Promise(function(resolve, reject) {
     defineFunc.apply(null, Array.prototype.slice.call(arguments, 0));
   });
 })();
+/**
+ * Message Digest Algorithm 5 with 128-bit digest (MD5) implementation.
+ *
+ * @author Dave Longley
+ *
+ * Copyright (c) 2010-2014 Digital Bazaar, Inc.
+ */
 (function() {
   function initModule(forge) {
     var md5 = forge.md5 = forge.md5 || {};
@@ -4372,6 +4441,9 @@ var initFS = (new Promise(function(resolve, reject) {
     defineFunc.apply(null, Array.prototype.slice.call(arguments, 0));
   });
 })();
+// Copyright (c) 2005  Tom Wu
+// All Rights Reserved.
+// See "LICENSE" for details.
 var dbits;
 var canary = 0xdeadbeefcafe;
 var j_lm = (canary & 16777215) == 15715070;
@@ -5028,6 +5100,9 @@ BigInteger.prototype.mod = bnMod;
 BigInteger.prototype.modPowInt = bnModPowInt;
 BigInteger.ZERO = nbv(0);
 BigInteger.ONE = nbv(1);
+// Copyright (c) 2005-2009  Tom Wu
+// All Rights Reserved.
+// See "LICENSE" for details.
 function bnClone() {
   var r = nbi();
   this.copyTo(r);
@@ -6220,6 +6295,14 @@ var emoji = function() {
     return {img:images[emoji.sheet], x:emoji.x * squareSize};
   }};
 }();
+/* FileSaver.js
+ * A saveAs() FileSaver implementation.
+ * 2014-12-17
+ *
+ * By Eli Grey, http://eligrey.com
+ * License: X11/MIT
+ *   See https://github.com/eligrey/FileSaver.js/blob/master/LICENSE.md
+ */
 var saveAs = saveAs || typeof navigator !== "undefined" && navigator.msSaveOrOpenBlob && navigator.msSaveOrOpenBlob.bind(navigator) || function(view) {
   if (typeof navigator !== "undefined" && /MSIE [1-9]\./.test(navigator.userAgent)) {
     return;
@@ -14333,3 +14416,4 @@ window.onload = function() {
   });
 };
 var profiler =undefined; 
+//# sourceMappingURL=main-all.js.map

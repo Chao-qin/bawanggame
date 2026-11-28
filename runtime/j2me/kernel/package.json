@@ -1,0 +1,14 @@
+{
+  "name": "@xiaochao/j2me-kernel",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "verify": "node verify-lossless.mjs"
+  },
+  "devDependencies": {
+    "acorn": "8.19.0",
+    "typescript": "1.5.3"
+  }
+}
