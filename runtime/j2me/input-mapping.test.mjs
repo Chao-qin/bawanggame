@@ -314,3 +314,17 @@ test('setting a keyboard binding binds the action to that key alone', () => {
   assert.equal(input.customized().keyboard, true)
   input.destroy()
 })
+
+test('rebinding a digit key moves both of its spellings', () => {
+  const { window, document } = createEnvironment()
+  const input = window.InputMapping.create({ gameId: 'digit-alias', keyboard: true, repeat: false })
+  input.captureControl('ok')
+  document.dispatch('keydown', keyEvent('Digit5', '5'))
+  const bindings = input.keyboardBindings()
+  assert.equal(bindings.Digit5, 'ok')
+  assert.equal(bindings['5'], undefined, 'the character spelling no longer presses 5')
+  assert.equal(bindings.Numpad5, 'num5', 'the numeric keypad is another key')
+  input.setKeyboardBinding('num5', '5')
+  assert.equal(input.keyboardBindings().Digit5, undefined)
+  input.destroy()
+})

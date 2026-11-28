@@ -1,3 +1,5 @@
+import { TOUCH_LAYOUT_EVENT } from '../keyboard/system.js'
+
 const RUNTIME_NODE_IDS = ['fps-hud', 'screen-hint', 'text-diag', 'drawlog-btn']
 
 export function cleanupRuntimeArtifacts() {
@@ -7,6 +9,8 @@ export function cleanupRuntimeArtifacts() {
   try { window.__XIAOCHAO_KEYMAP_RESET__?.() } catch (_) {}
   try { window.__XIAOCHAO_INPUT_RESET__?.() } catch (_) {}
   delete window.__XIAOCHAO_TOUCH_LAYOUT_ADAPTER__
+  // A drawn keypad still on screen drops the game's touch layout with it.
+  try { window.dispatchEvent(new CustomEvent(TOUCH_LAYOUT_EVENT, { detail: null })) } catch (_) {}
 
   RUNTIME_NODE_IDS.forEach((id) => document.getElementById(id)?.remove())
   document.querySelectorAll('.screen-hint').forEach((node) => node.remove())

@@ -26,6 +26,8 @@ test('binding a control replaces the action\'s previous controls; clearing remov
   const bindings = { Enter: 'ok', KeyJ: 'ok', ArrowUp: 'up' }
   assert.deepEqual(bindControl(bindings, 'ok', 'KeyK'), { ArrowUp: 'up', KeyK: 'ok' })
   assert.deepEqual(bindControl(bindings, 'up', 'KeyJ'), { Enter: 'ok', KeyJ: 'up' }, 'a control moves to its new action')
+  assert.deepEqual(bindControl({ Digit5: 'num5', 5: 'num5', Numpad5: 'num5' }, 'ok', 'Digit5'), { Numpad5: 'num5', Digit5: 'ok' },
+    'the character spelling of the same key goes with it')
   assert.deepEqual(unbindAction(bindings, 'ok'), { ArrowUp: 'up' })
 })
 
@@ -129,4 +131,10 @@ test('a game\'s touch layout reorders the digits, reassigns keys and turns the w
   assert.equal(wheel.right, 'left')
   assert.equal(wheel.left, 'right')
   assert.equal(wheel.center, 'ok')
+
+  // A turned D-pad: each wheel position presses the slot TouchLayout.visualDpad gives for it, as the classic keypad's
+  // touchpad.js does (rotate-cw: up -> left, right -> up, down -> right, left -> down). Mirror cannot tell the two apart.
+  const rotateCw = (position) => ({ up: 'left', right: 'up', down: 'right', left: 'down' })[position]
+  const turned = withTouchLayout(layout, { dpad: 'rotate-cw' }, rotateCw).keys.find((item) => item.shape === 'wheel').wheel
+  assert.deepEqual({ up: turned.up, right: turned.right, down: turned.down, left: turned.left }, { up: 'left', right: 'up', down: 'right', left: 'down' })
 })

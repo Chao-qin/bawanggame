@@ -148,6 +148,15 @@
       delete repeatTimers[source];
     }
 
+    // A digit key is bound by code (Digit5) and by character ("5"); rebinding one spelling drops the other, which
+    // would otherwise keep its old action in the tables.
+    function dropKeyAliases(control) {
+      var digit = /^(?:Digit)?(\d)$/.exec(control);
+      if (!digit) return;
+      delete keyboardBindings["Digit" + digit[1]];
+      delete keyboardBindings[digit[1]];
+    }
+
     function keyboardAction(event) {
       return keyboardBindings[event.code] || keyboardBindings[event.key] || null;
     }
@@ -163,6 +172,7 @@
         var capturedKey = event.code || event.key;
         captureDown["keyboard:" + capturedKey] = true;
         Object.keys(keyboardBindings).forEach(function (key) { if (keyboardBindings[key] === captureAction) delete keyboardBindings[key]; });
+        dropKeyAliases(capturedKey);
         keyboardBindings[capturedKey] = captureAction;
         ownKeyboard = true;
         var action = captureAction;
@@ -360,6 +370,7 @@
       setKeyboardBinding: function (action, control) {
         if (!validAction(action) || typeof control !== "string") return false;
         Object.keys(keyboardBindings).forEach(function (key) { if (keyboardBindings[key] === action) delete keyboardBindings[key]; });
+        dropKeyAliases(control);
         keyboardBindings[control] = action;
         ownKeyboard = true;
         persist();

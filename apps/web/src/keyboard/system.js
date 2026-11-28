@@ -57,8 +57,8 @@ const T9_DIGIT_SLOTS = ['num1', 'num2', 'num3', 'num4', 'num5', 'num6', 'num7', 
 const digitSlot = (number) => (number === 'star' || number === 'pound' ? number : `num${number}`)
 
 /** The T9 preset with a game's touch layout: digit keys in its order, the wheel turned as its D-pad choice
- *  (`visualDpad(direction, touch)`, TouchLayout.visualDpad: where a direction sits), and every key pressing the
- *  action its slot is set to, with that action's legend. */
+ *  (`visualDpad(position, touch)`, TouchLayout.visualDpad: the slot a wheel position presses, as the classic
+ *  keypad's touchpad.js uses it), and every key pressing the action its slot is set to, with that action's legend. */
 export function withTouchLayout(layout, touch, visualDpad) {
   if (!touch) return layout
   const act = (slot) => touch.actions?.[slot] || slot
@@ -68,7 +68,7 @@ export function withTouchLayout(layout, touch, visualDpad) {
     keys: layout.keys.map((item) => {
       if (item.shape === 'wheel' && item.wheel?.center === 'ok') {
         const wheel = { center: act('ok') }
-        for (const direction of ['up', 'down', 'left', 'right']) wheel[visualDpad ? visualDpad(direction, touch) : direction] = act(direction)
+        for (const position of ['up', 'down', 'left', 'right']) wheel[position] = act(visualDpad ? visualDpad(position, touch) : position)
         return { ...item, wheel, label: wheel.center === 'ok' ? item.label : legend(wheel.center) }
       }
       if (item.shape === 'corner') {
@@ -149,9 +149,17 @@ export function controlsFor(bindings, action) {
   return [...new Set(Object.keys(bindings || {}).filter((control) => bindings[control] === action).map(controlName))].join('、') || '未绑定'
 }
 
-/** Binds `control` to `action` alone: the action's previous controls are dropped, as a capture in a game does. */
+// The engine also binds a digit key by its character ('5' beside Digit5); both spellings are one physical key.
+const keyAliases = (control) => {
+  const digit = /^(?:Digit)?(\d)$/.exec(control)
+  return digit ? [`Digit${digit[1]}`, digit[1]] : [control]
+}
+
+/** Binds `control` to `action` alone: the action's previous controls are dropped, as a capture in a game does, and
+ *  so is the other spelling of the same key, which would otherwise keep pressing its old action. */
 export function bindControl(bindings, action, control) {
-  const next = Object.fromEntries(Object.entries(bindings || {}).filter(([, value]) => value !== action))
+  const aliases = keyAliases(control)
+  const next = Object.fromEntries(Object.entries(bindings || {}).filter(([key, value]) => value !== action && !aliases.includes(key)))
   next[control] = action
   return next
 }

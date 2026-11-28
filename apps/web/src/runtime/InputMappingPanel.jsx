@@ -98,6 +98,7 @@ export function InputMappingPanel({ active, family, game }) {
     if (!controller) return
     controller.clearKeyboardBinding(action)
     controller.clearGamepadBinding(action)
+    setNotice('')
     refresh(controller)
   }
 
@@ -105,6 +106,7 @@ export function InputMappingPanel({ active, family, game }) {
     if (!controller) return
     controller.resetKeyboardBindings()
     controller.resetGamepadBindings()
+    setNotice('')
     refresh(controller)
   }
 
