@@ -1,0 +1,35 @@
+/* #/admin (AdminPage.jsx): notice list and edit form. Ships in the admin chunk only. */
+.adminPage { display: grid; gap: var(--ui-space-3); max-width: 720px; margin-inline: auto; padding-block: var(--ui-space-3); }
+.adminTitle { font-size: 18px; font-weight: 600; }
+.adminForm { display: grid; gap: var(--ui-space-3); }
+.adminForm h2 { font-size: 16px; font-weight: 600; }
+.adminForm label { display: grid; gap: var(--ui-space-1); color: var(--ui-muted); font-size: 14px; }
+.adminForm .adm-input, .adminForm .adm-text-area, .adminTime {
+  padding: var(--ui-space-2);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+/* antd-mobile's light selector colours are unreadable on the dark theme. */
+.adminForm .adm-selector {
+  --color: var(--ui-raised);
+  --text-color: var(--ui-text);
+  --checked-color: rgba(124, 232, 206, 0.18);
+  --checked-text-color: var(--ui-accent);
+}
+.adminActions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); }
+.adminMuted { color: var(--ui-muted); font-size: 13px; }
+.adminError { color: var(--ui-danger); }
+.adminGroup { display: grid; gap: var(--ui-space-2); }
+.adminGroup h2 { font-size: 15px; font-weight: 600; }
+.adminGroup ul { display: grid; gap: var(--ui-space-2); }
+.adminNotice {
+  display: grid;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+}
+.adminNoticeHead { display: flex; align-items: center; gap: var(--ui-space-2); min-width: 0; overflow-wrap: anywhere; }

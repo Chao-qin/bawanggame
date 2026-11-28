@@ -7,6 +7,7 @@ import * as RNFS from 'react-native-fs'
 import { blobToBase64, onlineFiles, startAssetServer, stopAssetServer, webRoot } from './src/host/assetServer'
 import { injectedBridge, parseHostMessage, resolveRequestScript, type HostCapability } from './src/host/protocol'
 import { loadDeviceId } from './src/host/deviceId'
+import { dismissedNotices } from './src/host/dismissedNotices'
 import { dispatchHapticMessage } from './src/host/haptics'
 import { handleOnlineRequest, type OnlineResult } from './src/host/onlineProxy'
 import { dispatchOrientationMessage } from './src/host/orientation'
@@ -22,6 +23,7 @@ const hostCapabilities: HostCapability[] = [
   ...(NativeModules.XiaochaoOrientation ? ['orientation.lock' as const] : []),
 ]
 const deviceIdReady = loadDeviceId(RNFS, `${RNFS.DocumentDirectoryPath}/device-id`)
+const closedNotices = dismissedNotices(RNFS, `${RNFS.DocumentDirectoryPath}/dismissed-notices.json`)
 
 function AppContent() {
   const webViewRef = useRef<any>(null)
@@ -38,8 +40,8 @@ function AppContent() {
     setError('')
     setOrigin(null)
     try {
-      const [nextOrigin, deviceId] = await Promise.all([startAssetServer(), deviceIdReady])
-      setBridgeScript(injectedBridge(hostCapabilities, { deviceId, platform: Platform.OS }))
+      const [nextOrigin, deviceId, dismissed] = await Promise.all([startAssetServer(), deviceIdReady, closedNotices.load()])
+      setBridgeScript(injectedBridge(hostCapabilities, { deviceId, platform: Platform.OS }, { dismissedNotices: dismissed }))
       setOrigin(`${nextOrigin}/?host=rn`)
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : String(startError))
@@ -92,6 +94,10 @@ function AppContent() {
     if (!message) return
     if (message.type === 'app.ready') {
       if (!webViewWarningDismissed.current) setOutdatedWebView(outdatedWebViewVersion((message.payload as { userAgent?: unknown } | undefined)?.userAgent))
+      return
+    }
+    if (message.type === 'notices.dismissed') {
+      closedNotices.save((message.payload as { ids?: unknown } | undefined)?.ids).catch(() => {})
       return
     }
     if (message.type === 'haptic') {

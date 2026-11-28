@@ -51,6 +51,3 @@ jobs:
         run: |
           pnpm mobile:typecheck
           pnpm --filter @xiaochao/mobile test --maxWorkers=4
-
-      - name: Check release metadata
-        run: node -e "const a=require('./announcements.json');if(!Array.isArray(a))throw new Error('announcements.json must be an array')"

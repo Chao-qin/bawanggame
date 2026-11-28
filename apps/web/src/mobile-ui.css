@@ -88,6 +88,9 @@ body, :root:root {
 .updateNotices .adm-notice-bar { border-radius: var(--ui-radius-md); }
 .updateNotices .adm-notice-bar-info { --text-color: #0b3a75; }
 .updateNotices a { color: inherit; font-weight: 600; }
+/* Notice bodies are plain text: line breaks are kept as written, and long links wrap instead of widening the box. */
+.noticeBody { white-space: pre-wrap; overflow-wrap: anywhere; }
+.adm-modal .noticeBody { text-align: left; }
 .brand {
   display: flex;
   align-items: center;

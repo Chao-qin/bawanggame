@@ -45,7 +45,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting
+ENV NODE_ENV=production PORT=8080 TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices
 
 COPY --from=build /app/public/ public/
 COPY --from=production-dependencies /app/node_modules/ node_modules/
@@ -58,7 +58,7 @@ COPY games/jar/.keep games/jar/
 COPY start.sh turnserver.conf ./
 COPY --from=mrp-runtime /vmrp/vmrp_v1.0/ maopao-revival/vendor/vmrp.github.io/vmrp_v1.0/
 COPY --from=mrp-runtime /catalog/manifest.json maopao-revival/vendor/vmrp.github.io/hall/manifest.json
-RUN install -d -o node -g node "$TURN_STATE_DIR" "$LOG_DIR"
+RUN install -d -o node -g node "$TURN_STATE_DIR" "$LOG_DIR" "$NOTICES_DIR"
 
 USER node
 EXPOSE 8080 3478/tcp 3478/udp 49160-49200/udp

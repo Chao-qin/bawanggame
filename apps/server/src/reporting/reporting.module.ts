@@ -34,7 +34,7 @@ export class AppLogger implements LoggerService {
   fatal(message: unknown, ...parameters: unknown[]) { this.emit('fatal', message, parameters) }
 }
 
-function readBody(req: IncomingMessage): Promise<unknown> {
+export function readBody(req: IncomingMessage): Promise<unknown> {
   const limit = 128 * 1024
   if (Number(req.headers['content-length']) > limit) return Promise.reject(new HttpException('Payload too large', 413))
   return new Promise((resolveBody, reject) => {

@@ -12,7 +12,10 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const request = event.request
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  // The server's API answers (notices, admin session and list) are live state: never from or into the cache.
+  if (url.pathname.startsWith('/api/')) return
 
   // HTML and JSON must always see the current app/runtime state.
   if (request.mode === 'navigate' || request.url.endsWith('.json')) {

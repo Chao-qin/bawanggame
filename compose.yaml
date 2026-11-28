@@ -8,6 +8,9 @@ services:
       TURN: "0"
       LOG_ENV: "${LOG_ENV:-production}"
       LOG_DIR: /app/.data/reporting
+      NOTICES_DIR: /app/.data/notices
+      # Empty keeps the notice admin API (and GitHub release sync) off.
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       FEISHU_APP_ID: "${FEISHU_APP_ID:-}"
       FEISHU_APP_SECRET: "${FEISHU_APP_SECRET:-}"
       FEISHU_SPREADSHEET_TOKEN: "${FEISHU_SPREADSHEET_TOKEN:-}"
@@ -17,6 +20,7 @@ services:
       FEISHU_SESSION_SHEET_ID: "${FEISHU_SESSION_SHEET_ID:-}"
     volumes:
       - reporting-logs:/app/.data/reporting
+      - notices:/app/.data/notices
       - type: bind
         source: ./games/jar
         target: /app/games/jar
@@ -26,3 +30,4 @@ services:
 
 volumes:
   reporting-logs:
+  notices:

@@ -4,7 +4,7 @@ import legacy from '@vitejs/plugin-legacy'
 import UnoCSS from 'unocss/vite'
 import { readFileSync } from 'node:fs'
 
-// The version update check (src/updates.js) compares this with the root package.json on the GitHub main branch.
+// The APK's new-version popup (src/updates.js) compares this with the newest published release from /api/notices.
 const appVersion = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version
 
 const apiTarget = `http://127.0.0.1:${process.env.PORT || 8080}`
@@ -13,6 +13,7 @@ const apiTarget = `http://127.0.0.1:${process.env.PORT || 8080}`
 // 模拟器内核资源在站点根路径，开发时代理到 8080。
 const proxyTargets = [
   '/collect',
+  '/api',
   '/__icon',
   '/__jars',
   '/__52java',
