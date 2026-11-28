@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { phoneActionOf, screenKeypad } from '../keyboard/system.js'
+import { phoneActionOf, screenKeypad, TOUCH_LAYOUT_EVENT, withTouchLayout } from '../keyboard/system.js'
 import { effectiveLayout, effectiveOpacity, effectivePlacement, KEYPAD_PREFS_EVENT, readKeypadPrefs, writeKeypadPrefs } from './keypad-prefs.js'
 import { keyHaptic } from './haptics.js'
 import { ScreenKeypad } from './ScreenKeypad.jsx'
@@ -70,7 +70,7 @@ function sendAction(action, pressed, pointerId) {
   else controller.release(source, action)
 }
 
-/** Lays out the phone runtime stage from the 「游戏表现」 choice: keypad style, shown or hidden, docked or
+/** Lays out the phone runtime stage from the 「设置 → 键盘 / 画面」 choice: keypad style, shown or hidden, docked or
  *  floating, its opacity, the layout direction and how the game screen fills its box. */
 export function useKeypadStage(prefs, { mrp = false } = {}) {
   const placement = effectivePlacement(prefs, 'phone')
@@ -112,11 +112,29 @@ const phoneLayout = (layout) => (layout.id.startsWith('flash-')
   ? { ...layout, keys: layout.keys.map((item) => (PHONE_GAMEPAD_LEGENDS[item.id] ? { ...item, secondaryLegend: PHONE_GAMEPAD_LEGENDS[item.id] } : item)) }
   : layout)
 
+/** The running game's touch layout (runtime/j2me/touch-layout.js), or null before the runtime has one. */
+export function useTouchLayout() {
+  const [touch, setTouch] = useState(() => window.__XIAOCHAO_TOUCH_LAYOUT_ADAPTER__?.get?.() || null)
+  useEffect(() => {
+    // The runtime announces a layout before it publishes the adapter, so the event's own layout wins.
+    const sync = (event) => setTouch(event?.detail || window.__XIAOCHAO_TOUCH_LAYOUT_ADAPTER__?.get?.() || null)
+    sync()
+    window.addEventListener(TOUCH_LAYOUT_EVENT, sync)
+    return () => window.removeEventListener(TOUCH_LAYOUT_EVENT, sync)
+  }, [])
+  return touch
+}
+
 /** The phone runtimes' on-screen keyboard: any keyboard of the catalog except the classic DOM keypad. A key presses
- *  its phone action (keyboard/system.js phoneActionOf) through the runtime's input controller. */
+ *  its phone action (keyboard/system.js phoneActionOf) through the runtime's input controller; the T9 keypad follows
+ *  the game's touch layout. */
 export function RuntimeKeypad({ prefs }) {
   const orientation = useRuntimeOrientation()
   const [, update] = useKeypadPrefs('phone')
+  const touch = useTouchLayout()
+  const transformLayout = useCallback((layout) => (prefs.style === 't9'
+    ? withTouchLayout(layout, touch, window.TouchLayout?.visualDpad)
+    : phoneLayout(layout)), [prefs.style, touch])
   // The action each finger pressed, so it releases the same one even if the bindings change meanwhile.
   const held = useRef(new Map())
   const keyDown = useCallback((unit, pointerId, event) => {
@@ -135,5 +153,5 @@ export function RuntimeKeypad({ prefs }) {
   }, [])
   if (prefs.style === 'classic' || !prefs.visible) return null
   return <ScreenKeypad style={prefs.style} orientation={orientation} family="phone" prefs={prefs} update={update}
-    classes={PHONE_KEYPAD_CLASSES} transformLayout={phoneLayout} onPress={keyDown} onRelease={keyUp} control="t9-keypad" />
+    classes={PHONE_KEYPAD_CLASSES} transformLayout={transformLayout} onPress={keyDown} onRelease={keyUp} control="t9-keypad" />
 }

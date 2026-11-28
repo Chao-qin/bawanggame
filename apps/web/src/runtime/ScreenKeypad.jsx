@@ -14,8 +14,8 @@ const PART_LABELS = { full: '', wide: '', left: '：左半', right: '：右半' 
  */
 export function ScreenKeypad({ style, orientation, family, prefs, update, classes, opacity, transformLayout, onPress, onRelease, control }) {
   const keypad = screenKeypad(style)
-  const pieces = useMemo(() => keypadPieces(style, orientation)
-    .map((item) => ({ ...item, layout: transformLayout ? transformLayout(item.layout) : item.layout })), [style, orientation, transformLayout])
+  const pieces = useMemo(() => keypadPieces(style, orientation, { swap: prefs.swap })
+    .map((item) => ({ ...item, layout: transformLayout ? transformLayout(item.layout) : item.layout })), [style, orientation, prefs.swap, transformLayout])
   if (!keypad) return null
   const floating = effectivePlacement(prefs, family) === 'floating'
   // A wide keyboard has no halves for the landscape side columns: there it always floats (and can be dragged).

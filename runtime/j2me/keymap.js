@@ -317,6 +317,10 @@
         keyboard: true,
         gamepad: true,
         legacyKeyboardMap: config.keymap,
+        onLegacyKeymapMigrated: function () {
+          config.keymap = {};
+          if (typeof Settings !== "undefined" && Settings.setKeymap) Settings.setKeymap(config.gameId, null);
+        },
         repeat: String(config.keyRepeat) !== "0",
         repeatDelay: config.repeatDelay,
         repeatInterval: config.repeatInterval,

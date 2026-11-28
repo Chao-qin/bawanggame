@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { MoreOutline } from 'antd-mobile-icons'
 import { clampScale, effectiveOpacity, SCALE_RANGE } from './keypad-prefs.js'
 
-// Asks the player to open one of its sheets ('keypad' 游戏表现, 'mapping' 按键映射); Player in App.jsx listens.
+// Asks the player to open its 设置 sheet on a tab ('keypad' 键盘, 'mapping' 按键映射); Player in App.jsx listens.
 export const RUNTIME_SHEET_EVENT = 'xiaochao:runtimesheet'
 const OPACITY_STEPS = [0.4, 0.6, 0.8, 1]
 const DRAG_THRESHOLD = 6

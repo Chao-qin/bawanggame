@@ -1,7 +1,7 @@
 // The keyboard system: every runtime keyboard family, its actions and keypads, and the global key / gamepad
 // bindings the 「键盘」 page edits. The input engine itself is runtime/j2me/input-mapping.js (window.InputMapping);
 // it owns the default bindings and reads the same storage, so a game without bindings of its own follows this page.
-import { FLASH_LANDSCAPE, FLASH_PORTRAIT, getLayout, T9_LANDSCAPE, T9_PORTRAIT } from './layouts.js'
+import { FLASH_LANDSCAPE, FLASH_PORTRAIT, getLayout, T9_DIGIT_LEGENDS, T9_ICON, T9_LANDSCAPE, T9_PORTRAIT } from './layouts.js'
 import { directionCodes } from '../runtime/flash-keys.js'
 
 export const INPUT_ENGINE_URL = '/runtime/j2me/input-mapping.js'
@@ -32,9 +32,9 @@ function halves(layout) {
   return names.slice(0, 2).map((name) => ({ ...layout, id: `${layout.id}:${name}`, keys: layout.keys.filter((item) => item[field] === name) }))
 }
 
-/** The pieces a keyboard shows in a layout: one whole keyboard, or (split, landscape) a left and a right half.
- *  `piece` names the piece for its saved floating position. */
-export function keypadPieces(id, orientation) {
+/** The pieces a keyboard shows in a layout: one whole keyboard, or (split, landscape) a left and a right half —
+ *  traded when `swap` (「横屏左右互换」). `piece` names the piece for its saved floating position. */
+export function keypadPieces(id, orientation, { swap = false } = {}) {
   const keypad = screenKeypad(id)
   if (!keypad) return []
   const landscape = orientation === 'landscape'
@@ -42,10 +42,49 @@ export function keypadPieces(id, orientation) {
   if (!landscape) return [{ piece: 'portrait:full', part: 'full', layout, origin: 'center bottom' }]
   if (!keypad.split) return [{ piece: 'landscape:full', part: 'wide', layout, origin: 'center bottom' }]
   const [left, right] = halves(layout)
+  const [navSide, actionSide] = swap ? ['right', 'left'] : ['left', 'right']
   return [
-    { piece: 'landscape:nav', part: 'left', layout: left, origin: 'left center' },
-    { piece: 'landscape:actions', part: 'right', layout: right, origin: 'right center' },
+    { piece: 'landscape:nav', part: navSide, layout: left, origin: `${navSide} center` },
+    { piece: 'landscape:actions', part: actionSide, layout: right, origin: `${actionSide} center` },
   ]
+}
+
+// The per-game touch layout (runtime/j2me/touch-layout.js: 方向键朝向, 数字键顺序, 键位功能) is kept for the classic
+// keypad and the drawn T9 keypad alike. touch-layout.js announces every change with this event.
+export const TOUCH_LAYOUT_EVENT = 'xiaochao:touchlayout'
+export const TOUCH_LAYOUT_STYLES = Object.freeze(['t9', 'classic'])
+const T9_DIGIT_SLOTS = ['num1', 'num2', 'num3', 'num4', 'num5', 'num6', 'num7', 'num8', 'num9', 'star', 'num0', 'pound']
+const digitSlot = (number) => (number === 'star' || number === 'pound' ? number : `num${number}`)
+
+/** The T9 preset with a game's touch layout: digit keys in its order, the wheel turned as its D-pad choice
+ *  (`visualDpad(position, touch)`, TouchLayout.visualDpad: the slot a wheel position presses, as the classic
+ *  keypad's touchpad.js uses it), and every key pressing the action its slot is set to, with that action's legend. */
+export function withTouchLayout(layout, touch, visualDpad) {
+  if (!touch) return layout
+  const act = (slot) => touch.actions?.[slot] || slot
+  const legend = (action) => actionLabel('phone', action)
+  return {
+    ...layout,
+    keys: layout.keys.map((item) => {
+      if (item.shape === 'wheel' && item.wheel?.center === 'ok') {
+        const wheel = { center: act('ok') }
+        for (const position of ['up', 'down', 'left', 'right']) wheel[position] = act(visualDpad ? visualDpad(position, touch) : position)
+        return { ...item, wheel, label: wheel.center === 'ok' ? item.label : legend(wheel.center) }
+      }
+      if (item.shape === 'corner') {
+        const value = act(item.value)
+        return value === item.value ? item : { ...item, value, label: legend(value), icon: T9_ICON[value] }
+      }
+      const index = T9_DIGIT_SLOTS.indexOf(item.value)
+      if (index < 0) return item
+      const slot = touch.numbers?.[index] == null ? item.value : digitSlot(touch.numbers[index])
+      const value = act(slot)
+      const digit = T9_DIGIT_LEGENDS[slot]
+      return value === slot
+        ? { ...item, value, label: digit.label, secondaryLegend: digit.legend }
+        : { ...item, value, label: legend(value), secondaryLegend: undefined }
+    }),
+  }
 }
 
 const PHONE_ACTIONS = [
@@ -106,12 +145,21 @@ export function controlName(control) {
 
 /** The controls bound to one action, readable; '未绑定' when there is none. */
 export function controlsFor(bindings, action) {
-  return Object.keys(bindings || {}).filter((control) => bindings[control] === action).map(controlName).join('、') || '未绑定'
+  // A key bound by code and by its character (Digit0 and 0) reads the same: name it once.
+  return [...new Set(Object.keys(bindings || {}).filter((control) => bindings[control] === action).map(controlName))].join('、') || '未绑定'
 }
 
-/** Binds `control` to `action` alone: the action's previous controls are dropped, as a capture in a game does. */
+// The engine also binds a digit key by its character ('5' beside Digit5); both spellings are one physical key.
+const keyAliases = (control) => {
+  const digit = /^(?:Digit)?(\d)$/.exec(control)
+  return digit ? [`Digit${digit[1]}`, digit[1]] : [control]
+}
+
+/** Binds `control` to `action` alone: the action's previous controls are dropped, as a capture in a game does, and
+ *  so is the other spelling of the same key, which would otherwise keep pressing its old action. */
 export function bindControl(bindings, action, control) {
-  const next = Object.fromEntries(Object.entries(bindings || {}).filter(([, value]) => value !== action))
+  const aliases = keyAliases(control)
+  const next = Object.fromEntries(Object.entries(bindings || {}).filter(([key, value]) => value !== action && !aliases.includes(key)))
   next[control] = action
   return next
 }

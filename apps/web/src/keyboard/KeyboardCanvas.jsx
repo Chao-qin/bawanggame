@@ -179,12 +179,18 @@ function CornerKeyFace({ item, scale, pressed }) {
         height={u(iconLayout.indicator.height)} cornerRadius={u(0.025)}
         fill={pressed ? LEGEND_PRESSED : '#7fd6ff'} listening={false} />
     )}
-    <CornerIcon kind={item.icon} layout={iconLayout} scale={scale} colour={colour} />
+    {item.icon
+      ? <CornerIcon kind={item.icon} layout={iconLayout} scale={scale} colour={colour} />
+      // A function key set to another action (a game's 键位功能) names that action instead of drawing an icon.
+      : <Text x={u(iconLayout.cx) - u(1.2)} y={u(iconLayout.cy) - u(iconLayout.size * 0.3)} width={u(2.4)} text={item.label}
+        align="center" fontFamily={FONT} fontStyle="600" fontSize={u(iconLayout.size * 0.6)} wrap="none" fill={colour} listening={false} />}
   </>
 }
 
 // Direction centres in screen degrees (clockwise from the right), and where hit-test.js puts the sector edges.
 const WHEEL_DIRECTIONS = { right: 0, down: 90, left: 180, up: 270 }
+// The way a sector's arrow points: the direction it presses (a game's turned D-pad), else the sector's own.
+const arrowDegrees = (item, part) => WHEEL_DIRECTIONS[item.wheel?.[part]] ?? WHEEL_DIRECTIONS[part]
 const SECTOR_EDGES = [30, 60, 120, 150, 210, 240, 300, 330]
 
 /** The 8-way wheel at rest: a ring with sector grooves, a raised arrow for each main direction, a dot for each
@@ -203,7 +209,7 @@ function WheelFace({ item, scale }) {
     ))}
     {Object.entries(WHEEL_DIRECTIONS).map(([part, degrees]) => {
       const [x, y] = toXY(degrees, radius * 0.67)
-      return <RegularPolygon key={part} x={x} y={y} sides={3} radius={radius * 0.12} rotation={degrees + 90} fill="#cfe3f2" listening={false} />
+      return <RegularPolygon key={part} x={x} y={y} sides={3} radius={radius * 0.12} rotation={arrowDegrees(item, part) + 90} fill="#cfe3f2" listening={false} />
     })}
     {[45, 135, 225, 315].map((degrees) => {
       const [x, y] = toXY(degrees, radius * 0.67)
@@ -236,7 +242,7 @@ function WheelPressed({ item, scale, parts }) {
       return <Group key={part}>
         <Arc innerRadius={hub * 1.08} outerRadius={radius * 0.97} angle={60} rotation={degrees - 30} fill="rgba(110,231,198,0.88)"
           stroke={PRESSED_RIM} strokeWidth={scale * 0.02} listening={false} />
-        <RegularPolygon x={x} y={y} sides={3} radius={radius * 0.12} rotation={degrees + 90} fill={LEGEND_PRESSED} listening={false} />
+        <RegularPolygon x={x} y={y} sides={3} radius={radius * 0.12} rotation={arrowDegrees(item, part) + 90} fill={LEGEND_PRESSED} listening={false} />
       </Group>
     })}
     {parts.includes('center') && <HubFace item={item} scale={scale} hub={hub} pressed />}

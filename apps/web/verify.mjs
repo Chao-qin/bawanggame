@@ -547,7 +547,7 @@ try {
   // The toolbar's keyboard button hides the keys and the screen takes the whole stage.
   await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
   await sleep(150)
-  await evaluate(`document.querySelector('[aria-label="隐藏键盘"]').click(); true`)
+  await evaluate(`document.querySelector('.runtimeToolbar [aria-label="隐藏屏幕键盘"]').click(); true`)
   await sleep(250)
   // The screen box takes the whole stage; the picture (sized to the movie, 「完整显示」) fills one axis, centred.
   const hidden = await evaluate(`(() => { const stage = document.querySelector('.playerStage').getBoundingClientRect(); const host = document.querySelector('.flashRuffleHost').getBoundingClientRect(); const screen = document.querySelector('ruffle-player').getBoundingClientRect(); return { keys: document.querySelectorAll('.flashKeypad').length, hostGap: [stage.width - host.width, stage.height - host.height], fills: Math.abs(screen.width - host.width) <= 1 || Math.abs(screen.height - host.height) <= 1, centred: Math.abs((screen.left - host.left) - (host.right - screen.right)) <= 1 && Math.abs((screen.top - host.top) - (host.bottom - screen.bottom)) <= 1 } })()`)
@@ -777,27 +777,33 @@ try {
     requireCheck(forced.orientation === 'landscape' && forced.toolbarAboveStage && forced.buttons.some((button) => button.label === '返回大厅') && forced.buttons.every((button) => button.inside), 'toolbar unreachable or spilling in forced landscape')
     await evaluate(`window.ScreenSetup.setOrientation('auto'); true`)
     await sleep(300)
-    // Every in-game sheet spans an upright phone's width (the old sheets collapsed to a sliver).
-    for (const label of ['游戏设置', '游戏表现', '按键映射']) {
-      await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
-      await sleep(100)
-      await evaluate(`document.querySelector('[aria-label="${label}"]').click(); true`)
-      await sleep(700)
-      const sheet = await evaluate(`(() => { const sheet = [...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0); const r = sheet.getBoundingClientRect(); return { title: sheet.querySelector('.runtimeSheetHeader strong')?.textContent, width: r.width, height: r.height, viewport: innerWidth, settings: !!sheet.querySelector('.panel-box') } })()`)
+    // The one 设置 sheet spans an upright phone's width (the old sheets collapsed to a sliver), and each of its tabs
+    // opens in it; the 模拟器 tab hosts the J2ME settings panel.
+    const visibleSheet = `[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0)`
+    await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
+    await sleep(100)
+    await evaluate(`document.querySelector('.runtimeToolbar [aria-label="设置"]').click(); true`)
+    await sleep(700)
+    for (const tab of ['键盘', '按键映射', '画面', '模拟器']) {
+      await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '${tab}').click(); true`)
+      await sleep(400)
+      const sheet = await evaluate(`(() => { const sheet = ${visibleSheet}; const r = sheet.getBoundingClientRect(); return { title: sheet.querySelector('.runtimeSheetHeader strong')?.textContent, tab: sheet.querySelector('.adm-tabs-tab-active')?.textContent.trim(), width: r.width, height: r.height, viewport: innerWidth, settings: !!sheet.querySelector('.panel-box') } })()`)
       console.log('Sheet', JSON.stringify(sheet))
-      requireCheck(sheet.title === label && Math.abs(sheet.width - sheet.viewport) <= 1 && sheet.height > 120, `${label} sheet collapsed or wrong`)
-      if (label === '游戏设置') requireCheck(sheet.settings, 'game settings content missing from its sheet')
-      await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).querySelector('.runtimeSheetHeader button').click(); true`)
-      await sleep(500)
+      requireCheck(sheet.title === '设置' && sheet.tab === tab && Math.abs(sheet.width - sheet.viewport) <= 1 && sheet.height > 120, `设置 → ${tab} sheet collapsed or wrong`)
+      if (tab === '模拟器') requireCheck(sheet.settings, 'game settings content missing from its sheet')
     }
+    await evaluate(`${visibleSheet}.querySelector('.runtimeSheetHeader button').click(); true`)
+    await sleep(500)
     // A sheet taller than a landscape screen scrolls with a finger inside the runtime frame.
     await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true })
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
     await sleep(300)
     await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
     await sleep(150)
-    await evaluate(`document.querySelector('[aria-label="游戏表现"]').click(); true`)
-    await sleep(700)
+    await evaluate(`document.querySelector('.runtimeToolbar [aria-label="设置"]').click(); true`)
+    await sleep(400)
+    await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '键盘').click(); true`)
+    await sleep(400)
     const sheetBox = await evaluate(`(() => { const sheet = [...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0); const r = sheet.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, overflow: sheet.scrollHeight - sheet.clientHeight, touchAction: getComputedStyle(sheet).touchAction } })()`)
     const frameBox = inRuntimeFrame ? await (async () => { inRuntimeFrame = false; const box = await evaluate(`(() => { const r = document.querySelector('.runtimeFrame').getBoundingClientRect(); return { x: r.left, y: r.top } })()`); inRuntimeFrame = true; return box })() : { x: 0, y: 0 }
     const scrolledBefore = await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
@@ -814,7 +820,7 @@ try {
     requireCheck(sheetBox.overflow > 0 && sheetBox.touchAction === 'pan-y' && scrolled > scrolledBefore, 'landscape keypad sheet does not scroll by touch')
     await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).querySelector('.runtimeSheetHeader button').click(); true`)
     await sleep(400)
-    // 「游戏表现」 choices, set the way the sheet saves them.
+    // 「设置 → 键盘 / 画面」 choices, set the way the sheet saves them.
     const choose = (patch) => evaluate(`(() => { const now = JSON.parse(localStorage.getItem('xiaochao.runtimeKeypad.v1') || '{}'); localStorage.setItem('xiaochao.runtimeKeypad.v1', JSON.stringify({ ...now, ...${JSON.stringify(patch)} })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); return true })()`)
     const screenNow = () => evaluate(`(() => { const r = (q) => { const node = document.querySelector(q); if (!node) return null; const b = node.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)] }; const container = document.querySelector('#display-container'); const style = getComputedStyle(container); return { orientation: document.body.dataset.orientation, canvas: r('#canvas'), box: r('#display-container'), boxContentWidth: Math.round(container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)), full: r('.t9KeypadFull'), nav: r('.t9KeypadNav'), numpad: r('.t9KeypadNumpad'), opacity: document.querySelector('.t9Keypad') ? getComputedStyle(document.querySelector('.t9Keypad')).opacity : null } })()`)
     await choose({ style: 't9', visible: true, layout: 'auto', fit: 'contain', opacity: 'auto', placement: 'docked' })
@@ -849,11 +855,11 @@ try {
     // The toolbar's keyboard button hides the keypad and the screen gets the stage.
     await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
     await sleep(150)
-    await evaluate(`document.querySelector('[aria-label="隐藏键盘"]').click(); true`)
+    await evaluate(`document.querySelector('.runtimeToolbar [aria-label="隐藏屏幕键盘"]').click(); true`)
     await sleep(600)
     const hiddenKeypad = await evaluate(`({ visible: document.body.dataset.keypadVisible, keypad: getComputedStyle(document.querySelector('#keypad')).display })`)
     requireCheck(hiddenKeypad.visible === 'false' && hiddenKeypad.keypad === 'none', 'toolbar keyboard button did not hide the keypad')
-    await evaluate(`document.querySelector('[aria-label="显示键盘"]').click(); true`)
+    await evaluate(`document.querySelector('.runtimeToolbar [aria-label="显示屏幕键盘"]').click(); true`)
     // The classic keypad hides too in a landscape layout (the runtime stylesheet forces its grid there).
     await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true })
     await choose({ style: 'classic', visible: false, fit: 'contain', opacity: 'auto' })

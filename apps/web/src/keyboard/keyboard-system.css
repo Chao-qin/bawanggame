@@ -1,0 +1,12 @@
+/* 「键盘」 page (KeyboardSystemPage.jsx): the 屏幕键盘 | 按键映射 switch and the display-only keypad preview. */
+.keyboardSystemViews { margin-top: var(--ui-space-3); }
+
+/* Sized to the keys' own aspect ratio and capped at 220px tall, so wide keyboards stay full-width and the T9 keypad
+   doesn't fill the phone screen. */
+.keyboardSystemKeypad {
+  width: min(100%, calc(220px * var(--keypad-ratio)));
+  margin-inline: auto;
+  aspect-ratio: var(--keypad-ratio);
+  pointer-events: none;
+}
+.keyboardSystemKeypad .keyboardCanvas { width: 100%; height: 100%; }

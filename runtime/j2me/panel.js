@@ -487,49 +487,6 @@
     return wrap;
   }
 
-  function keymapView() {
-    var sec = el("section");
-    sec.appendChild(txt("h3", "", tr("Раскладка клавиш", "Keyboard mapping", "键盘映射")));
-    var names = ["up", "down", "left", "right", "ok", "soft1", "soft2", "clear", "back"];
-    var labels = { up: "↑", down: "↓", left: "←", right: "→", ok: "确认", soft1: "软键 1", soft2: "软键 2", clear: "清除", back: "返回" };
-    var map = config.keymap || {};
-    names.forEach(function (name) {
-      var row = el("div", "keymap-row");
-      var b = txt("button", "ghost", (labels[name] || name) + "：" + (map[name] || tr("未设置", "unset", "未设置")));
-      b.type = "button";
-      b.addEventListener("click", function () {
-        b.textContent = (labels[name] || name) + "：" + tr("请按键…", "press a key…", "请按键…");
-        function capture(e) {
-          e.preventDefault(); e.stopPropagation();
-          map[name] = e.code || e.key; config.keymap = map; Settings.setKeymap(id, map); b.textContent = (labels[name] || name) + "：" + map[name];
-          var action = name === "soft1" ? "choice" : name === "soft2" ? "back" : name === "back" ? "ret" : name;
-          if (window.__XIAOCHAO_INPUT_CONTROLLER__) window.__XIAOCHAO_INPUT_CONTROLLER__.setKeyboardBinding(action, map[name]);
-          window.removeEventListener("keydown", capture, true);
-        }
-        window.addEventListener("keydown", capture, true);
-      });
-      row.appendChild(b); sec.appendChild(row);
-    });
-    var reset = txt("button", "ghost", tr("恢复默认映射", "Restore defaults", "恢复默认映射"));
-    reset.addEventListener("click", function () {
-      Settings.setKeymap(id, null);
-      config.keymap = {};
-      var controller = window.__XIAOCHAO_INPUT_CONTROLLER__;
-      if (controller && controller.resetKeyboardBindings) controller.resetKeyboardBindings();
-      render();
-    });
-    sec.appendChild(reset);
-    return sec;
-  }
-
-  function touchLayoutView() {
-    var sec = el("section");
-    sec.appendChild(txt("h3", "", tr("Раскладка сенсорных клавиш", "Touch keypad layout", "触摸键盘布局")));
-    var adapter = window.__XIAOCHAO_TOUCH_LAYOUT_ADAPTER__;
-    if (adapter) sec.appendChild(TouchLayout.renderControls(adapter));
-    return sec;
-  }
-
   function linkText(st) {
     var link = !st.peers ? tr("нет связи с сервером", "no server connection") : st.via === "P2P" ? tr("напрямую (P2P)", "direct (P2P)") : st.via === "TURN" ? tr("через TURN", "via TURN") : tr("через сервер", "via server");
     return tr("Игроков: ", "Players: ") + st.peers + " · " + link + (st.via && st.rtt ? " · " + st.rtt + tr(" мс", " ms") : "");
@@ -620,8 +577,6 @@
     if (config.screenMode === "manual") scr.appendChild(manual());
     var view = el("section");
     view.append(txt("h3", "", tr("Изображение и управление", "Display and controls", "显示与控制")), selects(BASE_KEYS));
-    view.appendChild(keymapView());
-    view.appendChild(touchLayoutView());
     var feel = el("section");
     feel.append(txt("h3", "", tr("Отклик клавиш", "Key response", "按键手感")), selects(FEEL_KEYS));
     var deviceOpts = selects(DEVICE_KEYS);
@@ -647,7 +602,7 @@
     if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
   }
 
-  // While the app shows this panel in its own sheet (apps/web/src/runtime/GameSettingsSheet.jsx), the sheet owns
+  // While the app shows this panel in its own sheet (the 模拟器 tab of apps/web/src/runtime/RuntimeSettingsSheet.jsx), the sheet owns
   // opening and closing: closing from here asks the sheet to close, and the sheet detaches the panel when it does.
   var hostClose = null;
 

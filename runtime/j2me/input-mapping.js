@@ -76,14 +76,23 @@
     // Whether this game has bindings of its own; otherwise it keeps following the global choice and saves none.
     var ownKeyboard = Boolean(bindingMap(saved.keyboard));
     var ownGamepad = Boolean(bindingMap(saved.gamepad));
-    var gamepadBindings = Object.assign({}, base.gamepad, saved.gamepad || {});
-    var keyboardBindings = Object.assign({}, base.keyboard);
+    // A game's own map is complete, like the global one: merging it over the base brought back every key the player
+    // had moved to another action or cleared.
+    var gamepadBindings = Object.assign({}, ownGamepad ? saved.gamepad : base.gamepad);
+    var keyboardBindings = Object.assign({}, ownKeyboard ? saved.keyboard : base.keyboard);
+    // The J2ME settings panel kept its own keyboard map (config.keymap). It becomes this game's own bindings once,
+    // and the runtime drops the old copy (onLegacyKeymapMigrated), so 「恢复为全局映射」 is not undone next launch.
     var legacy = options.legacyKeyboardMap || {};
-    Object.keys(LEGACY_NAMES).forEach(function (name) {
-      var key = legacy[name];
-      if (key && validAction(LEGACY_NAMES[name])) keyboardBindings[key] = LEGACY_NAMES[name];
-    });
-    Object.assign(keyboardBindings, saved.keyboard || {});
+    var migrated = false;
+    if (!ownKeyboard) {
+      Object.keys(LEGACY_NAMES).forEach(function (name) {
+        var key = legacy[name];
+        if (!key || !validAction(LEGACY_NAMES[name])) return;
+        dropKeyAliases(key);
+        keyboardBindings[key] = LEGACY_NAMES[name];
+        migrated = true;
+      });
+    }
 
     var owners = Object.create(null);
     var actionOwners = Object.create(null);
@@ -99,6 +108,11 @@
     var axisState = Object.create(null);
     var repeatDelay = Math.max(150, Number(options.repeatDelay) || 450);
     var repeatInterval = Math.max(40, Number(options.repeatInterval) || 100);
+    if (migrated) {
+      ownKeyboard = true;
+      persist();
+    }
+    if (Object.keys(legacy).length && options.onLegacyKeymapMigrated) options.onLegacyKeymapMigrated();
 
     function emit(action, pressed, source) {
       if (pressed) {
@@ -137,6 +151,15 @@
       delete repeatTimers[source];
     }
 
+    // A digit key is bound by code (Digit5) and by character ("5"); rebinding one spelling drops the other, which
+    // would otherwise keep its old action in the tables.
+    function dropKeyAliases(control) {
+      var digit = /^(?:Digit)?(\d)$/.exec(control);
+      if (!digit) return;
+      delete keyboardBindings["Digit" + digit[1]];
+      delete keyboardBindings[digit[1]];
+    }
+
     function keyboardAction(event) {
       return keyboardBindings[event.code] || keyboardBindings[event.key] || null;
     }
@@ -152,6 +175,7 @@
         var capturedKey = event.code || event.key;
         captureDown["keyboard:" + capturedKey] = true;
         Object.keys(keyboardBindings).forEach(function (key) { if (keyboardBindings[key] === captureAction) delete keyboardBindings[key]; });
+        dropKeyAliases(capturedKey);
         keyboardBindings[capturedKey] = captureAction;
         ownKeyboard = true;
         var action = captureAction;
@@ -345,8 +369,11 @@
       actions: ACTIONS.slice(),
       gamepadBindings: function () { return Object.assign({}, gamepadBindings); },
       keyboardBindings: function () { return Object.assign({}, keyboardBindings); },
+      // Binds `control` to `action` alone, as a capture does.
       setKeyboardBinding: function (action, control) {
         if (!validAction(action) || typeof control !== "string") return false;
+        Object.keys(keyboardBindings).forEach(function (key) { if (keyboardBindings[key] === action) delete keyboardBindings[key]; });
+        dropKeyAliases(control);
         keyboardBindings[control] = action;
         ownKeyboard = true;
         persist();
@@ -365,8 +392,20 @@
       // and drops the game's own bindings, so later global changes reach it again.
       resetGamepadBindings: function () { gamepadBindings = baseBindings(family).gamepad; ownGamepad = false; persist(); },
       resetKeyboardBindings: function () { keyboardBindings = baseBindings(family).keyboard; ownKeyboard = false; persist(); },
+      // Clearing an action that has nothing bound changes nothing: the game keeps following the global map.
+      clearKeyboardBinding: function (action) {
+        var bound = Object.keys(keyboardBindings).filter(function (key) { return keyboardBindings[key] === action; });
+        if (!bound.length) return;
+        bound.forEach(function (key) { delete keyboardBindings[key]; });
+        ownKeyboard = true;
+        persist();
+      },
+      // Whether this game keeps bindings of its own (else it follows the 「键盘」 page).
+      customized: function () { return { keyboard: ownKeyboard, gamepad: ownGamepad }; },
       clearGamepadBinding: function (action) {
-        Object.keys(gamepadBindings).forEach(function (key) { if (gamepadBindings[key] === action) delete gamepadBindings[key]; });
+        var bound = Object.keys(gamepadBindings).filter(function (key) { return gamepadBindings[key] === action; });
+        if (!bound.length) return;
+        bound.forEach(function (key) { delete gamepadBindings[key]; });
         ownGamepad = true;
         persist();
       },

@@ -1,4 +1,4 @@
-/* Phone runtime stage (J2ME and MRP) from the 「游戏表现」 choice (useKeypadStage in RuntimeKeypad.jsx sets the body
+/* Phone runtime stage (J2ME and MRP) from the 「设置 → 键盘 / 画面」 choice (useKeypadStage in RuntimeKeypad.jsx sets the body
    flags). The T9 keypad lives inside #keypad, so it takes the classic keypad's place in the runtime layout: below the
    screen in portrait; in landscape #keypad is a full-stage three-column grid beside an absolutely positioned
    #display-container (runtime/j2me/style/main.css, end of file), and the T9 halves take its side columns. The classic
