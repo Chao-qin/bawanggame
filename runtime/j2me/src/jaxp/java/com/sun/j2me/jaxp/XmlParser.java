@@ -220,6 +220,16 @@ final class XmlParser implements Locator {
         if (c == '?') {
             scratch.setLength(0);
             readPast("?>", scratch);
+            String pi = scratch.toString();
+            int i = 0;
+            while (i < pi.length() && pi.charAt(i) > ' ') {
+                i++;
+            }
+            String target = pi.substring(0, i);
+            // The XML declaration <?xml ...?> is not a processing instruction.
+            if (target.length() > 0 && !target.equalsIgnoreCase("xml")) {
+                handler.processingInstruction(target, pi.substring(i).trim());
+            }
         } else if (c == '!') {
             c = next();
             if (c == '-') {

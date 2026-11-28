@@ -40,6 +40,7 @@ public class Harness extends DefaultHandler {
   public void endElement(String uri, String local, String q) { flush(); out.append("end {").append(uri).append('}').append(local).append(' ').append(q).append('\\n'); }
   public void characters(char[] ch, int start, int len) { chars.append(ch, start, len); }
   public void skippedEntity(String name) { flush(); out.append("skipped ").append(name).append('\\n'); }
+  public void processingInstruction(String t, String d) { flush(); out.append("pi ").append(t).append('|').append(d).append('\\n'); }
 
   public static void main(String[] args) throws Exception {
     PrintStream stdout = new PrintStream(System.out, true, "UTF-8");
@@ -118,7 +119,7 @@ function parse(mode, docs) {
 
 const skip = hasJavac() ? false : 'javac not installed'
 
-test('parses elements, attributes, entities, CDATA and skips comments, PIs and the DOCTYPE', { skip }, () => {
+test('parses elements, attributes, entities, CDATA and PIs and skips comments and the DOCTYPE', { skip }, () => {
   const doc = `<?xml version="1.0"?>
 <!DOCTYPE game [ <!ENTITY e "x>y"> ]>
 <!-- c --><game name='a &amp; b' n="1&#9;2" ws="a	b
@@ -131,6 +132,7 @@ c" bare="x&y">
     'startDocument',
     'start {}game game {}name|name=a & b {}n|n=1\\t2 {}ws|ws=a b c {}bare|bare=x&y',
     'text \\n  ',
+    'pi pi|data',
     'start {}t t',
     'text <>"\'你好😀',
     'end {}t t',
