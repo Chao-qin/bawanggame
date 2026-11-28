@@ -598,7 +598,11 @@
       ts.setLoop(0);
       ts.song = null;
       this.tinysynth = null;
-      synthPool.push(ts);
+      if (window.PicoSynth && ts instanceof PicoSynth) {
+        Media.releaseSynth(ts);
+      } else {
+        synthPool.push(ts);
+      }
     }
     return r;
   };

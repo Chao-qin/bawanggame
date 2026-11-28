@@ -12,240 +12,95 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for the web J2ME runtime of this project, see NOTICE.
  */
 
 package com.mascotcapsule.micro3d.v3;
 
-import static com.mascotcapsule.micro3d.v3.Util3D.TAG;
-
-import android.util.Log;
-import android.util.SparseIntArray;
-
-import com.mascotcapsule.micro3d.v3.RenderNode.FigureNode;
-
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
-import java.util.Stack;
 
+import ru.woesss.j2me.micro3d.FigureImpl;
 
 public class Figure {
-	Stack stack = new Stack();
-	Model data;
 	Texture[] textures;
-	int selectedTex = -1;
-	int currentPattern;
+	int textureIndex = -1;
+	final FigureImpl impl;
+
 	public Figure(byte[] b) {
-		if (b == null) {
-			throw new NullPointerException();
-		}
-		try {
-			init(b);
-		} catch (Exception e) {
-			Log.e(TAG, "Error loading data", e);
-			throw new RuntimeException(e.toString());
-		}
+		impl = new FigureImpl(b);
 	}
+
 	public Figure(String name) throws IOException {
-		byte[] bytes = Utils.getResourceAsBytes(name);
-		if (bytes == null) {
-			throw new IOException("Error reading resource: " + name);
-		}
-		try {
-			init(bytes);
-		} catch (Exception e) {
-			Log.e(TAG, "Error loading data from [" + name + "]", e);
-			throw new RuntimeException(e.toString());
-		}
+		impl = new FigureImpl(name);
 	}
 
-	private synchronized void init(byte[] bytes) throws IOException {
-		data = Loader.loadMbacData(bytes);
-		Utils.transform(data.originalVertices, data.vertices,
-				data.originalNormals, data.normals, data.bones, null);
-		sortPolygons();
-		fillTexCoordBuffer();
-	}
 	public final void dispose() {
-		data = null;
+		impl.dispose();
 	}
 
-	private void sortPolygons() {
-		Model.Polygon[] polygonsT = data.polygonsT;
-		Utils.sortPolygons(polygonsT, true);
-		int[][][] subMeshesLengthsT = data.subMeshesLengthsT;
-		int[] indexArray = data.indices;
-		int pos = 0;
-		for (Model.Polygon p : polygonsT) {
-			int[] indices = p.indices;
-			int length = indices.length;
-			subMeshesLengthsT[p.blendMode >> 1][p.face][p.doubleFace] += length;
-			System.arraycopy(indices, 0, indexArray, pos, length);
-			pos += length;
-		}
-
-		Model.Polygon[] polygonsC = data.polygonsC;
-		Utils.sortPolygons(polygonsC, false);
-		int[][] subMeshesLengthsC = data.subMeshesLengthsC;
-		for (Model.Polygon p : polygonsC) {
-			int[] indices = p.indices;
-			int length = indices.length;
-			subMeshesLengthsC[p.blendMode >> 1][p.doubleFace] += length;
-			System.arraycopy(indices, 0, indexArray, pos, length);
-			pos += length;
-		}
-	}
-	public synchronized final void setPosture(ActionTable actionTable, int action, int frame) {
-		if (actionTable == null) {
-			throw new NullPointerException();
-		} else if (action < 0 || action >= actionTable.getNumActions()) {
-			throw new IllegalArgumentException();
-		}
-		Action act = actionTable.actions[action];
-		final SparseIntArray dynamic = act.dynamic;
-		if (dynamic != null) {
-			int iFrame = frame < 0 ? 0 : frame >> 16;
-			for (int i = dynamic.size() - 1; i >= 0; i--) {
-				if (dynamic.keyAt(i) <= iFrame) {
-					currentPattern = dynamic.valueAt(i);
-					applyPattern();
-					break;
-				}
-			}
-		}
-		//noinspection ManualMinMaxCalculation
-		applyBoneAction(act, frame < 0 ? 0 : frame);
+	public final int getNumPattern() {
+		return impl.getNumPattern();
 	}
 
-	private void applyPattern() {
-		int[] indexArray = data.indices;
-		int pos = 0;
-		int invalid = data.vertices.capacity() / 3 - 1;
-		for (Model.Polygon p : data.polygonsT) {
-			int[] indices = p.indices;
-			int length = indices.length;
-			int pp = p.pattern;
-			if ((pp & currentPattern) == pp) {
-				for (int i = 0; i < length; i++) {
-					indexArray[pos++] = indices[i];
-				}
-			} else {
-				while (length > 0) {
-					indexArray[pos++] = invalid;
-					length--;
-				}
-			}
-		}
-
-		for (Model.Polygon p : data.polygonsC) {
-			int[] indices = p.indices;
-			int length = indices.length;
-			int pp = p.pattern;
-			if ((pp & currentPattern) == pp) {
-				for (int i = 0; i < length; i++) {
-					indexArray[pos++] = indices[i];
-				}
-			} else {
-				while (length > 0) {
-					indexArray[pos++] = invalid;
-					length--;
-				}
-			}
-		}
-	}
-
-	public final Texture getTexture() {
-		if (selectedTex < 0) {
-			return null;
-		}
-		return textures[selectedTex];
-	}
-
-	public final void setTexture(Texture tex) {
-		if (tex == null)
-			throw new NullPointerException();
-		if (tex.isSphere)
-			throw new IllegalArgumentException();
-
-		textures = new Texture[]{tex};
-		selectedTex = 0;
-	}
-
-	public final void setTexture(Texture[] t) {
-		if (t == null) throw new NullPointerException();
-		if (t.length == 0) throw new IllegalArgumentException();
-		for (Texture texture : t) {
-			if (texture == null) throw new NullPointerException();
-			if (texture.isSphere) throw new IllegalArgumentException();
-		}
-		textures = t;
-		selectedTex = -1;
-	}
 	public final int getNumTextures() {
 		if (textures == null) {
 			return 0;
 		}
 		return textures.length;
 	}
+
+	public final Texture getTexture() {
+		if (textureIndex < 0) {
+			return null;
+		}
+		return textures[textureIndex];
+	}
+
 	public final void selectTexture(int idx) {
 		if (idx < 0 || idx >= getNumTextures()) {
 			throw new IllegalArgumentException();
 		}
-		selectedTex = idx;
-	}
-	public final int getNumPattern() {
-		return data.numPatterns;
-	}
-	public synchronized final void setPattern(int idx) {
-		currentPattern = idx;
-		applyPattern();
+		textureIndex = idx;
 	}
 
-	private void applyBoneAction(Action act, int frame) {
-		Action.Bone[] actionBones = act.boneActions;
-		if (actionBones.length == 0) return;
-		synchronized (act.matrices) {
-			for (final Action.Bone actionBone : actionBones) {
-				actionBone.setFrame(frame);
+	public final void setPattern(int idx) {
+		impl.setPattern(idx);
+	}
+
+	public final void setPosture(ActionTable actionTable, int action, int frame) {
+		if (actionTable == null) {
+			throw new NullPointerException();
+		}
+		impl.setPosture(actionTable.impl, action, frame);
+	}
+
+	public final void setTexture(Texture tex) {
+		if (tex == null)
+			throw new NullPointerException();
+		if (!tex.isForModel)
+			throw new IllegalArgumentException();
+
+		textures = new Texture[]{tex};
+		textureIndex = 0;
+	}
+
+	public final void setTexture(Texture[] t) {
+		if (t == null) {
+			throw new NullPointerException();
+		}
+		if (t.length == 0) {
+			throw new IllegalArgumentException();
+		}
+		for (Texture texture : t) {
+			if (texture == null) {
+				throw new NullPointerException();
 			}
-			Utils.transform(data.originalVertices, data.vertices,
-					data.originalNormals, data.normals, data.bones, act.matrices);
+			if (!texture.isForModel) {
+				throw new IllegalArgumentException();
+			}
 		}
-	}
-
-	private void fillTexCoordBuffer() {
-		ByteBuffer buffer = data.texCoordArray;
-		buffer.rewind();
-		for (Model.Polygon poly : data.polygonsT) {
-			buffer.put(poly.texCoords);
-			poly.texCoords = null;
-		}
-		for (Model.Polygon poly : data.polygonsC) {
-			buffer.put(poly.texCoords);
-			poly.texCoords = null;
-		}
-		buffer.rewind();
-	}
-
-	synchronized FloatBuffer getVertexData() {
-		if (data.vertexArray == null) {
-			data.vertexArray = ByteBuffer.allocateDirect(data.vertexArrayCapacity)
-					.order(ByteOrder.nativeOrder()).asFloatBuffer();
-		}
-		Utils.fillBuffer(data.vertexArray, data.vertices, data.indices);
-		return data.vertexArray;
-	}
-
-	synchronized FloatBuffer getNormalsData() {
-		if (data.originalNormals == null) {
-			return null;
-		}
-		if (data.normalsArray == null) {
-			data.normalsArray = ByteBuffer.allocateDirect(data.vertexArrayCapacity)
-					.order(ByteOrder.nativeOrder()).asFloatBuffer();
-		}
-		Utils.fillBuffer(data.normalsArray, data.normals, data.indices);
-		return data.normalsArray;
+		textures = t;
+		textureIndex = -1;
 	}
 }

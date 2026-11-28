@@ -190,6 +190,18 @@ importers:
         specifier: ^5.4.11
         version: 5.4.21(@types/node@22.20.5)(terser@5.51.2)
 
+  runtime/j2me/kernel:
+    devDependencies:
+      acorn:
+        specifier: 8.19.0
+        version: 8.19.0
+      typescript:
+        specifier: 1.5.3
+        version: 1.5.3
+      wabt:
+        specifier: 1.0.39
+        version: 1.0.39
+
 packages:
 
   '@antfu/install-pkg@2.1.0':
@@ -4808,6 +4820,11 @@ packages:
   typedarray@0.0.6:
     resolution: {integrity: sha512-/aCDEGatGvZ2BIk+HmLf4ifCJFwvKFNb9/JeZPMulfgFracn9QFcAf5GO8B/mweUjSoblS5In0cWhqpfs/5PQA==}
 
+  typescript@1.5.3:
+    resolution: {integrity: sha512-Wux4s7AfnapjkjEQ9gWRqKBAon83Zott4rr8q/QNEyBz8gT5u88O/HbjMifu1ad5GIm9q0vqEG1Pvn20/rFxKQ==}
+    engines: {node: '>=0.8.0'}
+    hasBin: true
+
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
     engines: {node: '>=14.17'}
@@ -4979,6 +4996,10 @@ packages:
 
   vlq@1.0.1:
     resolution: {integrity: sha512-gQpnTgkubC6hQgdIcRdYGDSDc+SaujOdyesZQMv6JlfQee/9Mp0Qhnys6WxDWvQnL5WZdT7o2Ul187aSt0Rq+w==}
+
+  wabt@1.0.39:
+    resolution: {integrity: sha512-ba+dRL/75VQQY7RkU/CgriGbkoWAfS8TDyUlJfJhJ8KhtXgMl5dhNvoPNUcQ9IWRhW8u41glMSuZeTvsYq2rRg==}
+    hasBin: true
 
   walker@1.0.8:
     resolution: {integrity: sha512-ts/8E8l5b7kY0vlWLewOkDXMmPdLcVV4GmOQLyxuSswIJsweeFZtAsMF7k1Nszz+TYBQrlYRmzOnr398y1JemQ==}
@@ -10733,6 +10754,8 @@ snapshots:
 
   typedarray@0.0.6: {}
 
+  typescript@1.5.3: {}
+
   typescript@5.9.3: {}
 
   typescript@6.0.3: {}
@@ -10909,6 +10932,8 @@ snapshots:
       - terser
 
   vlq@1.0.1: {}
+
+  wabt@1.0.39: {}
 
   walker@1.0.8:
     dependencies:

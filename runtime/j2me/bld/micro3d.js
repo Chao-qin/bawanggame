@@ -4,20 +4,19 @@
   }
 
   var SHADERS = {
-"shaders/color.fsh": "precision mediump float;\nuniform sampler2D uSphereUnit;\nuniform vec2 uSphereSize;\nuniform vec3 uLightDir;\nuniform float uDirIntensity;\nuniform float uToonThreshold;\nuniform float uToonHigh;\nuniform float uToonLow;\nvarying vec3 vColor;\nvarying vec3 vNormal;\nvarying float vIsReflect;\nvarying float vAmbIntensity;\n\nvoid main() {\n    if (vAmbIntensity < -0.5) {\n        gl_FragColor = vec4(vColor, 1.0);\n        return;\n    }\n    vec4 spec = uSphereSize.x < -0.5 || vIsReflect < 0.5 ?\n        vec4(0.0) : texture2D(uSphereUnit, (normalize(vNormal).xy + 1.0) * 0.5 * uSphereSize);\n    float lambert_factor = max(dot(normalize(vNormal), uLightDir), 0.0);\n    float light = min(vAmbIntensity + uDirIntensity * lambert_factor, 1.0);\n    if (uToonThreshold > -0.5) {\n        light = light < uToonThreshold ? uToonLow : uToonHigh;\n    }\n    gl_FragColor = vec4(vColor * light + spec.rgb, 1.0);\n}",
-"shaders/color.vsh": "uniform mat4 uMatrix;\nuniform mat4 uMatrixMV;\nuniform vec3 uColor;\nuniform float uAmbIntensity;\nuniform bool uIsPrimitive;\nattribute vec4 aPosition;\nattribute vec3 aNormal;\nattribute vec3 aColorData;\nattribute vec2 aMaterial;\nvarying vec3 vColor;\nvarying vec3 vNormal;\nvarying float vIsReflect;\nvarying float vAmbIntensity;\n\nconst float COLOR_UNIT = 1.0 / 255.0;\nvoid main() {\n    gl_Position = uMatrix * aPosition;\n    vNormal = mat3(uMatrixMV[0].xyz, uMatrixMV[1].xyz, uMatrixMV[2].xyz) * aNormal;\n    if (uIsPrimitive) {\n        vColor = uColor.r < -0.5 ? vec3(aColorData * COLOR_UNIT) : uColor;\n        vIsReflect = 1.0;\n        vAmbIntensity = uAmbIntensity;\n    } else {\n        vColor = vec3(aColorData * COLOR_UNIT);\n        vIsReflect = aMaterial[1];\n        vAmbIntensity = aMaterial[0] > 0.5 ? uAmbIntensity : -1.0;\n    }\n}",
+"shaders/color.fsh": "precision mediump float;\nuniform sampler2D uSphereUnit;\nuniform vec2 uSphereSize;\nuniform vec3 uLightDir;\nuniform float uDirIntensity;\nuniform float uToonThreshold;\nuniform float uToonHigh;\nuniform float uToonLow;\nvarying vec3 vColor;\nvarying vec3 vNormal;\nvarying float vIsReflect;\nvarying float vAmbIntensity;\n\nvoid main() {\n    if (vAmbIntensity < -0.5) {\n        gl_FragColor = vec4(vColor, 1.0);\n        return;\n    }\n    float lambert_factor = max(dot(normalize(vNormal), uLightDir), 0.0);\n    float light = min(vAmbIntensity + uDirIntensity * lambert_factor, 1.0);\n    if (uToonThreshold > -0.5) {\n        light = light < uToonThreshold ? uToonLow : uToonHigh;\n    }\n    vec3 color = vColor * light;\n    if (uSphereSize.x > -0.5 && vIsReflect > 0.5) {\n        color += texture2D(uSphereUnit, (vNormal.xy / 128.0 + 32.0) / uSphereSize).rgb;\n    }\n    gl_FragColor = vec4(color, 1.0);\n}",
+"shaders/color.vsh": "uniform mat4 uMatrix;\nuniform mat3 uNormalMatrix;\nuniform float uAmbIntensity;\nattribute vec4 aPosition;\nattribute vec3 aNormal;\nattribute vec3 aColorData;\nattribute vec2 aMaterial;\nvarying vec3 vColor;\nvarying vec3 vNormal;\nvarying float vIsReflect;\nvarying float vAmbIntensity;\n\nvoid main() {\n    gl_Position = uMatrix * aPosition;\n    vNormal = uNormalMatrix * aNormal;\n    vColor = aColorData;\n    vIsReflect = aMaterial[1];\n    vAmbIntensity = aMaterial[0] > 0.5 ? uAmbIntensity : -1.0;\n}",
 "shaders/simple.fsh": "precision mediump float;\nuniform sampler2D sampler0;\nvarying vec2 v_texcoord0;\nvoid main() {\n    gl_FragColor = texture2D(sampler0, v_texcoord0);\n}",
 "shaders/simple.vsh": "attribute vec4 a_position;\nattribute vec2 a_texcoord0;\nvarying vec2 v_texcoord0;\nvoid main() {\n    gl_Position = a_position;\n    v_texcoord0 = a_texcoord0;\n}",
-"shaders/sprite.fsh": "precision mediump float;\nuniform vec2 uTexSize;\nuniform sampler2D uTexUnit;\nuniform vec3 uColorKey;\nuniform bool uIsTransparency;\nvarying vec2 vTexture;\n\nconst vec3 COLORKEY_ERROR = vec3(0.5 / 255.0);\n\nvoid main() {\n#ifdef FILTER\n    vec4 color = texture2D(uTexUnit, vTexture / uTexSize);\n#else\n    vec4 color = texture2D(uTexUnit, (floor(vTexture) + 0.5) / uTexSize);\n#endif\n    if (uIsTransparency && all(lessThan(abs(color.rgb - uColorKey), COLORKEY_ERROR)))\n            discard;\n    gl_FragColor = vec4(color.rgb, 1.0);\n}",
-"shaders/sprite.vsh": "attribute vec4 aPosition;\nattribute vec2 aColorData;\nvarying vec2 vTexture;\n\nvoid main() {\n    gl_Position = aPosition;\n#ifdef FILTER\n    vTexture = aColorData + 0.5;\n#else\n    vTexture = aColorData;\n#endif\n}",
-"shaders/tex.fsh": "precision mediump float;\nuniform sampler2D uTextureUnit;\nuniform sampler2D uSphereUnit;\nuniform vec2 uTexSize;\nuniform vec3 uColorKey;\nuniform vec2 uSphereSize;\nuniform vec3 uLightDir;\nuniform float uDirIntensity;\nuniform float uToonThreshold;\nuniform float uToonHigh;\nuniform float uToonLow;\nvarying vec2 vTexture;\nvarying vec3 vNormal;\nvarying float vIsTransparency;\nvarying float vIsReflect;\nvarying float vAmbIntensity;\n\nconst vec3 COLORKEY_ERROR = vec3(0.5 / 255.0);\n\nvoid main() {\n#ifdef FILTER\n    vec4 color = texture2D(uTextureUnit, vTexture / uTexSize);\n#else\n    vec4 color = texture2D(uTextureUnit, (floor(vTexture) + 0.5) / uTexSize);\n#endif\n    if (vIsTransparency > 0.5 && all(lessThan(abs(color.rgb - uColorKey), COLORKEY_ERROR)))\n            discard;\n    if (vAmbIntensity < -0.5) {\n        gl_FragColor = vec4(color.rgb, 1.0);\n        return;\n    }\n    vec4 spec = uSphereSize.x < -0.5 || vIsReflect < 0.5 ?\n        vec4(0.0) : texture2D(uSphereUnit, (normalize(vNormal).xy + 1.0) * 0.5 * uSphereSize);\n    float lambert_factor = max(dot(normalize(vNormal), uLightDir), 0.0);\n    float light = min(vAmbIntensity + uDirIntensity * lambert_factor, 1.0);\n    if (uToonThreshold > -0.5) {\n        light = light < uToonThreshold ? uToonLow : uToonHigh;\n    }\n    gl_FragColor = vec4(color.rgb * light + spec.rgb, 1.0);\n}",
-"shaders/tex.vsh": "uniform mat4 uMatrix;\nuniform mat4 uMatrixMV;\nuniform bool uIsTransparency;\nuniform bool uIsPrimitive;\nuniform float uAmbIntensity;\nattribute vec4 aPosition;\nattribute vec3 aNormal;\nattribute vec2 aColorData;\nattribute vec3 aMaterial;\nvarying vec2 vTexture;\nvarying vec3 vNormal;\nvarying float vIsTransparency;\nvarying float vIsReflect;\nvarying float vAmbIntensity;\n\nvoid main() {\n    gl_Position = uMatrix * aPosition;\n    vNormal = mat3(uMatrixMV[0].xyz, uMatrixMV[1].xyz, uMatrixMV[2].xyz) * aNormal;\n    if (uIsPrimitive) {\n        vIsTransparency = uIsTransparency ? 1.0 : 0.0;\n        vIsReflect = 1.0;\n        vAmbIntensity = uAmbIntensity;\n    } else {\n        vIsTransparency = aMaterial[2];\n        vIsReflect = aMaterial[1];\n        vAmbIntensity = aMaterial[0] > 0.5 ? uAmbIntensity : -1.0;\n    }\n#ifdef FILTER\n    vTexture = aColorData + 0.5;\n#else\n    vTexture = aColorData;\n#endif\n}"
+"shaders/sprite.fsh": "precision mediump float;\nuniform sampler2D uTextureUnit;\nuniform bool uIsTransparency;\nvarying vec2 vTexture;\n\nvoid main() {\n    vec4 color = texture2D(uTextureUnit, vTexture);\n    if (uIsTransparency && color.a < 0.5) {\n        discard;\n    }\n    gl_FragColor = vec4(color.rgb, 1.0);\n}",
+"shaders/sprite.vsh": "uniform vec2 uTexSize;\nattribute vec4 aPosition;\nattribute vec2 aColorData;\nvarying vec2 vTexture;\n\nvoid main() {\n    gl_Position = aPosition;\n#ifdef FILTER\n    vTexture = (aColorData + 0.5) / uTexSize;\n#else\n    vTexture = aColorData / uTexSize;\n#endif\n}",
+"shaders/tex.fsh": "precision mediump float;\nuniform sampler2D uTextureUnit;\nuniform sampler2D uSphereUnit;\nuniform vec2 uSphereSize;\nuniform vec3 uLightDir;\nuniform float uDirIntensity;\nuniform float uToonThreshold;\nuniform float uToonHigh;\nuniform float uToonLow;\nvarying vec2 vTexture;\nvarying vec3 vNormal;\nvarying float vIsTransparency;\nvarying float vIsReflect;\nvarying float vAmbIntensity;\n\nvoid main() {\n    vec4 color = texture2D(uTextureUnit, vTexture);\n    if (vIsTransparency > 0.5 && color.a < 0.5) {\n        discard;\n    }\n    if (vAmbIntensity < -0.5) {\n        gl_FragColor = vec4(color.rgb, 1.0);\n        return;\n    }\n    float lambert_factor = max(dot(normalize(vNormal), uLightDir), 0.0);\n    float light = min(vAmbIntensity + uDirIntensity * lambert_factor, 1.0);\n    if (uToonThreshold > -0.5) {\n        light = light < uToonThreshold ? uToonLow : uToonHigh;\n    }\n    color.rgb *= light;\n    if (uSphereSize.x > -0.5 && vIsReflect > 0.5) {\n        color.rgb += texture2D(uSphereUnit, (vNormal.xy / 128.0 + 32.0) / uSphereSize).rgb;\n    }\n    gl_FragColor = vec4(color.rgb, 1.0);\n}",
+"shaders/tex.vsh": "uniform mat4 uMatrix;\nuniform mat3 uNormalMatrix;\nuniform vec2 uTexSize;\nuniform float uAmbIntensity;\nattribute vec4 aPosition;\nattribute vec3 aNormal;\nattribute vec2 aColorData;\nattribute vec3 aMaterial;\nvarying vec2 vTexture;\nvarying vec3 vNormal;\nvarying float vIsTransparency;\nvarying float vIsReflect;\nvarying float vAmbIntensity;\n\nvoid main() {\n    gl_Position = uMatrix * aPosition;\n    vNormal = uNormalMatrix * aNormal;\n    vIsTransparency = aMaterial[2];\n    vIsReflect = aMaterial[1];\n    vAmbIntensity = aMaterial[0] > 0.5 ? uAmbIntensity : -1.0;\n#ifdef FILTER\n    vTexture = (aColorData + 0.5) / uTexSize;\n#else\n    vTexture = aColorData / uTexSize;\n#endif\n}"
 };
   var GL = "android/opengl/GLES20.";
   var canvas = document.createElement("canvas");
   var gl = null;
   var objects = [null];
-  var images = [null];
   var attribs = [];
   var boundArray = null;
 
@@ -74,69 +73,13 @@
     return NativeMap.get(addr).getGraphicsContext();
   }
 
-  function decodeBmp(d) {
-    var v = new DataView(d.buffer, d.byteOffset, d.byteLength);
-    if (d.length < 54 || d[0] !== 66 || d[1] !== 77) return null;
-    var dataOff = v.getUint32(10, true), hdr = v.getUint32(14, true);
-    var w = v.getInt32(18, true), h = v.getInt32(22, true), bpp = v.getUint16(28, true);
-    var compression = v.getUint32(30, true);
-    if (compression !== 0 || w <= 0 || h === 0) return null;
-    var topDown = h < 0;
-    h = Math.abs(h);
-    var colors = v.getUint32(46, true) || (bpp <= 8 ? 1 << bpp : 0);
-    var pal = 14 + hdr;
-    var rowSize = ((w * bpp + 31) >> 5) << 2;
-    var out = new Uint8Array(w * h * 4);
-    for (var y = 0; y < h; y++) {
-      var row = dataOff + (topDown ? y : h - 1 - y) * rowSize;
-      for (var x = 0; x < w; x++) {
-        var o = (y * w + x) * 4, idx, p;
-        if (bpp === 24 || bpp === 32) {
-          p = row + x * (bpp >> 3);
-          out[o] = d[p + 2];
-          out[o + 1] = d[p + 1];
-          out[o + 2] = d[p];
-        } else {
-          if (bpp === 8) idx = d[row + x];
-          else if (bpp === 4) idx = (d[row + (x >> 1)] >> ((x & 1) ? 0 : 4)) & 15;
-          else if (bpp === 1) idx = (d[row + (x >> 3)] >> (7 - (x & 7))) & 1;
-          else return null;
-          if (idx >= colors) idx = 0;
-          p = pal + idx * 4;
-          out[o] = d[p + 2];
-          out[o + 1] = d[p + 1];
-          out[o + 2] = d[p];
-        }
-        out[o + 3] = 255;
-      }
-    }
-    return { w: w, h: h, data: out };
-  }
-
-  Native["android/graphics/BitmapFactory.decode0.([BII)I"] = function (addr, dataAddr, offset, length) {
-    var img = decodeBmp(bytes(dataAddr, offset, length));
-    if (!img) return 0;
-    images.push(img);
-    return images.length - 1;
-  };
-
-  Native["android/graphics/BitmapFactory.size0.(IZ)I"] = function (addr, id, height) {
-    var img = images[id];
-    return img ? (height ? img.h : img.w) : 0;
-  };
-
   Native["android/opengl/GLUtils.texImage0.(IILjava/lang/Object;)V"] = function (addr, target, image, graphics) {
     var g = context();
     g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
-    if (graphics) {
-      g.texImage2D(target, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, graphicsContext(graphics).canvas);
-      return;
-    }
-    var img = images[image];
-    g.texImage2D(target, 0, g.RGBA, img.w, img.h, 0, g.RGBA, g.UNSIGNED_BYTE, img.data);
+    g.texImage2D(target, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, graphicsContext(graphics).canvas);
   };
 
-  var U = "com/mascotcapsule/micro3d/v3/Utils.";
+  var U = "ru/woesss/j2me/micro3d/Utils.";
 
   Native[U + "asset.(Ljava/lang/String;)Ljava/lang/String;"] = function (addr, nameAddr) {
     return J2ME.newString(SHADERS[str(nameAddr)] || "");
@@ -153,11 +96,11 @@
     context();
   };
 
-  Native[U + "clearGraphics.(Ljavax/microedition/lcdui/Graphics;)V"] = function (addr, g) {
+  Native[U + "clearGraphics.(Ljavax/microedition/lcdui/Graphics;IIII)V"] = function (addr, g, x, y, w, h) {
     var ctx = graphicsContext(g);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.clearRect(x, y, w, h);
     ctx.restore();
   };
 
@@ -179,9 +122,9 @@
     ctx.restore();
   };
 
-  Native[U + "fill0.([FI[F[I)V"] = function (addr, bufAddr, offset, vertAddr, idxAddr) {
+  Native[U + "fill0.([F[F[I)V"] = function (addr, bufAddr, vertAddr, idxAddr) {
     var dst = J2ME.getArrayFromAddr(bufAddr), src = J2ME.getArrayFromAddr(vertAddr), idx = J2ME.getArrayFromAddr(idxAddr);
-    var p = offset;
+    var p = 0;
     for (var i = 0; i < idx.length; i++) {
       var s = idx[i] * 3;
       dst[p++] = src[s];
@@ -227,13 +170,9 @@
           x = sn[vi];
           y = sn[vi + 1];
           z = sn[vi + 2];
-          var nx = x * mats[o] + y * mats[o + 1] + z * mats[o + 2];
-          var ny = x * mats[o + 4] + y * mats[o + 5] + z * mats[o + 6];
-          var nz = x * mats[o + 8] + y * mats[o + 9] + z * mats[o + 10];
-          var l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-          dn[vi] = nx / l;
-          dn[vi + 1] = ny / l;
-          dn[vi + 2] = nz / l;
+          dn[vi] = x * mats[o] + y * mats[o + 1] + z * mats[o + 2];
+          dn[vi + 1] = x * mats[o + 4] + y * mats[o + 5] + z * mats[o + 6];
+          dn[vi + 2] = x * mats[o + 8] + y * mats[o + 9] + z * mats[o + 10];
         }
       }
     }
@@ -294,6 +233,8 @@
   simple("glUniform2f.(IFF)V", function (a, l, x, y) { if (l > 0) context().uniform2f(objects[l], fl(x), fl(y)); });
   simple("glUniform3f.(IFFF)V", function (a, l, x, y, z) { if (l > 0) context().uniform3f(objects[l], fl(x), fl(y), fl(z)); });
   simple("glUseProgram.(I)V", function (a, p) { context().useProgram(objects[p] || null); });
+  simple("glVertexAttrib2f.(IFF)V", function (a, i, x, y) { if (i >= 0) context().vertexAttrib2f(i, fl(x), fl(y)); });
+  simple("glVertexAttrib3f.(IFFF)V", function (a, i, x, y, z) { if (i >= 0) context().vertexAttrib3f(i, fl(x), fl(y), fl(z)); });
   simple("glViewport.(IIII)V", function (a, x, y, w, h) { context().viewport(x, y, w, h); });
 
   simple("genObjects.(II[II)V", function (a, kind, n, idsAddr, off) {
@@ -334,6 +275,16 @@
     if (l <= 0) return;
     var v = J2ME.getArrayFromAddr(vAddr);
     context().uniformMatrix4fv(objects[l], false, v.subarray(off, off + 16 * count));
+  });
+  simple("uniformMatrix3fv0.(II[FI)V", function (a, l, count, vAddr, off) {
+    if (l <= 0) return;
+    var v = J2ME.getArrayFromAddr(vAddr);
+    context().uniformMatrix3fv(objects[l], false, v.subarray(off, off + 9 * count));
+  });
+  simple("texImage2D0.(IIIIIIILjava/lang/Object;I)V", function (a, target, level, internal, w, h, format, type, dataAddr, off) {
+    var g = context();
+    g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
+    g.texImage2D(target, level, internal, w, h, 0, format, type, dataAddr ? bytes(dataAddr, off, w * h * 4) : null);
   });
   simple("uniform3fv0.(II[FI)V", function (a, l, count, vAddr, off) {
     if (l <= 0) return;

@@ -17,11 +17,27 @@ function viewportSize(win) {
   return { width, height, visualHeight, visualOffsetTop }
 }
 
-function modeForWidth(width) {
+// A phone turned sideways is still a phone: a touch screen less than 600px high keeps the phone layout in landscape.
+// mobile-ui.css uses the same condition, (pointer: coarse) and (max-height: 599px).
+export function viewportMode(width, height, coarsePointer) {
   if (width < 360) return 'compact'
-  if (width < 768) return 'mobile'
+  if (width < 768 || (coarsePointer && height < 600)) return 'mobile'
   if (width < 1024) return 'tablet'
   return 'desktop'
+}
+
+function coarsePointer(win) {
+  try { return Boolean(win.matchMedia?.('(pointer: coarse)')?.matches) } catch { return false }
+}
+
+// Chrome's 「桌面版网站」 (Request desktop site) ignores <meta name="viewport"> and lays the page out about 980px wide,
+// so a phone gets the desktop layout and the page cannot switch back by itself. Seen from the page: a touch phone
+// whose layout is much wider than its screen.
+export function desktopSiteOnPhone(win = window) {
+  const screenWidth = Number(win.screen?.width) || 0
+  const screenHeight = Number(win.screen?.height) || 0
+  if (!screenWidth || !screenHeight || Math.min(screenWidth, screenHeight) >= 600 || !coarsePointer(win)) return false
+  return Number(win.innerWidth) > screenWidth * 1.3
 }
 
 function readInsets(win) {
@@ -73,7 +89,7 @@ export function installResponsiveContract(win = window) {
     frame = 0
     if (destroyed) return
     const { width, height, visualHeight, visualOffsetTop } = viewportSize(win)
-    const mode = modeForWidth(width)
+    const mode = viewportMode(width, height, coarsePointer(win))
     const orientation = width >= height ? 'landscape' : 'portrait'
     const keyboardHeight = Math.max(0, height - visualHeight - visualOffsetTop)
     const shortHeight = height < 600

@@ -1,4 +1,3 @@
-
 /*
  * Copyright 2014 Mozilla Foundation
  *
@@ -13,7 +12,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- */ 
+ */
 /** @const */ var release = true;
 /** @const */ var profile = 0;
 /** @const */ var profileFormat = "PLAIN";
@@ -432,7 +431,7 @@ var J2ME;
             this._padding = "";
             this._suppressOutput = suppressOutput;
             this._out = console.log;
-            this._outNoNewline =  console.log;
+            this._outNoNewline = console.log;
         }
         IndentingWriter.prototype.write = function (str, writePadding) {
             if (str === void 0) { str = ""; }
@@ -3352,13 +3351,13 @@ var J2ME;
             return J2ME.methodIdToMethodInfoMap[i32[this.fp + 2 /* CalleeMethodInfoOffset */] & 268435455 /* CalleeMethodInfoMask */];
         };
         Thread.prototype.run = function () {
-            if($ && $.ctx){ 
+            if ($ && $.ctx) {
                 //console.log('$.ctx.id',$.ctx.id);
                 release || J2ME.traceWriter && J2ME.traceWriter.writeLn("Thread.run " + $.ctx.id);
             }
             return interpret(this);
         };
-        Thread.prototype.exceptionUnwind = function (e) { 
+        Thread.prototype.exceptionUnwind = function (e) {
             release || J2ME.traceWriter && J2ME.traceWriter.writeLn("exceptionUnwind: " + toName(e));
             var pc = -1;
             var classInfo;
@@ -3367,7 +3366,6 @@ var J2ME;
                 switch (frameType) {
                     case FrameType.Interpreter:
                         var mi = J2ME.methodIdToMethodInfoMap[i32[this.fp + 2 /* CalleeMethodInfoOffset */] & 268435455 /* CalleeMethodInfoMask */];
-                       
                         release || J2ME.traceWriter && J2ME.traceWriter.writeLn("Looking for handler in: " + mi.implKey);
                         for (var i = 0; i < mi.exception_table_length; i++) {
                             var exceptionEntryView = mi.getExceptionEntryViewByIndex(i);
@@ -3567,7 +3565,6 @@ var J2ME;
     })();
     J2ME.Thread = Thread;
     function prepareInterpretedMethod(methodInfo) {
-
         //console.log("methodInfo",methodInfo)
         // if(ReplaceMethod)
         // {
@@ -3577,11 +3574,10 @@ var J2ME;
         //         console.log(methodInfo.implKey,"replaced!");
         //         methodInfo.fn = methodjs;
         //         methodInfo.state=1;
-        //     }   
+        //     }
         // }
-
         var method = function fastInterpreterFrameAdapter() {
-            J2ME.runtimeCounter && J2ME.runtimeCounter.count("fastInterpreterFrameAdapter"); 
+            J2ME.runtimeCounter && J2ME.runtimeCounter.count("fastInterpreterFrameAdapter");
             var calleeStats = methodInfo.stats;
             calleeStats.interpreterCallCount++;
             if (config.forceRuntimeCompilation ||
@@ -3691,9 +3687,6 @@ var J2ME;
         }
         release || assert(frame.type === FrameType.Interpreter, "Must begin with interpreter frame.");
         var mi = frame.methodInfo;
-    
-    
-    
         release || assert(mi, "Must have method info.");
         mi.stats.interpreterCallCount++;
         if (config.forceRuntimeCompilation || (mi.state === 0 /* Cold */ &&
@@ -4190,7 +4183,8 @@ var J2ME;
                         if (i32[sp - 2] === 0 && i32[sp - 1] === 0) {
                             thread.throwException(fp, sp, opPC, 0 /* ArithmeticException */);
                         }
-                        ASM._lDiv(sp - 4 << 2, sp - 4 << 2, sp - 2 << 2);
+                        i32[sp - 4] = J2ME.ldiv(i32[sp - 4], i32[sp - 3], i32[sp - 2], i32[sp - 1]);
+                        i32[sp - 3] = tempReturn0;
                         sp -= 2;
                         continue;
                     case 110 /* FDIV */:
@@ -4220,7 +4214,8 @@ var J2ME;
                         if (i32[sp - 2] === 0 && i32[sp - 1] === 0) {
                             thread.throwException(fp, sp, opPC, 0 /* ArithmeticException */);
                         }
-                        ASM._lRem(sp - 4 << 2, sp - 4 << 2, sp - 2 << 2);
+                        i32[sp - 4] = J2ME.lrem(i32[sp - 4], i32[sp - 3], i32[sp - 2], i32[sp - 1]);
+                        i32[sp - 3] = tempReturn0;
                         sp -= 2;
                         continue;
                     case 114 /* FREM */:
@@ -4352,7 +4347,8 @@ var J2ME;
                     case 153 /* IFEQ */:
                         if (i32[--sp] === 0) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4361,7 +4357,8 @@ var J2ME;
                     case 154 /* IFNE */:
                         if (i32[--sp] !== 0) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4370,7 +4367,8 @@ var J2ME;
                     case 155 /* IFLT */:
                         if (i32[--sp] < 0) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4379,7 +4377,8 @@ var J2ME;
                     case 156 /* IFGE */:
                         if (i32[--sp] >= 0) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4388,7 +4387,8 @@ var J2ME;
                     case 157 /* IFGT */:
                         if (i32[--sp] > 0) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4397,7 +4397,8 @@ var J2ME;
                     case 158 /* IFLE */:
                         if (i32[--sp] <= 0) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4406,7 +4407,8 @@ var J2ME;
                     case 159 /* IF_ICMPEQ */:
                         if (i32[--sp] === i32[--sp]) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4415,7 +4417,8 @@ var J2ME;
                     case 160 /* IF_ICMPNE */:
                         if (i32[--sp] !== i32[--sp]) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4424,7 +4427,8 @@ var J2ME;
                     case 161 /* IF_ICMPLT */:
                         if (i32[--sp] > i32[--sp]) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4433,7 +4437,8 @@ var J2ME;
                     case 162 /* IF_ICMPGE */:
                         if (i32[--sp] <= i32[--sp]) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4442,7 +4447,8 @@ var J2ME;
                     case 163 /* IF_ICMPGT */:
                         if (i32[--sp] < i32[--sp]) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4451,7 +4457,8 @@ var J2ME;
                     case 164 /* IF_ICMPLE */:
                         if (i32[--sp] >= i32[--sp]) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4460,7 +4467,8 @@ var J2ME;
                     case 165 /* IF_ACMPEQ */:
                         if (i32[--sp] === i32[--sp]) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4469,7 +4477,8 @@ var J2ME;
                     case 166 /* IF_ACMPNE */:
                         if (i32[--sp] !== i32[--sp]) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4478,7 +4487,8 @@ var J2ME;
                     case 198 /* IFNULL */:
                         if (i32[--sp] === 0 /* NULL */) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -4487,7 +4497,8 @@ var J2ME;
                     case 199 /* IFNONNULL */:
                         if (i32[--sp] !== 0 /* NULL */) {
                             jumpOffset = ((code[pc++] << 8 | code[pc++]) << 16 >> 16);
-                            if (jumpOffset < 0) break;
+                            if (jumpOffset < 0)
+                                break;
                             pc = opPC + jumpOffset | 0;
                             continue;
                         }
@@ -5010,9 +5021,6 @@ var J2ME;
                                 release || J2ME.traceWriter && J2ME.traceWriter.writeLn("Not Implemented: " + J2ME.Bytecode.getBytecodesName(op));
                                 assert(false, "Not Implemented: " + J2ME.Bytecode.getBytecodesName(op));
                         }
-    
-    
-    
                         // Call Native or Compiled Method.
                         var callMethod = calleeTargetMethodInfo.isNative || calleeTargetMethodInfo.state === 1 /* Compiled */;
                         var calleeStats = calleeTargetMethodInfo.stats;
@@ -5138,7 +5146,6 @@ var J2ME;
                             $.ctx.monitorEnter(J2ME.getMonitor(monitorAddr));
                             release || assert(U !== 1 /* Yielding */, "Monitors should never yield.");
                             if (U === 2 /* Pausing */ || U === 3 /* Stopping */) {
-    
                                 thread.set(fp, sp, opPC);
                                 return;
                             }
@@ -5146,87 +5153,57 @@ var J2ME;
                         code = mi.codeAttribute.code;
                         release || J2ME.traceWriter && J2ME.traceWriter.indent();
                         continue;
-    
                     default:
                         release || J2ME.traceWriter && J2ME.traceWriter.writeLn("Not Implemented: " + J2ME.Bytecode.getBytecodesName(op) + ", PC: " + opPC + ", CODE: " + code.length);
                         release || assert(false, "Not Implemented: " + J2ME.Bytecode.getBytecodesName(op));
                         continue;
                 }
-                    if (jumpOffset < 0) {
-                        mi.stats.backwardsBranchCount++;
-                        if (config.forceRuntimeCompilation || (mi.state === 0 /* Cold */ &&
-                            mi.stats.interpreterCallCount + mi.stats.backwardsBranchCount > J2ME.ConfigThresholds.BackwardBranchThreshold)) {
-                            J2ME.compileAndLinkMethod(mi);
-                        }
-                        if (J2ME.enableOnStackReplacement && mi.state === 1 /* Compiled */) {
-                            // Just because we've jumped backwards doesn't mean we are at a loop header but it does mean that we are
-                            // at the beginning of a basic block. This is a really cheap test and a convenient place to perform an
-                            // on stack replacement.
-                            var previousFrameType = i32[i32[fp + 1 /* CallerFPOffset */] + 2 /* FrameTypeOffset */] & 4026531840 /* FrameTypeMask */;
-                            if ((previousFrameType === FrameType.Interpreter || previousFrameType === FrameType.ExitInterpreter) && sp === (fp + 4 /* CallerSaveSize */ | 0) && mi.onStackReplacementEntryPoints.indexOf(opPC + jumpOffset) > -1) {
-                                J2ME.traceWriter && J2ME.traceWriter.writeLn("OSR: " + mi.implKey);
-                                J2ME.onStackReplacementCount++;
-                                // Set the global OSR to the current method info.
-                                O = mi;
-                                thread.set(fp, sp, opPC + jumpOffset);
-                                opPC = i32[fp + 0 /* CallerRAOffset */];
-                                fp = i32[fp + 1 /* CallerFPOffset */];
-                                var kind = 9 /* Void */;
-                                var signatureKinds = mi.signatureKinds;
-                                var returnValue;
-                                // The osr will push a Native frame for us.
-                                var frameTypeOffset = thread.fp - mi.codeAttribute.max_locals + 2 /* FrameTypeOffset */;
-                                returnValue = mi.fn.call();
-                                release || assert(O === null, "OSR frame must be removed.");
-                                if (!release) {
-                                }
-                                if (U) {
-                                    J2ME.traceWriter && J2ME.traceWriter.writeLn("<< I Unwind: " + J2ME.getVMStateName(U));
-                                    release || assert(thread.unwoundNativeFrames.length, "Must have unwound frames.");
-                                    thread.nativeFrameCount--;
-                                    i32[frameTypeOffset] = FrameType.PushPendingFrames;
-                                    thread.unwoundNativeFrames.push(null);
-                                    return;
-                                }
-                                thread.popMarkerFrame(FrameType.Native);
-                                sp = thread.sp | 0;
-                                release || assert(fp >= (thread.tp >> 2), "Valid frame pointer after return.");
-                                kind = signatureKinds[0];
-                                if (previousFrameType === FrameType.ExitInterpreter) {
-                                    thread.set(fp, sp, opPC);
-                                    switch (kind) {
-                                        case 6 /* Long */:
-                                        case 7 /* Double */:
-                                            return J2ME.returnLong(returnValue, tempReturn0);
-                                        case 4 /* Int */:
-                                        case 1 /* Byte */:
-                                        case 3 /* Char */:
-                                        case 5 /* Float */:
-                                        case 2 /* Short */:
-                                        case 0 /* Boolean */:
-                                        case 8 /* Reference */:
-                                            return returnValue;
-                                        case 9 /* Void */:
-                                            return;
-                                        default:
-                                            release || assert(false, "Invalid Kind: " + J2ME.getKindName(kind));
-                                    }
-                                }
-                                mi = J2ME.methodIdToMethodInfoMap[i32[fp + 2 /* CalleeMethodInfoOffset */] & 268435455 /* CalleeMethodInfoMask */];
-                                type = i32[fp + 2 /* FrameTypeOffset */] & 4026531840 /* FrameTypeMask */;
-                                maxLocals = mi.codeAttribute.max_locals;
-                                lp = fp - maxLocals | 0;
-                                ci = mi.classInfo;
-                                cp = ci.constantPool;
-                                code = mi.codeAttribute.code;
-                                pc = opPC + (code[opPC] === 185 /* INVOKEINTERFACE */ ? 5 : 3);
-                                // Push return value.
+                if (jumpOffset < 0) {
+                    mi.stats.backwardsBranchCount++;
+                    if (config.forceRuntimeCompilation || (mi.state === 0 /* Cold */ &&
+                        mi.stats.interpreterCallCount + mi.stats.backwardsBranchCount > J2ME.ConfigThresholds.BackwardBranchThreshold)) {
+                        J2ME.compileAndLinkMethod(mi);
+                    }
+                    if (J2ME.enableOnStackReplacement && mi.state === 1 /* Compiled */) {
+                        // Just because we've jumped backwards doesn't mean we are at a loop header but it does mean that we are
+                        // at the beginning of a basic block. This is a really cheap test and a convenient place to perform an
+                        // on stack replacement.
+                        var previousFrameType = i32[i32[fp + 1 /* CallerFPOffset */] + 2 /* FrameTypeOffset */] & 4026531840 /* FrameTypeMask */;
+                        if ((previousFrameType === FrameType.Interpreter || previousFrameType === FrameType.ExitInterpreter) && sp === (fp + 4 /* CallerSaveSize */ | 0) && mi.onStackReplacementEntryPoints.indexOf(opPC + jumpOffset) > -1) {
+                            J2ME.traceWriter && J2ME.traceWriter.writeLn("OSR: " + mi.implKey);
+                            J2ME.onStackReplacementCount++;
+                            // Set the global OSR to the current method info.
+                            O = mi;
+                            thread.set(fp, sp, opPC + jumpOffset);
+                            opPC = i32[fp + 0 /* CallerRAOffset */];
+                            fp = i32[fp + 1 /* CallerFPOffset */];
+                            var kind = 9 /* Void */;
+                            var signatureKinds = mi.signatureKinds;
+                            var returnValue;
+                            // The osr will push a Native frame for us.
+                            var frameTypeOffset = thread.fp - mi.codeAttribute.max_locals + 2 /* FrameTypeOffset */;
+                            returnValue = mi.fn.call();
+                            release || assert(O === null, "OSR frame must be removed.");
+                            if (!release) {
+                            }
+                            if (U) {
+                                J2ME.traceWriter && J2ME.traceWriter.writeLn("<< I Unwind: " + J2ME.getVMStateName(U));
+                                release || assert(thread.unwoundNativeFrames.length, "Must have unwound frames.");
+                                thread.nativeFrameCount--;
+                                i32[frameTypeOffset] = FrameType.PushPendingFrames;
+                                thread.unwoundNativeFrames.push(null);
+                                return;
+                            }
+                            thread.popMarkerFrame(FrameType.Native);
+                            sp = thread.sp | 0;
+                            release || assert(fp >= (thread.tp >> 2), "Valid frame pointer after return.");
+                            kind = signatureKinds[0];
+                            if (previousFrameType === FrameType.ExitInterpreter) {
+                                thread.set(fp, sp, opPC);
                                 switch (kind) {
                                     case 6 /* Long */:
                                     case 7 /* Double */:
-                                        i32[sp++] = returnValue;
-                                        i32[sp++] = tempReturn0;
-                                        continue;
+                                        return J2ME.returnLong(returnValue, tempReturn0);
                                     case 4 /* Int */:
                                     case 1 /* Byte */:
                                     case 3 /* Char */:
@@ -5234,68 +5211,95 @@ var J2ME;
                                     case 2 /* Short */:
                                     case 0 /* Boolean */:
                                     case 8 /* Reference */:
-                                        i32[sp++] = returnValue;
-                                        continue;
+                                        return returnValue;
                                     case 9 /* Void */:
-                                        continue;
+                                        return;
                                     default:
                                         release || assert(false, "Invalid Kind: " + J2ME.getKindName(kind));
                                 }
                             }
+                            mi = J2ME.methodIdToMethodInfoMap[i32[fp + 2 /* CalleeMethodInfoOffset */] & 268435455 /* CalleeMethodInfoMask */];
+                            type = i32[fp + 2 /* FrameTypeOffset */] & 4026531840 /* FrameTypeMask */;
+                            maxLocals = mi.codeAttribute.max_locals;
+                            lp = fp - maxLocals | 0;
+                            ci = mi.classInfo;
+                            cp = ci.constantPool;
+                            code = mi.codeAttribute.code;
+                            pc = opPC + (code[opPC] === 185 /* INVOKEINTERFACE */ ? 5 : 3);
+                            // Push return value.
+                            switch (kind) {
+                                case 6 /* Long */:
+                                case 7 /* Double */:
+                                    i32[sp++] = returnValue;
+                                    i32[sp++] = tempReturn0;
+                                    continue;
+                                case 4 /* Int */:
+                                case 1 /* Byte */:
+                                case 3 /* Char */:
+                                case 5 /* Float */:
+                                case 2 /* Short */:
+                                case 0 /* Boolean */:
+                                case 8 /* Reference */:
+                                    i32[sp++] = returnValue;
+                                    continue;
+                                case 9 /* Void */:
+                                    continue;
+                                default:
+                                    release || assert(false, "Invalid Kind: " + J2ME.getKindName(kind));
+                            }
                         }
                     }
-                    pc = opPC + jumpOffset | 0;
-                    if (jumpOffset < 0 && (++PS & 63) === 0 && J2ME.backPreempt(mi)) {
-                        thread.set(fp, sp, pc);
-                        $.yield("preemption");
-                        return;
-                    }
-                    continue;
+                }
+                pc = opPC + jumpOffset | 0;
+                if (jumpOffset < 0 && (++PS & 63) === 0 && J2ME.backPreempt(mi)) {
+                    thread.set(fp, sp, pc);
+                    $.yield("preemption");
+                    return;
+                }
+                continue;
             }
             catch (e) {
-                    release || J2ME.traceWriter && J2ME.traceWriter.redLn("XXX I Caught: " + e + ", details: " + toName(e));
-                    release || J2ME.traceWriter && J2ME.traceWriter.writeLn(e.stack);
-    
-                    if (e && e.constructor && e.constructor.prototype && e.constructor.prototype.classInfo && e.constructor.prototype.classInfo._name) {
-                        // At this point the Java exception can still be handled by the MIDlet.
-                        var detailMessage = e.detailMessage ? J2ME.fromStringAddr(e.detailMessage) : "";
-                        console.warn("Java exception: " + e.constructor.prototype.classInfo._name + ": " + detailMessage + " at " + mi.implKey + " pc " + opPC);
-                    } else {
-                        console.error(e);
-                    }
-    
-                    // release || traceWriter && traceWriter.writeLn(jsGlobal.getBacktrace());
-                    // If an exception is thrown from a native there will be a native marker frame at the top of the stack
-                    // which will be cut off when the the fp is set on the thread below. To keep the nativeFrameCount in
-                    // sync the native marker must be popped.
-    
-                    if (thread.fp > fp && thread.frame.type === FrameType.Native) {
-                        release || assert(i32[thread.fp + 1 /* CallerFPOffset */] === fp, "Only one extra frame is on the stack. " + (thread.fp - fp));
-                        thread.popMarkerFrame(FrameType.Native);
-                    }
-                    thread.set(fp, sp, opPC);
-                    e = J2ME.translateException(e);
-                    if (e && !e.classInfo) {
-                        // A non-java exception was thrown. Rethrow so it is not handled by exceptionUnwind.
-                        throw e;
-                    }
-                    thread.exceptionUnwind(e);
-                    // Load thread state after exception unwind.
-                    fp = thread.fp | 0;
-                    sp = thread.sp | 0;
-                    pc = thread.pc | 0;
-                    mi = thread.frame.methodInfo;
-                    if (mi.codeAttribute) {
-                        maxLocals = mi.codeAttribute.max_locals;
-                    }
-                    lp = fp - maxLocals | 0;
-                    ci = mi.classInfo;
-                    cp = ci.constantPool;
-                    if (mi.codeAttribute) {
-                        code = mi.codeAttribute.code;
-                    } 
-                    continue;
-            }  
+                release || J2ME.traceWriter && J2ME.traceWriter.redLn("XXX I Caught: " + e + ", details: " + toName(e));
+                release || J2ME.traceWriter && J2ME.traceWriter.writeLn(e.stack);
+                if (e && e.constructor && e.constructor.prototype && e.constructor.prototype.classInfo && e.constructor.prototype.classInfo._name) {
+                    // At this point the Java exception can still be handled by the MIDlet.
+                    var detailMessage = e.detailMessage ? J2ME.fromStringAddr(e.detailMessage) : "";
+                    console.warn("Java exception: " + e.constructor.prototype.classInfo._name + ": " + detailMessage + " at " + mi.implKey + " pc " + opPC);
+                }
+                else {
+                    console.error(e);
+                }
+                // release || traceWriter && traceWriter.writeLn(jsGlobal.getBacktrace());
+                // If an exception is thrown from a native there will be a native marker frame at the top of the stack
+                // which will be cut off when the the fp is set on the thread below. To keep the nativeFrameCount in
+                // sync the native marker must be popped.
+                if (thread.fp > fp && thread.frame.type === FrameType.Native) {
+                    release || assert(i32[thread.fp + 1 /* CallerFPOffset */] === fp, "Only one extra frame is on the stack. " + (thread.fp - fp));
+                    thread.popMarkerFrame(FrameType.Native);
+                }
+                thread.set(fp, sp, opPC);
+                e = J2ME.translateException(e);
+                if (e && !e.classInfo) {
+                    // A non-java exception was thrown. Rethrow so it is not handled by exceptionUnwind.
+                    throw e;
+                }
+                thread.exceptionUnwind(e);
+                // Load thread state after exception unwind.
+                fp = thread.fp | 0;
+                sp = thread.sp | 0;
+                pc = thread.pc | 0;
+                mi = thread.frame.methodInfo;
+                if (mi.codeAttribute) {
+                    maxLocals = mi.codeAttribute.max_locals;
+                }
+                lp = fp - maxLocals | 0;
+                ci = mi.classInfo;
+                cp = ci.constantPool;
+                if (mi.codeAttribute) {
+                    code = mi.codeAttribute.code;
+                }
+                continue;
+            }
         }
     }
     J2ME.interpret = interpret;
@@ -5333,9 +5337,10 @@ var J2ME;
      */
     J2ME.enableOnStackReplacement = true;
     /**
-     * Turns on caching of JIT-compiled methods.
+     * Turns on caching of JIT-compiled methods. main.js sets it once libs/compiled-method-cache.js has restored the
+     * methods saved for this game; while it is null every method is compiled as before.
      */
-    
+    J2ME.compiledMethodCache = null;
     /**
      * Traces method execution.
      */
@@ -5614,7 +5619,6 @@ var J2ME;
                 release || J2ME.Debug.assert(!U, "Unexpected unwind during preInitializeClasses.");
                 J2ME.preemptionLockLevel--;
             }
-
             // var MobileCls=J2ME.CLASSES.getClass('org/recompile/mobile/Mobile');
             // var MobilePlatformCls = J2ME.CLASSES.getClass('org/recompile/mobile/MobilePlatform');
             // //console.log("MobileCls,MobilePlatformCls ",MobileCls,MobilePlatformCls)
@@ -5623,16 +5627,12 @@ var J2ME;
             //     // this.classInitCheck(MobileCls);
             //     // this.classInitCheck(MobilePlatformCls);
             //     var setPlatformMethod = MobileCls.getMethodByNameString("setPlatform", "(Lorg/recompile/mobile/MobilePlatform;)V");
-                
             //     var MobilePlatformClsInitMethod = MobilePlatformCls.getMethodByNameString("<init>", "(II)V");
-
             //     var setPlatformMethodFn=J2ME.prepareInterpretedMethod(setPlatformMethod);
             //     var MobilePlatformClsInitMethodFn=J2ME.prepareInterpretedMethod(MobilePlatformClsInitMethod);
             //     var MobilePlatformInstance = MobilePlatformClsInitMethodFn(lcdWidth,lcdHeight);
             //     setPlatformMethodFn(MobilePlatformInstance);
-                
             // }
-
             ctx.clearCurrentContext();
             if (prevCtx) {
                 prevCtx.setAsCurrentContext();
@@ -5648,32 +5648,32 @@ var J2ME;
             this.initialized[classId] = 1;
         };
         RuntimeTemplate.prototype.getClassObjectAddress = function (classInfo) {
-            try{
-            var id = classInfo.id;
-            if (!this.classObjectAddresses[classInfo.id]) {
-                var addr = allocUncollectableObject(J2ME.CLASSES.java_lang_Class);
-                var handle = getHandle(addr);
-                handle.vmClass = id;
-                // Ensure that maps are large enough.
-                this.SA = this.staticObjectAddresses = J2ME.ArrayUtilities.ensureInt32ArrayLength(this.staticObjectAddresses, id + 1);
-                this.CO = this.classObjectAddresses = J2ME.ArrayUtilities.ensureInt32ArrayLength(this.classObjectAddresses, id + 1);
-                this.classObjectAddresses[id] = addr;
-                this.staticObjectAddresses[id] = gcMallocUncollectable(8 /* OBJ_HDR_SIZE */ + classInfo.sizeOfStaticFields);
-                J2ME.linkWriter && J2ME.linkWriter.writeLn("Initializing Class Object For: " + classInfo.getClassNameSlow());
-                if (classInfo === J2ME.CLASSES.java_lang_Object ||
-                    classInfo === J2ME.CLASSES.java_lang_Class ||
-                    classInfo === J2ME.CLASSES.java_lang_String ||
-                    classInfo === J2ME.CLASSES.java_lang_Thread) {
-                    handle.status = 4;
-                    this.setClassInitialized(id);
+            try {
+                var id = classInfo.id;
+                if (!this.classObjectAddresses[classInfo.id]) {
+                    var addr = allocUncollectableObject(J2ME.CLASSES.java_lang_Class);
+                    var handle = getHandle(addr);
+                    handle.vmClass = id;
+                    // Ensure that maps are large enough.
+                    this.SA = this.staticObjectAddresses = J2ME.ArrayUtilities.ensureInt32ArrayLength(this.staticObjectAddresses, id + 1);
+                    this.CO = this.classObjectAddresses = J2ME.ArrayUtilities.ensureInt32ArrayLength(this.classObjectAddresses, id + 1);
+                    this.classObjectAddresses[id] = addr;
+                    this.staticObjectAddresses[id] = gcMallocUncollectable(8 /* OBJ_HDR_SIZE */ + classInfo.sizeOfStaticFields);
+                    J2ME.linkWriter && J2ME.linkWriter.writeLn("Initializing Class Object For: " + classInfo.getClassNameSlow());
+                    if (classInfo === J2ME.CLASSES.java_lang_Object ||
+                        classInfo === J2ME.CLASSES.java_lang_Class ||
+                        classInfo === J2ME.CLASSES.java_lang_String ||
+                        classInfo === J2ME.CLASSES.java_lang_Thread) {
+                        handle.status = 4;
+                        this.setClassInitialized(id);
+                    }
                 }
+                return this.classObjectAddresses[id];
             }
-            return this.classObjectAddresses[id];
-        }catch(err)
-        {
-            console.log(err);
-            return 0;
-        }
+            catch (err) {
+                console.log(err);
+                return 0;
+            }
         };
         /**
          * Generates a new hash code for the specified |object|.
@@ -5773,7 +5773,7 @@ var J2ME;
             //return null;
             return $.ctx.createException("java/lang/ClassNotFoundException", str);
         };
-        RuntimeTemplate.prototype.newIllegalArgumentException = function (str) { 
+        RuntimeTemplate.prototype.newIllegalArgumentException = function (str) {
             //console.warn('newIllegalArgumentException',str)
             return $.ctx.createException("java/lang/IllegalArgumentException", str);
         };
@@ -6009,25 +6009,22 @@ var J2ME;
         };
     }
     function findNativeMethodImplementation(methodInfo) {
-        if(ReplaceMethod)
-            {
-                // if(methodInfo.implKey.indexOf('javax')>-1)
-                // {
-                //     console.log('findNativeMethodImplementation',methodInfo.implKey,methodInfo);
-                // }else{
-                //     console.log('findNativeMethodImplementation',methodInfo.implKey,methodInfo);
-                // }                
-                
-                var methodjs=ReplaceMethod[methodInfo.implKey];
-                if(methodjs)
-                {
-                    console.log(methodInfo.implKey,"replaced!");
-                    methodInfo.fn = methodjs;
-                    methodInfo.state=1;
-                    J2ME.linkedMethods[methodInfo.id] = methodjs;
-                    return methodjs;
-                }   
-            }  
+        if (ReplaceMethod) {
+            // if(methodInfo.implKey.indexOf('javax')>-1)
+            // {
+            //     console.log('findNativeMethodImplementation',methodInfo.implKey,methodInfo);
+            // }else{
+            //     console.log('findNativeMethodImplementation',methodInfo.implKey,methodInfo);
+            // }
+            var methodjs = ReplaceMethod[methodInfo.implKey];
+            if (methodjs) {
+                console.log(methodInfo.implKey, "replaced!");
+                methodInfo.fn = methodjs;
+                methodInfo.state = 1;
+                J2ME.linkedMethods[methodInfo.id] = methodjs;
+                return methodjs;
+            }
+        }
         // Look in bindings first.
         var binding = findNativeMethodBinding(methodInfo);
         if (binding) {
@@ -6046,13 +6043,11 @@ var J2ME;
                 };
             }
         }
-        
         return null;
     }
     var frameView = new J2ME.FrameView();
     function findCompiledMethod(methodInfo) {
         return;
-        
     }
     /**
      * Creates convenience getters / setters on Java objects.
@@ -6206,27 +6201,23 @@ var J2ME;
         return wrapper;
     }
     function getLinkedMethod(methodInfo) {
-        if(ReplaceMethod && methodInfo)
-        {
+        if (ReplaceMethod && methodInfo) {
             // if(methodInfo.implKey.indexOf('javax')>-1)
             // {
             //     console.log('getLinkedMethod ',methodInfo.implKey,methodInfo);
             // }else{
             //     console.log('getLinkedMethod ',methodInfo.implKey,methodInfo);
-            // }                
-            
-            var methodjs=ReplaceMethod[methodInfo.implKey];
-            if(methodjs)
-            {
-                console.log(methodInfo.implKey,"replaced!");
+            // }
+            var methodjs = ReplaceMethod[methodInfo.implKey];
+            if (methodjs) {
+                console.log(methodInfo.implKey, "replaced!");
                 methodInfo.fn = methodjs;
-                methodInfo.state=1;
+                methodInfo.state = 1;
                 J2ME.linkedMethods[methodInfo.id] = methodjs;
                 return methodjs;
-            }   
-        }  
-        if(!methodInfo)
-        {
+            }
+        }
+        if (!methodInfo) {
             return;
         }
         if (methodInfo.fn) {
@@ -6320,18 +6311,45 @@ var J2ME;
             methodInfo.state = 2 /* NotCompiled */;
             return;
         }
+        var cache = J2ME.compiledMethodCache;
+        var cached = cache && cache.get(methodInfo.implKey);
+        if (cached) {
+            // The compiled source is relocatable: classes and methods are symbols resolved by linkMethodSource. Only the
+            // referenced classes have to be loaded, which compiling would have done.
+            try {
+                var referencedClasses = [];
+                for (var i = 0; i < cached.referencedClasses.length; i++) {
+                    referencedClasses.push(J2ME.CLASSES.getClass(cached.referencedClasses[i]));
+                }
+                linkMethodSource(methodInfo, cached.args, cached.body, referencedClasses, cached.onStackReplacementEntryPoints);
+                J2ME.cachedMethodCount++;
+                return;
+            }
+            catch (e) {
+            }
+        }
         var compiled;
         var t = performance.now();
         try {
             compiled = J2ME.baselineCompileMethod(methodInfo, 0 /* Runtime */);
             linkMethodSource(methodInfo, compiled.args, compiled.body, compiled.referencedClasses, compiled.onStackReplacementEntryPoints);
-        } catch (e) {
+        }
+        catch (e) {
             methodInfo.state = 3 /* CannotCompile */;
             J2ME.jitFailures = (J2ME.jitFailures || 0) + 1;
             return;
         }
         totalJITTime += performance.now() - t;
         J2ME.jitCount = (J2ME.jitCount || 0) + 1;
+        if (cache) {
+            cache.put({
+                key: methodInfo.implKey,
+                args: compiled.args,
+                body: compiled.body,
+                referencedClasses: compiled.referencedClasses.map(function (v) { return v.getClassNameSlow(); }),
+                onStackReplacementEntryPoints: compiled.onStackReplacementEntryPoints
+            });
+        }
     }
     J2ME.compileAndLinkMethod = compileAndLinkMethod;
     function wrapMethod(fn, methodInfo, methodType) {
@@ -6344,8 +6362,6 @@ var J2ME;
         return fn;
     }
     function linkMethodFunction(methodInfo, fn, methodType) {
-
-
         // if(ReplaceMethod)
         // {
         //     var methodjs=ReplaceMethod[methodInfo.implKey];
@@ -6356,13 +6372,11 @@ var J2ME;
         //         methodInfo.state=1;
         //         J2ME.linkedMethods[methodInfo.id] = methodjs;
         //         return;
-        //     }   
-        // } 
-
+        //     }
+        // }
         if (profile || J2ME.traceWriter) {
             fn = wrapMethod(fn, methodInfo, methodType);
         }
-        
         methodInfo.fn = fn;
         J2ME.linkedMethods[methodInfo.id] = fn;
     }
@@ -6764,7 +6778,7 @@ var J2ME;
     }
     J2ME.monitorExit = monitorExit;
     function translateException(e) {
-        if(!e){
+        if (!e) {
             return e;
         }
         //console.log('translateException',e);
@@ -7095,6 +7109,19 @@ var J2ME;
     }
     J2ME.gcMallocUncollectable = gcMallocUncollectable;
     var tmpAddress = gcMallocUncollectable(32);
+    // Exports of bld/long.wasm (wasm/long.wat) once main.js has instantiated it. Until then, and where WebAssembly is
+    // missing, lmul, ldiv and lrem use the asm.js functions of bld/native.js. Both give the same results.
+    var wasmMul = null;
+    var wasmDiv = null;
+    var wasmRem = null;
+    var wasmHigh = null;
+    function useWasmLong(exports) {
+        wasmHigh = new Int32Array(exports.memory.buffer, 0, 1);
+        wasmMul = exports.mul;
+        wasmDiv = exports.div;
+        wasmRem = exports.rem;
+    }
+    J2ME.useWasmLong = useWasmLong;
     function lcmp(al, ah, bl, bh) {
         i32[tmpAddress + 0 >> 2] = al;
         i32[tmpAddress + 4 >> 2] = ah;
@@ -7125,6 +7152,11 @@ var J2ME;
     }
     J2ME.lsub = lsub;
     function lmul(al, ah, bl, bh) {
+        if (wasmMul !== null) {
+            var low = wasmMul(al, ah, bl, bh);
+            tempReturn0 = wasmHigh[0];
+            return low;
+        }
         i32[tmpAddress + 0 >> 2] = al;
         i32[tmpAddress + 4 >> 2] = ah;
         i32[tmpAddress + 8 >> 2] = bl;
@@ -7135,6 +7167,11 @@ var J2ME;
     }
     J2ME.lmul = lmul;
     function ldiv(al, ah, bl, bh) {
+        if (wasmDiv !== null) {
+            var low = wasmDiv(al, ah, bl, bh);
+            tempReturn0 = wasmHigh[0];
+            return low;
+        }
         i32[tmpAddress + 0 >> 2] = al;
         i32[tmpAddress + 4 >> 2] = ah;
         i32[tmpAddress + 8 >> 2] = bl;
@@ -7145,6 +7182,11 @@ var J2ME;
     }
     J2ME.ldiv = ldiv;
     function lrem(al, ah, bl, bh) {
+        if (wasmRem !== null) {
+            var low = wasmRem(al, ah, bl, bh);
+            tempReturn0 = wasmHigh[0];
+            return low;
+        }
         i32[tmpAddress + 0 >> 2] = al;
         i32[tmpAddress + 4 >> 2] = ah;
         i32[tmpAddress + 8 >> 2] = bl;
@@ -7648,36 +7690,30 @@ var J2ME;
             return a.join("");
         };
         ByteStream.readString = function (buffer) {
-
             var ret = '';
             var length = buffer.length;
             if (length === 1) {
                 var c = buffer[0];
                 if (c <= 0x7f) {
-                    ret= String.fromCharCode(c);
-                    if(debugString)
-                    { 
-                        console.log('ByteStream.readString '+ret);
+                    ret = String.fromCharCode(c);
+                    if (debugString) {
+                        console.log('ByteStream.readString ' + ret);
                     }
                     return ret;
                 }
             }
             else if (length < 128) {
-                
                 ret = ByteStream.readStringFast(buffer);
-                if(debugString)
-                { 
-                    console.log('ByteStream.readString(readStringFast) '+ret);
+                if (debugString) {
+                    console.log('ByteStream.readString(readStringFast) ' + ret);
                 }
                 return ret;
             }
-
             ret = ByteStream.readStringSlow(buffer);
-            if(debugString)
-            { 
-                console.log('ByteStream.readString(readStringSlow) '+ret);
+            if (debugString) {
+                console.log('ByteStream.readString(readStringSlow) ' + ret);
             }
-            return ret; 
+            return ret;
         };
         ByteStream.readStringSlow = function (buffer) {
             // First try w/ TextDecoder, fallback to manually parsing if there was an
@@ -8348,8 +8384,8 @@ var J2ME;
             s.seek(this.constantPool.offset);
             this.accessFlags = s.readU2();
             this.utf8Name = this.constantPool.resolveUtf8ClassName(s.readU2());
-            if(debugString){
-                console.log('this.utf8Name',this.utf8Name);
+            if (debugString) {
+                console.log('this.utf8Name', this.utf8Name);
             }
             this.utf8SuperName = this.constantPool.resolveUtf8ClassName(s.readU2());
             this.vTable = [];
@@ -8359,8 +8395,8 @@ var J2ME;
             this.scanMethods();
             this.scanClassInfoAttributes();
             this.mangledName = mangleClassName(this.utf8Name);
-            if(debugString){
-                console.log('this.mangledName ',this.mangledName );
+            if (debugString) {
+                console.log('this.mangledName ', this.mangledName);
             }
             J2ME.leaveTimeline("ClassInfo");
             sealObjects && Object.seal(this);
@@ -8461,62 +8497,50 @@ var J2ME;
             }
             J2ME.loadWriter && this.trace(J2ME.loadWriter);
         };
-        
         ClassInfo.prototype.buildVTable = function () {
-            const superClassVTable = this.superClass ? this.superClass.vTable : null;
-            const superClassVTableMap = this.superClass ? this.superClass.vTableMap : null;
-        
-            const vTable = this.vTable = superClassVTable ? superClassVTable.slice() : [];
-            const vTableMap = this.vTableMap = new Uint16Array(hashMapSizeMask + 1);
-            
+            var superClassVTable = this.superClass ? this.superClass.vTable : null;
+            var superClassVTableMap = this.superClass ? this.superClass.vTableMap : null;
+            var vTable = this.vTable = superClassVTable ? superClassVTable.slice() : [];
+            var vTableMap = this.vTableMap = new Uint16Array(hashMapSizeMask + 1);
             if (superClassVTableMap) {
                 vTableMap.set(superClassVTableMap);
             }
-        
             if (!this.methods) {
                 return;
             }
-        
-            for (let i = 0; i < this.methods.length; i++) {
-                const methodInfo = this.getMethodByIndex(i);
-                
+            for (var i = 0; i < this.methods.length; i++) {
+                var methodInfo = this.getMethodByIndex(i);
                 if (!methodInfo.isStatic && !strcmp(methodInfo.utf8Name, UTF8.Init)) {
-                    let vTableIndex = -1;
-        
+                    var vTableIndex = -1;
                     if (superClassVTable) {
                         vTableIndex = getHashMapValue(superClassVTableMap, methodInfo.utf8Name) - 1;
                         if (vTableIndex >= 0) {
                             vTableIndex = indexOfMethod(superClassVTable, methodInfo.utf8Name, methodInfo.utf8Signature, vTableIndex);
                         }
                     }
-        
                     if (vTableIndex < 0) {
                         methodInfo.vTableIndex = vTable.length;
                         vTable.push(methodInfo); // Append
                         setHashMapValue(vTableMap, methodInfo.utf8Name, methodInfo.vTableIndex + 1);
-                    } else {
+                    }
+                    else {
                         vTable[vTableIndex] = methodInfo; // Override
                         methodInfo.vTableIndex = vTableIndex;
                     }
                 }
             }
-        
-            const interfaces = this.getAllInterfaces();
-            for (let i = 0; i < interfaces.length; i++) {
-                const interfaceClass = interfaces[i];
-        
-                for (let j = 0; j < interfaceClass.methods.length; j++) {
-                    const methodInfo = interfaceClass.getMethodByIndex(j);
-                    const vTableIndex = indexOfMethod(this.vTable, methodInfo.utf8Name, methodInfo.utf8Signature, -1);
-        
+            var interfaces = this.getAllInterfaces();
+            for (var i = 0; i < interfaces.length; i++) {
+                var interfaceClass = interfaces[i];
+                for (var j = 0; j < interfaceClass.methods.length; j++) {
+                    var methodInfo = interfaceClass.getMethodByIndex(j);
+                    var vTableIndex = indexOfMethod(this.vTable, methodInfo.utf8Name, methodInfo.utf8Signature, -1);
                     if (vTableIndex >= 0) {
                         this.vTable[vTableIndex].accessFlags |= 65536 /* J2ME_IMPLEMENTS_INTERFACE */;
                     }
                 }
             }
         };
-
-        
         ClassInfo.prototype.buildITable = function () {
             var vTable = this.vTable;
             var iTable = this.iTable;
@@ -8629,8 +8653,6 @@ var J2ME;
             return null;
         };
         ClassInfo.prototype.getMethodByName = function (utf8Name, utf8Signature) {
-
-          
             var c = this;
             do {
                 var i = c.indexOfMethod(utf8Name, utf8Signature);
@@ -8642,12 +8664,12 @@ var J2ME;
                     //     var methodjs=ReplaceMethod[methodInfo.implKey];
                     //     if(methodjs)
                     //     {
-                    //         console.log(methodInfo.implKey,"replaced!"); 
+                    //         console.log(methodInfo.implKey,"replaced!");
                     //         method.fn = methodjs;
                     //         method.state=1;
                     //         return method;
-                    //     }   
-                    // } 
+                    //     }
+                    // }
                     return method;
                 }
                 c = c.superClass;
@@ -8663,12 +8685,12 @@ var J2ME;
                         //     var methodjs=ReplaceMethod[methodInfo.implKey];
                         //     if(methodjs)
                         //     {
-                        //         console.log(methodInfo.implKey,"replaced!"); 
+                        //         console.log(methodInfo.implKey,"replaced!");
                         //         method.fn = methodjs;
                         //         method.state=1;
-                        //         return method; 
-                        //     }   
-                        // }  
+                        //         return method;
+                        //     }
+                        // }
                         return method;
                     }
                 }
@@ -8821,7 +8843,7 @@ var J2ME;
             return false;
         };
         ClassInfo.prototype.isAssignableTo = function (toClass) {
-            try{
+            try {
                 if (this === toClass) {
                     return true;
                 }
@@ -8835,7 +8857,8 @@ var J2ME;
                     return this.elementClass.isAssignableTo(toClass.elementClass);
                 }
                 return this.getDisplay()[toClass.depth] === toClass;
-            }catch(err){
+            }
+            catch (err) {
                 return false;
             }
         };
@@ -9305,11 +9328,7 @@ var J2ME;
                 "java/lang/IndexOutOfBoundsException",
                 "java/lang/StringIndexOutOfBoundsException",
                 // Preload the Isolate class, that is needed to start the VM (see jvm.ts)
-                "com/sun/cldc/isolate/Isolate", 
-                // "java/io/InputStream",
-                // "org/recompile/mobile/MobilePlatform",
-                // "org/recompile/mobile/Mobile",
-                // "org/recompile/mobile/PlatformImage"
+                "com/sun/cldc/isolate/Isolate",
             ];
             for (var i = 0; i < classNames.length; i++) {
                 this.preInitializedClasses.push(this.loadClass(classNames[i]));
@@ -9321,8 +9340,6 @@ var J2ME;
                 this.getClass("[" + primitiveTypes[i]);
             }
             J2ME.leaveTimeline("initializeBuiltinClasses");
-
-            
         };
         ClassRegistry.prototype.isPreInitializedClass = function (classInfo) {
             if (classInfo instanceof J2ME.PrimitiveClassInfo) {
@@ -9372,10 +9389,9 @@ var J2ME;
             var bytes = JARStore.loadFile(fileName);
             //console.log(bytes)
             if (!bytes) {
-                console.warn("ClassNotFoundException "+fileName);
+                console.warn("ClassNotFoundException " + fileName);
                 //J2ME.loadWriter && J2ME.loadWriter.leave("< ClassNotFoundException");
                 throw new (J2ME.ClassNotFoundException)(fileName);
-                //return;
             }
             var self = this;
             var classInfo = this.loadClassBytes(bytes);
@@ -9492,7 +9508,7 @@ var J2ME;
 (function (J2ME) {
     var Bindings = {
         "java/lang/Object": {
-            native: { 
+            native: {
                 "hashCode.()I": function () {
                     var self = this;
                     if (self._hashCode) {
@@ -9827,54 +9843,7 @@ var J2ME;
         J2ME.BindingsMap.put(J2ME.toUTF8(k), Bindings[k]);
     }
 })(J2ME || (J2ME = {}));
-
-
 var ReplaceMethod = Object.create(null);
- 
-
-// ReplaceMethod["org/recompile/mobile/Mobile.getPlatform()Lorg/recompile/mobile/MobilePlatform;"] = function (addr) { 
-    
-//     console.log("getPlatform",addr);
-        
-// };
-// ReplaceMethod["org/recompile/mobile/Mobile.getPlatform.()Lorg/recompile/mobile/MobilePlatform;"] = function (addr) { 
-    
-//     console.log("getPlatform",addr);
-        
-// };
- 
-
-//javax/microedition/lcdui/game/LayerManager.<init>()V
-// ReplaceMethod["javax/microedition/lcdui/game/LayerManager.<init>.()V"] = function (addr) { 
-    
-//     console.log("LayerManager.init",addr);
-        
-// }; 
-
-// ReplaceMethod["javax/microedition/lcdui/Image.getWidth.()I"] = function (addr) { 
-    
-//     console.log("getWidth",addr);
- 
-//     return J2ME.returnLongValue(240);
-// };
-// ReplaceMethod["javax/microedition/lcdui/Image.getHeight.()I"] = function (addr) { 
-    
-//     console.log("getHeight",addr);
-//     return J2ME.returnLongValue(320);
-// };
-
-// ReplaceMethod["javax/microedition/lcdui/Image.createImage.(II)Ljavax/microedition/lcdui/Image;"] = function (addr) { 
-    
-//     console.log("Image.createImage",addr);
-        
-// };
-
-// ReplaceMethod["javax/microedition/lcdui/Image.createImage(II)Ljavax/microedition/lcdui/Image;"] = function (addr) { 
-    
-//     console.log("Image.createImage",addr);
-        
-// };
-
 var Native = Object.create(null);
 /**
  * Asm.js heap buffer and views.
@@ -9953,8 +9922,7 @@ var J2ME;
             var methodInfo = classInfo.getMethodByNameString("throwException", "(Ljava/lang/Exception;)V");
             thread.pushMarkerFrame(J2ME.FrameType.Interrupt);
             thread.pushFrame(methodInfo);
-            if(!exception)
-            {
+            if (!exception) {
                 return;
             }
             thread.frame.setParameter(8 /* Reference */, 0, exception._address);
@@ -10054,7 +10022,6 @@ var J2ME;
         }
     };
     Native["java/lang/Throwable.fillInStackTrace.()V"] = function (addr) {
- 
         var frame = $.ctx.nativeThread.frame;
         var tp = $.ctx.nativeThread.tp;
         var fp = frame.fp;
@@ -10079,7 +10046,7 @@ var J2ME;
         frame.pc = pc;
     };
     Native["java/lang/Throwable.obtainBackTrace.()Ljava/lang/Object;"] = function (addr) {
-        var resultAddr = 0 /* NULL */;    
+        var resultAddr = 0 /* NULL */;
         var stackTrace = J2ME.NativeMap.get(addr);
         if (stackTrace) {
             var depth = stackTrace.length;
@@ -10275,7 +10242,7 @@ var J2ME;
     var Scheduler = (function () {
         function Scheduler() {
         }
-        Scheduler.enqueue = function (ctx, directExecution) { 
+        Scheduler.enqueue = function (ctx, directExecution) {
             if (ctx.virtualRuntime === 0) {
                 // Ensure the new thread doesn't dominate.
                 ctx.virtualRuntime = minVirtualRuntime;
@@ -10456,23 +10423,21 @@ var J2ME;
         JVM.prototype.createIsolateCtx = function () {
             var runtime = new J2ME.Runtime(this);
             var ctx = new Context(runtime);
-
-            
-
             ctx.threadAddress = runtime.mainThread = J2ME.allocObject(J2ME.CLASSES.java_lang_Thread);
             J2ME.setNative(ctx.threadAddress, ctx);
             var thread = J2ME.getHandle(ctx.threadAddress);
-            // XXX thread.pid seems to be unused, so remove it. 
+            // XXX thread.pid seems to be unused, so remove it.
             thread.pid = util.id();
             thread.nativeAlive = true;
             // The constructor will set the real priority, however one is needed for the scheduler.
-            thread.priority = J2ME.NORMAL_PRIORITY; 
+            thread.priority = J2ME.NORMAL_PRIORITY;
             runtime.preInitializeClasses(ctx);
             return ctx;
         };
         JVM.prototype.startIsolate0 = function (className, args) {
             var ctx = this.createIsolateCtx();
-            if (typeof window !== "undefined") window.__XIAOCHAO_J2ME_CTX = ctx;
+            if (typeof window !== "undefined")
+                window.__XIAOCHAO_J2ME_CTX = ctx;
             var sys = J2ME.CLASSES.getClass("org/mozilla/internal/Sys");
             ctx.nativeThread.pushMarkerFrame(J2ME.FrameType.ExitInterpreter);
             ctx.nativeThread.pushFrame(sys.getMethodByNameString("isolate0Entry", "(Ljava/lang/String;[Ljava/lang/String;)V"));
@@ -10485,7 +10450,7 @@ var J2ME;
             }
             J2ME.unsetUncollectable(arrayAddr);
             ctx.nativeThread.frame.setParameter(8 /* Reference */, 1, arrayAddr);
-            ctx.start(); 
+            ctx.start();
             release || J2ME.Debug.assert(!U, "Unexpected unwind during isolate initialization.");
         };
         JVM.prototype.startIsolate = function (isolateAddr) {
@@ -10595,10 +10560,8 @@ var J2ME;
             if (!message) {
                 message = "";
             }
-
-            console.log('createException',className,message);
+            console.log('createException', className, message);
             // return J2ME.Constants.NULL;
- 
             message = "" + message;
             var classInfo = J2ME.CLASSES.loadClass(className);
             J2ME.classInitCheck(classInfo);
@@ -10643,17 +10606,7 @@ var J2ME;
                 this.nativeThread.run();
             }
             catch (e) {
-                console.error(e); 
-                /*
-                // The exception was never caught and the thread must be terminated.
-                this.kill();
-                this.clearCurrentContext();
-                // Rethrow so the exception is not silent.
-                if (e.classInfo) {
-                    e = e.classInfo.getClassNameSlow() + ": " + J2ME.fromStringAddr(e.detailMessage);
-                } 
-                //throw e;
-                */
+                console.error(e);
             }
             release || assert(this.nativeThread.nativeFrameCount === 0, "All native frames should be gone.");
             if (U) {
@@ -10737,17 +10690,15 @@ var J2ME;
                 return;
             }
             if (lock.level < 0) {
-                //throw $.newIllegalMonitorStateException("Unbalanced monitor enter/exit.");
             }
             this.unblock(lock, "ready", false);
         };
         Context.prototype.wait = function (objectAddr, timeout) {
             var lock = J2ME.getMonitor(objectAddr);
-            if (timeout < 0)
-            {    
-                console.log('throw $.newIllegalArgumentException();') 
+            if (timeout < 0) {
+                console.log('throw $.newIllegalArgumentException();');
                 //throw $.newIllegalArgumentException();
-                return
+                return;
             }
             if (!lock || lock.threadAddress !== this.threadAddress)
                 throw $.newIllegalMonitorStateException();
@@ -13459,4 +13410,5 @@ var J2ME;
 ///<reference path='jit/analyze.ts' />
 ///<reference path='jit/baseline.ts' />
 ///<reference path='jit/compiler.ts' />
+J2ME.buildHash = "ff16775e807c61ed";
 //# sourceMappingURL=j2me.js.map

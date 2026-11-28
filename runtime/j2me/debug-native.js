@@ -52,7 +52,9 @@
     "javax/microedition/lcdui/Graphics.setClip.(IIII)V",
     "javax/microedition/lcdui/Graphics.clipRect.(IIII)V",
     "javax/microedition/lcdui/Graphics.translate.(II)V",
-    "javax/microedition/lcdui/Graphics.setColor.(I)V"
+    "javax/microedition/lcdui/Graphics.setColor.(I)V",
+    "javax/microedition/lcdui/Graphics.drawLine.(IIII)V",
+    "com/nokia/mid/ui/DirectGraphicsImp.drawImage.(Ljavax/microedition/lcdui/Image;IIII)V"
   ];
 
   function install() {
@@ -76,6 +78,9 @@
             push("drawChar " + JSON.stringify(String.fromCharCode(arguments[1])) + " @" + arguments[2] + "," + arguments[3] + " " + info(arguments[0]));
           } else if (tag.indexOf("fillRect") >= 0) {
             push("fillRect " + arguments[1] + "," + arguments[2] + "," + arguments[3] + "," + arguments[4] + " " + info(arguments[0]));
+          } else if (tag.indexOf("DirectGraphicsImp.drawImage") >= 0) {
+            // DirectGraphicsImp keeps its Graphics in a field, so only the call arguments are logged.
+            push("dgDrawImage " + arguments[2] + "," + arguments[3] + " a=" + arguments[4] + " m=" + arguments[5]);
           } else if (tag.indexOf("drawRegion") >= 0) {
             push("drawRegion src=" + arguments[2] + "," + arguments[3] + "," + arguments[4] + "," + arguments[5] +
                  " tr=" + arguments[6] + " dst=" + arguments[7] + "," + arguments[8] + " a=" + arguments[9] + " " + info(arguments[0]));
@@ -87,6 +92,8 @@
             push("clipRect " + arguments[1] + "," + arguments[2] + "," + arguments[3] + "," + arguments[4]);
           } else if (tag.indexOf("translate") >= 0) {
             push("translate " + arguments[1] + "," + arguments[2]);
+          } else if (tag.indexOf("drawLine") >= 0) {
+            push("drawLine " + arguments[1] + "," + arguments[2] + "," + arguments[3] + "," + arguments[4] + " " + info(arguments[0]));
           } else if (tag.indexOf("setColor") >= 0) {
             push("setColor 0x" + (arguments[1] >>> 0).toString(16));
           }

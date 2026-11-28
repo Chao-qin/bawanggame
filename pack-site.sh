@@ -22,7 +22,7 @@ for file in btroom.js compat.html debug-graphics.js debug-native.js files.js key
   cp "runtime/j2me/$file" "$DEST/$file"
 done
 mkdir -p "$DEST/runtime/j2me"
-cp runtime/j2me/{input-mapping,touch-layout}.js "$DEST/runtime/j2me/"
+cp runtime/j2me/{input-mapping,touch-layout,compat-i18n,compat-vendor,saves}.js "$DEST/runtime/j2me/"
 cp runtime/mrp/mrp-runtime.js "$DEST/mrp-runtime.js"
 
 # Ruffle's self-hosted runtime and its offline Flash smoke-test game.

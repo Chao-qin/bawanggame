@@ -105,8 +105,18 @@
     showFps: function (v) {
       config.showFps = v === "1";
       if (window.ExtraSettings) ExtraSettings.showFps();
+    },
+    speed: function (v) {
+      VMClock.setSpeed(parseFloat(v) || 1);
+    },
+    midi: function (v) {
+      Media.setMidiPlayer(v === "pico" ? "pico" : "tinysynth");
     }
   };
+  // Both take effect before the game starts (it starts after every runtime script has loaded).
+  ["speed", "midi"].forEach(function (k) {
+    apply[k](config.urlLocked[k] ? new URLSearchParams(location.search).get(k) : state.values[k]);
+  });
 
   function head(title, sub, withBack) {
     var r = ScreenSetup.result();
@@ -214,6 +224,105 @@
     }
   }
 
+  function savesView() {
+    box.append(head(tr("Сохранения", "Save slots", "存档槽"), tr("Записи RMS и файлы карты памяти этой игры", "This game's record stores and memory-card files", "本游戏的 RMS 存档和存储卡文件"), true));
+    var sec = el("section");
+    var storageError = tr("Хранилище браузера недоступно, слоты сохранений не работают", "Browser storage is unavailable, so save slots cannot be used", "浏览器存储不可用，无法使用存档槽");
+    var pending = Saves.pending();
+    if (pending) {
+      var pname = pending.split("\n")[1];
+      var bar = el("div", "restart");
+      var rb = txt("button", "", tr("Перезапустить", "Restart", "立即重启"));
+      rb.addEventListener("click", function () { location.reload(); });
+      var cancel = txt("button", "", tr("Отмена", "Cancel", "取消"));
+      cancel.addEventListener("click", function () {
+        Saves.cancelRestore();
+        render();
+      });
+      bar.append(txt("span", "", tr("«" + pname + "» восстановится при перезапуске игры; текущие сохранения сначала будут скопированы.",
+        "“" + pname + "” is restored when the game restarts; the current saves are backed up first.",
+        "重启游戏后恢复「" + pname + "」，恢复前会自动备份当前存档。")), rb, cancel);
+      sec.appendChild(bar);
+    }
+    var form = el("form", "fm-new");
+    var name = el("input", "", { placeholder: tr("Название", "Slot name", "存档名称"), maxLength: 40, spellcheck: false, autocomplete: "off" });
+    form.append(name, el("button", "fm-btn", { type: "submit", textContent: tr("Сохранить", "Save", "保存当前进度") }));
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var n = name.value.trim() || tr("Сохранение ", "Save ", "存档 ") + Saves.stamp(Date.now());
+      Saves.save(n).then(function (saved) {
+        Feedback.ok(tr("Сохранено: ", "Saved: ", "已保存：") + saved);
+        render();
+      }, function () { Feedback.error(storageError); });
+    });
+    var rows = el("div", "fm-list");
+    rows.appendChild(txt("div", "sub fm-empty", tr("Загрузка…", "Loading…", "读取中…")));
+    var picker = el("input", "", { type: "file", accept: ".json,application/json", hidden: true });
+    var imp = txt("button", "fm-btn ghost", tr("Импорт из файла", "Import from file", "从文件导入"));
+    imp.addEventListener("click", function () { picker.click(); });
+    sec.append(form, rows, imp, picker);
+    box.appendChild(sec);
+    var taken = [];
+    picker.addEventListener("change", function () {
+      var f = picker.files[0];
+      picker.value = "";
+      if (!f) return;
+      f.text().then(function (text) {
+        return Saves.importText(text, taken);
+      }).then(function (n) {
+        Feedback.ok(tr("Импортировано: ", "Imported: ", "已导入：") + n);
+        render();
+      }, function (err) { Feedback.error(String(err && err.message || err)); });
+    });
+    Saves.list().then(function (slots) {
+      if (!box.contains(rows)) return;
+      taken = slots.map(function (s) { return s.name; });
+      rows.textContent = "";
+      if (!slots.length) rows.appendChild(txt("div", "sub fm-empty", tr("Сохранений пока нет", "No saved slots yet", "还没有存档")));
+      slots.forEach(function (slot) { rows.appendChild(slotRow(slot)); });
+    }, function () {
+      // No IndexedDB (private mode, blocked storage): slots cannot work at all.
+      rows.textContent = "";
+      rows.appendChild(txt("div", "sub fm-empty", storageError));
+      form.querySelector("button").disabled = true;
+      imp.disabled = true;
+    });
+  }
+
+  function slotRow(slot) {
+    var r = el("div", "fm-row");
+    var info = el("div", "fm-name");
+    info.append(txt("span", "fm-icon", slot.auto ? "⟲" : "💾"), txt("span", "fm-label", slot.name),
+      txt("span", "fm-meta", Saves.stamp(slot.at) + " · " + Math.max(1, Math.round(Saves.size(slot) / 1024)) + " KB"));
+    var restore = txt("button", "fm-act", tr("Восстановить", "Restore", "恢复"));
+    restore.addEventListener("click", function () {
+      Saves.restore(slot.key);
+      render();
+      Feedback.ok(tr("Восстановится после перезапуска игры", "Restores when the game restarts", "重启游戏后生效"));
+    });
+    var exp = el("button", "fm-act", { type: "button", textContent: "⬇", title: tr("Экспорт в файл", "Export to file", "导出到文件") });
+    exp.addEventListener("click", function () {
+      Saves.exportText(slot.key).then(function (text) {
+        var a = el("a", "", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: slot.name.replace(/[\\/:*?"<>|]/g, "_") + ".json" });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      });
+    });
+    var del = el("button", "fm-act del", { type: "button", textContent: "✕", title: tr("Удалить", "Delete", "删除") });
+    del.addEventListener("click", function () {
+      if (!del.classList.contains("confirm")) {
+        del.classList.add("confirm");
+        del.textContent = tr("Удалить?", "Delete?", "删除？");
+        return;
+      }
+      Saves.remove(slot.key).then(render);
+    });
+    r.append(info, restore, exp, del);
+    return r;
+  }
+
   function segment() {
     var seg = el("div", "seg");
     [["auto", tr("Авто", "Auto")], ["manual", tr("Свой размер", "Custom")], ["fit", tr("По окну", "Fit window")]].forEach(function (o) {
@@ -319,6 +428,7 @@
   var BASE_KEYS = ["scale", "orientation", "theme", "keypad", "fps", "jit", "platform"];
   var FEEL_KEYS = ["keyHold", "tapFrames", "dpadOk", "keyRepeat", "repeatDelay", "repeatInterval", "vibrate"];
   var DEVICE_KEYS = ["wakeLock", "pixelated", "showFps"];
+  var GAME_KEYS = ["speed", "midi"];
   var MANAGED = ["fps", "keyHold", "tapFrames", "dpadOk", "keyRepeat", "repeatDelay", "repeatInterval", "vibrate", "wakeLock", "pixelated", "showFps"];
 
   function flash(key) {
@@ -550,7 +660,7 @@
       if (config.screenMode === "manual") config.screen = state.values.screen;
       config.touchLayout = Settings.touchLayout(id);
       if (window.TouchLayout) TouchLayout.apply(config.touchLayout);
-       ["scale", "orientation", "theme", "keypad", "fps", "keyHold", "repeatDelay", "repeatInterval", "vibrate", "wakeLock", "pixelated", "showFps"].forEach(function (k) { apply[k](state.values[k]); });
+       ["scale", "orientation", "theme", "keypad", "fps", "keyHold", "repeatDelay", "repeatInterval", "vibrate", "wakeLock", "pixelated", "showFps", "speed", "midi"].forEach(function (k) { apply[k](state.values[k]); });
       ScreenSetup.apply();
       render();
       Feedback.ok(tr("Настройки сброшены", "Settings reset", "已恢复默认设置"));
@@ -563,8 +673,9 @@
     if (!shown()) return;
     var scroll = box.scrollTop;
     box.textContent = "";
-    if (page === "props") {
-      propsView();
+    if (page === "props" || page === "saves") {
+      if (page === "props") propsView();
+      else savesView();
       box.scrollTop = scroll;
       if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
       return;
@@ -579,6 +690,10 @@
     view.append(txt("h3", "", tr("Изображение и управление", "Display and controls", "显示与控制")), selects(BASE_KEYS));
     var feel = el("section");
     feel.append(txt("h3", "", tr("Отклик клавиш", "Key response", "按键手感")), selects(FEEL_KEYS));
+    var play = el("section");
+    var sv = txt("button", "fm-open ghost", tr("Сохранения", "Save slots", "存档槽"));
+    sv.addEventListener("click", function () { go("saves"); });
+    play.append(txt("h3", "", tr("Игра", "Game", "游戏")), selects(GAME_KEYS), sv);
     var deviceOpts = selects(DEVICE_KEYS);
     deviceOpts.appendChild(diagRow());
     var device = el("section");
@@ -597,7 +712,7 @@
     box.append(head(), profileBar());
     var bt = bluetooth();
     if (bt) box.appendChild(bt);
-    box.append(scr, view, feel, device, files, footer());
+    box.append(scr, view, feel, play, device, files, footer());
     box.scrollTop = scroll;
     if (!box.contains(document.activeElement)) box.focus({ preventScroll: true });
   }

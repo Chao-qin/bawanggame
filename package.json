@@ -11,6 +11,7 @@
     "test:web": "node --test --test-concurrency=4 apps/web/src/*.test.js apps/web/src/keyboard/*.test.js apps/web/src/runtime/*.test.js runtime/j2me/*.test.mjs",
     "typecheck": "pnpm --filter @xiaochao/server typecheck",
     "pack": "./pack-site.sh",
+    "j2me:build": "pnpm --filter @xiaochao/j2me-kernel build",
     "mobile:prepare-web": "pnpm --filter @xiaochao/mobile prepare-web",
     "mobile:build-android": "pnpm --filter @xiaochao/mobile build-android-release",
     "mobile:typecheck": "pnpm --filter @xiaochao/mobile typecheck",

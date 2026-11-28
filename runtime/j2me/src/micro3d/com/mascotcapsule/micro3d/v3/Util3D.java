@@ -12,31 +12,25 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for the web J2ME runtime of this project, see NOTICE.
  */
 
 package com.mascotcapsule.micro3d.v3;
+
+import ru.woesss.j2me.micro3d.MathUtil;
+
 public class Util3D {
 
-	static final String TAG = "micro3d";
-
 	public static int sqrt(int p) {
-		if (p == 0) return 0;
-		double a;
-		if (p < 0) {
-			if (p > 0xfffd0002) return 0xffff;
-			a = p & 0xffffffffL;
-		} else {
-			a = p;
-		}
-		return (int) Utils.round(Math.sqrt(a));
+		return MathUtil.uSqrt(p);
 	}
 
 	public static int sin(int p) {
-		double radian = p * Math.PI / 2048;
-		return (int) Utils.round(Math.sin(radian) * 4096);
+		return MathUtil.iSin(p);
 	}
 
 	public static int cos(int p) {
-		return sin(p + 1024);
+		return MathUtil.iCos(p);
 	}
 }

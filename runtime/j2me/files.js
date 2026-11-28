@@ -57,7 +57,9 @@ var Files = (function () {
   function act(fn) {
     armed = null;
     error = "";
-    fn();
+    // The user's own changes are not the game's saves (saves.js tracks those).
+    if (typeof Saves !== "undefined") Saves.untracked(fn);
+    else fn();
     fs.syncStore();
     render();
   }

@@ -5,7 +5,7 @@ var Settings = (function () {
   var DEFAULTS = {
     screen: "auto", scale: phone ? "99" : "2", keypad: "3", orientation: "auto", theme: "classic", fps: "0", jit: "1", platform: "se",
     keyHold: "60", tapFrames: "1", dpadOk: "press", keyRepeat: "1", repeatDelay: "450", repeatInterval: "100", vibrate: phone ? "24" : "0",
-    wakeLock: "0", pixelated: "0", showFps: "0"
+    wakeLock: "0", pixelated: "0", showFps: "0", speed: "1", midi: "tinysynth"
   };
   var STD = { up: -1, down: -2, left: -3, right: -4, ok: -5, soft1: -6, soft2: -7, clear: -8, back: -11 };
   var PLATFORMS = {
@@ -84,6 +84,14 @@ var Settings = (function () {
     showFps: {
       label: tr("Счётчик FPS", "FPS counter", "帧率显示"),
       items: [["0", tr("Выкл.", "Off", "关")], ["1", tr("Вкл.", "On", "开")]]
+    },
+    speed: {
+      label: tr("Скорость игры", "Game speed", "游戏速度"),
+      items: [["0.5", "×0.5"], ["1", "×1"], ["2", "×2"], ["3", "×3"], ["4", "×4"]]
+    },
+    midi: {
+      label: tr("MIDI-синтезатор", "MIDI player", "MIDI 音源"),
+      items: [["tinysynth", "TinySynth"], ["pico", "PicoAudio · " + tr("8-бит", "8-bit", "8 位")]]
     }
   };
   var SYSPROPS = [

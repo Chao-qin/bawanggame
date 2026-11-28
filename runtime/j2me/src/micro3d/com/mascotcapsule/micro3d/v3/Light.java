@@ -12,93 +12,83 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified for the web J2ME runtime of this project, see NOTICE.
  */
 
 package com.mascotcapsule.micro3d.v3;
-public class Light {
 
-	private Vector3D mDirVector;
-	private int mDirIntensity;
-	private int mAmbIntensity;
+public class Light {
+	Vector3D direction;
+	int dirIntensity;
+	int ambIntensity;
 
 	public Light() {
-		mDirVector = new Vector3D(0, 0, 4096);
-		mDirIntensity = 4096;
-		mAmbIntensity = 0;
+		direction = new Vector3D(0, 0, 4096);
+		this.dirIntensity = 4096;
+		this.ambIntensity = 0;
 	}
 
 	public Light(Vector3D dir, int dirIntensity, int ambIntensity) {
 		if (dir == null) {
 			throw new NullPointerException();
 		}
-		mDirVector = dir;
-		mDirIntensity = dirIntensity;
-		mAmbIntensity = ambIntensity;
-	}
-
-	Light(Light src) {
-		mDirVector = new Vector3D(src.mDirVector);
-		mDirIntensity = src.mDirIntensity;
-		mAmbIntensity = src.mAmbIntensity;
-	}
-
-	public final int getDirIntensity() {
-		return mDirIntensity;
-	}
-
-	public final void setDirIntensity(int p) {
-		mDirIntensity = p;
-	}
-
-	public final int getParallelLightIntensity() {
-		return mDirIntensity;
-	}
-
-	public final void setParallelLightIntensity(int p) {
-		mDirIntensity = p;
-	}
-
-	public final int getAmbIntensity() {
-		return mAmbIntensity;
-	}
-
-	public final void setAmbIntensity(int p) {
-		mAmbIntensity = p;
+		direction = dir;
+		this.dirIntensity = dirIntensity;
+		this.ambIntensity = ambIntensity;
 	}
 
 	public final int getAmbientIntensity() {
-		return mAmbIntensity;
+		return ambIntensity;
 	}
 
-	public final void setAmbientIntensity(int p) {
-		mAmbIntensity = p;
+	public final int getAmbIntensity() {
+		return ambIntensity;
 	}
 
 	public Vector3D getDirection() {
-		return mDirVector;
+		return direction;
+	}
+
+	public final int getDirIntensity() {
+		return dirIntensity;
+	}
+
+	public final Vector3D getParallelLightDirection() {
+		return direction;
+	}
+
+	public final int getParallelLightIntensity() {
+		return dirIntensity;
+	}
+
+	public final void setAmbientIntensity(int p) {
+		ambIntensity = p;
+	}
+
+	public final void setAmbIntensity(int p) {
+		ambIntensity = p;
 	}
 
 	public final void setDirection(Vector3D v) {
 		if (v == null) {
 			throw new NullPointerException();
 		}
-		mDirVector = v;
+		direction = v;
 	}
 
-	public final Vector3D getParallelLightDirection() {
-		return mDirVector;
+	public final void setDirIntensity(int p) {
+		dirIntensity = p;
 	}
 
 	public final void setParallelLightDirection(Vector3D v) {
 		if (v == null) {
 			throw new NullPointerException();
 		}
-		mDirVector = v;
+		direction = v;
 	}
 
-	void set(Light src) {
-		mDirVector.set(src.mDirVector);
-		mDirIntensity = src.mDirIntensity;
-		mAmbIntensity = src.mAmbIntensity;
+	public final void setParallelLightIntensity(int p) {
+		dirIntensity = p;
 	}
 }
