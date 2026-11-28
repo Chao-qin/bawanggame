@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
 
@@ -7,6 +8,16 @@ import vm from 'node:vm'
 // pixel-exact for 90-degree transforms and fully opaque or fully transparent drawing.
 
 const gfxSource = readFileSync(new URL('./kernel/midp/gfx.js', import.meta.url), 'utf8')
+const wabt = await createRequire(new URL('./kernel/package.json', import.meta.url))('wabt')()
+const pixelsWasm = (() => {
+  const module = wabt.parseWat('pixels.wat', readFileSync(new URL('./kernel/wasm/pixels.wat', import.meta.url), 'utf8'))
+  try {
+    module.validate()
+    return module.toBinary({}).buffer.slice()
+  } finally {
+    module.destroy()
+  }
+})()
 
 class FakeImageData {
   constructor(a, b, c) {
@@ -162,12 +173,13 @@ class FakeCanvas {
   addEventListener() {}
 }
 
-// Loads gfx.js.
-async function loadGfx() {
-  const env = { puts: [], strokes: 0, warnings: [] }
+// Loads gfx.js. wasm: true serves bld/pixels.wasm and counts its calls; false makes the fetch fail (JS fallback).
+async function loadGfx({ wasm = false } = {}) {
+  const env = { puts: [], strokes: 0, wasmCalls: 0, warnings: [] }
   const handles = new Map(), arrays = new Map()
   let next = 16
   const Native = {}, NativeMap = new Map()
+  let instantiated = Promise.resolve()
   const context = {
     inBrowser: true,
     console: { ...console, warn: (m) => env.warnings.push(m) },
@@ -195,6 +207,22 @@ async function loadGfx() {
       allocUncollectableObject: () => alloc({}),
       getLinkedMethod: () => (addr) => Native['javax/microedition/lcdui/Font.init.(III)V'](addr, 0, 0, 0),
     },
+    WebAssembly: {
+      instantiate(bytes) {
+        instantiated = WebAssembly.instantiate(bytes).then(({ instance }) => ({
+          instance: {
+            exports: {
+              memory: instance.exports.memory,
+              argbToAbgr: (...args) => { env.wasmCalls++; return instance.exports.argbToAbgr(...args) },
+            },
+          },
+        }))
+        return instantiated
+      },
+    },
+    fetch: () => (wasm
+      ? Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(pixelsWasm.slice()) })
+      : Promise.reject(new Error('offline'))),
   }
   context.MIDP = { deviceContext: new FakeCanvas(env, 240, 320).getContext() }
   function alloc(object) {
@@ -204,6 +232,10 @@ async function loadGfx() {
   }
   vm.createContext(context)
   vm.runInContext(gfxSource, context, { filename: 'gfx.js' })
+  // Let the fetch and instantiation settle.
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve))
+  await instantiated.catch(() => {})
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve))
 
   const call = (name, ...args) => Native[name](...args)
   return {
@@ -402,4 +434,85 @@ test('DirectUtils.createImage fills the image with the ARGB colour, alpha includ
   const { image, canvas } = gfx.image(3, 2)
   gfx.call('com/nokia/mid/ui/DirectUtils.setPixels.(Ljavax/microedition/lcdui/Image;I)V', 0, image, 0x80123456 | 0)
   assert.deepEqual(argbPixels(canvas), Array(6).fill(0x80123456))
+})
+
+// --- bld/pixels.wasm ---
+
+function referenceABGR(argb, width, height, offset, scanlength, opaque) {
+  const out = new Int32Array(width * height)
+  for (let y = 0, i = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, i++) {
+      const p = argb[offset + y * scanlength + x] | 0
+      out[i] = (p & 0xff00ff00) | (p >>> 16 & 0xff) | (p & 0xff) << 16 | (opaque ? 0xff000000 : 0)
+    }
+  }
+  return out
+}
+
+function random(seed) {
+  return () => {
+    seed = (seed * 1103515245 + 12345) >>> 0
+    return seed
+  }
+}
+
+test('pixels.wasm and the JS loops convert drawRGB pixels identically', async () => {
+  const js = await loadGfx({ wasm: false })
+  const wasm = await loadGfx({ wasm: true })
+  assert.match(js.env.warnings.join(), /pixels.wasm unavailable/)
+  assert.deepEqual(wasm.env.warnings, [])
+  const next = random(7)
+  const special = [0, -1, 0x80000000 | 0, 0x7fffffff, 0x00ff00ff, 0xff00ff00 | 0, 0x01020304]
+  const shapes = [[12, 12], [16, 8], [127, 1], [128, 1], [129, 1], [10, 13], [11, 12], [9, 15], [240, 4]]
+  for (let n = 0; n < 60; n++) shapes.push([1 + next() % 40, 1 + next() % 40])
+  for (const [width, height] of shapes) {
+    for (const processAlpha of [0, 1]) {
+      const scanlength = width + next() % 4, offset = next() % 5
+      const data = Int32Array.from({ length: offset + scanlength * height + 3 }, (_, i) => (i % 11 === 0 ? special[i % special.length] : next() | 0))
+      const results = []
+      for (const gfx of [js, wasm]) {
+        const { graphics } = gfx.image(1, 1)
+        gfx.env.puts.length = 0
+        gfx.call('javax/microedition/lcdui/Graphics.drawRGB.([IIIIIIIZ)V', graphics, gfx.array(data), offset, scanlength, 0, 0, width, height, processAlpha)
+        results.push(gfx.env.puts[0])
+      }
+      const expected = referenceABGR(data, width, height, offset, scanlength, !processAlpha)
+      assert.deepEqual(results[0], expected, `JS ${width}x${height}`)
+      assert.deepEqual(results[1], expected, `wasm ${width}x${height}`)
+    }
+  }
+  assert.equal(js.env.wasmCalls, 0)
+  const large = shapes.filter(([w, h]) => w * h >= 128).length * 2
+  assert.equal(wasm.env.wasmCalls, large, 'wasm converts every call of 128 pixels or more, and only those')
+})
+
+test('pixels.wasm grows its memory and keeps negative scanlengths in JS', async () => {
+  const wasm = await loadGfx({ wasm: true })
+  const { graphics } = wasm.image(1, 1)
+  const width = 300, height = 300
+  const data = Int32Array.from({ length: width * height }, (_, i) => i * 2654435761)
+  wasm.call('javax/microedition/lcdui/Graphics.drawRGB.([IIIIIIIZ)V', graphics, wasm.array(data), 0, width, 0, 0, width, height, 1)
+  assert.deepEqual(wasm.env.puts.at(-1), referenceABGR(data, width, height, 0, width, false))
+  assert.equal(wasm.env.wasmCalls, 1)
+  // Bottom-up rows: offset at the last row, negative scanlength.
+  wasm.call('javax/microedition/lcdui/Graphics.drawRGB.([IIIIIIIZ)V', graphics, wasm.array(data), width * (height - 1), -width, 0, 0, width, height, 0)
+  assert.deepEqual(wasm.env.puts.at(-1), referenceABGR(data, width, height, width * (height - 1), -width, true))
+  assert.equal(wasm.env.wasmCalls, 1)
+})
+
+test('pixels.wasm and the JS loops build the same createRGBImage pixels', async () => {
+  const next = random(11)
+  for (const processAlpha of [0, 1]) {
+    const data = Int32Array.from({ length: 20 * 17 }, () => next() | 0)
+    const pixels = []
+    const loaded = [await loadGfx({ wasm: false }), await loadGfx({ wasm: true })]
+    for (const gfx of loaded) {
+      const imageData = gfx.alloc({})
+      gfx.call('javax/microedition/lcdui/ImageDataFactory.createImmutableImageDecodeRGBImage.(Ljavax/microedition/lcdui/ImageData;[IIIZ)V', 0, imageData, gfx.array(data), 20, 17, processAlpha)
+      pixels.push(gfx.env.puts.at(-1))
+    }
+    assert.deepEqual(pixels[0], referenceABGR(data, 20, 17, 0, 20, !processAlpha))
+    assert.deepEqual(pixels[1], pixels[0])
+    assert.deepEqual(loaded.map((gfx) => gfx.env.wasmCalls), [0, 1])
+  }
 })

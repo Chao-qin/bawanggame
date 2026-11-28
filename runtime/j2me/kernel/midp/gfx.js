@@ -172,7 +172,50 @@ var currentlyFocusedTextEditor;
       }
     }
   }
+  // bld/pixels.wasm (kernel/wasm/pixels.wat) converts drawRGB and createRGBImage pixels with SIMD, 2-4 times faster
+  // than the JS loops below from 12x12 pixels up. Its fixed cost per call (~0.2 us) makes it slower below about 100
+  // pixels. Until it has loaded, and where WebAssembly or SIMD is missing, the JS loops do the conversion.
+  var PIXELS_WASM_MIN = 128;
+  var pixelsWasm = null, pixelsHeap = null;
+  if (typeof WebAssembly === "object" && typeof fetch === "function") {
+    // The query of this bundle's URL is the runtime version; the service worker caches by URL.
+    var bundle = document.currentScript;
+    fetch("bld/pixels.wasm" + (bundle ? bundle.src.replace(/^[^?]*/, "") : "")).then(function(response) {
+      return response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.status));
+    }).then(function(bytes) {
+      return WebAssembly.instantiate(bytes);
+    }).then(function(result) {
+      pixelsWasm = result.instance.exports;
+    }, function(e) {
+      console.warn("bld/pixels.wasm unavailable, pixel conversion stays in JS: " + e);
+    });
+  }
+  function wasmARGBToABGR(argbData, abgrData, width, height, offset, scanlength, alpha) {
+    var count = width * height;
+    if (!pixelsWasm || count < PIXELS_WASM_MIN || scanlength < width) {
+      return false;
+    }
+    var span = (height - 1) * scanlength + width;
+    if (offset < 0 || offset + span > argbData.length) {
+      return false;
+    }
+    var memory = pixelsWasm.memory;
+    var bytes = (span + count) * 4;
+    if (memory.buffer.byteLength < bytes) {
+      memory.grow(Math.ceil((bytes - memory.buffer.byteLength) / 65536));
+    }
+    if (!pixelsHeap || pixelsHeap.buffer !== memory.buffer) {
+      pixelsHeap = new Int32Array(memory.buffer);
+    }
+    pixelsHeap.set(argbData.subarray(offset, offset + span), 0);
+    pixelsWasm.argbToAbgr(0, span * 4, width, height, scanlength, alpha);
+    abgrData.set(pixelsHeap.subarray(span, span + count));
+    return true;
+  }
   function ARGBToABGR(argbData, abgrData, width, height, offset, scanlength) {
+    if (wasmARGBToABGR(argbData, abgrData, width, height, offset, scanlength, 0)) {
+      return;
+    }
     var i = 0;
     for (var y = 0;y < height;++y) {
       var j = offset + y * scanlength;
@@ -182,6 +225,9 @@ var currentlyFocusedTextEditor;
     }
   }
   function ARGBTo1BGR(argbData, abgrData, width, height, offset, scanlength) {
+    if (wasmARGBToABGR(argbData, abgrData, width, height, offset, scanlength, 4278190080)) {
+      return;
+    }
     var i = 0;
     for (var y = 0;y < height;++y) {
       var j = offset + y * scanlength;
