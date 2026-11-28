@@ -87,7 +87,10 @@
     if (!ownKeyboard) {
       Object.keys(LEGACY_NAMES).forEach(function (name) {
         var key = legacy[name];
-        if (key && validAction(LEGACY_NAMES[name])) { keyboardBindings[key] = LEGACY_NAMES[name]; migrated = true; }
+        if (!key || !validAction(LEGACY_NAMES[name])) return;
+        dropKeyAliases(key);
+        keyboardBindings[key] = LEGACY_NAMES[name];
+        migrated = true;
       });
     }
 
@@ -389,15 +392,20 @@
       // and drops the game's own bindings, so later global changes reach it again.
       resetGamepadBindings: function () { gamepadBindings = baseBindings(family).gamepad; ownGamepad = false; persist(); },
       resetKeyboardBindings: function () { keyboardBindings = baseBindings(family).keyboard; ownKeyboard = false; persist(); },
+      // Clearing an action that has nothing bound changes nothing: the game keeps following the global map.
       clearKeyboardBinding: function (action) {
-        Object.keys(keyboardBindings).forEach(function (key) { if (keyboardBindings[key] === action) delete keyboardBindings[key]; });
+        var bound = Object.keys(keyboardBindings).filter(function (key) { return keyboardBindings[key] === action; });
+        if (!bound.length) return;
+        bound.forEach(function (key) { delete keyboardBindings[key]; });
         ownKeyboard = true;
         persist();
       },
       // Whether this game keeps bindings of its own (else it follows the 「键盘」 page).
       customized: function () { return { keyboard: ownKeyboard, gamepad: ownGamepad }; },
       clearGamepadBinding: function (action) {
-        Object.keys(gamepadBindings).forEach(function (key) { if (gamepadBindings[key] === action) delete gamepadBindings[key]; });
+        var bound = Object.keys(gamepadBindings).filter(function (key) { return gamepadBindings[key] === action; });
+        if (!bound.length) return;
+        bound.forEach(function (key) { delete gamepadBindings[key]; });
         ownGamepad = true;
         persist();
       },

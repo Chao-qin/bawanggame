@@ -78,8 +78,9 @@ export function KeypadSettingsFields({ family = 'phone' }) {
       <Selector columns={5} options={OPACITY_OPTIONS} value={[prefs.opacity]} onChange={pick(update, 'opacity')} />
     </Field>
     {split && <SwitchRow label="横屏左右互换" hint={prefs.swap ? '方向键在右，其余按键在左' : '方向键在左，其余按键在右'} checked={prefs.swap}
-      // Saved positions are measured from each half's own side, so they start over on the other side.
-      onChange={(value) => update({ swap: value, offsets: {} })} />}
+      // The halves' saved positions are measured from their own side, so they start over on the other side; the
+      // portrait keypad keeps its place.
+      onChange={(value) => update({ swap: value, offsets: Object.fromEntries(Object.entries(prefs.offsets).filter(([piece]) => !piece.startsWith('landscape:'))) })} />}
   </div>
 }
 

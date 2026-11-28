@@ -328,3 +328,22 @@ test('rebinding a digit key moves both of its spellings', () => {
   assert.equal(input.keyboardBindings().Digit5, undefined)
   input.destroy()
 })
+
+test('clearing an action with nothing bound keeps the game on the global map', () => {
+  const { window } = createEnvironment()
+  const input = window.InputMapping.create({ gameId: 'clear-nothing', keyboard: true, gamepad: true, repeat: false })
+  input.clearGamepadBinding('num5')
+  assert.equal(input.customized().gamepad, false, 'num5 has no gamepad control by default')
+  input.clearKeyboardBinding('num5')
+  assert.deepEqual({ ...input.customized() }, { keyboard: true, gamepad: false })
+  input.destroy()
+})
+
+test('a legacy keymap on a digit key moves both of its spellings', () => {
+  const { window } = createEnvironment()
+  const input = window.InputMapping.create({ gameId: 'legacy-digit', keyboard: true, repeat: false, legacyKeyboardMap: { up: 'Digit5' } })
+  const bindings = input.keyboardBindings()
+  assert.equal(bindings.Digit5, 'up')
+  assert.equal(bindings['5'], undefined)
+  input.destroy()
+})

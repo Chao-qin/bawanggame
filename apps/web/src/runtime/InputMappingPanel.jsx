@@ -54,6 +54,9 @@ export function InputMappingPanel({ active, family, game }) {
     const poll = () => {
       const latest = window.__XIAOCHAO_INPUT_CONTROLLER__ || null
       if (latest !== current) {
+        // A restarted runtime brings a new controller: a capture waiting on the old one is over.
+        current?.cancelCapture()
+        setCapturing('')
         current = latest
         setController(latest)
       }
