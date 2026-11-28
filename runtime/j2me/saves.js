@@ -96,7 +96,10 @@ var Saves = (function () {
       if (fs.exists(p) && !fs.remove(p)) ok = false;
     });
     slot.files.forEach(function (f) {
-      var p = abs(f.path);
+      var p = fs.normalize(abs(f.path));
+      // An imported file can name any path: only this game's record stores and memory-card files are written.
+      if (p.split("/").indexOf("..") >= 0 ||
+          !(p.indexOf(rmsDir + "/") === 0 || roots.some(function (r) { return p.indexOf(r) === 0; }))) return;
       fs.mkdirp(fs.dirname(p));
       if (!fs.create(p, f.data)) ok = false;
     });

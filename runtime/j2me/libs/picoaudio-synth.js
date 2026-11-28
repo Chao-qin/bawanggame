@@ -4,8 +4,10 @@
 // when a game's 「MIDI 音源」 setting is PicoAudio.
 function PicoSynth() {
   var self = this, pico = new PicoAudio();
+  // All instances share one AudioContext (browsers cap how many can be open, and none is ever closed).
   // The first instance generates the noise samples; later ones reuse them.
-  pico.init({ audioContext: new AudioContext(), picoAudio: PicoSynth.shared });
+  PicoSynth.context = PicoSynth.context || new AudioContext();
+  pico.init({ audioContext: PicoSynth.context, picoAudio: PicoSynth.shared });
   PicoSynth.shared = PicoSynth.shared || pico;
   this.pico = pico;
   this.actx = pico.context;

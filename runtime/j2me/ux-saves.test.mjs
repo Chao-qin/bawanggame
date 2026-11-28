@@ -130,3 +130,25 @@ test('export and import round-trip the bytes and reject other files', async () =
   const other = await load({ game: 'jar_2Fother.jar' })
   assert.throws(() => other.Saves.importText(text, []), /另一个游戏/)
 })
+
+test('a restored slot writes only this game\'s record stores and memory-card paths', async () => {
+  const local = {}
+  let t = await load({ local })
+  t.put('/RecordStore/jar_2Fother.jar/save.0', 'other game')
+  t.slots.set('jar_2Fgame.jar\nX', {
+    key: 'jar_2Fgame.jar\nX', game: 'jar_2Fgame.jar', name: 'X', at: 1, auto: false,
+    files: [
+      { path: '@rms/save.0', data: new Blob(['mine']) },
+      { path: '@rms/../jar_2Fother.jar/save.0', data: new Blob(['overwritten']) },
+      { path: '/RecordStore/jar_2Fother.jar/save.0', data: new Blob(['overwritten']) },
+      { path: '/elsewhere/x', data: new Blob(['x']) },
+      { path: '/MemoryCard/g/a.dat', data: new Blob(['card']) },
+    ],
+  })
+  t.Saves.restore('jar_2Fgame.jar\nX')
+  t = await load({ local, files: t.files, slots: t.slots })
+  assert.equal(await t.read(RMS + '/save.0'), 'mine')
+  assert.equal(await t.read('/MemoryCard/g/a.dat'), 'card')
+  assert.equal(await t.read('/RecordStore/jar_2Fother.jar/save.0'), 'other game')
+  assert.equal(await t.read('/elsewhere/x'), null)
+})

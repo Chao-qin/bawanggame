@@ -115,18 +115,26 @@ Media.PlayerCache = {};
 // (libs/picoaudio-synth.js, PicoAudio behind the same calls). panel.js sets it before the game starts.
 Media.midiPlayer = "tinysynth";
 var spareTinySynths = [];
+var sparePicoSynths = [];
 Media.newSynth = function() {
   if (Media.midiPlayer === "pico" && window.PicoSynth) {
-    return new PicoSynth();
+    return sparePicoSynths.pop() || new PicoSynth();
   }
   if (spareTinySynths.length) {
     return spareTinySynths.pop();
   }
-  var synth;
-  do {
+  var synth = new WebAudioTinySynth();
+  while (window.PicoSynth && synth instanceof PicoSynth) { // bld/media.js pools closed players' synths of both kinds
+    Media.releaseSynth(synth);
     synth = new WebAudioTinySynth();
-  } while (window.PicoSynth && synth instanceof PicoSynth); // bld/media.js pools closed players' synths of both kinds
+  }
   return synth;
+};
+// A closed player's PicoSynth, kept for the next player instead of being dropped.
+Media.releaseSynth = function(synth) {
+  if (sparePicoSynths.indexOf(synth) < 0) {
+    sparePicoSynths.push(synth);
+  }
 };
 // Switching restarts each loaded MIDI track from the beginning on the new player, playing again if it was playing.
 Media.setMidiPlayer = function(kind) {
@@ -143,6 +151,8 @@ Media.setMidiPlayer = function(kind) {
     p.pause();
     if (!(window.PicoSynth && old instanceof PicoSynth)) {
       spareTinySynths.push(old); // a tinysynth keeps its timers running, so reuse it rather than drop it
+    } else {
+      Media.releaseSynth(old);
     }
     p.tinysynth = Media.newSynth();
     p.tinysynth.loadMIDI(p.data.slice(0, p.contentSize).buffer);
