@@ -43,7 +43,7 @@ var Saves = (function () {
       writeLocal(madeKey, made);
     }
   }
-  [["create", 0, true], ["truncate", 0, false], ["rename", 1, true]].forEach(function (w) {
+  [["create", 0, true], ["truncate", 0, false]].forEach(function (w) {
     var f = fs[w[0]];
     fs[w[0]] = function () {
       var r = f.apply(fs, arguments);
@@ -51,6 +51,16 @@ var Saves = (function () {
       return r;
     };
   });
+  // A renamed file is created by the game only if the old name was and nothing was at the new name before (a game
+  // writing a temporary file and renaming it over its save keeps the save "used"; renaming a user's file does not
+  // make it the game's).
+  var rename = fs.rename;
+  fs.rename = function (from, to) {
+    var created = made.indexOf(fs.normalize(from)) >= 0 && !fs.exists(to);
+    var r = rename.apply(fs, arguments);
+    if (r) used(to, created);
+    return r;
+  };
   var remove = fs.remove;
   fs.remove = function (path) {
     if (fs.exists(path)) used(path, false); // the delete-then-create rewrite pattern: the file was already there
@@ -117,7 +127,10 @@ var Saves = (function () {
         (f.path.indexOf(rmsDir + "/") === 0 || roots.some(function (r) { return f.path.indexOf(r) === 0; }));
     });
     var paths = files.map(function (f) { return f.path; });
-    // The restore's own deletes and writes are not the game's: a card file it writes is used, never created.
+    // A card file the restore brings back where nothing was before counts as created (its contents are in the slot,
+    // so a later restore may remove it again); one that was already there stays merely used.
+    var fresh = paths.filter(function (p) { return !fs.exists(p) && card.indexOf(p) < 0; });
+    // The restore's own deletes and writes are not tracked as the game's.
     untracked++;
     try {
       walk(rmsDir, []).concat(made.filter(function (p) { return paths.indexOf(p) < 0; }), paths).forEach(function (p) {
@@ -130,7 +143,7 @@ var Saves = (function () {
     } finally {
       untracked--;
     }
-    paths.forEach(function (p) { used(p, false); });
+    paths.forEach(function (p) { used(p, fresh.indexOf(p) >= 0); });
     fs.syncStore();
     return ok;
   }

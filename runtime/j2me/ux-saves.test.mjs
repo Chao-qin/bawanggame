@@ -214,3 +214,34 @@ test('card files a restore writes are not counted as created by the game', async
   t = await load({ local, files: t.files, slots: t.slots })
   assert.equal(await t.read('/MemoryCard/u.sav'), 'uploaded')
 })
+
+test('undoing a restore with its automatic backup removes card files the restore brought in', async () => {
+  const local = {}
+  let t = await load({ local })
+  t.put(RMS + '/save.0', 'r')
+  t.slots.set('jar_2Fgame.jar\nI', { key: 'jar_2Fgame.jar\nI', game: 'jar_2Fgame.jar', name: 'I', at: 1, auto: false,
+    files: [{ path: '@rms/save.0', data: new Blob(['imported']) }, { path: '/MemoryCard/x.sav', data: new Blob(['x']) }] })
+  t.Saves.restore('jar_2Fgame.jar\nI')
+  t = await load({ local, files: t.files, slots: t.slots })
+  assert.equal(await t.read('/MemoryCard/x.sav'), 'x')
+  const auto = [...t.slots.values()].find((s) => s.auto)
+  t.Saves.restore(auto.key)
+  t = await load({ local, files: t.files, slots: t.slots })
+  assert.equal(await t.read('/MemoryCard/x.sav'), null)
+  assert.equal(await t.read(RMS + '/save.0'), 'r')
+})
+
+test('a renamed card file is created by the game only when the old name was', async () => {
+  const local = {}
+  const files = new Map([['/', { dir: true }], ['/MemoryCard', { dir: true }], ['/MemoryCard/user.dat', { data: new Blob(['user']) }]])
+  let t = await load({ local, files })
+  t.put(RMS + '/save.0', 'r')
+  await t.Saves.save('early')
+  t.fs.rename('/MemoryCard/user.dat', '/MemoryCard/renamed.dat')
+  t.put('/MemoryCard/tmp.dat', 'game')
+  t.fs.rename('/MemoryCard/tmp.dat', '/MemoryCard/game.dat')
+  t.Saves.restore('jar_2Fgame.jar\nearly')
+  t = await load({ local, files: t.files, slots: t.slots })
+  assert.equal(await t.read('/MemoryCard/renamed.dat'), 'user')
+  assert.equal(await t.read('/MemoryCard/game.dat'), null)
+})
