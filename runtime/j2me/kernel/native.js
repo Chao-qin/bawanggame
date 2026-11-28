@@ -16,7 +16,7 @@ Native["java/lang/System.arraycopy.(Ljava/lang/Object;ILjava/lang/Object;II)V"] 
   // if(length==1)
   // {
   //   console.log("srcClassInfo",srcClassInfo,dstClassInfo)
-  // } 
+  // }
   if (!(srcClassInfo instanceof J2ME.ArrayClassInfo) || !(dstClassInfo instanceof J2ME.ArrayClassInfo)) {
     throw $.newArrayStoreException("Can only copy to/from array types.");
   }
@@ -99,7 +99,7 @@ Native["java/lang/System.getProperty0.(Ljava/lang/String;)Ljava/lang/String;"] =
   return J2ME.newString(config.props && key in config.props ? config.props[key] : systemProperty(key));
 };
 function systemProperty(key) {
-  try{ 
+  try{
   var value;
   switch(key) {
     case "microedition.configuration":
@@ -200,9 +200,9 @@ function systemProperty(key) {
       break;
     case "com.nokia.keyboard.type":
       value = "None";
-      break; 
+      break;
     case "com.nokia.mid.batterylevel":
-      try{ 
+      try{
         value = Math.floor(navigator.battery.level * 100).toString();
       }catch(err)
       {
@@ -243,7 +243,7 @@ function systemProperty(key) {
       break;
     case "audio.encodings":
       value = "encoding=pcm&rate=8000&bits=16&channels=1 encoding=pcm&rate=16000&bits=16&channels=1 encoding=audio/wav encoding=audio/x-wav encoding=wav encoding=amr encoding=audio/amr";
-      break; 
+      break;
     case "video.snapshot.encodings":
       value = "encoding=jpeg&quality=80&progressive=true&type=jfif&width=400&height=400";
       break;
@@ -370,24 +370,24 @@ Native["java/lang/Class.getName.()Ljava/lang/String;"] = function(addr) {
 };
 Native["java/lang/Class.forName0.(Ljava/lang/String;)V"] = function(addr, nameAddr) {
   var classInfo = null;
-  
+
   //console.warn("nameAddr ",nameAddr,J2ME.fromStringAddr(nameAddr));
   if(nameAddr>=0xffffff)
   {
     //console.warn("ClassNotFoundException");
     throw $.newClassNotFoundException("'" + e.message + "' not found.");
     return;
-  } 
+  }
   try {
-    
+
     if (nameAddr === J2ME.Constants.NULL) {
       throw new J2ME.ClassNotFoundException;
       //console.warn('ClassNotFoundException');
       return;
     }
-    var className = J2ME.fromStringAddr(nameAddr).replace(/\./g, "/"); 
+    var className = J2ME.fromStringAddr(nameAddr).replace(/\./g, "/");
     //console.log(className)
-    classInfo = CLASSES.getClass(className); 
+    classInfo = CLASSES.getClass(className);
     //console.log(classInfo)
 
   } catch (e) {
@@ -411,7 +411,7 @@ Native["java/lang/Class.forName1.(Ljava/lang/String;)Ljava/lang/Class;"] = funct
       return J2ME.Constants.NULL;
     }
     var className = J2ME.fromStringAddr(nameAddr).replace(/\./g, "/");
-    var classInfo = CLASSES.getClass(className); 
+    var classInfo = CLASSES.getClass(className);
     var address = $.getClassObjectAddress(classInfo);
     //console.log("forName1",className)
     return address;
@@ -504,7 +504,7 @@ Native["java/lang/Runtime.freeMemory.()J"] = function(addr) {
 Native["java/lang/Runtime.gc.()V"] = function(addr) {
   asyncImpl("V", new Promise(function(resolve, reject) {
     setTimeout(function() {
-      try{ 
+      try{
         ASM._forceCollection();
       }catch(err)
       {
@@ -609,7 +609,7 @@ function flushConsoleBuffer() {
     var temp = consoleBuffer;
     consoleBuffer = "";
     //if(temp.indexOf(temp)<0)
-    //{ 
+    //{
       if(temp.indexOf("DeviceControl::setLights")>-1)
       {
         return;
@@ -791,5 +791,5 @@ Native["org/mozilla/internal/Sys.startProfile.()V"] = function(addr) {
 };
 var profileSaved = false;
 Native["org/mozilla/internal/Sys.stopProfile.()V"] = function(addr) {
- 
+
 };

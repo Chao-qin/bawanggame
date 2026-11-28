@@ -16,8 +16,8 @@ Media.extToFormat = new Map([["mp3", "MPEG_layer_3"], ["jpg", "JPEG"], ["jpeg", 
 Media.contentTypeToFormat = new Map([["audio/ogg", "ogg"],["audio/midi", "mid"], ["audio/mid", "mid"],["audio/amr", "amr"], ["audio/x-wav", "wav"], ["audio/mpeg", "MPEG_layer_3"], ["image/jpeg", "JPEG"], ["image/png", "PNG"], ["video/mp4", "MPEG4"], ["video/webm", "WebM"]]);
 Media.formatToContentType = new Map;
 var datas = Media.contentTypeToFormat;
-for (var i = 0; i < datas.length; i++) {   
-  var elem=datas[i];    
+for (var i = 0; i < datas.length; i++) {
+  var elem=datas[i];
   Media.formatToContentType.set(elem[1], elem[0]);
 }
 Media.supportedAudioFormats = ["MPEG_layer_3", "wav", "amr", "ogg", "mid"];
@@ -222,7 +222,7 @@ AudioPlayer.prototype.pause = function() {
   }
   if (this.paused) {
     return;
-  } 
+  }
   this.sender({type:"pause"});
   this.paused = true;
 };
@@ -529,13 +529,13 @@ function PlayerContainer(url, pId) {
   this.player = null;
   this.audioCtx = new AudioContext()
   if(midimode==1)
-  {  
+  {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
   }
   else if(midimode==3)
-  { 
+  {
     this.audio= new Audio();
   }
   //this.amr = new BenzAMRRecorder();
@@ -573,7 +573,7 @@ PlayerContainer.prototype.realize = function(contentType) {
     if (contentType) {
       this.contentType = contentType;
       this.mediaFormat = Media.contentTypeToFormat.get(contentType) || this.mediaFormat;
-      
+
       console.log("mediaFormat-",this.mediaFormat);
       if (this.mediaFormat === "UNKNOWN") {
         console.warn("Unsupported content type: " + contentType);
@@ -586,10 +586,10 @@ PlayerContainer.prototype.realize = function(contentType) {
     if (Media.supportedAudioFormats.indexOf(this.mediaFormat) !== -1) {
       if(this.mediaFormat=="mid")
       {
-        
-      } 
+
+      }
       this.player = new AudioPlayer(this);
-      
+
       if (this.isAudioCapture()) {
         this.audioRecorder = new AudioRecorder(contentType);
       }
@@ -622,11 +622,11 @@ PlayerContainer.prototype.close = function() {
     if(format=='amr')
     {
 
-      this.amr.stop();   
+      this.amr.stop();
       return;
     }
     if(this.source && this.source.stop)
-    { 
+    {
       this.source.stop();
     }
     return;
@@ -636,35 +636,35 @@ PlayerContainer.prototype.close = function() {
   }
 
   if(midimode==1)
-  {  
+  {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
     if(this.tinysynth)
-    { 
+    {
       this.tinysynth.stopMIDI();
     }
-  } 
+  }
   else if(midimode==3){
     if(this.audio)
-    { 
+    {
       this.audio.stop();
     }
   }
 };
-PlayerContainer.prototype.getMediaTime = function() { 
- 
+PlayerContainer.prototype.getMediaTime = function() {
+
   if(this.getMediaFormat()=='amr')
-  { 
-    return this.amr.getCurrentPosition()*100*10000; 
-  }  
+  {
+    return this.amr.getCurrentPosition()*100*10000;
+  }
   if(midimode==2)
   {
     //console.log(this.tinysynth.getAudioContext().currentTime);
-    if(this.tinysynth){ 
+    if(this.tinysynth){
       return this.tinysynth.getAudioContext().currentTime*100*10000;;
     }
-  } 
+  }
   if(midimode==3)
   {
     if(this.audio)
@@ -673,24 +673,24 @@ PlayerContainer.prototype.getMediaTime = function() {
     }
   }
 
-  //console.log("this.audioCtx.currentTime",this.audioCtx.currentTime); 
+  //console.log("this.audioCtx.currentTime",this.audioCtx.currentTime);
   return this.audioCtx.currentTime*100*10000;;
   //return this.player.getMediaTime();
 };
 
 PlayerContainer.prototype.setMediaTime = function(longtime) {
    console.log('setMediaTime ',longtime)
-   
+
    if(this.getMediaFormat()=='amr')
-   { 
+   {
       console.log(longtime/100/10000)
-       this.amr.setPosition(longtime/100/10000); 
+       this.amr.setPosition(longtime/100/10000);
        return longtime;
-  }  
+  }
   if(midimode==2)
   {
     //console.log(this.tinysynth.getAudioContext().currentTime);
-    if(this.tinysynth){ 
+    if(this.tinysynth){
         this.tinysynth.getAudioContext().currentTime=longtime;
         return this.tinysynth.getAudioContext().currentTime;
     }
@@ -706,11 +706,11 @@ PlayerContainer.prototype.setMediaTime = function(longtime) {
 
   //console.log(this.audioCtx.currentTime);
 
-  //  this.source = this.audioCtx.createBufferSource();  
+  //  this.source = this.audioCtx.createBufferSource();
   //   this.source.buffer = this.wavBuffer;
-  //   this.source.connect(this.audioCtx.destination); 
+  //   this.source.connect(this.audioCtx.destination);
   if(this.source)
-  { 
+  {
     this.source.stop();
   }
     this.audioCtx = new AudioContext()
@@ -718,7 +718,7 @@ PlayerContainer.prototype.setMediaTime = function(longtime) {
     return longtime;
     //  console.log('  this.audioCtx.currentTime ',  this.audioCtx.currentTime)
   //return this.player.getMediaTime();
-}; 
+};
 PlayerContainer.prototype.getBufferSize = function() {
   return this.wholeContentSize === -1 ? PlayerContainer.DEFAULT_BUFFER_SIZE : this.wholeContentSize;
 };
@@ -798,7 +798,7 @@ function convertDataURIToBinary(base64data) {
 }
 PlayerContainer.prototype.playSound = function(buffer) {
   this.wavBuffer = concatenateAudioBuffers(this.wavBuffer,buffer);
-  //console.log("this.wavBuffer ",this.wavBuffer ) 
+  //console.log("this.wavBuffer ",this.wavBuffer )
   this.loadSize+= parseInt(buffer.length);
   // var source = context.createBufferSource();
 
@@ -817,7 +817,7 @@ function base64ToUint8Array(base64String) {
   return outputArray;
 }
 
- 
+
 
 PlayerContainer.prototype.writeBuffer = function(buffer,resolve,bufferSize) {
   try{
@@ -831,30 +831,30 @@ PlayerContainer.prototype.writeBuffer = function(buffer,resolve,bufferSize) {
   //console.log("buffer.length",buffer.length,bufferSize)
 
   if(this.getMediaFormat()!='mid')
-  {  
+  {
     if(this.getMediaFormat()=='amr')
     {
       this.amr = new BenzAMRRecorder();
-      this.amr.initWithArrayBuffer(uint8).then(function(){ 
+      this.amr.initWithArrayBuffer(uint8).then(function(){
         resolve(bufferSize);
-      }); 
+      });
       return;
     }
-    this.tinysynth = null; 
-    var that=this;  
+    this.tinysynth = null;
+    var that=this;
      this.audioCtx.decodeAudioData(uint8, function(buffer) {
               //console.log('1231231231231')
               //console.log(buffer.length)
               that.playSound(buffer);
               // if(that.wholeContentSize<=that.contentSize)
-              // { 
+              // {
                 resolve(that.contentSize);
               // }
           }, function() {
               console.log('error');
               resolve(that.contentSize);
           }
-          ); 
+          );
     // while(true)
     // {
     //   if(this.wavBuffer)
@@ -866,41 +866,41 @@ PlayerContainer.prototype.writeBuffer = function(buffer,resolve,bufferSize) {
       return;
   }
   if(midimode==1)
-  {  
+  {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
     if(!this.tinysynth) this.tinysynth = Media.newSynth();
-    { 
+    {
       this.tinysynth.loadMIDI(uint8);
       resolve(bufferSize);
     }
-  }  
+  }
   else if(midimode==3){
     if(this.audio)
-    { 
-      var blob=new Blob([uint8],{"type":"audio/mid"});   
+    {
+      var blob=new Blob([uint8],{"type":"audio/mid"});
       this.audio.src = URL.createObjectURL(blob);
       resolve(bufferSize);
     }
-  }  
+  }
 }
   catch(err)
   {
     console.log(err);
     resolve(bufferSize);
-  } 
+  }
 };
 PlayerContainer.prototype.start = function() {
   try{
-  if(this.getMediaFormat()!='mid') 
-  { 
+  if(this.getMediaFormat()!='mid')
+  {
     if(this.getMediaFormat()=='amr')
-    { 
+    {
       this.amr.playOrPauseOrResume();
       return;
     }
-    this.source = this.audioCtx.createBufferSource();  
+    this.source = this.audioCtx.createBufferSource();
     this.source.buffer = this.wavBuffer;
     this.source.connect(this.audioCtx.destination);
     this.source.start(0);
@@ -908,53 +908,53 @@ PlayerContainer.prototype.start = function() {
   }
   this.player.start();
   if(midimode==1)
-  {  
+  {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
     if(this.tinysynth)
-    { 
+    {
       this.tinysynth.playMIDI();
     }
-  } 
+  }
   else if(midimode==3){
     if(this.audio)
-    { 
+    {
       this.audio.play();
     }
-  } 
+  }
   }catch(err)
   {
     console.log(err);
-  } 
+  }
 };
 PlayerContainer.prototype.pause = function() {
   try{
-    if(this.getMediaFormat()!='mid') 
+    if(this.getMediaFormat()!='mid')
     {
       if(this.getMediaFormat()=='amr')
-      { 
+      {
         this.amr.playOrPauseOrResume();
         return;
       }
       if(this.source && this.source.stop)
-      { 
+      {
         this.source.stop();
-      } 
+      }
       return;
     }
     //this.player.pause();
     if(midimode==1)
-    {  
+    {
       console.log('pAudio is removed!');
     }
     else if(midimode==2){
       if(this.tinysynth)
-      { 
+      {
         this.tinysynth.stopMIDI();
       }
     }else if(midimode==3)
-    {  
+    {
       if(this.audio)
       {
         this.audio.pause();
@@ -963,14 +963,14 @@ PlayerContainer.prototype.pause = function() {
   }catch(err)
   {
     console.log(err);
-  } 
+  }
 };
 PlayerContainer.prototype.resume = function() {
   try{
-  if(this.getMediaFormat()!='mid') 
+  if(this.getMediaFormat()!='mid')
   {
     if(this.getMediaFormat()=='amr')
-    { 
+    {
       this.amr.playOrPauseOrResume();
       return;
     }
@@ -979,63 +979,63 @@ PlayerContainer.prototype.resume = function() {
   }
   this.player.resume();
   if(midimode==1)
-  {  
+  {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
     if(this.tinysynth)
-    { 
+    {
       this.tinysynth.getAudioContext().play();
     }
-  } 
+  }
   else if(midimode==3){
     if(this.audio)
-    { 
+    {
       this.audio.play();
     }
-  } 
+  }
 
 }catch(err)
 {
   console.log(err);
-} 
+}
 };
 PlayerContainer.prototype.getVolume = function() {
   if(midimode==1)
-  {  
+  {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
     if(this.tinysynth)
-    { 
+    {
       return this.tinysynth.getAudioContext().volume * 100;
     }
-  } 
+  }
   else if(midimode==3){
     if(this.audio)
-    { 
+    {
       return this.audio.volume * 100;
     }
-  } 
+  }
 
 };
 PlayerContainer.prototype.setVolume = function(level) {
   if(midimode==1)
-  {  
+  {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
     if(this.tinysynth)
-    { 
+    {
       this.tinysynth.setMasterVol(level/100);
     }
-  } 
+  }
   else if(midimode==3){
     if(this.audio)
-    { 
+    {
       this.audio.volume = level/100;
     }
-  } 
+  }
 
 };
 PlayerContainer.prototype.getMute = function() {
@@ -1076,20 +1076,20 @@ PlayerContainer.prototype.getSnapshotData = function() {
   J2ME.getArrayFromAddr(retArr).set(arr);
   return retArr;
 };
-PlayerContainer.prototype.getDuration = function() {  
+PlayerContainer.prototype.getDuration = function() {
   if(this.getMediaFormat()=='amr')
-  { 
-    return this.amr.getDuration()*100*10000; 
+  {
+    return this.amr.getDuration()*100*10000;
   }
   if(this.tinysynth)
   {
     return this.tinysynth.getAudioContext().duration*100*10000;
   }
   if(this.wavBuffer)
-  { 
+  {
     return this.wavBuffer.duration*100*10000;
   }
-  
+
   return 4*100*10000;
   //return this.audioCtx.duration*100*10000;
 };
@@ -1154,7 +1154,7 @@ AudioRecorder.prototype.start = function() {
     this.sender({type:"start"});
   }.bind(this));
 };
-AudioRecorder.prototype.stop = function() { 
+AudioRecorder.prototype.stop = function() {
   return new Promise(function(resolve, reject) {
     this.ondata = function ondata(message) {
       _cleanEventListeners();
@@ -1178,7 +1178,7 @@ AudioRecorder.prototype.stop = function() {
   }.bind(this));
 };
 AudioRecorder.prototype.pause = function() {
-  
+
   return new Promise(function(resolve, reject) {
     this.ondata = function ondata(message) {
       this.ondata = null;
@@ -1193,7 +1193,7 @@ AudioRecorder.prototype.requestData = function() {
   this.sender({type:"requestData"});
 };
 AudioRecorder.prototype.close = function() {
-  
+
   if (this._closed) {
     return Promise.resolve(1);
   }
@@ -1203,7 +1203,7 @@ AudioRecorder.prototype.close = function() {
     return result;
   }.bind(this));
 };
- 
+
 
 Native["com/sun/mmedia/PlayerImpl.nInit.(IILjava/lang/String;)I"] = function(addr, appId, pId, URIAddr) {
   var url = J2ME.fromStringAddr(URIAddr);
@@ -1211,20 +1211,20 @@ Native["com/sun/mmedia/PlayerImpl.nInit.(IILjava/lang/String;)I"] = function(add
   Media.PlayerCache[id] = new PlayerContainer(url, pId);
   return id;
 };
- 
-Native["com/sun/mmedia/PlayerImpl.nSetWholeContentSize.(IJ)V"] = function(addr, v1,v2) { 
-  console.log("com/sun/mmedia/PlayerImpl.nSetWholeContentSize.(IJ)V",addr,v1,v2);
-}; 
 
-// Native["com/sun/mmedia/PlayerImpl.nSetPlayerBind.(IJ)V"] = function(addr, v1,v2) { 
+Native["com/sun/mmedia/PlayerImpl.nSetWholeContentSize.(IJ)V"] = function(addr, v1,v2) {
+  console.log("com/sun/mmedia/PlayerImpl.nSetWholeContentSize.(IJ)V",addr,v1,v2);
+};
+
+// Native["com/sun/mmedia/PlayerImpl.nSetPlayerBind.(IJ)V"] = function(addr, v1,v2) {
 //   console.log("com/sun/mmedia/PlayerImpl.nSetPlayerBind.(IJ)V",addr,v1,v2);
 
-// }; 
+// };
 
-Native["com/sun/mmedia/PlayerImpl.nBuffering.(I[BI)I"] = function(addr, v1,v2) { 
+Native["com/sun/mmedia/PlayerImpl.nBuffering.(I[BI)I"] = function(addr, v1,v2) {
   console.log("com/sun/mmedia/PlayerImpl.nBuffering.(I[BI)I",addr,v1,v2);
 
-  //var buffer = J2ME.getArrayFromAddr(v1); 
+  //var buffer = J2ME.getArrayFromAddr(v1);
   //console.log(buffer);
   return 1;
 };
@@ -1251,14 +1251,14 @@ Native["com/sun/mmedia/DirectPlayer.nGetContentType.(I)Ljava/lang/String;"] = fu
 Native["com/sun/mmedia/DirectPlayer.nFlushBuffer.(I)Z"] = function(addr, v1) {
   console.log("com/sun/mmedia/DirectPlayer.nFlushBuffer.(I)Z",addr,v1)
   return 1;
-}; 
+};
 
 Native["com/sun/mmedia/PlayerImpl.nIsHandledByDevice.(I)Z"] = function(addr, handle) {
   return Media.PlayerCache[handle].isHandledByDevice() ? 1 : 0;
 };
 Native["com/sun/mmedia/PlayerImpl.nRealize.(ILjava/lang/String;)Z"] = function(addr, handle, mimeAddr) {
   var mime = J2ME.fromStringAddr(mimeAddr);
-  var player = Media.PlayerCache[handle]; 
+  var player = Media.PlayerCache[handle];
   asyncImpl("Z", player.realize(mime));
 };
 Native["com/sun/mmedia/MediaDownload.nGetJavaBufferSize.(I)I"] = function(addr, handle) {
@@ -1267,7 +1267,7 @@ Native["com/sun/mmedia/MediaDownload.nGetJavaBufferSize.(I)I"] = function(addr, 
 };
 Native["com/sun/mmedia/MediaDownload.nGetFirstPacketSize.(I)I"] = function(addr, handle) {
   var player = Media.PlayerCache[handle];
-  //return player.getBufferSize() >>> 1; 
+  //return player.getBufferSize() >>> 1;
   return player.getBufferSize();
 };
 
@@ -1291,10 +1291,10 @@ Native["com/sun/mmedia/MediaDownload.nBuffering.(I[BII)I"] =   function(addr, ha
   var buffer = J2ME.getArrayFromAddr(bufferAddr);
 
   asyncImpl("I", new Promise(function(resolve, reject) {
-    setTimeout(function() { 
+    setTimeout(function() {
         player.writeBuffer(buffer.subarray(offset, offset + size),resolve,bufferSize);
     });
-  }));  
+  }));
 };
 Native["com/sun/mmedia/MediaDownload.nNeedMoreDataImmediatelly.(I)Z"] = function(addr, handle) {
   console.warn("com/sun/mmedia/MediaDownload.nNeedMoreDataImmediatelly.(I)Z not implemented");
@@ -1314,7 +1314,7 @@ Native["com/sun/mmedia/DirectPlayer.nIsMIDIControlSupported.(I)Z"] = function(ad
   return 1;
 };
 Native["com/sun/mmedia/DirectMIDI.nBuffering.([BI)I"] = function(addr, bufferAddr,len) {
-  // var buffer = J2ME.getArrayFromAddr(bufferAddr); 
+  // var buffer = J2ME.getArrayFromAddr(bufferAddr);
   // var bf=buffer.subarray(0, len);
   // console.log(bf)
   // var smfData = new Uint8Array(bf);
@@ -1325,7 +1325,7 @@ Native["com/sun/mmedia/DirectMIDI.nBuffering.([BI)I"] = function(addr, bufferAdd
   // pAudio.setData(parseData);
   return 1;
 };
- 
+
 function getPlayer(handle)
 {
   return  Media.PlayerCache[handle];
@@ -1337,22 +1337,22 @@ function getPlayer(handle)
     }
   });
   return ret;
-}  
-Native["com/sun/mmedia/DirectMIDI.ndoGetDuration.(I)J"] = function(addr, handle1) { 
-  var player1 = getPlayer(handle1); 
+}
+Native["com/sun/mmedia/DirectMIDI.ndoGetDuration.(I)J"] = function(addr, handle1) {
+  var player1 = getPlayer(handle1);
   var time1 = player1.getDuration();
   return J2ME.returnLongValue(time1);
 };
 
 Native["com/sun/mmedia/DirectMIDI.ndoGetMediaTime.(I)J"] =  function(addr, handle) {
-  var player = getPlayer(handle); 
+  var player = getPlayer(handle);
   var time =  player.getMediaTime();
   //console.log("getMediaTime:",time);
   return J2ME.returnLongValue(time);
 };
 
 Native["com/sun/mmedia/DirectMIDI.ndoSetMediaTime.(IJ)J"] = function(addr, handle,lndataL,lndataLH) {
-  var player = getPlayer(handle); 
+  var player = getPlayer(handle);
   var t = ( player.setMediaTime(J2ME.longToNumber(lndataL, lndataLH)));;
   return J2ME.returnLongValue(t);
 };
@@ -1384,20 +1384,20 @@ Native["com/sun/mmedia/DirectMIDI.nSetLoopCount.(II)V"] = function(addr,handle,c
   var player = getPlayer(handle);
   //console.log('com/sun/mmedia/DirectMIDI.nSetLoopCount.(II)V '+count);
   if(player.getMediaFormat()=='amr')
-  { 
-     player.amr.getCurrentPosition()*100*10000; 
+  {
+     player.amr.getCurrentPosition()*100*10000;
      return
-  } 
+  }
   if(player.getMediaFormat()=='wav')
   {
     player.playcount=count;
     return;
   }
-  
+
   if(midimode==2)
   {
     if(player.tinysynth)
-    { 
+    {
       player.tinysynth.setLoop(count);
     }
   }
@@ -1408,7 +1408,7 @@ Native["com/sun/mmedia/DirectMIDI.nSetLoopCount.(II)V"] = function(addr,handle,c
   // if(count==-1)
   // {
   //   console.log('pAudio is removed!');
-  // } 
+  // }
 };
 
 Native["javax/microedition/io/file/FileSystemEventHandlerBase.registerListener.()V"] = function(addr) {
@@ -1433,7 +1433,7 @@ Native["com/sun/mmedia/DirectPlayer.nIsVideoControlSupported.(I)Z"] = function(a
   return Media.PlayerCache[handle].isVideoControlSupported() ? 1 : 0;
 };
 Native["com/sun/mmedia/DirectPlayer.nIsVolumeControlSupported.(I)Z"] = function(addr, handle) {
-  var player = Media.PlayerCache[handle]; 
+  var player = Media.PlayerCache[handle];
   return player.isVolumeControlSupported() ? 1 : 0;
 };
 Native["com/sun/mmedia/DirectPlayer.nIsNeedBuffering.(I)Z"] = function(addr, handle) {

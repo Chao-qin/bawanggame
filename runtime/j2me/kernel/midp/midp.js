@@ -42,7 +42,7 @@
         updateCanvas();
       }
     }
-    function isFullscreen(id) { 
+    function isFullscreen(id) {
       return 0 !== map.get(id);
     }
     return {set:set, isFullscreen:isFullscreen};
@@ -175,7 +175,7 @@
     var thdata= J2ME.getClassInfo(th);
     console.log('com/sun/midp/events/EventQueue.handleFatalError.(Ljava/lang/Throwable;)V Enter '+ th + " ");
     console.log("handleFatalError:"+thdata._name);
-  }; 
+  };
   var loadingMIDletPromisesResolved = false;
   Native["com/sun/midp/main/MIDletSuiteUtils.vmBeginStartUp.(I)V"] = function(addr, midletIsolateId) {
     if (loadingMIDletPromisesResolved) {
@@ -230,7 +230,7 @@
 
       case 'DisableStartupErrorAlert':
         value = "0";
-        break; 
+        break;
       default:
         console.warn("UNKNOWN PROPERTY (com/sun/midp/main/Configuration): " + key);
         value = null;
@@ -239,7 +239,7 @@
     return J2ME.newString(value);
   };
   Native["com/sun/midp/util/ResourceHandler.loadRomizedResource0.(Ljava/lang/String;)[B"] = function(addr, fileAddr) {
-    var fileName = "assets/0/" + J2ME.fromStringAddr(fileAddr).replace("_", ".").replace("_png", ".png").replace("_raw", ".png");//modify to png 
+    var fileName = "assets/0/" + J2ME.fromStringAddr(fileAddr).replace("_", ".").replace("_png", ".png").replace("_raw", ".png");//modify to png
     var data = JARStore.loadFile(fileName);
     if (!data) {
       console.warn("ResourceHandler::loadRomizedResource0: file " + fileName + " not found");
@@ -263,11 +263,11 @@
   updateCanvas();
   window.addEventListener("xiaochao:viewportchange", onWindowResize);
   function sendPenEvent(pt, whichType) {
-    
+
     FG.sendNativeEventToForeground({type:PEN_EVENT, intParam1:whichType, intParam2:pt.x, intParam3:pt.y}, true);
   }
   function sendGestureEvent(pt, distancePt, whichType, aFloatParam1, aIntParam7, aIntParam8, aIntParam9) {
-    
+
     FG.sendNativeEventToForeground({type:GESTURE_EVENT, intParam1:whichType, intParam2:distancePt && distancePt.x || 0, intParam3:distancePt && distancePt.y || 0, intParam5:pt.x, intParam6:pt.y, floatParam1:Math.fround(aFloatParam1 || 0), intParam7:aIntParam7 || 0, intParam8:aIntParam8 || 0, intParam9:aIntParam9 || 0, intParam10:0, intParam11:0, intParam12:0, intParam13:0, intParam14:0, intParam15:0, intParam16:0}, true);
   }
   deviceCanvas.addEventListener("canvasresize", function() {
@@ -495,7 +495,7 @@
       firstWaiting();
     }
   };
-  function exit(code) { 
+  function exit(code) {
     $.stop();
     DumbPipe.open("exit", null, function(message) {
     });
@@ -564,7 +564,7 @@
     obj.stringParam5 = J2ME.newString(e.stringParam5);
     obj.stringParam6 = J2ME.newString(e.stringParam6);
   }
-  function sendNativeEvent(e, isolateId) { 
+  function sendNativeEvent(e, isolateId) {
     var elem = waitingNativeEventQueue[isolateId];
     if (!elem) {
       nativeEventQueues[isolateId].push(e);
@@ -641,8 +641,8 @@
   // window.addEventListener("keyup", function(ev) {
   //   sendKeyRelease(ev.which);
   // });
- 
-  
+
+
   function midiSynth(handle) {
     var p = Media.PlayerCache[handle];
     if (!p) return null;
@@ -673,76 +673,76 @@
   Native["com/sun/mmedia/DirectMIDIControl.nLongMidiEvent.(I[BII)I"] = function(addr,v1,v2,v3) {
     console.log("com/sun/mmedia/DirectMIDIControl.nLongMidiEvent.(I[BII)I")
     return 1;
-  };  
+  };
   //RateControl
 
   Native["com/sun/mmedia/DirectMIDIControl.nGetMaxRate.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetMaxRate.(I)I")
     return 10;
-  };  
+  };
   Native["com/sun/mmedia/DirectMIDIControl.nGetMinRate.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetMinRate.(I)I")
     return 1;
-  };  
+  };
   Native["com/sun/mmedia/DirectMIDIControl.nGetMinRate.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetMinRate.(I)I")
     return 1;
-  };  
+  };
   Native["com/sun/mmedia/DirectMIDIControl.nSetRate.(II)I"] = function(addr,v1,v2) {
     console.log("com/sun/mmedia/DirectMIDIControl.nSetRate.(II)I")
     return 1;
-  };  
+  };
   Native["com/sun/mmedia/DirectMIDIControl.nSetRate.(II)I"] = function(addr,v1,v2) {
     console.log("com/sun/mmedia/DirectMIDIControl.nSetRate.(II)I")
     return 1;
-  };  
+  };
   Native["com/sun/mmedia/DirectMIDIControl.nGetRate.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetRate.(I)I")
     return 1;
-  };  
+  };
 
-  //PitchControl 
-  
+  //PitchControl
+
   Native["com/sun/mmedia/DirectMIDIControl.nGetMaxPitch.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetMaxPitch.(I)I")
     return 1;
-  };  
+  };
 
   Native["com/sun/mmedia/DirectMIDIControl.nGetMinPitch.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetMinPitch.(I)I")
     return 1;
-  };  
+  };
 
   Native["com/sun/mmedia/DirectMIDIControl.nGetMinPitch.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetMinPitch.(I)I")
     return 1;
-  };  
+  };
   Native["com/sun/mmedia/DirectMIDIControl.nSetPitch.(II)I"] = function(addr,v1,v2) {
     console.log("com/sun/mmedia/DirectMIDIControl.nSetPitch.(II)I")
     return 1;
-  };  
+  };
   Native["com/sun/mmedia/DirectMIDIControl.nGetPitch.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetPitch.(I)I")
     return 1;
-  };  
+  };
   // TempoControl
-  
+
   Native["com/sun/mmedia/DirectMIDIControl.nGetTempo.(I)I"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nGetTempo.(I)I")
     return 1;
-  };  
+  };
   Native["com/sun/mmedia/DirectMIDIControl.nSetTempo.(II)I"] = function(addr,v1,v2) {
     console.log("com/sun/mmedia/DirectMIDIControl.nSetTempo.(II)I")
     return 1;
-  };  
+  };
 
   // Bank Query
   Native["com/sun/mmedia/DirectMIDIControl.nIsBankQuerySupported.(I)Z"] = function(addr,v1) {
     console.log("com/sun/mmedia/DirectMIDIControl.nIsBankQuerySupported.(I)Z")
     return 0;
-  };   
+  };
 
-  
+
   Native["com/sun/midp/events/EventQueue.getNativeEventQueueHandle.()I"] = function(addr) {
     return 0;
   };
@@ -751,7 +751,7 @@
   };
   Native["com/sun/midp/events/EventQueue.sendNativeEventToIsolate.(Lcom/sun/midp/events/NativeEvent;I)V"] = function(addr, eventAddr, isolateId) {
     var e = getHandle(eventAddr);
-    var obj = {type:e.type, intParam1:e.intParam1, intParam2:e.intParam2, intParam3:e.intParam3, intParam4:e.intParam4, intParam5:e.intParam5, intParam6:e.intParam6, intParam7:e.intParam7, intParam8:e.intParam8, intParam9:e.intParam9, intParam10:e.intParam10, intParam11:e.intParam11, intParam12:e.intParam12, intParam13:e.intParam13, intParam14:e.intParam14, intParam15:e.intParam15, intParam16:e.intParam16, floatParam1:e.floatParam1, stringParam1:J2ME.fromStringAddr(e.stringParam1), stringParam2:J2ME.fromStringAddr(e.stringParam2), 
+    var obj = {type:e.type, intParam1:e.intParam1, intParam2:e.intParam2, intParam3:e.intParam3, intParam4:e.intParam4, intParam5:e.intParam5, intParam6:e.intParam6, intParam7:e.intParam7, intParam8:e.intParam8, intParam9:e.intParam9, intParam10:e.intParam10, intParam11:e.intParam11, intParam12:e.intParam12, intParam13:e.intParam13, intParam14:e.intParam14, intParam15:e.intParam15, intParam16:e.intParam16, floatParam1:e.floatParam1, stringParam1:J2ME.fromStringAddr(e.stringParam1), stringParam2:J2ME.fromStringAddr(e.stringParam2),
     stringParam3:J2ME.fromStringAddr(e.stringParam3), stringParam4:J2ME.fromStringAddr(e.stringParam4), stringParam5:J2ME.fromStringAddr(e.stringParam5), stringParam6:J2ME.fromStringAddr(e.stringParam6)};
     sendNativeEvent(obj, isolateId);
   };
@@ -958,9 +958,9 @@
     return 0;
   };
 
-  
+
   Native["java/lang/Object.LogName.(Ljava/lang/String;)V"] = function(addr, classNameAddr) {
-    try{ 
+    try{
     console.log(classNameAddr);
     console.log("LogName "+ J2ME.fromStringAddr(classNameAddr) );
     }catch(err)
@@ -1017,7 +1017,7 @@
     var v = window.visualViewport;
     return v ? Math.max(0, window.innerHeight - v.height | 0) : 0;
   }
-  return {isVKVisible:isVKVisible, manifest:manifest, sendNativeEventToForeground:FG.sendNativeEventToForeground, sendCommandEvent:sendCommandEvent, sendVirtualKeyboardEvent:sendVirtualKeyboardEvent, sendEndOfMediaEvent:sendEndOfMediaEvent, sendMediaSnapshotFinishedEvent:sendMediaSnapshotFinishedEvent, sendKeyPress:sendKeyPress, sendKeyRelease:sendKeyRelease, sendKeyRepeat:sendKeyRepeat, sendDestroyMIDletEvent:sendDestroyMIDletEvent, setDestroyedForRestart:setDestroyedForRestart, registerDestroyedListener:registerDestroyedListener, sendExecuteMIDletEvent:sendExecuteMIDletEvent, deviceContext:deviceContext, 
+  return {isVKVisible:isVKVisible, manifest:manifest, sendNativeEventToForeground:FG.sendNativeEventToForeground, sendCommandEvent:sendCommandEvent, sendVirtualKeyboardEvent:sendVirtualKeyboardEvent, sendEndOfMediaEvent:sendEndOfMediaEvent, sendMediaSnapshotFinishedEvent:sendMediaSnapshotFinishedEvent, sendKeyPress:sendKeyPress, sendKeyRelease:sendKeyRelease, sendKeyRepeat:sendKeyRepeat, sendDestroyMIDletEvent:sendDestroyMIDletEvent, setDestroyedForRestart:setDestroyedForRestart, registerDestroyedListener:registerDestroyedListener, sendExecuteMIDletEvent:sendExecuteMIDletEvent, deviceContext:deviceContext,
   updatePhysicalScreenSize:updatePhysicalScreenSize, updateCanvas:updateCanvas, localizedStrings:localizedStrings, getEventPoint:getEventPoint};
 }();
 

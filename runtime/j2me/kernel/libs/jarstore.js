@@ -53,7 +53,7 @@
           reject(request.error.name);
         };
         transaction.oncomplete = function() {
-          if (request.result) { 
+          if (request.result) {
             resolve(request.result);
           } else {
             resolve(false);
@@ -74,7 +74,7 @@
       console.log(config)
       var jar = zip.directory;
       mffile = jar['META-INF/MANIFEST.MF'];
-      
+
       mfdata=''
       switch(mffile.compression_method) {
         case 0:
@@ -100,14 +100,14 @@
   function deleteJar(jarName)
   {
     return openDatabase.then(function() {
-      return new Promise(function(resolve, reject) { 
+      return new Promise(function(resolve, reject) {
         var transaction = database.transaction(OBJECT_STORE_WITH_UNCOMPRESSED_LEN, "readwrite");
         var objectStore = transaction.objectStore(OBJECT_STORE_WITH_UNCOMPRESSED_LEN);
         var request = objectStore.delete(jarName);
-        request.onerror = function() { 
+        request.onerror = function() {
           reject(request.error.name);
         };
-        transaction.oncomplete = function() { 
+        transaction.oncomplete = function() {
           resolve();
         };
       });
@@ -117,7 +117,7 @@
   function installJAR(jarName, jarData, jadData) {
     return openDatabase.then(function() {
       return new Promise(function(resolve, reject) {
-        var zip = new ZipFile(jarData, true); 
+        var zip = new ZipFile(jarData, true);
         var transaction = database.transaction(OBJECT_STORE_WITH_UNCOMPRESSED_LEN, "readwrite");
         var objectStore = transaction.objectStore(OBJECT_STORE_WITH_UNCOMPRESSED_LEN);
         var request = objectStore.put({jarName:jarName, jar:zip.directory, jad:jadData || null});

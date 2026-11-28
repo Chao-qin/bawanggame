@@ -17,8 +17,8 @@ function requestFile(file, responseType) {
     var xhr = new XMLHttpRequest({mozSystem:true});
     xhr.addEventListener("progress", function(event) {
       if (event.lengthComputable && progressBar) {
-          var percentage = Math.round((event.loaded * 100) / event.total); 
-          progressBar.value = percentage; 
+          var percentage = Math.round((event.loaded * 100) / event.total);
+          progressBar.value = percentage;
       }
     }, false);
     xhr.open("GET", file, true);

@@ -262,7 +262,7 @@ module J2ME {
 
       console.log('createException',className,message);
       // return J2ME.Constants.NULL;
- 
+
       message = "" + message;
       var classInfo = CLASSES.loadClass(className);
       classInitCheck(classInfo);
@@ -310,7 +310,7 @@ module J2ME {
       try {
         this.nativeThread.run();
       } catch (e) {
-        console.error(e); 
+        console.error(e);
         /*
         // The exception was never caught and the thread must be terminated.
         this.kill();
@@ -318,7 +318,7 @@ module J2ME {
         // Rethrow so the exception is not silent.
         if (e.classInfo) {
           e = e.classInfo.getClassNameSlow() + ": " + J2ME.fromStringAddr(e.detailMessage);
-        } 
+        }
         //throw e;
         */
       }
@@ -418,8 +418,8 @@ module J2ME {
     wait(objectAddr: number, timeout: number) {
       var lock = getMonitor(objectAddr);
       if (timeout < 0)
-      {    
-        console.log('throw $.newIllegalArgumentException();') 
+      {
+        console.log('throw $.newIllegalArgumentException();')
         //throw $.newIllegalArgumentException();
         return
       }

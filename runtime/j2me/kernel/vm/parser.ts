@@ -411,16 +411,16 @@ module J2ME {
         if (c <= 0x7f) {
           ret= String.fromCharCode(c);
           if(debugString)
-          { 
+          {
             console.log('ByteStream.readString '+ret);
           }
           return ret;
         }
       } else if (length < 128) {
-        
+
         ret = ByteStream.readStringFast(buffer);
         if(debugString)
-        { 
+        {
           console.log('ByteStream.readString(readStringFast) '+ret);
         }
         return ret;
@@ -428,10 +428,10 @@ module J2ME {
 
       ret = ByteStream.readStringSlow(buffer);
       if(debugString)
-      { 
+      {
         console.log('ByteStream.readString(readStringSlow) '+ret);
       }
-      return ret; 
+      return ret;
     }
 
     static readStringSlow(buffer: Uint8Array) {
@@ -1223,35 +1223,35 @@ module J2ME {
       loadWriter && this.trace(loadWriter);
     }
 
-    
+
     private buildVTable() {
       const superClassVTable = this.superClass ? this.superClass.vTable : null;
       const superClassVTableMap = this.superClass ? this.superClass.vTableMap : null;
-  
+
       const vTable = this.vTable = superClassVTable ? superClassVTable.slice() : [];
       const vTableMap = this.vTableMap = new Uint16Array(hashMapSizeMask + 1);
-      
+
       if (superClassVTableMap) {
         vTableMap.set(superClassVTableMap);
       }
-  
+
       if (!this.methods) {
         return;
       }
-  
+
       for (let i = 0; i < this.methods.length; i++) {
         const methodInfo = this.getMethodByIndex(i);
-        
+
         if (!methodInfo.isStatic && !strcmp(methodInfo.utf8Name, UTF8.Init)) {
           let vTableIndex = -1;
-  
+
           if (superClassVTable) {
             vTableIndex = getHashMapValue(superClassVTableMap, methodInfo.utf8Name) - 1;
             if (vTableIndex >= 0) {
               vTableIndex = indexOfMethod(superClassVTable, methodInfo.utf8Name, methodInfo.utf8Signature, vTableIndex);
             }
           }
-  
+
           if (vTableIndex < 0) {
             methodInfo.vTableIndex = vTable.length;
             vTable.push(methodInfo); // Append
@@ -1262,15 +1262,15 @@ module J2ME {
           }
         }
       }
-  
+
       const interfaces = this.getAllInterfaces();
       for (let i = 0; i < interfaces.length; i++) {
         const interfaceClass = interfaces[i];
-  
+
         for (let j = 0; j < interfaceClass.methods.length; j++) {
           const methodInfo = interfaceClass.getMethodByIndex(j);
           const vTableIndex = indexOfMethod(this.vTable, methodInfo.utf8Name, methodInfo.utf8Signature, -1);
-  
+
           if (vTableIndex >= 0) {
             this.vTable[vTableIndex].accessFlags |= ACCESS_FLAGS.J2ME_IMPLEMENTS_INTERFACE;
           }
@@ -1278,7 +1278,7 @@ module J2ME {
       }
     }
 
-    
+
     private buildITable() {
       var vTable = this.vTable;
       var iTable = this.iTable;
@@ -1402,7 +1402,7 @@ module J2ME {
 
     getMethodByName(utf8Name: Uint8Array, utf8Signature: Uint8Array): MethodInfo {
 
-      
+
       var c: ClassInfo = this;
       do {
         var i = c.indexOfMethod(utf8Name, utf8Signature);
@@ -1414,12 +1414,12 @@ module J2ME {
           //     var methodjs=ReplaceMethod[methodInfo.implKey];
           //     if(methodjs)
           //     {
-          //         console.log(methodInfo.implKey,"replaced!"); 
+          //         console.log(methodInfo.implKey,"replaced!");
           //         method.fn = methodjs;
           //         method.state=1;
           //         return method;
-          //     }   
-          // } 
+          //     }
+          // }
           return method;
         }
         c = c.superClass;
@@ -1436,12 +1436,12 @@ module J2ME {
             //     var methodjs=ReplaceMethod[methodInfo.implKey];
             //     if(methodjs)
             //     {
-            //         console.log(methodInfo.implKey,"replaced!"); 
+            //         console.log(methodInfo.implKey,"replaced!");
             //         method.fn = methodjs;
             //         method.state=1;
-            //         return method; 
-            //     }   
-            // }  
+            //         return method;
+            //     }
+            // }
             return method;
           }
         }

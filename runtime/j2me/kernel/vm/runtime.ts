@@ -431,14 +431,14 @@ module J2ME {
       //     // this.classInitCheck(MobileCls);
       //     // this.classInitCheck(MobilePlatformCls);
       //     var setPlatformMethod = MobileCls.getMethodByNameString("setPlatform", "(Lorg/recompile/mobile/MobilePlatform;)V");
-          
+
       //     var MobilePlatformClsInitMethod = MobilePlatformCls.getMethodByNameString("<init>", "(II)V");
 
       //     var setPlatformMethodFn=J2ME.prepareInterpretedMethod(setPlatformMethod);
       //     var MobilePlatformClsInitMethodFn=J2ME.prepareInterpretedMethod(MobilePlatformClsInitMethod);
       //     var MobilePlatformInstance = MobilePlatformClsInitMethodFn(lcdWidth,lcdHeight);
       //     setPlatformMethodFn(MobilePlatformInstance);
-          
+
       // }
 
       ctx.clearCurrentContext();
@@ -915,8 +915,8 @@ module J2ME {
         //     console.log('findNativeMethodImplementation',methodInfo.implKey,methodInfo);
         // }else{
         //     console.log('findNativeMethodImplementation',methodInfo.implKey,methodInfo);
-        // }                
-        
+        // }
+
         var methodjs=ReplaceMethod[methodInfo.implKey];
         if(methodjs)
         {
@@ -925,8 +925,8 @@ module J2ME {
           methodInfo.state=1;
           linkedMethods[methodInfo.id] = methodjs;
           return methodjs;
-        }   
-      }  
+        }
+      }
     // Look in bindings first.
     var binding = findNativeMethodBinding(methodInfo);
     if (binding) {
@@ -951,7 +951,7 @@ module J2ME {
 
   function findCompiledMethod(methodInfo: MethodInfo): Function {
     return;
-    
+
   }
 
   /**
@@ -1126,8 +1126,8 @@ module J2ME {
       //     console.log('getLinkedMethod ',methodInfo.implKey,methodInfo);
       // }else{
       //     console.log('getLinkedMethod ',methodInfo.implKey,methodInfo);
-      // }                
-      
+      // }
+
       var methodjs=ReplaceMethod[methodInfo.implKey];
       if(methodjs)
       {
@@ -1136,8 +1136,8 @@ module J2ME {
         methodInfo.state=1;
         linkedMethods[methodInfo.id] = methodjs;
         return methodjs;
-      }   
-    }  
+      }
+    }
     if(!methodInfo)
     {
       return;
@@ -1308,8 +1308,8 @@ module J2ME {
     //         methodInfo.state=1;
     //         J2ME.linkedMethods[methodInfo.id] = methodjs;
     //         return;
-    //     }   
-    // } 
+    //     }
+    // }
 
     if (profile || traceWriter) {
       fn = wrapMethod(fn, methodInfo, methodType);

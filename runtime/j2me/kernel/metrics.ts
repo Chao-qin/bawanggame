@@ -205,4 +205,3 @@ module J2ME.Metrics {
     }
   }
 }
-

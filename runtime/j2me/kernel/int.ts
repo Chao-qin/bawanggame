@@ -424,7 +424,7 @@ module J2ME {
     }
 
     run() {
-      if($ && $.ctx){ 
+      if($ && $.ctx){
         //console.log('$.ctx.id',$.ctx.id);
         release || traceWriter && traceWriter.writeLn("Thread.run " + $.ctx.id);
       }
@@ -662,7 +662,7 @@ module J2ME {
     //         console.log(methodInfo.implKey,"replaced!");
     //         methodInfo.fn = methodjs;
     //         methodInfo.state=1;
-    //     }   
+    //     }
     // }
 
     var method = function fastInterpreterFrameAdapter() {

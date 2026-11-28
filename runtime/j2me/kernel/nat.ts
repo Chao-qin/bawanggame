@@ -1,47 +1,47 @@
 var ReplaceMethod = Object.create(null);
- 
 
-// ReplaceMethod["org/recompile/mobile/Mobile.getPlatform()Lorg/recompile/mobile/MobilePlatform;"] = function (addr) { 
-    
+
+// ReplaceMethod["org/recompile/mobile/Mobile.getPlatform()Lorg/recompile/mobile/MobilePlatform;"] = function (addr) {
+
 //     console.log("getPlatform",addr);
-        
+
 // };
-// ReplaceMethod["org/recompile/mobile/Mobile.getPlatform.()Lorg/recompile/mobile/MobilePlatform;"] = function (addr) { 
-    
+// ReplaceMethod["org/recompile/mobile/Mobile.getPlatform.()Lorg/recompile/mobile/MobilePlatform;"] = function (addr) {
+
 //     console.log("getPlatform",addr);
-        
+
 // };
- 
+
 
 //javax/microedition/lcdui/game/LayerManager.<init>()V
-// ReplaceMethod["javax/microedition/lcdui/game/LayerManager.<init>.()V"] = function (addr) { 
-    
-//     console.log("LayerManager.init",addr);
-        
-// }; 
+// ReplaceMethod["javax/microedition/lcdui/game/LayerManager.<init>.()V"] = function (addr) {
 
-// ReplaceMethod["javax/microedition/lcdui/Image.getWidth.()I"] = function (addr) { 
-    
+//     console.log("LayerManager.init",addr);
+
+// };
+
+// ReplaceMethod["javax/microedition/lcdui/Image.getWidth.()I"] = function (addr) {
+
 //     console.log("getWidth",addr);
- 
+
 //     return J2ME.returnLongValue(240);
 // };
-// ReplaceMethod["javax/microedition/lcdui/Image.getHeight.()I"] = function (addr) { 
-    
+// ReplaceMethod["javax/microedition/lcdui/Image.getHeight.()I"] = function (addr) {
+
 //     console.log("getHeight",addr);
 //     return J2ME.returnLongValue(320);
 // };
 
-// ReplaceMethod["javax/microedition/lcdui/Image.createImage.(II)Ljavax/microedition/lcdui/Image;"] = function (addr) { 
-    
+// ReplaceMethod["javax/microedition/lcdui/Image.createImage.(II)Ljavax/microedition/lcdui/Image;"] = function (addr) {
+
 //     console.log("Image.createImage",addr);
-        
+
 // };
 
-// ReplaceMethod["javax/microedition/lcdui/Image.createImage(II)Ljavax/microedition/lcdui/Image;"] = function (addr) { 
-    
+// ReplaceMethod["javax/microedition/lcdui/Image.createImage(II)Ljavax/microedition/lcdui/Image;"] = function (addr) {
+
 //     console.log("Image.createImage",addr);
-        
+
 // };
 
 /**

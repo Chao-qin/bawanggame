@@ -509,9 +509,9 @@ var fs = function() {
     });
     syncStore();
   }
-  
+
   myflushAll = flushAll;
-  
+
   window.addEventListener("beforeunload", flushAll);
   function list(path) {
     path = normalizePath(path);
@@ -578,8 +578,8 @@ var fs = function() {
     }
 
     var datas = openedFiles.values();
-    for (var i = 0; i < openedFiles.size; i++) {   
-      var file=datas.next().value; 
+    for (var i = 0; i < openedFiles.size; i++) {
+      var file=datas.next().value;
       if (file.path === path) {
         if (DEBUG_FS) {
           console.log("file is open");
@@ -596,8 +596,8 @@ var fs = function() {
     }
     if (record.isDir) {
       var datas = store.map.values();
-      for (var i = 0; i < store.map.size; i++) {   
-        var value=datas.next().value; 
+      for (var i = 0; i < store.map.size; i++) {
+        var value=datas.next().value;
         if (value && value.parentDir === path) {
           if (DEBUG_FS) {
             console.log("directory is not empty");
@@ -694,8 +694,8 @@ var fs = function() {
       console.log("fs rename " + oldPath + " -> " + newPath);
     }
     var datas = openedFiles.values();
-    for (var i = 0; i < openedFiles.size; i++) {   
-      var file=datas.next().value;  
+    for (var i = 0; i < openedFiles.size; i++) {
+      var file=datas.next().value;
       if (file.path === oldPath) {
         if (DEBUG_FS) {
           console.log("file is open");
@@ -709,8 +709,8 @@ var fs = function() {
     }
     if (oldRecord.isDir) {
       var datas = store.map.values();
-      for (var i = 0; i < store.map.size; i++) {   
-        var value=datas.next().value;   
+      for (var i = 0; i < store.map.size; i++) {
+        var value=datas.next().value;
         if (value && value.parentDir === oldPath) {
           console.error("rename directory containing files not implemented: " + oldPath + " to " + newPath);
           return false;

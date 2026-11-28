@@ -38,28 +38,28 @@ module J2ME.Bytecode {
     public static beS2(data: Uint8Array, bci: number) {
       return ((data[bci] << 8) | (data[bci + 1] & 0xff)) << 16 >> 16;
     }
-    
+
     /**
      * Gets an unsigned 1-byte value.
      */
     public static beU1(data: Uint8Array, bci: number) {
       return data[bci] & 0xff;
     }
-    
+
     /**
      * Gets an unsigned 2-byte big-endian value.
      */
     public static beU2(data: Uint8Array, bci: number) {
       return ((data[bci] & 0xff) << 8) | (data[bci + 1] & 0xff);
     }
-    
+
     /**
      * Gets a signed 4-byte big-endian value.
      */
     public static beS4(data: Uint8Array, bci: number) {
       return (data[bci] << 24) | ((data[bci + 1] & 0xff) << 16) | ((data[bci + 2] & 0xff) << 8) | (data[bci + 3] & 0xff);
     }
-    
+
     /**
      * Gets either a signed 2-byte or a signed 4-byte big-endian value.
      */
@@ -816,7 +816,7 @@ module J2ME.Bytecode {
   export function isReturn(opcode: Bytecodes): boolean {
     return !!(flags[opcode & 0xff] & Flags.RETURN);
   }
-  
+
   export class BytecodeSwitch {
     /**
      * The bytecode array or {@code null} if {@link #stream} is not {@code null}.

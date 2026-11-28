@@ -16,7 +16,7 @@ var createLongArrayFromDoubles = function() {
 }();
 AccelerometerSensor.channels = [{scale:0, name:"axis_x", unit:"m/s^2", dataType:1, accuracy:1, mrangeArray:createLongArrayFromDoubles([-19.6, 19.6, .153])}, {scale:0, name:"axis_y", unit:"m/s^2", dataType:1, accuracy:1, mrangeArray:createLongArrayFromDoubles([-19.6, 19.6, .153])}, {scale:0, name:"axis_z", unit:"m/s^2", dataType:1, accuracy:1, mrangeArray:createLongArrayFromDoubles([-19.6, 19.6, .153])}];
 AccelerometerSensor.simulator = {_intervalId:-1, start:function() {
-   
+
   var currentMouseX = -1;
   var currentMouseY = -1;
   var c = MIDP.deviceContext.canvas;

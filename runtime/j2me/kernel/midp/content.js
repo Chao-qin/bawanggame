@@ -94,14 +94,14 @@ var Content = function() {
     invocation = null;
     return 1;
   };
-  
-  Native["com/sun/j2me/content/InvocationStore.size0.()I"] = function(addr) { 
+
+  Native["com/sun/j2me/content/InvocationStore.size0.()I"] = function(addr) {
     if (!invocation) {
       return 0;
     }
     return 1;
   };
-  
+
   addUnimplementedNative("com/sun/j2me/content/InvocationStore.setCleanup0.(ILjava/lang/String;Z)V");
   Native["com/sun/j2me/content/InvocationStore.getByTid0.(Lcom/sun/j2me/content/InvocationImpl;II)I"] = function(addr, invocAddr, tid, mode) {
     var invoc = getHandle(invocAddr);
@@ -119,8 +119,7 @@ var Content = function() {
     invoc.status = 2;
     invocation = null;
     return 1;
-  }; 
+  };
   addUnimplementedNative("com/sun/j2me/content/InvocationStore.resetFlags0.(I)V");
   return {addInvocation:addInvocation};
 }();
-

@@ -15,5 +15,4 @@ if(!window.AudioContext)
   window.AudioContext = function(){
 
   };
-} 
-
+}

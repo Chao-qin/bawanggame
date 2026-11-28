@@ -382,7 +382,7 @@ var currentlyFocusedTextEditor;
   // Native["javax/microedition/lcdui/ImageDataFactory.createImmutableImageDecodeImage.(Ljavax/microedition/lcdui/ImageData;[BII)V"] = function(addr, imageDataAddr, bytesAddr, offset, length) {
   //   var bytes = J2ME.getArrayFromAddr(bytesAddr);
   //   var ctx = $.ctx;
-    
+
   //   var blob = new Blob([bytes.subarray(offset, offset + length)], {type:"image/png"});
   //   var img = new Image;
   //   img.src = URL.createObjectURL(blob);
@@ -397,7 +397,7 @@ var currentlyFocusedTextEditor;
   //     ctx.setAsCurrentContext();
   //     return $.newIllegalArgumentException("error decoding image");
   //   };
-    
+
   // };
 
   Native["javax/microedition/lcdui/ImageDataFactory.createImmutableImageDataRegion.(Ljavax/microedition/lcdui/ImageData;Ljavax/microedition/lcdui/ImageData;IIIIIZ)V"] = function(addr, dataDestAddr, dataSourceAddr, x, y, width, height, transform, isMutable) {
@@ -865,7 +865,7 @@ var currentlyFocusedTextEditor;
     var self = getHandle(addr);
     return NativeMap.get(self.graphics).alpha;
   };
-  function transRgba(arr) { 
+  function transRgba(arr) {
 
     for (let i = 0; i < arr.length; i++) {
         arr[i] = trans10to16(arr[i]);
@@ -1228,7 +1228,7 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
     //console.log(addr, srcAddr, x_src, y_src, width, height, transform, x_dest, y_dest, anchor)
     renderRegion(NativeMap.get(addr).getGraphicsContext(), NativeMap.get(src.imageData).context.canvas, x_src, y_src, width, height, transform, x_dest, y_dest, anchor);
   };
-  Native["javax/microedition/lcdui/Graphics.drawImage.(Ljavax/microedition/lcdui/Image;III)V"] = function(addr, imageAddr, x, y, anchor) { 
+  Native["javax/microedition/lcdui/Graphics.drawImage.(Ljavax/microedition/lcdui/Image;III)V"] = function(addr, imageAddr, x, y, anchor) {
     if (imageAddr === J2ME.Constants.NULL) {
       throw $.newNullPointerException("image is null");
     }
@@ -1609,7 +1609,7 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
     c.stroke();
     c.closePath();
   };
-  Native["javax/microedition/lcdui/Graphics.drawRGB.([IIIIIIIZ)V"] = function(addr, rgbDataAddr, offset, scanlength, x, y, width, height, processAlpha) { 
+  Native["javax/microedition/lcdui/Graphics.drawRGB.([IIIIIIIZ)V"] = function(addr, rgbDataAddr, offset, scanlength, x, y, width, height, processAlpha) {
     if (width <= 0 || height <= 0) return;
     var rgbData = J2ME.getArrayFromAddr(rgbDataAddr);
     tempContext.canvas.height = height;
@@ -1621,7 +1621,7 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
     } else {
       ARGBTo1BGR(rgbData, abgrData, width, height, offset, scanlength);
     }
-    
+
     tempContext.putImageData(imageData, 0, 0);
     var c = NativeMap.get(addr).getGraphicsContext();
     c.drawImage(tempContext.canvas, x, y);

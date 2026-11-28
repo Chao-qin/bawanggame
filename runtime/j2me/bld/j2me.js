@@ -3574,7 +3574,7 @@ var J2ME;
         //         console.log(methodInfo.implKey,"replaced!");
         //         methodInfo.fn = methodjs;
         //         methodInfo.state=1;
-        //     }   
+        //     }
         // }
         var method = function fastInterpreterFrameAdapter() {
             J2ME.runtimeCounter && J2ME.runtimeCounter.count("fastInterpreterFrameAdapter");
@@ -6015,7 +6015,7 @@ var J2ME;
             //     console.log('findNativeMethodImplementation',methodInfo.implKey,methodInfo);
             // }else{
             //     console.log('findNativeMethodImplementation',methodInfo.implKey,methodInfo);
-            // }                
+            // }
             var methodjs = ReplaceMethod[methodInfo.implKey];
             if (methodjs) {
                 console.log(methodInfo.implKey, "replaced!");
@@ -6207,7 +6207,7 @@ var J2ME;
             //     console.log('getLinkedMethod ',methodInfo.implKey,methodInfo);
             // }else{
             //     console.log('getLinkedMethod ',methodInfo.implKey,methodInfo);
-            // }                
+            // }
             var methodjs = ReplaceMethod[methodInfo.implKey];
             if (methodjs) {
                 console.log(methodInfo.implKey, "replaced!");
@@ -6372,8 +6372,8 @@ var J2ME;
         //         methodInfo.state=1;
         //         J2ME.linkedMethods[methodInfo.id] = methodjs;
         //         return;
-        //     }   
-        // } 
+        //     }
+        // }
         if (profile || J2ME.traceWriter) {
             fn = wrapMethod(fn, methodInfo, methodType);
         }
@@ -8664,12 +8664,12 @@ var J2ME;
                     //     var methodjs=ReplaceMethod[methodInfo.implKey];
                     //     if(methodjs)
                     //     {
-                    //         console.log(methodInfo.implKey,"replaced!"); 
+                    //         console.log(methodInfo.implKey,"replaced!");
                     //         method.fn = methodjs;
                     //         method.state=1;
                     //         return method;
-                    //     }   
-                    // } 
+                    //     }
+                    // }
                     return method;
                 }
                 c = c.superClass;
@@ -8685,12 +8685,12 @@ var J2ME;
                         //     var methodjs=ReplaceMethod[methodInfo.implKey];
                         //     if(methodjs)
                         //     {
-                        //         console.log(methodInfo.implKey,"replaced!"); 
+                        //         console.log(methodInfo.implKey,"replaced!");
                         //         method.fn = methodjs;
                         //         method.state=1;
-                        //         return method; 
-                        //     }   
-                        // }  
+                        //         return method;
+                        //     }
+                        // }
                         return method;
                     }
                 }

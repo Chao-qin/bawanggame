@@ -280,4 +280,3 @@ module J2ME {
   ClassNotFoundException.prototype.name = "ClassNotFoundException";
   ClassNotFoundException.prototype.constructor = ClassNotFoundException;
 }
-

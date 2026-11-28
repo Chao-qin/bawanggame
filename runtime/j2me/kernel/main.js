@@ -68,7 +68,7 @@ function processJAD(data) {
       MIDP.manifest[key] = val;
     }
   });
-} 
+}
 
 function performDownload(url, callback) {
   showDownloadScreen();
@@ -148,12 +148,12 @@ function startTimeline() {
     }
 
      var datas = J2ME.RuntimeTemplate.all;
-for (var i = 0; i < datas.length; i++) {   
-  var runtime=datas[i];     
+for (var i = 0; i < datas.length; i++) {
+  var runtime=datas[i];
 
   var ctxs = runtime.allCtxs;
-  for (var i = 0; i < ctxs.length; i++) {   
-    var ctx=ctxs[i];    
+  for (var i = 0; i < ctxs.length; i++) {
+    var ctx=ctxs[i];
         ctx.restartMethodTimeline();
       }
     }
@@ -306,4 +306,4 @@ window.onload = function() {
     document.getElementById("download-bar").style.display = "none";
   });
 };
-var profiler =undefined; 
+var profiler =undefined;
