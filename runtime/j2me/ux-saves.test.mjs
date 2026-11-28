@@ -185,3 +185,32 @@ test('saving under a taken name adds a number instead of replacing the slot', as
   assert.equal(await t.Saves.save('A'), 'A (2)')
   assert.deepEqual([...t.slots.values()].map((s) => s.name).sort(), ['A', 'A (2)'])
 })
+
+test('a card save the game rewrites by delete and create is not treated as created by the game', async () => {
+  const local = {}
+  const files = new Map([['/', { dir: true }], ['/MemoryCard', { dir: true }], ['/MemoryCard/g.sav', { data: new Blob(['before']) }]])
+  let t = await load({ local, files })
+  t.put(RMS + '/save.0', 'r')
+  await t.Saves.save('early')
+  t.fs.remove('/MemoryCard/g.sav')
+  t.fs.create('/MemoryCard/g.sav', new Blob(['after']))
+  t.Saves.restore('jar_2Fgame.jar\nearly')
+  t = await load({ local, files: t.files, slots: t.slots })
+  assert.equal(await t.read('/MemoryCard/g.sav'), 'after')
+})
+
+test('card files a restore writes are not counted as created by the game', async () => {
+  const local = {}
+  const files = new Map([['/', { dir: true }], ['/MemoryCard', { dir: true }], ['/MemoryCard/u.sav', { data: new Blob(['uploaded']) }]])
+  let t = await load({ local, files })
+  t.put(RMS + '/save.0', 'r')
+  await t.Saves.save('S0')
+  t.fs.open('/MemoryCard/u.sav', (fd) => t.fs.close(fd))
+  await t.Saves.save('S1')
+  t.Saves.restore('jar_2Fgame.jar\nS1')
+  t = await load({ local, files: t.files, slots: t.slots })
+  assert.equal(local['j2me.saves.made.jar_2Fgame.jar'], undefined)
+  t.Saves.restore('jar_2Fgame.jar\nS0')
+  t = await load({ local, files: t.files, slots: t.slots })
+  assert.equal(await t.read('/MemoryCard/u.sav'), 'uploaded')
+})

@@ -29,14 +29,15 @@ var Saves = (function () {
   // copies the used ones. A restore deletes only created ones the slot does not have, so a file that was there before
   // (another game's, or one the user uploaded) is never removed. The file manager's own changes are not counted.
   var card = readLocal(cardKey, []), made = readLocal(madeKey, []), byFd = {}, untracked = 0;
+  // A path counts as created only when the game's first contact with it is creating it: a file it opened, removed
+  // or rewrote first was already there.
   function used(path, created) {
     if (untracked) return;
     path = fs.normalize(path);
     if (!roots.some(function (r) { return path.indexOf(r) === 0; })) return;
-    if (card.indexOf(path) < 0) {
-      card.push(path);
-      writeLocal(cardKey, card);
-    }
+    if (card.indexOf(path) >= 0) return;
+    card.push(path);
+    writeLocal(cardKey, card);
     if (created && made.indexOf(path) < 0) {
       made.push(path);
       writeLocal(madeKey, made);
@@ -50,6 +51,11 @@ var Saves = (function () {
       return r;
     };
   });
+  var remove = fs.remove;
+  fs.remove = function (path) {
+    if (fs.exists(path)) used(path, false); // the delete-then-create rewrite pattern: the file was already there
+    return remove.apply(fs, arguments);
+  };
   var open = fs.open, write = fs.write, ftruncate = fs.ftruncate, close = fs.close;
   fs.open = function (path, cb) {
     return open.call(fs, path, function (fd) {
@@ -111,13 +117,20 @@ var Saves = (function () {
         (f.path.indexOf(rmsDir + "/") === 0 || roots.some(function (r) { return f.path.indexOf(r) === 0; }));
     });
     var paths = files.map(function (f) { return f.path; });
-    walk(rmsDir, []).concat(made.filter(function (p) { return paths.indexOf(p) < 0; }), paths).forEach(function (p) {
-      if (fs.exists(p) && !fs.stat(p).isDir && !fs.remove(p)) ok = false;
-    });
-    files.forEach(function (f) {
-      fs.mkdirp(fs.dirname(f.path));
-      if (!fs.create(f.path, f.data)) ok = false;
-    });
+    // The restore's own deletes and writes are not the game's: a card file it writes is used, never created.
+    untracked++;
+    try {
+      walk(rmsDir, []).concat(made.filter(function (p) { return paths.indexOf(p) < 0; }), paths).forEach(function (p) {
+        if (fs.exists(p) && !fs.stat(p).isDir && !fs.remove(p)) ok = false;
+      });
+      files.forEach(function (f) {
+        fs.mkdirp(fs.dirname(f.path));
+        if (!fs.create(f.path, f.data)) ok = false;
+      });
+    } finally {
+      untracked--;
+    }
+    paths.forEach(function (p) { used(p, false); });
     fs.syncStore();
     return ok;
   }
