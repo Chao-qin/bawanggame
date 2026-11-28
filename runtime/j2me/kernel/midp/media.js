@@ -1340,12 +1340,14 @@ function getPlayer(handle)
 }
 Native["com/sun/mmedia/DirectMIDI.ndoGetDuration.(I)J"] = function(addr, handle1) {
   var player1 = getPlayer(handle1);
+  if (!player1) return J2ME.returnLongValue(-1); // closed meanwhile: Player.TIME_UNKNOWN
   var time1 = player1.getDuration();
   return J2ME.returnLongValue(time1);
 };
 
 Native["com/sun/mmedia/DirectMIDI.ndoGetMediaTime.(I)J"] =  function(addr, handle) {
   var player = getPlayer(handle);
+  if (!player) return J2ME.returnLongValue(-1); // closed meanwhile (a game polling the time while closing it)
   var time =  player.getMediaTime();
   //console.log("getMediaTime:",time);
   return J2ME.returnLongValue(time);
@@ -1353,6 +1355,7 @@ Native["com/sun/mmedia/DirectMIDI.ndoGetMediaTime.(I)J"] =  function(addr, handl
 
 Native["com/sun/mmedia/DirectMIDI.ndoSetMediaTime.(IJ)J"] = function(addr, handle,lndataL,lndataLH) {
   var player = getPlayer(handle);
+  if (!player) return J2ME.returnLongValue(-1);
   var t = ( player.setMediaTime(J2ME.longToNumber(lndataL, lndataLH)));;
   return J2ME.returnLongValue(t);
 };
