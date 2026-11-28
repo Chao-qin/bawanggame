@@ -72,7 +72,8 @@ describe('SessionTracker', () => {
     expect(sink.rows.size).toBe(2)
     expect(sink.row('游玩')).toMatchObject({ id: 'play-1', game: '贪吃蛇', status: '进行中', acks: 2, active: 30_000 })
     expect(sink.row('应用')).toMatchObject({ acks: 3, active: 30_000 })
-    await tracker.observe([inPlay('game_end', { active_ms: 5000, received_at: '2026-11-27T00:01:00.000Z' })])
+    clock.now += 60_000
+    await tracker.observe([inPlay('game_end', { active_ms: 5000 })])
     await tracker.sync()
     expect(sink.row('游玩')).toMatchObject({ status: '已退出', ended: '2026-11-27T00:01:00.000Z', active: 35_000 })
     expect(sink.row('应用').status).toBe('进行中')
@@ -95,6 +96,79 @@ describe('SessionTracker', () => {
     await tracker.sync()
     expect(sink.row('应用')).toMatchObject({ status: '进行中', ended: undefined, acks: 2 })
     expect(sink.rows.size).toBe(1)
+  })
+
+  it('dates events that waited in the client queue when they happened, not when they arrived', async () => {
+    const { tracker, sink } = await setup()
+    const HOUR = 60 * 60 * 1000
+    // The device clock is a day off: only the wait (sent_at − ts) is used.
+    const sent = 5_000_000 + 24 * HOUR
+    // A page used offline an hour ago; its events arrive with the next launch.
+    await tracker.observe([
+      record('app_open', { session_id: 'offline', ts: sent - HOUR, sent_at: sent }),
+      record('heartbeat', { session_id: 'offline', ts: sent - HOUR + 30_000, sent_at: sent }),
+      record('app_open', { session_id: 'current', ts: sent, sent_at: sent }),
+    ])
+    await tracker.sync()
+    const row = (id: string) => [...sink.rows.values()].find(values => values[1] === id)!
+    const iso = (offset: number) => new Date(START + offset).toISOString()
+    expect(row('offline').slice(9, 11)).toEqual([iso(-HOUR), iso(-HOUR + 30_000)])
+    expect(row('offline')[14]).toBe('超时结束')
+    expect(row('offline')[15]).toBe(iso(-HOUR + 30_000))
+    expect(row('current').slice(14, 16)).toEqual(['进行中', undefined])
+  })
+
+  it('a late farewell leaves a timed-out session ended, only moving its end to the farewell', async () => {
+    const { tracker, sink, clock } = await setup()
+    await tracker.observe([record('app_open', { ts: 0, sent_at: 0 }), inPlay('game_start', { ts: 0, sent_at: 0 })])
+    const left = 20_000
+    clock.now += 5 * 60_000
+    await tracker.sync()
+    expect(sink.row('应用').status).toBe('超时结束')
+    // The farewell beacon was lost; the queued copy arrives with the next launch, a day later.
+    clock.now += 24 * 60 * 60 * 1000
+    const late = clock.now - START - left
+    await tracker.observe([inPlay('game_end', { ts: left, sent_at: late + left, active_ms: left })])
+    await tracker.sync()
+    expect(sink.row('应用')).toMatchObject({ status: '超时结束', lastAck: new Date(START + left).toISOString(), ended: new Date(START + left).toISOString() })
+    expect(sink.row('游玩')).toMatchObject({ status: '已退出', ended: new Date(START + left).toISOString(), active: left })
+    // An event older than the last acknowledgement does not move it back.
+    await tracker.observe([record('heartbeat', { ts: 10_000, sent_at: late + left })])
+    await tracker.sync()
+    expect(sink.row('应用').lastAck).toBe(new Date(START + left).toISOString())
+  })
+
+  it('keeps one row for a backlog nearly a week old that arrives in several batches', async () => {
+    const { tracker, sink, clock } = await setup()
+    const WEEK = 7 * 24 * 60 * 60 * 1000
+    const sent = 10 * WEEK
+    await tracker.observe([record('app_open', { session_id: 'old', ts: sent - WEEK + 10_000, sent_at: sent })])
+    await tracker.sync()
+    // A week has passed since its last acknowledgement before the rest arrives; the row must not be forgotten meanwhile.
+    clock.now += 120_000
+    await tracker.sync()
+    await tracker.observe([record('heartbeat', { session_id: 'old', ts: sent - WEEK + 400_000, sent_at: sent + 120_000 })])
+    await tracker.sync()
+    expect(sink.rows.size).toBe(1)
+    expect(sink.row('应用')).toMatchObject({ acks: 2, status: '超时结束', lastAck: new Date(START - WEEK + 400_000).toISOString() })
+  })
+
+  it('dates a session from its earliest event when a later one arrives first', async () => {
+    const { tracker, sink } = await setup()
+    await tracker.observe([record('heartbeat', { ts: 60_000, sent_at: 100_000 })])
+    await tracker.observe([record('app_open', { ts: 30_000, sent_at: 100_000 })])
+    await tracker.sync()
+    expect([...sink.rows.values()][0].slice(9, 11)).toEqual([new Date(START - 70_000).toISOString(), new Date(START - 40_000).toISOString()])
+  })
+
+  it('dates on arrival an event whose wait is beyond a week, as after a device clock reset', async () => {
+    const { tracker, sink } = await setup()
+    await tracker.observe([record('app_open', { ts: -8.64e15, sent_at: 8.64e15 }), record('app_open', { session_id: 'next', ts: 0, sent_at: 30 * 365 * 24 * 60 * 60 * 1000 })])
+    await tracker.sync()
+    expect([...sink.rows.values()].map(values => [values[1], values[9], values[14]])).toEqual([
+      ['session-1', new Date(START).toISOString(), '进行中'],
+      ['next', new Date(START).toISOString(), '进行中'],
+    ])
   })
 
   it('ignores server logs, counts client errors as acknowledgements, and keeps a change made while its row is written', async () => {

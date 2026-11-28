@@ -16,6 +16,8 @@ export type ReportRecord = {
   game?: { kind: string; file: string; name: string; local: boolean }
   active_ms?: number
   seq?: number
+  /** When the client sent the batch, on the client's clock (the clock of ts). */
+  sent_at?: number
   message?: string
   context?: string
   error?: { kind: string; message: string; stack: string; url: string; context: string; line?: number; column?: number }
@@ -66,12 +68,15 @@ export function parseReports(value: unknown): ReportRecord[] {
   const deviceId = identifier(body.device_id)
   const platform = identifier(body.platform, 32)
   const receivedAt = new Date().toISOString()
+  // Optional (older clients do not send it); a bad value only loses the queue-delay correction, not the batch.
+  const sentAt = Number.isSafeInteger(body.sent_at) ? body.sent_at as number : undefined
   return body.events.map(item => {
     const event = object(item)
     const type = identifier(event.type, 32)
     if (!['app_open', 'game_start', 'heartbeat', 'game_end', 'client_error'].includes(type)) throw new Error('invalid event type')
     if (typeof event.ts !== 'number' || !Number.isSafeInteger(event.ts) || Math.abs(event.ts) > 8.64e15) throw new Error('invalid timestamp')
     const record: ReportRecord = { id: identifier(event.id), received_at: receivedAt, environment: environment(), category: type === 'client_error' ? 'client_error' : 'usage', level: type === 'client_error' ? 'error' : 'info', type, ts: event.ts, device_id: deviceId, platform, session_id: identifier(event.session_id) }
+    if (sentAt !== undefined) record.sent_at = sentAt
     if (event.play_id !== undefined) record.play_id = identifier(event.play_id)
     if (event.game !== undefined) {
       const game = object(event.game)

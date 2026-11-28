@@ -51,6 +51,7 @@ Content-Type: text/plain;charset=UTF-8     ← 正文是 JSON 字符串，按 JS
   "v": 1,
   "device_id": "48315c73-5202-4dd2-8418-b73a43ddde48",
   "platform": "web",
+  "sent_at": 1795590413400,
   "events": [
     { "id": "…", "type": "app_open",   "ts": 1795590372641, "session_id": "…", "seq": 1 },
     { "id": "…", "type": "game_start", "ts": 1795590380000, "session_id": "…", "play_id": "…",
@@ -66,6 +67,7 @@ Content-Type: text/plain;charset=UTF-8     ← 正文是 JSON 字符串，按 JS
 | `v` | 协议版本，当前 `1` |
 | `device_id` | 设备 ID（第 1 节） |
 | `platform` | `web` / `android` / `ios` |
+| `sent_at` | 这一批发出的客户端时间，与 `events[].ts` 同一时钟；服务端用两者之差推算事件在本地队列里等了多久（可选，旧客户端不带） |
 | `events[].id` | 事件唯一 ID，用于去重 |
 | `events[].type` | `app_open` 打开应用；`game_start` 进入游戏；`heartbeat` 心跳（页面可见时每 30 秒一次，在大厅时不带游戏字段）；`game_end` 退出游戏；`client_error` 前端异常 |
 | `events[].seq` | 本次打开应用内的序号，从 1 递增，所有事件共用；服务端据此统计丢失的确认（[会话 ack 设计](2026-11-27-usage-session-ack-design.md)） |
