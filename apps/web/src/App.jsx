@@ -13,6 +13,7 @@ import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from '.
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
 import { InstallShortcutButton } from './components/InstallShortcutButton.jsx'
 import { UpdateNotices } from './components/UpdateNotices.jsx'
+import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { fetchArtwork, validArtwork } from './artwork.js'
 import { GameArtwork, LibraryGameEntry, RecentGameEntry, StoreGameEntry } from './components/GameEntry.jsx'
 import { cleanupRuntimeArtifacts } from './runtime/cleanup.js'
@@ -1379,6 +1380,7 @@ export default function App() {
         <InstallShortcutButton />
         <PrimaryNavigation items={TABS} activeId={keyboardSystem ? null : tab} onSelect={switchTab} />
       </header>
+      <DesktopSiteNotice />
       <UpdateNotices />
       <main className="main">
         {keyboardSystem && <Suspense fallback={<div className="status" role="status"><DotLoading /> 加载中</div>}><KeyboardSystemPage onBack={closeKeyboard} /></Suspense>}
