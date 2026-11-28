@@ -53,3 +53,16 @@ test('the song PicoSynth exposes times the track as PicoAudio plays it', () => {
   }
   assert.equal(midiSeconds(s.song, s.maxTick), 3) // 1 s at 120 bpm + 2 s at 60 bpm
 })
+
+test('short MIDI messages from MIDIControl go to a TinySynth instead of throwing', () => {
+  const sent = []
+  const context = { console, navigator: {}, sent }
+  context.window = context
+  vm.createContext(context)
+  vm.runInContext('function WebAudioTinySynth() { this.send = function (m) { sent.push(m) } }', context)
+  vm.runInContext(readFileSync(new URL('libs/picoaudio-synth.js', import.meta.url), 'utf8'), context)
+  const s = Object.create(context.PicoSynth.prototype)
+  s.send([0x90, 60, 100])
+  s.send([0xb0, 7, 90])
+  assert.deepEqual(sent.map((m) => [...m]), [[0x90, 60, 100], [0xb0, 7, 90]])
+})

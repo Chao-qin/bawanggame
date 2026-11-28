@@ -24,6 +24,14 @@ function PicoSynth() {
   });
 }
 
+// MIDIControl sends short MIDI messages straight to the player's synth (kernel/midp/midp.js midiSynth). PicoAudio
+// has no public call for that, so they go to a TinySynth of this player's own: the notes sound, but channel volume
+// and program changes do not reach the song PicoAudio is playing.
+PicoSynth.prototype.send = function (msg) {
+  if (!this.direct) this.direct = new WebAudioTinySynth();
+  this.direct.send(msg);
+};
+
 PicoSynth.prototype.loadMIDI = function (data) {
   var parsed = this.pico.parseSMF(new Uint8Array(data));
   this.pico.setData(parsed);
