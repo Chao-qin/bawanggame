@@ -3,6 +3,7 @@
 //   ../bld/main-all.js + main-all.js.map  the JS sources below, concatenated in MAIN_JS order
 // Both maps use paths relative to bld/ ("../kernel/..."); the dev server serves runtime/j2me/kernel.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -90,6 +91,17 @@ function buildJ2me() {
   }
 }
 
+// J2ME.buildHash identifies this build of bld/j2me.js; libs/compiled-method-cache.js drops saved JIT code from any
+// other build. It goes in before the sourceMappingURL comment, after every mapped line.
+function stampJ2me() {
+  const file = join(bldDir, "j2me.js");
+  const code = readFileSync(file, "utf8");
+  const hash = createHash("sha256").update(code).digest("hex").slice(0, 16);
+  const marker = "//# sourceMappingURL=j2me.js.map";
+  if (!code.trimEnd().endsWith(marker)) throw new Error("bld/j2me.js does not end with its sourceMappingURL comment");
+  writeFileSync(file, code.trimEnd().slice(0, -marker.length) + 'J2ME.buildHash = "' + hash + '";\n' + marker + "\n");
+}
+
 // Every source starts at the beginning of an output line, so a line-level map is exact:
 // output line N maps to column 0 of the source line it was copied from.
 function buildMainAll() {
@@ -144,6 +156,7 @@ async function buildWasm() {
 }
 
 buildJ2me();
+stampJ2me();
 buildMainAll();
 const wasm = await buildWasm();
 console.log("built bld/j2me.js, bld/main-all.js and their source maps" + wasm.map((name) => ", bld/" + name).join(""));

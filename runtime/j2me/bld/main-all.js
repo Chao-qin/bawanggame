@@ -1803,6 +1803,11 @@ var CompiledMethodCache = (function() {
   try {
     runtimeVersion = script && script.src ? new URL(script.src).searchParams.get("v") : null;
   } catch (e) {}
+  // Saved code also depends on the compiler and runtime in bld/j2me.js. Its build hash (written by kernel/build.mjs)
+  // clears the cache after a rebuild even when RUNTIME_VERSION was not bumped.
+  if (runtimeVersion && typeof J2ME !== "undefined" && J2ME.buildHash) {
+    runtimeVersion += "/" + J2ME.buildHash;
+  }
 
   // Identifies a jar by its zip central directory, which lists every entry's name, size and CRC-32, so two jars with
   // the same identity have the same class files. Falls back to the whole file when there is no end record.

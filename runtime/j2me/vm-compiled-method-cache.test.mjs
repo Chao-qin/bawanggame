@@ -83,7 +83,7 @@ function fakeIndexedDB() {
 
 // One page load of bld/main-all.js?v=<version>: a fresh CompiledMethodCache sharing `idb`. The cache's own timers
 // (flush delay, restore timeout) only run when the test calls runTimers.
-function launch(idb, { version = '20261128-1', indexedDB = idb && idb.indexedDB } = {}) {
+function launch(idb, { version = '20261128-1', indexedDB = idb && idb.indexedDB, buildHash } = {}) {
   const timers = []
   const context = {
     document: { currentScript: { src: 'http://127.0.0.1/bld/main-all.js' + (version ? '?v=' + version : '') } },
@@ -92,6 +92,7 @@ function launch(idb, { version = '20261128-1', indexedDB = idb && idb.indexedDB 
     URL,
     Map,
     setTimeout: (fn, ms, ...args) => timers.push({ fn, ms, args }),
+    J2ME: buildHash ? { buildHash } : undefined,
   }
   vm.createContext(context)
   vm.runInContext(SOURCE, context)
@@ -204,4 +205,12 @@ test('jarIdentity follows the zip central directory', () => {
   assert.notEqual(cache.jarIdentity(copy), cache.jarIdentity(CLASSES_JAR))
   // Data that is not a zip is identified by all of its bytes.
   assert.notEqual(cache.jarIdentity(new Uint8Array([1, 2, 3])), cache.jarIdentity(new Uint8Array([1, 2, 4])))
+})
+
+test('a rebuilt bld/j2me.js clears the saved methods even with the same runtime version', async () => {
+  const idb = fakeIndexedDB()
+  await saveOne(idb, { buildHash: 'aaaa' })
+  assert.equal((await launch(idb, { buildHash: 'aaaa' }).restore()).get('Game.run.()V') !== undefined, true)
+  await saveOne(idb, { buildHash: 'aaaa' })
+  assert.equal((await launch(idb, { buildHash: 'bbbb' }).restore()).get('Game.run.()V'), undefined)
 })

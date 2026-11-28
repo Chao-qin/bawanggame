@@ -13410,4 +13410,5 @@ var J2ME;
 ///<reference path='jit/analyze.ts' />
 ///<reference path='jit/baseline.ts' />
 ///<reference path='jit/compiler.ts' />
+J2ME.buildHash = "ff16775e807c61ed";
 //# sourceMappingURL=j2me.js.map
