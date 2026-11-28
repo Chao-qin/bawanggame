@@ -19,6 +19,8 @@ const requiredFiles = [
   'runtime/j2me/compat-vendor.js',
   'runtime/j2me/saves.js',
   'config/settings.js',
+  'libs/PicoAudio.min.js',
+  'libs/picoaudio-synth.js',
   'bld/main-all.js',
   'bld/long.wasm',
   'bld/pixels.wasm',
