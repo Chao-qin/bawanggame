@@ -270,7 +270,7 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   border-top: 1px solid var(--ui-border);
   background: var(--ui-surface);
 }
-@media (max-width: 767px) and (min-height: 481px) {
+@media (max-width: 767px) and (min-height: 481px), (pointer: coarse) and (min-height: 481px) and (max-height: 599px) {
   .selectBar {
     bottom: var(--library-nav-height);
     padding-bottom: 8px;
@@ -636,7 +636,8 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] :is(.flashKeypadNav, .flashKeypadActions) { top: 50%; transform: translateY(-50%); }
 .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] .flashKeypadNav { left: 0; }
 .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] .flashKeypadActions { right: 0; }
-@media (max-width: 767px) {
+/* Phones: narrower than 768px, or a touch screen less than 600px high (a phone in landscape). */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
   .appShell {
     --library-nav-height: calc(66px + max(6px, var(--safe-area-bottom, 0px)));
     padding-bottom: calc(94px + var(--safe-area-bottom, 0px));
@@ -674,13 +675,13 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   .storeCard .storeCardBody { gap: 8px; }
 }
 
-@media (max-width: 767px) and (max-height: 480px) {
+@media (max-width: 767px) and (max-height: 480px), (pointer: coarse) and (max-height: 480px) {
   .appShell { padding-bottom: 24px; }
   .tabs { position: fixed; width: auto; height: var(--library-nav-height); border-width: 1px 0 0; border-radius: 0; }
   .header { flex-wrap: wrap; }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 600px), (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: none) {
   .appShell {
     padding: 0 max(20px, var(--safe-area-right, 0px)) 32px max(20px, var(--safe-area-left, 0px));
   }
@@ -701,7 +702,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   .gameGrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 }
 
-@media (min-width: 768px) and (max-width: 1023px) {
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px), (min-width: 768px) and (max-width: 1023px) and (pointer: fine), (min-width: 768px) and (max-width: 1023px) and (pointer: none) {
   .header { flex-wrap: wrap; }
   .header .tabs { flex: 1 1 100%; }
 }
@@ -723,16 +724,21 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   .header .headerAction.installShortcut > span { display: none; }
 }
 
-@media (min-width: 421px) and (max-width: 767px) {
+@media (min-width: 421px) and (max-width: 767px), (pointer: coarse) and (min-width: 421px) and (max-height: 599px) {
   .storeGrid { grid-template-columns: minmax(0, 1fr); }
   .gameArtwork { width: 60px; height: 60px; }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 600px), (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: none) {
   .storeGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
 }
 
-@media (max-width: 767px) and (max-height: 480px) {
+/* A wide phone in landscape keeps the phone layout; two columns use the width. */
+@media (pointer: coarse) and (min-width: 768px) and (max-height: 599px) {
+  .gameGrid, .storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 767px) and (max-height: 480px), (pointer: coarse) and (max-height: 480px) {
   .header { flex-wrap: nowrap; }
   .header .brand { flex: 0 0 auto; }
   .header .tabs { flex: 1 1 auto; }

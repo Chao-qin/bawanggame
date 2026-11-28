@@ -17,11 +17,17 @@ function viewportSize(win) {
   return { width, height, visualHeight, visualOffsetTop }
 }
 
-function modeForWidth(width) {
+// A phone turned sideways is still a phone: a touch screen less than 600px high keeps the phone layout in landscape.
+// mobile-ui.css uses the same condition, (pointer: coarse) and (max-height: 599px).
+export function viewportMode(width, height, coarsePointer) {
   if (width < 360) return 'compact'
-  if (width < 768) return 'mobile'
+  if (width < 768 || (coarsePointer && height < 600)) return 'mobile'
   if (width < 1024) return 'tablet'
   return 'desktop'
+}
+
+function coarsePointer(win) {
+  try { return Boolean(win.matchMedia?.('(pointer: coarse)')?.matches) } catch { return false }
 }
 
 function readInsets(win) {
@@ -73,7 +79,7 @@ export function installResponsiveContract(win = window) {
     frame = 0
     if (destroyed) return
     const { width, height, visualHeight, visualOffsetTop } = viewportSize(win)
-    const mode = modeForWidth(width)
+    const mode = viewportMode(width, height, coarsePointer(win))
     const orientation = width >= height ? 'landscape' : 'portrait'
     const keyboardHeight = Math.max(0, height - visualHeight - visualOffsetTop)
     const shortHeight = height < 600
