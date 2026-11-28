@@ -4,8 +4,8 @@ Sources of `runtime/j2me/bld/j2me.js` and `runtime/j2me/bld/main-all.js`. Both b
 
 ```bash
 pnpm install
-pnpm j2me:build                              # writes bld/j2me.js(.map) and bld/main-all.js(.map)
-node runtime/j2me/kernel/verify-lossless.mjs # token compare against the hand-edited bundles of bff97c9
+pnpm j2me:build                              # writes bld/j2me.js(.map), bld/main-all.js(.map) and bld/*.wasm from wasm/*.wat
+git diff --exit-code runtime/j2me/bld         # the committed bundles match the sources
 ```
 
 Commit the rebuilt `bld/` files together with the source change; deployment still copies `bld/` as before.
@@ -32,6 +32,8 @@ Upstream did not concatenate the raw files. It ran them through Closure Compiler
 - `main-all.js.map` maps every output line to its source line. Both maps use `../kernel/...` paths and carry no `sourcesContent`; the dev server serves `runtime/j2me/kernel`, so DevTools loads the sources from there.
 
 ## Lossless gate
+
+`verify-lossless.mjs` checked the move to sources (commit `909addb`): the build from these sources reproduced the hand-edited bundles of `bff97c9`. It compares against `bff97c9`, so it reports every later intentional change and is kept only as the record of that step.
 
 `verify-lossless.mjs` tokenizes the built and reference bundles with acorn. It ignores comments and whitespace and requires every other token to be identical, with two exceptions. Each one is anchored to a single function by its name, and the script prints how often it applied. The same difference anywhere else still fails.
 

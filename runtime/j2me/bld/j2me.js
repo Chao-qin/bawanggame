@@ -4183,7 +4183,8 @@ var J2ME;
                         if (i32[sp - 2] === 0 && i32[sp - 1] === 0) {
                             thread.throwException(fp, sp, opPC, 0 /* ArithmeticException */);
                         }
-                        ASM._lDiv(sp - 4 << 2, sp - 4 << 2, sp - 2 << 2);
+                        i32[sp - 4] = J2ME.ldiv(i32[sp - 4], i32[sp - 3], i32[sp - 2], i32[sp - 1]);
+                        i32[sp - 3] = tempReturn0;
                         sp -= 2;
                         continue;
                     case 110 /* FDIV */:
@@ -4213,7 +4214,8 @@ var J2ME;
                         if (i32[sp - 2] === 0 && i32[sp - 1] === 0) {
                             thread.throwException(fp, sp, opPC, 0 /* ArithmeticException */);
                         }
-                        ASM._lRem(sp - 4 << 2, sp - 4 << 2, sp - 2 << 2);
+                        i32[sp - 4] = J2ME.lrem(i32[sp - 4], i32[sp - 3], i32[sp - 2], i32[sp - 1]);
+                        i32[sp - 3] = tempReturn0;
                         sp -= 2;
                         continue;
                     case 114 /* FREM */:
@@ -5335,8 +5337,10 @@ var J2ME;
      */
     J2ME.enableOnStackReplacement = true;
     /**
-     * Turns on caching of JIT-compiled methods.
+     * Turns on caching of JIT-compiled methods. main.js sets it once libs/compiled-method-cache.js has restored the
+     * methods saved for this game; while it is null every method is compiled as before.
      */
+    J2ME.compiledMethodCache = null;
     /**
      * Traces method execution.
      */
@@ -6307,6 +6311,23 @@ var J2ME;
             methodInfo.state = 2 /* NotCompiled */;
             return;
         }
+        var cache = J2ME.compiledMethodCache;
+        var cached = cache && cache.get(methodInfo.implKey);
+        if (cached) {
+            // The compiled source is relocatable: classes and methods are symbols resolved by linkMethodSource. Only the
+            // referenced classes have to be loaded, which compiling would have done.
+            try {
+                var referencedClasses = [];
+                for (var i = 0; i < cached.referencedClasses.length; i++) {
+                    referencedClasses.push(J2ME.CLASSES.getClass(cached.referencedClasses[i]));
+                }
+                linkMethodSource(methodInfo, cached.args, cached.body, referencedClasses, cached.onStackReplacementEntryPoints);
+                J2ME.cachedMethodCount++;
+                return;
+            }
+            catch (e) {
+            }
+        }
         var compiled;
         var t = performance.now();
         try {
@@ -6320,6 +6341,15 @@ var J2ME;
         }
         totalJITTime += performance.now() - t;
         J2ME.jitCount = (J2ME.jitCount || 0) + 1;
+        if (cache) {
+            cache.put({
+                key: methodInfo.implKey,
+                args: compiled.args,
+                body: compiled.body,
+                referencedClasses: compiled.referencedClasses.map(function (v) { return v.getClassNameSlow(); }),
+                onStackReplacementEntryPoints: compiled.onStackReplacementEntryPoints
+            });
+        }
     }
     J2ME.compileAndLinkMethod = compileAndLinkMethod;
     function wrapMethod(fn, methodInfo, methodType) {
@@ -7079,6 +7109,19 @@ var J2ME;
     }
     J2ME.gcMallocUncollectable = gcMallocUncollectable;
     var tmpAddress = gcMallocUncollectable(32);
+    // Exports of bld/long.wasm (wasm/long.wat) once main.js has instantiated it. Until then, and where WebAssembly is
+    // missing, lmul, ldiv and lrem use the asm.js functions of bld/native.js. Both give the same results.
+    var wasmMul = null;
+    var wasmDiv = null;
+    var wasmRem = null;
+    var wasmHigh = null;
+    function useWasmLong(exports) {
+        wasmHigh = new Int32Array(exports.memory.buffer, 0, 1);
+        wasmMul = exports.mul;
+        wasmDiv = exports.div;
+        wasmRem = exports.rem;
+    }
+    J2ME.useWasmLong = useWasmLong;
     function lcmp(al, ah, bl, bh) {
         i32[tmpAddress + 0 >> 2] = al;
         i32[tmpAddress + 4 >> 2] = ah;
@@ -7109,6 +7152,11 @@ var J2ME;
     }
     J2ME.lsub = lsub;
     function lmul(al, ah, bl, bh) {
+        if (wasmMul !== null) {
+            var low = wasmMul(al, ah, bl, bh);
+            tempReturn0 = wasmHigh[0];
+            return low;
+        }
         i32[tmpAddress + 0 >> 2] = al;
         i32[tmpAddress + 4 >> 2] = ah;
         i32[tmpAddress + 8 >> 2] = bl;
@@ -7119,6 +7167,11 @@ var J2ME;
     }
     J2ME.lmul = lmul;
     function ldiv(al, ah, bl, bh) {
+        if (wasmDiv !== null) {
+            var low = wasmDiv(al, ah, bl, bh);
+            tempReturn0 = wasmHigh[0];
+            return low;
+        }
         i32[tmpAddress + 0 >> 2] = al;
         i32[tmpAddress + 4 >> 2] = ah;
         i32[tmpAddress + 8 >> 2] = bl;
@@ -7129,6 +7182,11 @@ var J2ME;
     }
     J2ME.ldiv = ldiv;
     function lrem(al, ah, bl, bh) {
+        if (wasmRem !== null) {
+            var low = wasmRem(al, ah, bl, bh);
+            tempReturn0 = wasmHigh[0];
+            return low;
+        }
         i32[tmpAddress + 0 >> 2] = al;
         i32[tmpAddress + 4 >> 2] = ah;
         i32[tmpAddress + 8 >> 2] = bl;

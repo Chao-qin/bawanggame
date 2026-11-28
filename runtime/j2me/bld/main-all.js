@@ -301,6 +301,50 @@ function throwPause() {
     clearTimeout(id);
   };
 })();
+
+// Project-only: game speed. The time the game sees (System.currentTimeMillis, JVM.monotonicTimeMillis, and the
+// Thread.sleep / Object.wait timeouts in native.js; java.util.Timer runs on the last two) passes `speed` times as fast
+// as real time. Until the speed first changes both clocks return the real clock unchanged. A change rebases at the
+// current instant, so the game's time never jumps or runs backwards.
+var VMClock = (function() {
+  var speed = 1;
+  function clock(real) {
+    var base = null, realBase = 0;
+    return {
+      now: function() {
+        var t = real();
+        return base === null ? t : base + (t - realBase) * speed;
+      },
+      rebase: function() {
+        var t = real();
+        base = base === null ? t : base + (t - realBase) * speed;
+        realBase = t;
+      }
+    };
+  }
+  var wall = clock(function() { return Date.now(); });
+  var mono = clock(function() { return performance.now(); });
+  return {
+    speed: function() {
+      return speed;
+    },
+    setSpeed: function(s) {
+      s = +s > 0 ? +s : 1;
+      if (s === speed) return;
+      wall.rebase();
+      mono.rebase();
+      speed = s;
+    },
+    wall: function() {
+      return Math.floor(wall.now());
+    },
+    mono: mono.now,
+    // A game timeout of ms milliseconds lasts this many real milliseconds; never 0 for ms > 0, as wait(0) waits forever.
+    delay: function(ms) {
+      return ms > 0 ? Math.max(1, Math.round(ms / speed)) : ms;
+    }
+  };
+})();
 var util = function() {
   var Utf8TextDecoder = new TextDecoder("utf-8");
   function decodeUtf8(array) {
@@ -642,7 +686,7 @@ Native["com/sun/cldc/i18n/j2me/Conv.sizeOfByteInUnicode.(I[BII)I"] = function(ad
 
 
 Native["java/lang/System.currentTimeMillis.()J"] = function(addr) {
-  return J2ME.returnLongValue(Date.now());
+  return J2ME.returnLongValue(VMClock.wall());
 };
 Native["com/sun/cldchi/jvm/JVM.unchecked_char_arraycopy.([CI[CII)V"] = function(addr, srcAddr, srcOffset, dstAddr, dstOffset, length) {
   var src = (srcAddr + J2ME.Constants.ARRAY_HDR_SIZE >> 1) + srcOffset;
@@ -670,8 +714,19 @@ Native["com/sun/cldchi/jvm/JVM.unchecked_obj_arraycopy.([Ljava/lang/Object;I[Lja
   }
 };
 Native["com/sun/cldchi/jvm/JVM.monotonicTimeMillis.()J"] = function(addr) {
-  return J2ME.returnLongValue(performance.now());
+  return J2ME.returnLongValue(VMClock.mono());
 };
+// Thread.sleep and Object.wait (nat.ts) take the timeout as a long; at a game speed other than 1 pass the scaled one.
+["java/lang/Thread.sleep.(J)V", "java/lang/Object.wait.(J)V"].forEach(function(key) {
+  var unscaled = Native[key];
+  Native[key] = function(addr, low, high) {
+    if (VMClock.speed() === 1) {
+      return unscaled.apply(this, arguments);
+    }
+    var ms = VMClock.delay(J2ME.longToNumber(low, high));
+    return unscaled.call(this, addr, ms % 4294967296 | 0, Math.floor(ms / 4294967296));
+  };
+});
 Native["java/lang/Object.getClass.()Ljava/lang/Class;"] = function(addr) {
   //console.log("getClass ",addr,J2ME.getClassInfo(addr))
   return $.getClassObjectAddress(J2ME.getClassInfo(addr));
@@ -1725,6 +1780,183 @@ if (typeof module === "object") {
 if (typeof module === "object") {
   module.exports.JARStore = JARStore;
 }
+// Keeps the JIT's output in IndexedDB so that a later launch of the same game links the methods it compiled before
+// instead of compiling them again (J2ME.compileAndLinkMethod in vm/runtime.ts). Written for this runtime; the record
+// shape (key, args, body, referencedClasses, onStackReplacementEntryPoints) is the one upstream pluotsorbet's
+// libs/compiled-method-cache.js stored.
+//
+// Saved code is only valid for the compiler and class files that produced it, so:
+// - records live under a scope made of the contents of java/classes.jar and of the game jar (jarIdentity);
+// - the whole store is cleared when the runtime version changes. Runtime scripts are requested as
+//   <src>?v=<RUNTIME_VERSION> (apps/web/src/runtime/loadScript.js) and this file is part of bld/main-all.js, so the
+//   version is read from this script's own URL. Without a version nothing is cached.
+// Any IndexedDB failure (missing, blocked, private mode, quota) turns the cache off and the JIT works as before.
+var CompiledMethodCache = (function() {
+  var DATABASE = "J2MECompiledMethods";
+  var METHODS = "methods";
+  var META = "meta";
+  // The launch waits for the restore; a database that never answers must not hold it.
+  var RESTORE_TIMEOUT_MS = 2000;
+  var FLUSH_DELAY_MS = 3000;
+
+  var script = typeof document !== "undefined" && document.currentScript;
+  var runtimeVersion = null;
+  try {
+    runtimeVersion = script && script.src ? new URL(script.src).searchParams.get("v") : null;
+  } catch (e) {}
+
+  // Identifies a jar by its zip central directory, which lists every entry's name, size and CRC-32, so two jars with
+  // the same identity have the same class files. Falls back to the whole file when there is no end record.
+  function jarIdentity(data) {
+    var bytes = new Uint8Array(data);
+    var start = 0, end = bytes.length;
+    for (var i = bytes.length - 22; i >= 0 && i >= bytes.length - 22 - 0xffff; i--) {
+      if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {
+        var size = (bytes[i + 12] | bytes[i + 13] << 8 | bytes[i + 14] << 16 | bytes[i + 15] << 24) >>> 0;
+        var offset = (bytes[i + 16] | bytes[i + 17] << 8 | bytes[i + 18] << 16 | bytes[i + 19] << 24) >>> 0;
+        if (offset + size <= i) {
+          start = offset;
+          end = offset + size;
+        }
+        break;
+      }
+    }
+    var hash = 0x811c9dc5;
+    for (var j = start; j < end; j++) {
+      hash = Math.imul(hash ^ bytes[j], 0x01000193);
+    }
+    return bytes.length.toString(36) + "." + (hash >>> 0).toString(36);
+  }
+
+  // Resolves to the open database with the store already cleared for a new runtime version, or to null.
+  function open() {
+    return new Promise(function(resolve) {
+      if (!runtimeVersion) {
+        resolve(null);
+        return;
+      }
+      try {
+        var request = indexedDB.open(DATABASE, 1);
+        request.onupgradeneeded = function() {
+          request.result.createObjectStore(METHODS, { keyPath: "id" });
+          request.result.createObjectStore(META);
+        };
+        request.onblocked = request.onerror = function() {
+          resolve(null);
+        };
+        request.onsuccess = function() {
+          var db = request.result;
+          var transaction = db.transaction([META, METHODS], "readwrite");
+          var meta = transaction.objectStore(META);
+          var stored = meta.get("version");
+          stored.onsuccess = function() {
+            if (stored.result !== runtimeVersion) {
+              transaction.objectStore(METHODS).clear();
+              meta.put(runtimeVersion, "version");
+            }
+          };
+          transaction.oncomplete = function() {
+            resolve(db);
+          };
+          transaction.onerror = transaction.onabort = function() {
+            resolve(null);
+          };
+        };
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  // Resolves to the cache J2ME.compiledMethodCache uses for this game ({ get, put }), or to null. scope lists the
+  // jarIdentity of java/classes.jar and of the game jar; a missing one disables the cache.
+  function restore(database, scope) {
+    if (scope.length < 2 || scope.indexOf(undefined) !== -1) {
+      return Promise.resolve(null);
+    }
+    var prefix = scope.join("|") + "\n";
+    var restored = database.then(function(db) {
+      return db && new Promise(function(resolve) {
+        try {
+          var request = db.transaction(METHODS, "readonly").objectStore(METHODS)
+                          .getAll(IDBKeyRange.bound(prefix, prefix + "￿"));
+          request.onsuccess = function() {
+            resolve(createCache(db, prefix, request.result));
+          };
+          request.onerror = function() {
+            resolve(null);
+          };
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    });
+    var timeout = new Promise(function(resolve) {
+      setTimeout(resolve, RESTORE_TIMEOUT_MS, null);
+    });
+    return Promise.race([restored, timeout]).then(function(cache) {
+      return cache || null;
+    }, function() {
+      return null;
+    });
+  }
+
+  function createCache(db, prefix, records) {
+    var methods = new Map();
+    for (var i = 0; i < records.length; i++) {
+      methods.set(records[i].key, records[i]);
+    }
+    var pending = [];
+    var flushTimer = null;
+    var writable = true;
+
+    function flush() {
+      flushTimer = null;
+      var records = pending;
+      pending = [];
+      try {
+        var transaction = db.transaction(METHODS, "readwrite");
+        // A full disk or quota aborts the transaction: stop saving, the game keeps its compiled methods.
+        transaction.onerror = transaction.onabort = function() {
+          writable = false;
+        };
+        var store = transaction.objectStore(METHODS);
+        for (var i = 0; i < records.length; i++) {
+          store.put(records[i]);
+        }
+      } catch (e) {
+        writable = false;
+      }
+    }
+
+    return {
+      // Each method is compiled at most once per launch, so a record is handed out once and then dropped.
+      get: function(key) {
+        var record = methods.get(key);
+        if (record) {
+          methods.delete(key);
+        }
+        return record;
+      },
+      put: function(record) {
+        if (!writable) {
+          return;
+        }
+        record.id = prefix + record.key;
+        pending.push(record);
+        if (!flushTimer) {
+          flushTimer = setTimeout(flush, FLUSH_DELAY_MS);
+        }
+      },
+    };
+  }
+
+  return {
+    jarIdentity: jarIdentity,
+    open: open,
+    restore: restore,
+  };
+})();
 // Copyright 2014 Joshua Bell. All rights reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -7486,7 +7718,7 @@ if (typeof module !== "undefined" && module.exports) {
     return v ? Math.max(0, window.innerHeight - v.height | 0) : 0;
   }
   return {isVKVisible:isVKVisible, manifest:manifest, sendNativeEventToForeground:FG.sendNativeEventToForeground, sendCommandEvent:sendCommandEvent, sendVirtualKeyboardEvent:sendVirtualKeyboardEvent, sendEndOfMediaEvent:sendEndOfMediaEvent, sendMediaSnapshotFinishedEvent:sendMediaSnapshotFinishedEvent, sendKeyPress:sendKeyPress, sendKeyRelease:sendKeyRelease, sendKeyRepeat:sendKeyRepeat, sendDestroyMIDletEvent:sendDestroyMIDletEvent, setDestroyedForRestart:setDestroyedForRestart, registerDestroyedListener:registerDestroyedListener, sendExecuteMIDletEvent:sendExecuteMIDletEvent, deviceContext:deviceContext, 
-  updatePhysicalScreenSize:updatePhysicalScreenSize, updateCanvas:updateCanvas, localizedStrings:localizedStrings};
+  updatePhysicalScreenSize:updatePhysicalScreenSize, updateCanvas:updateCanvas, localizedStrings:localizedStrings, getEventPoint:getEventPoint};
 }();
 
 window.MIDP=MIDP;
@@ -8464,7 +8696,50 @@ var currentlyFocusedTextEditor;
       }
     }
   }
+  // bld/pixels.wasm (kernel/wasm/pixels.wat) converts drawRGB and createRGBImage pixels with SIMD, 2-4 times faster
+  // than the JS loops below from 12x12 pixels up. Its fixed cost per call (~0.2 us) makes it slower below about 100
+  // pixels. Until it has loaded, and where WebAssembly or SIMD is missing, the JS loops do the conversion.
+  var PIXELS_WASM_MIN = 128;
+  var pixelsWasm = null, pixelsHeap = null;
+  if (typeof WebAssembly === "object" && typeof fetch === "function") {
+    // The query of this bundle's URL is the runtime version; the service worker caches by URL.
+    var bundle = document.currentScript;
+    fetch("bld/pixels.wasm" + (bundle ? bundle.src.replace(/^[^?]*/, "") : "")).then(function(response) {
+      return response.ok ? response.arrayBuffer() : Promise.reject(new Error(response.status));
+    }).then(function(bytes) {
+      return WebAssembly.instantiate(bytes);
+    }).then(function(result) {
+      pixelsWasm = result.instance.exports;
+    }, function(e) {
+      console.warn("bld/pixels.wasm unavailable, pixel conversion stays in JS: " + e);
+    });
+  }
+  function wasmARGBToABGR(argbData, abgrData, width, height, offset, scanlength, alpha) {
+    var count = width * height;
+    if (!pixelsWasm || count < PIXELS_WASM_MIN || scanlength < width) {
+      return false;
+    }
+    var span = (height - 1) * scanlength + width;
+    if (offset < 0 || offset + span > argbData.length) {
+      return false;
+    }
+    var memory = pixelsWasm.memory;
+    var bytes = (span + count) * 4;
+    if (memory.buffer.byteLength < bytes) {
+      memory.grow(Math.ceil((bytes - memory.buffer.byteLength) / 65536));
+    }
+    if (!pixelsHeap || pixelsHeap.buffer !== memory.buffer) {
+      pixelsHeap = new Int32Array(memory.buffer);
+    }
+    pixelsHeap.set(argbData.subarray(offset, offset + span), 0);
+    pixelsWasm.argbToAbgr(0, span * 4, width, height, scanlength, alpha);
+    abgrData.set(pixelsHeap.subarray(span, span + count));
+    return true;
+  }
   function ARGBToABGR(argbData, abgrData, width, height, offset, scanlength) {
+    if (wasmARGBToABGR(argbData, abgrData, width, height, offset, scanlength, 0)) {
+      return;
+    }
     var i = 0;
     for (var y = 0;y < height;++y) {
       var j = offset + y * scanlength;
@@ -8474,6 +8749,9 @@ var currentlyFocusedTextEditor;
     }
   }
   function ARGBTo1BGR(argbData, abgrData, width, height, offset, scanlength) {
+    if (wasmARGBToABGR(argbData, abgrData, width, height, offset, scanlength, 4278190080)) {
+      return;
+    }
     var i = 0;
     for (var y = 0;y < height;++y) {
       var j = offset + y * scanlength;
@@ -8722,7 +9000,9 @@ var currentlyFocusedTextEditor;
   var SIZE_LARGE = 16;
   Native["javax/microedition/lcdui/Font.init.(III)V"] = function(addr, face, style, size) {
     var self = getHandle(addr);
-    var defaultSize = config.fontSize ? config.fontSize : Math.max(19, offscreenCanvas.height / 35 | 0);
+    // 19px suits 320px-high screens; smaller screens get a proportionally smaller font, since their games lay text
+    // out for the phone's small fonts (a 176x208 game at 19px cut its lines off). 320px and taller are unchanged.
+    var defaultSize = config.fontSize ? config.fontSize : Math.max(10, Math.min(19, Math.round(offscreenCanvas.height * 19 / 320)), offscreenCanvas.height / 35 | 0);
     if (size & SIZE_SMALL) {
       size = defaultSize / 1.25;
     } else {
@@ -9035,7 +9315,8 @@ var currentlyFocusedTextEditor;
     var green = rgb >>> 8 & 255;
     var blue = rgb & 255;
     var info = NativeMap.get(addr);
-    if (red != info.red || green != info.green || blue != info.blue) {
+    // alpha too: after DirectGraphics.setARGBColor, setColor makes the colour opaque again.
+    if (info.alpha !== 255 || red != info.red || green != info.green || blue != info.blue) {
       info.setPixel(255, red, green, blue);
     }
   };
@@ -9044,7 +9325,7 @@ var currentlyFocusedTextEditor;
       throw $.newIllegalArgumentException("Gray value out of range");
     }
     var info = NativeMap.get(addr);
-    if (value != info.red || value != info.green || value != info.blue) {
+    if (info.alpha !== 255 || value != info.red || value != info.green || value != info.blue) {
       info.setPixel(255, value, value, value);
     }
   };
@@ -9157,8 +9438,9 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
     // ====== Nokia UI DirectGraphics: completed natives ======
   var NOKIA_FLIP_H = 0x2000, NOKIA_FLIP_V = 0x4000;
   var nokiaTransformCache = {};
-  // Converts Nokia "manipulation" (FLIP_HORIZONTAL | FLIP_VERTICAL | ROTATE_90/180/270,
-  // flips applied first, rotation counter-clockwise) into one of the 8 MIDP sprite transforms.
+  // Converts Nokia "manipulation" (FLIP_HORIZONTAL | FLIP_VERTICAL | ROTATE_90/180/270) into one of the 8 MIDP
+  // sprite transforms. Nokia UI API: the counter-clockwise rotation is done first, then the vertical flip, then the
+  // horizontal flip.
   function nokiaManipulationToTransform(m) {
     var cached = nokiaTransformCache[m];
     if (cached !== undefined) {
@@ -9169,9 +9451,9 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
       throw $.newIllegalArgumentException("Illegal manipulation");
     }
     function apply(x, y) {
-      if (flipH) { x = -x; }
-      if (flipV) { y = -y; }
       for (var r = rot; r > 0; r -= 90) { var t = x; x = y; y = -t; }
+      if (flipV) { y = -y; }
+      if (flipH) { x = -x; }
       return [x, y];
     }
     var e1 = apply(1, 0), e2 = apply(0, 1);
@@ -9607,18 +9889,25 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
     var info = NativeMap.get(addr);
     info.setClip(x, y, w, h, 0, 0, info.contextInfo.context.canvas.width, info.contextInfo.context.canvas.height);
   };
+  // drawString's own copy of the global emoji regex: withTextAnchor -> calcStringWidth calls str.replace(emoji.regEx),
+  // which resets the shared lastIndex to 0, so looping on the shared regex matched the same emoji forever and froze the page.
+  var drawStringEmojiRe = null;
   function drawString(info, str, x, y, anchor) {
     var c = info.getGraphicsContext();
     var fontContext = NativeMap.get(info.currentFont);
     var fontSize = fontContext.fontSize;
     var finalText;
-    if (!emoji.loaded || !emoji.regEx.test(str)) {
+    var emojiRe = emoji.loaded ? (drawStringEmojiRe = drawStringEmojiRe || new RegExp(emoji.regEx.source, "g")) : null;
+    if (emojiRe) {
+      emojiRe.lastIndex = 0;
+    }
+    if (!emojiRe || !emojiRe.test(str)) {
       finalText = str;
     } else {
       var match;
       var lastIndex = 0;
-      emoji.regEx.lastIndex = 0;
-      while (match = emoji.regEx.exec(str)) {
+      emojiRe.lastIndex = 0;
+      while (match = emojiRe.exec(str)) {
         var text = str.substring(lastIndex, match.index);
         var match0 = match[0];
         lastIndex = match.index + match0.length;
@@ -9832,13 +10121,11 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
   }
   Native["javax/microedition/lcdui/Graphics.drawLine.(IIII)V"] = function(addr, x1, y1, x2, y2) {
     var c = NativeMap.get(addr).getGraphicsContext();
-    if (x1 === x2) {
-      x1 += .5;
-      x2 += .5;
-    }
-    if (y1 === y2) {
-      y1 += .5;
-      y2 += .5;
+    // A MIDP line covers both end points. Stroking a path draws nothing when both points are the same (bitmap-font
+    // games plot each glyph pixel as drawLine(x, y, x, y)) and leaves out the last pixel of a straight line.
+    if (x1 === x2 || y1 === y2) {
+      c.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1) + 1, Math.abs(y2 - y1) + 1);
+      return;
     }
     c.beginPath();
     c.moveTo(x1, y1);
@@ -12018,6 +12305,58 @@ Native["com/sun/mmedia/DefaultConfiguration.nListProtocolsClose.(I)V"] = functio
   Media.ListCache.remove(hdlr);
 };
 Media.PlayerCache = {};
+// MIDI player per game (settings 「MIDI 音源」): "tinysynth" (libs/webaudio-tinysynth.min.js) or "pico"
+// (libs/picoaudio-synth.js, PicoAudio behind the same calls). panel.js sets it before the game starts.
+Media.midiPlayer = "tinysynth";
+var spareTinySynths = [];
+var sparePicoSynths = [];
+Media.newSynth = function() {
+  if (Media.midiPlayer === "pico" && window.PicoSynth) {
+    return sparePicoSynths.pop() || new PicoSynth();
+  }
+  if (spareTinySynths.length) {
+    return spareTinySynths.pop();
+  }
+  var synth = new WebAudioTinySynth();
+  while (window.PicoSynth && synth instanceof PicoSynth) { // bld/media.js pools closed players' synths of both kinds
+    Media.releaseSynth(synth);
+    synth = new WebAudioTinySynth();
+  }
+  return synth;
+};
+// A closed player's PicoSynth, kept for the next player instead of being dropped.
+Media.releaseSynth = function(synth) {
+  if (sparePicoSynths.indexOf(synth) < 0) {
+    sparePicoSynths.push(synth);
+  }
+};
+// Switching restarts each loaded MIDI track from the beginning on the new player, playing again if it was playing.
+Media.setMidiPlayer = function(kind) {
+  if (kind === Media.midiPlayer) {
+    return;
+  }
+  Media.midiPlayer = kind;
+  Object.keys(Media.PlayerCache).forEach(function(id) {
+    var p = Media.PlayerCache[id], old = p.tinysynth;
+    if (!old || !old.song) {
+      return;
+    }
+    var playing = old.playing;
+    p.pause();
+    if (!(window.PicoSynth && old instanceof PicoSynth)) {
+      spareTinySynths.push(old); // a tinysynth keeps its timers running, so reuse it rather than drop it
+    } else {
+      Media.releaseSynth(old);
+    }
+    p.tinysynth = Media.newSynth();
+    p.tinysynth.loadMIDI(p.data.slice(0, p.contentSize).buffer);
+    p.tinysynth.setLoop(old.loop);
+    p.setMediaTime(0);
+    if (playing) {
+      p.start();
+    }
+  });
+};
 function AudioPlayer(playerContainer) {
   this.playerContainer = playerContainer;
   this.messageHandlers = {mediaTime:[], duration:[]};
@@ -12470,10 +12809,11 @@ PlayerContainer.prototype.realize = function(contentType) {
   }.bind(this));
 };
 PlayerContainer.prototype.close = function() {
+  var format = this.getMediaFormat(); // bld/media.js sniffs the format from this.data
   this.data = null;
-  if(this.getMediaFormat()!='mid') 
+  if(format!='mid')
   {
-    if(this.getMediaFormat()=='amr')
+    if(format=='amr')
     {
 
       this.amr.stop();   
@@ -12724,7 +13064,7 @@ PlayerContainer.prototype.writeBuffer = function(buffer,resolve,bufferSize) {
     console.log('pAudio is removed!');
   }
   else if(midimode==2){
-    if(!this.tinysynth) this.tinysynth = new WebAudioTinySynth();
+    if(!this.tinysynth) this.tinysynth = Media.newSynth();
     { 
       this.tinysynth.loadMIDI(uint8);
       resolve(bufferSize);
@@ -13216,9 +13556,22 @@ Native["com/sun/mmedia/DirectMIDI.nStart.(I)V"] = function(addr,handle) {
   player.start();
 };
 
+// DirectMIDI (every sampled and MIDI player) never calls nTerm: its doClose() calls nStop as doStop() does. stop()
+// reaches nStop only in the STARTED state (400) and close() stops a started player first, so any other state means
+// close. Release the player then; otherwise every closed player keeps its decoded audio, and its synth with the synth's
+// timers, until the page closes.
+var basicPlayerStateOffset = 0;
 Native["com/sun/mmedia/DirectMIDI.nStop.(I)V"] = function(addr,handle) {
   var player = getPlayer(handle);
-  player.pause();
+  if (!basicPlayerStateOffset) {
+    basicPlayerStateOffset = J2ME.getClassInfo(addr).getFieldByName(J2ME.toUTF8("state"), J2ME.toUTF8("I"), false).byteOffset;
+  }
+  if (i32[addr + basicPlayerStateOffset >> 2] === 400) {
+    player.pause();
+    return;
+  }
+  player.close();
+  delete Media.PlayerCache[handle];
 };
 
 Native["com/sun/mmedia/DirectMIDI.nSetLoopCount.(II)V"] = function(addr,handle,count) {
@@ -14143,6 +14496,31 @@ var jvm = new JVM;
 
 var jars = config.jars ? [config.jars] : [];
 var runtimeLoadFailed = false;
+// JIT output saved by earlier launches: the database opens while the jars download, and the methods saved for
+// [java/classes.jar, game jar] are restored before the VM starts (libs/compiled-method-cache.js).
+var compiledMethodCacheDatabase = CompiledMethodCache.open();
+var compiledMethodCacheScope = [];
+
+// bld/long.wasm (kernel/wasm/long.wat) takes over long multiply, divide and remainder once it is instantiated; until
+// then, or if it fails, the asm.js versions keep working. It is requested with this script's ?v= so it is cached the
+// same way.
+if (typeof WebAssembly === "object") {
+  (function() {
+    var script = document.currentScript && document.currentScript.src ? new URL(document.currentScript.src) : null;
+    var url = script ? new URL("long.wasm", script) : new URL("bld/long.wasm", location.href);
+    if (script) url.search = script.search;
+    fetch(url.href).then(function(response) {
+      if (!response.ok) throw new Error(url.href + ": HTTP " + response.status);
+      return response.arrayBuffer();
+    }).then(function(bytes) {
+      return WebAssembly.instantiate(bytes);
+    }).then(function(result) {
+      J2ME.useWasmLong(result.instance.exports);
+    }).catch(function(e) {
+      console.warn("long.wasm unavailable, using asm.js: " + e);
+    });
+  })();
+}
 
 
 var mobileInfo = {icc:{}, network:{}};
@@ -14153,12 +14531,14 @@ var mobileInfo = {icc:{}, network:{}};
   var loadingPromises = [initFS];
   loadingPromises.push(load("java/classes.jar", "arraybuffer").then(function(data) {
     JARStore.addBuiltIn("java/classes.jar", data);
+    compiledMethodCacheScope[0] = CompiledMethodCache.jarIdentity(data);
     CLASSES.initializeBuiltinClasses();
   }));
 }
 jars.forEach(function(jar) {
   loadingMIDletPromises.push((LocalJars.isLocal(jar) ? LocalJars.load(jar) : load(encodeURI(jar).replace(/[#?]/g, encodeURIComponent), "arraybuffer")).then(function(data) {
     JARStore.addBuiltIn(jar, data, false);
+    compiledMethodCacheScope[1] = CompiledMethodCache.jarIdentity(data);
     ScreenSetup.jarLoaded(jar, data);
     // After a failed load the download screen carries the error; leave it there.
     if (!runtimeLoadFailed) {
@@ -14380,11 +14760,14 @@ function start() {
       return;
     }
     clearInterval(interval);
-    chooseMIDlet(function() {
-      J2ME.Context.setWriters(new J2ME.IndentingWriter);
-      bigBang = performance.now();
-      ScreenSetup.started();
-      jvm.startIsolate0(config.main, config.args);
+    CompiledMethodCache.restore(compiledMethodCacheDatabase, compiledMethodCacheScope).then(function(cache) {
+      J2ME.compiledMethodCache = cache;
+      chooseMIDlet(function() {
+        J2ME.Context.setWriters(new J2ME.IndentingWriter);
+        bigBang = performance.now();
+        ScreenSetup.started();
+        jvm.startIsolate0(config.main, config.args);
+      });
     });
   }, 0);
 }

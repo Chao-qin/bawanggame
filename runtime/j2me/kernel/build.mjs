@@ -32,6 +32,7 @@ const MAIN_JS = [
   "libs/load.js",
   "libs/zipfile.js",
   "libs/jarstore.js",
+  "libs/compiled-method-cache.js",
   "libs/encoding.js",
   "libs/fs.js",
   "libs/fs-init.js",
