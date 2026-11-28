@@ -476,7 +476,9 @@ var currentlyFocusedTextEditor;
   var SIZE_LARGE = 16;
   Native["javax/microedition/lcdui/Font.init.(III)V"] = function(addr, face, style, size) {
     var self = getHandle(addr);
-    var defaultSize = config.fontSize ? config.fontSize : Math.max(19, offscreenCanvas.height / 35 | 0);
+    // 19px suits 320px-high screens; smaller screens get a proportionally smaller font, since their games lay text
+    // out for the phone's small fonts (a 176x208 game at 19px cut its lines off). 320px and taller are unchanged.
+    var defaultSize = config.fontSize ? config.fontSize : Math.max(10, Math.min(19, Math.round(offscreenCanvas.height * 19 / 320)), offscreenCanvas.height / 35 | 0);
     if (size & SIZE_SMALL) {
       size = defaultSize / 1.25;
     } else {
@@ -1363,18 +1365,25 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
     var info = NativeMap.get(addr);
     info.setClip(x, y, w, h, 0, 0, info.contextInfo.context.canvas.width, info.contextInfo.context.canvas.height);
   };
+  // drawString's own copy of the global emoji regex: withTextAnchor -> calcStringWidth calls str.replace(emoji.regEx),
+  // which resets the shared lastIndex to 0, so looping on the shared regex matched the same emoji forever and froze the page.
+  var drawStringEmojiRe = null;
   function drawString(info, str, x, y, anchor) {
     var c = info.getGraphicsContext();
     var fontContext = NativeMap.get(info.currentFont);
     var fontSize = fontContext.fontSize;
     var finalText;
-    if (!emoji.loaded || !emoji.regEx.test(str)) {
+    var emojiRe = emoji.loaded ? (drawStringEmojiRe = drawStringEmojiRe || new RegExp(emoji.regEx.source, "g")) : null;
+    if (emojiRe) {
+      emojiRe.lastIndex = 0;
+    }
+    if (!emojiRe || !emojiRe.test(str)) {
       finalText = str;
     } else {
       var match;
       var lastIndex = 0;
-      emoji.regEx.lastIndex = 0;
-      while (match = emoji.regEx.exec(str)) {
+      emojiRe.lastIndex = 0;
+      while (match = emojiRe.exec(str)) {
         var text = str.substring(lastIndex, match.index);
         var match0 = match[0];
         lastIndex = match.index + match0.length;
