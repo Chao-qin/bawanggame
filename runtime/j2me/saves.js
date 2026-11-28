@@ -1,5 +1,5 @@
 // Save slots per game: a slot is a copy of the game's record stores (/RecordStore/<storage id>/) and of the
-// memory-card files it wrote (paths under MIDP.fsRoots, recorded per game as it writes them). Slots live in their own
+// memory-card files it used (paths under MIDP.fsRoots, recorded per game as it opens or writes them). Slots live in their own
 // IndexedDB database, outside the phone file system. A restore is staged and applied on the next start, after the
 // file system loads and before the game runs (main.js waits for every promise in loadingPromises), so the running
 // game cannot overwrite it; the current saves are backed up first. panel.js shows the 「存档」 page.
@@ -8,7 +8,7 @@ var Saves = (function () {
   var game = config.gameId;
   var rmsDir = "/RecordStore/" + LocalJars.storageId(config.jars);
   var roots = MIDP.fsRoots.map(function (r) { return "/" + r; });
-  var cardKey = "j2me.saves.card." + game, pendingKey = "j2me.saves.pending." + game;
+  var cardKey = "j2me.saves.card." + game, madeKey = "j2me.saves.made." + game, pendingKey = "j2me.saves.pending." + game;
 
   function readLocal(key, fallback) {
     try {
@@ -25,35 +25,47 @@ var Saves = (function () {
     } catch (e) {}
   }
 
-  // Memory-card files this game has written: wrap the fs calls that change a file.
-  var card = readLocal(cardKey, []), byFd = {};
-  function wrote(path) {
+  // Memory-card files this game has used (opened, written or created), and the ones among them it created. A slot
+  // copies the used ones. A restore deletes only created ones the slot does not have, so a file that was there before
+  // (another game's, or one the user uploaded) is never removed. The file manager's own changes are not counted.
+  var card = readLocal(cardKey, []), made = readLocal(madeKey, []), byFd = {}, untracked = 0;
+  function used(path, created) {
+    if (untracked) return;
     path = fs.normalize(path);
-    if (card.indexOf(path) >= 0 || !roots.some(function (r) { return path.indexOf(r) === 0; })) return;
-    card.push(path);
-    writeLocal(cardKey, card);
+    if (!roots.some(function (r) { return path.indexOf(r) === 0; })) return;
+    if (card.indexOf(path) < 0) {
+      card.push(path);
+      writeLocal(cardKey, card);
+    }
+    if (created && made.indexOf(path) < 0) {
+      made.push(path);
+      writeLocal(madeKey, made);
+    }
   }
-  [["create", 0], ["truncate", 0], ["rename", 1]].forEach(function (w) {
+  [["create", 0, true], ["truncate", 0, false], ["rename", 1, true]].forEach(function (w) {
     var f = fs[w[0]];
     fs[w[0]] = function () {
       var r = f.apply(fs, arguments);
-      if (r) wrote(arguments[w[1]]);
+      if (r) used(arguments[w[1]], w[2]);
       return r;
     };
   });
   var open = fs.open, write = fs.write, ftruncate = fs.ftruncate, close = fs.close;
   fs.open = function (path, cb) {
     return open.call(fs, path, function (fd) {
-      if (fd >= 0) byFd[fd] = path;
+      if (fd >= 0) {
+        byFd[fd] = path;
+        used(path, false);
+      }
       cb(fd);
     });
   };
   fs.write = function (fd) {
-    if (byFd[fd]) wrote(byFd[fd]);
+    if (byFd[fd]) used(byFd[fd], false);
     return write.apply(fs, arguments);
   };
   fs.ftruncate = function (fd) {
-    if (byFd[fd]) wrote(byFd[fd]);
+    if (byFd[fd]) used(byFd[fd], false);
     return ftruncate.apply(fs, arguments);
   };
   fs.close = function (fd) {
@@ -89,19 +101,22 @@ var Saves = (function () {
     };
   }
 
-  // Leaves the record stores and the tracked card files exactly as in the slot. Returns false if a file stayed open.
+  // Leaves the record stores exactly as in the slot and writes the slot's card files; card files the game created
+  // that the slot does not have are deleted, other card files are left alone. Returns false if a file stayed open.
   function apply(slot) {
     var ok = true;
-    walk(rmsDir, []).concat(card).forEach(function (p) {
-      if (fs.exists(p) && !fs.remove(p)) ok = false;
+    // An imported file can name any path: only this game's record stores and memory-card files are written.
+    var files = slot.files.map(function (f) { return { path: fs.normalize(abs(f.path)), data: f.data }; }).filter(function (f) {
+      return f.path.split("/").indexOf("..") < 0 &&
+        (f.path.indexOf(rmsDir + "/") === 0 || roots.some(function (r) { return f.path.indexOf(r) === 0; }));
     });
-    slot.files.forEach(function (f) {
-      var p = fs.normalize(abs(f.path));
-      // An imported file can name any path: only this game's record stores and memory-card files are written.
-      if (p.split("/").indexOf("..") >= 0 ||
-          !(p.indexOf(rmsDir + "/") === 0 || roots.some(function (r) { return p.indexOf(r) === 0; }))) return;
-      fs.mkdirp(fs.dirname(p));
-      if (!fs.create(p, f.data)) ok = false;
+    var paths = files.map(function (f) { return f.path; });
+    walk(rmsDir, []).concat(made.filter(function (p) { return paths.indexOf(p) < 0; }), paths).forEach(function (p) {
+      if (fs.exists(p) && !fs.stat(p).isDir && !fs.remove(p)) ok = false;
+    });
+    files.forEach(function (f) {
+      fs.mkdirp(fs.dirname(f.path));
+      if (!fs.create(f.path, f.data)) ok = false;
     });
     fs.syncStore();
     return ok;
@@ -149,8 +164,13 @@ var Saves = (function () {
     });
   }
 
+  // Resolves to the slot's name, with a suffix when the name is already taken (the store keys slots by name).
   function save(name) {
-    return store.put(snapshot(name, false));
+    return list().then(function (slots) {
+      var taken = slots.map(function (s) { return s.name; }), n = name;
+      for (var i = 2; taken.indexOf(n) >= 0; i++) n = name + " (" + i + ")";
+      return store.put(snapshot(n, false)).then(function () { return n; });
+    });
   }
 
   function stamp(t) {
@@ -224,6 +244,15 @@ var Saves = (function () {
     cancelRestore: function () { writeLocal(pendingKey, null); },
     pending: function () { return readLocal(pendingKey, null); },
     exportText: function (key) { return store.get(key).then(encode); },
+    // Runs fn without counting its file changes as the game's (the file manager's uploads, renames and deletes).
+    untracked: function (fn) {
+      untracked++;
+      try {
+        return fn();
+      } finally {
+        untracked--;
+      }
+    },
     importText: function (text, taken) {
       var slot = decode(text);
       while (taken.indexOf(slot.name) >= 0) slot.name += " · " + tr("импорт", "imported", "导入");

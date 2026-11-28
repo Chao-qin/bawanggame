@@ -152,3 +152,36 @@ test('a restored slot writes only this game\'s record stores and memory-card pat
   assert.equal(await t.read('/RecordStore/jar_2Fother.jar/save.0'), 'other game')
   assert.equal(await t.read('/elsewhere/x'), null)
 })
+
+test('a restore keeps card files the game did not create and drops the ones it created after the slot', async () => {
+  const local = {}
+  const files = new Map([['/', { dir: true }], ['/MemoryCard', { dir: true }], ['/MemoryCard/g', { dir: true }],
+    ['/MemoryCard/g/old.sav', { data: new Blob(['from before tracking']) }]])
+  let t = await load({ local, files })
+  t.put(RMS + '/save.0', 'r')
+  await t.Saves.save('A')
+  // After the slot: the game rewrites the old save, creates a new file, and the user uploads one in the file manager.
+  t.fs.open('/MemoryCard/g/old.sav', (fd) => { t.fs.write(fd, new Uint8Array([33])); t.fs.close(fd) })
+  t.put('/MemoryCard/g/new.sav', 'created after A')
+  t.Saves.untracked(() => t.fs.create('/MemoryCard/upload.bin', new Blob(['user file'])))
+  t.Saves.restore('jar_2Fgame.jar\nA')
+  t = await load({ local, files: t.files, slots: t.slots })
+  assert.notEqual(await t.read('/MemoryCard/g/old.sav'), null)
+  assert.equal(await t.read('/MemoryCard/upload.bin'), 'user file')
+  assert.equal(await t.read('/MemoryCard/g/new.sav'), null)
+})
+
+test('a card file the game opened is part of the next slot', async () => {
+  const files = new Map([['/', { dir: true }], ['/MemoryCard', { dir: true }], ['/MemoryCard/g.sav', { data: new Blob(['old']) }]])
+  const t = await load({ files })
+  t.fs.open('/MemoryCard/g.sav', (fd) => t.fs.close(fd))
+  assert.deepEqual([...t.Saves.snapshot('s', false).files].map((f) => f.path), ['/MemoryCard/g.sav'])
+})
+
+test('saving under a taken name adds a number instead of replacing the slot', async () => {
+  const t = await load()
+  t.put(RMS + '/save.0', 'x')
+  assert.equal(await t.Saves.save('A'), 'A')
+  assert.equal(await t.Saves.save('A'), 'A (2)')
+  assert.deepEqual([...t.slots.values()].map((s) => s.name).sort(), ['A', 'A (2)'])
+})

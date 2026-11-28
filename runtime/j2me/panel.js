@@ -227,6 +227,7 @@
   function savesView() {
     box.append(head(tr("Сохранения", "Save slots", "存档槽"), tr("Записи RMS и файлы карты памяти этой игры", "This game's record stores and memory-card files", "本游戏的 RMS 存档和存储卡文件"), true));
     var sec = el("section");
+    var storageError = tr("Хранилище браузера недоступно, слоты сохранений не работают", "Browser storage is unavailable, so save slots cannot be used", "浏览器存储不可用，无法使用存档槽");
     var pending = Saves.pending();
     if (pending) {
       var pname = pending.split("\n")[1];
@@ -249,10 +250,10 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var n = name.value.trim() || tr("Сохранение ", "Save ", "存档 ") + Saves.stamp(Date.now());
-      Saves.save(n).then(function () {
-        Feedback.ok(tr("Сохранено: ", "Saved: ", "已保存：") + n);
+      Saves.save(n).then(function (saved) {
+        Feedback.ok(tr("Сохранено: ", "Saved: ", "已保存：") + saved);
         render();
-      }, function (err) { Feedback.error(String(err && err.message || err)); });
+      }, function () { Feedback.error(storageError); });
     });
     var rows = el("div", "fm-list");
     rows.appendChild(txt("div", "sub fm-empty", tr("Загрузка…", "Loading…", "读取中…")));
@@ -261,22 +262,30 @@
     imp.addEventListener("click", function () { picker.click(); });
     sec.append(form, rows, imp, picker);
     box.appendChild(sec);
+    var taken = [];
+    picker.addEventListener("change", function () {
+      var f = picker.files[0];
+      picker.value = "";
+      if (!f) return;
+      f.text().then(function (text) {
+        return Saves.importText(text, taken);
+      }).then(function (n) {
+        Feedback.ok(tr("Импортировано: ", "Imported: ", "已导入：") + n);
+        render();
+      }, function (err) { Feedback.error(String(err && err.message || err)); });
+    });
     Saves.list().then(function (slots) {
       if (!box.contains(rows)) return;
+      taken = slots.map(function (s) { return s.name; });
       rows.textContent = "";
       if (!slots.length) rows.appendChild(txt("div", "sub fm-empty", tr("Сохранений пока нет", "No saved slots yet", "还没有存档")));
       slots.forEach(function (slot) { rows.appendChild(slotRow(slot)); });
-      picker.addEventListener("change", function () {
-        var f = picker.files[0];
-        picker.value = "";
-        if (!f) return;
-        f.text().then(function (text) {
-          return Saves.importText(text, slots.map(function (s) { return s.name; }));
-        }).then(function (n) {
-          Feedback.ok(tr("Импортировано: ", "Imported: ", "已导入：") + n);
-          render();
-        }, function (err) { Feedback.error(String(err && err.message || err)); });
-      });
+    }, function () {
+      // No IndexedDB (private mode, blocked storage): slots cannot work at all.
+      rows.textContent = "";
+      rows.appendChild(txt("div", "sub fm-empty", storageError));
+      form.querySelector("button").disabled = true;
+      imp.disabled = true;
     });
   }
 
