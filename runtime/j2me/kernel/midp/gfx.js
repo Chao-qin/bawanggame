@@ -476,9 +476,11 @@ var currentlyFocusedTextEditor;
   var SIZE_LARGE = 16;
   Native["javax/microedition/lcdui/Font.init.(III)V"] = function(addr, face, style, size) {
     var self = getHandle(addr);
-    // 19px suits 320px-high screens; smaller screens get a proportionally smaller font, since their games lay text
-    // out for the phone's small fonts (a 176x208 game at 19px cut its lines off). 320px and taller are unchanged.
-    var defaultSize = config.fontSize ? config.fontSize : Math.max(10, Math.min(19, Math.round(offscreenCanvas.height * 19 / 320)), offscreenCanvas.height / 35 | 0);
+    // 19px suits screens 320px on the long side; smaller screens get a proportionally smaller font, since their games
+    // lay text out for the phone's small fonts (a 176x208 game at 19px cut its lines off), but not below 12px, the size
+    // of the phones' own CJK fonts. Screens 320px or more on the long side (240x320, 320x240, ...) are unchanged.
+    var longSide = Math.max(offscreenCanvas.width, offscreenCanvas.height);
+    var defaultSize = config.fontSize ? config.fontSize : Math.max(12, Math.min(19, Math.round(longSide * 19 / 320)), offscreenCanvas.height / 35 | 0);
     if (size & SIZE_SMALL) {
       size = defaultSize / 1.25;
     } else {

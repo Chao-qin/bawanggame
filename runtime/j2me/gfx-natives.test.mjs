@@ -174,7 +174,7 @@ class FakeCanvas {
 }
 
 // Loads gfx.js. wasm: true serves bld/pixels.wasm and counts its calls; false makes the fetch fail (JS fallback).
-async function loadGfx({ wasm = false } = {}) {
+async function loadGfx({ wasm = false, emoji = null, strings = {} } = {}) {
   const env = { puts: [], strokes: 0, wasmCalls: 0, warnings: [] }
   const handles = new Map(), arrays = new Map()
   let next = 16
@@ -188,7 +188,7 @@ async function loadGfx({ wasm = false } = {}) {
     config: {},
     release: true,
     U: 0,
-    emoji: { loaded: false, loading: true },
+    emoji: emoji || { loaded: false, loading: true },
     util: { rgbaToCSS: (r, g, b, a) => `rgba(${r},${g},${b},${a})` },
     Native,
     NativeMap,
@@ -204,6 +204,7 @@ async function loadGfx({ wasm = false } = {}) {
       Constants: { NULL: 0 },
       preemptionLockLevel: 0,
       getArrayFromAddr: (addr) => (addr === 0 ? null : arrays.get(addr)),
+      fromStringAddr: (addr) => strings[addr],
       allocUncollectableObject: () => alloc({}),
       getLinkedMethod: () => (addr) => Native['javax/microedition/lcdui/Font.init.(III)V'](addr, 0, 0, 0),
     },
@@ -515,4 +516,23 @@ test('pixels.wasm and the JS loops build the same createRGBImage pixels', async 
     assert.deepEqual(pixels[1], pixels[0])
     assert.deepEqual(loaded.map((gfx) => gfx.env.wasmCalls), [0, 1])
   }
+})
+
+test('drawString draws each emoji once, also when the anchor needs the text width', async () => {
+  // calcStringWidth resets the shared emoji regex while drawString loops on it; this used to loop forever (轩辕剑).
+  let drawn = 0
+  const emoji = {
+    loaded: true,
+    regEx: /\ud83d[\ude00-\ude4f]/g,
+    squareSize: 16,
+    getData() {
+      if (++drawn > 100) throw new Error('drawString keeps matching the same emoji')
+      return { img: new FakeCanvas({}, 16, 16), x: 0 }
+    },
+  }
+  const gfx = await loadGfx({ emoji, strings: { 1: 'A\ud83d\ude00B\ud83d\ude01C' } })
+  const { graphics } = gfx.image(80, 20)
+  const HCENTER_TOP = 1 | 16
+  gfx.call('javax/microedition/lcdui/Graphics.drawString.(Ljava/lang/String;III)V', graphics, 1, 40, 0, HCENTER_TOP)
+  assert.equal(drawn, 2)
 })
