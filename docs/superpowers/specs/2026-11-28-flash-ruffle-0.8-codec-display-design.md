@@ -18,7 +18,7 @@
 | 1 | 白底动画（如「北京的梦想」）上的黑色文字看不见 | `FlashPlayer.jsx` 给 Ruffle 传了 `backgroundColor: '#05070a'`，覆盖了 SWF 的 SetBackgroundColor | 不再传 `backgroundColor`；舞台外的留白仍由播放器元素的深色背景填充 |
 | 2 | 设备字体文本中的中文整段不显示，`_sans` 字段只剩拉丁字母 | Ruffle 自带的默认设备字体是只有拉丁字形的 Noto Sans；0.8.0 和当前 master 都未解决 | 附带 Noto Sans SC 子集，通过 `fontSources` 注册，并把 6 个默认字体槽都指向它（见第 3 节） |
 | 3 | Screen Video 内嵌视频逐帧报 `Missing reference frame` | Ruffle 0.7.1 的视频帧预加载问题 | 升级到 0.8.0 后不再报错，画面正常 |
-| 4 | 升级前后的资源布局不同 | 0.8.0 的自托管包改为 esbuild 构建，只有 `ruffle.js` 和 2 个 `ruffle_web*.<hash>.wasm`，没有 `core.ruffle.*.js` | 复制脚本、`pack-site.sh`、移动端资源校验和服务端 `HASHED_RUFFLE` 按新布局更新；`RUNTIME_VERSION` 升到 `20261128-2` |
+| 4 | 升级前后的资源布局不同 | 0.8.0 的自托管包改为 esbuild 构建，只有 `ruffle.js` 和 2 个 `ruffle_web*.<hash>.wasm`，没有 `core.ruffle.*.js` | 复制脚本、`pack-site.sh`、移动端资源校验和服务端 `HASHED_RUFFLE` 按新布局更新；`RUNTIME_VERSION` 升到 `20261128-3` |
 
 MP3、ADPCM 音频在 0.7.1 和 0.8.0 中都能正常解码输出（测量 AudioBuffer 的 RMS 非零）。
 
@@ -52,3 +52,29 @@ MP3、ADPCM 音频在 0.7.1 和 0.8.0 中都能正常解码输出（测量 Audio
 | 资源与缓存 | `curl -I` wasm 与字体 | `application/wasm` / `font/otf`，均为 `immutable` 长缓存 |
 
 测试环境：开发机 Chrome 148，无 GPU；WebGL 结果来自 SwiftShader（`--use-angle=swiftshader`），canvas 渲染器结果来自无 WebGL 的 Chrome。未做 Android 真机与 APK 验证。
+
+## 6. Review 记录
+
+审查模型：`anthropic/claude-opus-5-5`（冷启动子 agent，只读，默认 reasoning，上下文 < 300k）。
+
+### R1
+
+| Pass | 级别 | Finding | 处理 |
+|---|---|---|---|
+| diff | P3 | `.otf` 不在 gzip 列表，字体按原始 2.1 MB 发送（gzip 仅省约 14%） | 记录，未改：只在首次启动下载一次，之后长缓存 |
+| feature audit | P1 | Docker 构建上下文不含 `runtime/flash/fonts`（`.dockerignore` 白名单、Dockerfile build 阶段都没有），`pnpm build` 的复制脚本找不到字体而失败 | 已修：`.dockerignore` 放行 `runtime/flash/fonts/**`，build 阶段复制该目录；Docker 冒烟检查两个 wasm（MIME、长缓存）和字体（MIME、OTTO 头） |
+| feature audit | P3 | Docker 冒烟只检查 `ruffle.js` | 同上，已补 |
+| feature audit | P3 | `pack-site.sh` 会把字体复制两次（`public/` 已含） | 记录，未改：与现有 Ruffle 文件的复制方式一致，无副作用 |
+| validation | P2 | 字体在 `build()` 前串行下载，首次启动只在本机测过 | Chrome CDP 模拟 Fast 4G（9 Mbps、60 ms）、清空 HTTP 缓存与 Cache Storage，Fruit Madness 冷启动到 `loadedmetadata` 各 3 次：带字体 3802/3450/3254 ms，不带 3525/2789/3666 ms，中位数差约 −75 ms，未见可测差异。模拟环境与真实弱网可能不同，列为残余风险 |
+| validation | P2 | Android APK 未验证 | 开发机无 Android SDK / adb，无法执行；列为未验证项 |
+
+R1 的 validation 尚未返回时，已按用户要求并行修复已确认的 P1。
+
+Docker 冒烟（`node scripts/verify-web-docker.mjs`）：镜像构建成功，新增的 wasm 与字体检查通过；脚本随后在 `/maopao/hall/manifest.json` 断言失败（期望 `[]`，镜像返回 565 个 MRP 游戏）。该断言与 Dockerfile 的 MRP 目录打包都来自 main（`39bac83` 起），与本次改动无关，未在本 PR 处理。
+
+## 7. 残余风险
+
+- 未做 Android APK 安装启动、真机、iOS 验证；Android WebView 中 2.1 MB 字体解析的内存与低端机 FPS 未测量。
+- 只测了 CPU 渲染适配器（SwiftShader、canvas），没有硬件 GPU 的 WebGL / WebGPU 结果。
+- 部署时仍开着的旧页面会继续请求旧版 `ruffle.js`，刷新后恢复。
+- 字体子集外的字符（韩文、生僻字）仍不显示；第 4 节的上游限制不变。

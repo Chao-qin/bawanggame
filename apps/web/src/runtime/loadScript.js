@@ -1,6 +1,6 @@
 const entries = new Map()
 let nextSessionId = 1
-const RUNTIME_VERSION = '20261128-2'
+const RUNTIME_VERSION = '20261128-3'
 const DEFAULT_TIMEOUT_MS = 45_000
 
 export function versioned(src) {

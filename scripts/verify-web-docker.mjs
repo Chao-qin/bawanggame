@@ -39,6 +39,16 @@ try {
   assert.match(keypadCanvas.headers.get('content-type') || '', /javascript/)
   assert.match(await keypadCanvas.text(), /KeypadCanvas|drawKeypadCanvas/)
   assert.equal((await request('/ruffle/ruffle.js')).headers.get('content-type'), 'text/javascript; charset=utf-8')
+  const ruffleLoader = await (await request('/ruffle/ruffle.js')).text()
+  for (const wasm of ruffleLoader.match(/ruffle_web[\w-]*\.[A-Z0-9]{8}\.wasm/g) ?? assert.fail('ruffle.js names its wasm modules')) {
+    const response = await request('/ruffle/' + wasm)
+    assert.equal(response.headers.get('content-type'), 'application/wasm')
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable')
+    await response.arrayBuffer()
+  }
+  const font = await request('/ruffle/fonts/NotoSansSC-Regular-subset.otf?v=smoke')
+  assert.equal(font.headers.get('content-type'), 'font/otf')
+  assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), 'OTTO')
   const swf = Buffer.from(await (await request('/flash/fruit-madness.swf')).arrayBuffer())
   assert.match(swf.subarray(0, 3).toString(), /^(FWS|CWS|ZWS)$/)
   assert.deepEqual(await (await request('/maopao/hall/manifest.json')).json(), [])
