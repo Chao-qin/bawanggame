@@ -743,7 +743,8 @@ var currentlyFocusedTextEditor;
     var green = rgb >>> 8 & 255;
     var blue = rgb & 255;
     var info = NativeMap.get(addr);
-    if (red != info.red || green != info.green || blue != info.blue) {
+    // alpha too: after DirectGraphics.setARGBColor, setColor makes the colour opaque again.
+    if (info.alpha !== 255 || red != info.red || green != info.green || blue != info.blue) {
       info.setPixel(255, red, green, blue);
     }
   };
@@ -752,7 +753,7 @@ var currentlyFocusedTextEditor;
       throw $.newIllegalArgumentException("Gray value out of range");
     }
     var info = NativeMap.get(addr);
-    if (value != info.red || value != info.green || value != info.blue) {
+    if (info.alpha !== 255 || value != info.red || value != info.green || value != info.blue) {
       info.setPixel(255, value, value, value);
     }
   };
@@ -865,8 +866,9 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
     // ====== Nokia UI DirectGraphics: completed natives ======
   var NOKIA_FLIP_H = 0x2000, NOKIA_FLIP_V = 0x4000;
   var nokiaTransformCache = {};
-  // Converts Nokia "manipulation" (FLIP_HORIZONTAL | FLIP_VERTICAL | ROTATE_90/180/270,
-  // flips applied first, rotation counter-clockwise) into one of the 8 MIDP sprite transforms.
+  // Converts Nokia "manipulation" (FLIP_HORIZONTAL | FLIP_VERTICAL | ROTATE_90/180/270) into one of the 8 MIDP
+  // sprite transforms. Nokia UI API: the counter-clockwise rotation is done first, then the vertical flip, then the
+  // horizontal flip.
   function nokiaManipulationToTransform(m) {
     var cached = nokiaTransformCache[m];
     if (cached !== undefined) {
@@ -877,9 +879,9 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
       throw $.newIllegalArgumentException("Illegal manipulation");
     }
     function apply(x, y) {
-      if (flipH) { x = -x; }
-      if (flipV) { y = -y; }
       for (var r = rot; r > 0; r -= 90) { var t = x; x = y; y = -t; }
+      if (flipV) { y = -y; }
+      if (flipH) { x = -x; }
       return [x, y];
     }
     var e1 = apply(1, 0), e2 = apply(0, 1);
@@ -1540,13 +1542,11 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.fillPolygon.([II[IIII)V"] = function(
   }
   Native["javax/microedition/lcdui/Graphics.drawLine.(IIII)V"] = function(addr, x1, y1, x2, y2) {
     var c = NativeMap.get(addr).getGraphicsContext();
-    if (x1 === x2) {
-      x1 += .5;
-      x2 += .5;
-    }
-    if (y1 === y2) {
-      y1 += .5;
-      y2 += .5;
+    // A MIDP line covers both end points. Stroking a path draws nothing when both points are the same (bitmap-font
+    // games plot each glyph pixel as drawLine(x, y, x, y)) and leaves out the last pixel of a straight line.
+    if (x1 === x2 || y1 === y2) {
+      c.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1) + 1, Math.abs(y2 - y1) + 1);
+      return;
     }
     c.beginPath();
     c.moveTo(x1, y1);
