@@ -19,6 +19,7 @@ test('controls read as key names and gamepad parts', () => {
     ['J', '3', '小键盘 5', '↑', '手柄按钮 1', '摇杆轴 2 负向', 'F13'])
   assert.equal(controlsFor({ KeyJ: 'ok', Enter: 'ok', KeyK: 'up' }, 'ok'), 'J、Enter')
   assert.equal(controlsFor({}, 'ok'), '未绑定')
+  assert.equal(controlsFor({ Digit0: 'num0', 0: 'num0', Numpad0: 'num0' }, 'num0'), '0、小键盘 0', 'one name per key')
 })
 
 test('binding a control replaces the action\'s previous controls; clearing removes them', () => {
@@ -82,4 +83,50 @@ test('a screen key means the same thing in every runtime family', async () => {
     ['KeyW', 'Enter', 'Space', 'Digit7', 'NumpadMultiply', 'Escape'])
   assert.equal(flashCodeOf({ value: 'KeyJ' }, keys), 'KeyJ')
   assert.equal(flashCodeOf({ value: 'Multiply' }, keys), 'NumpadMultiply')
+})
+
+test('「横屏左右互换」 trades the T9 halves; the default and portrait stay as they were', async () => {
+  const { keypadPieces } = await import('./system.js')
+  const sides = (pieces) => pieces.map(({ piece, part, origin }) => ({ piece, part, origin }))
+  const swapped = keypadPieces('t9', 'landscape', { swap: true })
+  assert.deepEqual(sides(swapped), [
+    { piece: 'landscape:nav', part: 'right', origin: 'right center' },
+    { piece: 'landscape:actions', part: 'left', origin: 'left center' },
+  ])
+  assert.ok(swapped[0].layout.keys.some((item) => item.shape === 'wheel'), 'the nav half keeps the wheel')
+  assert.ok(swapped[1].layout.keys.some((item) => item.value === 'num5'), 'the other half keeps the digits')
+  assert.deepEqual(sides(keypadPieces('t9', 'landscape')), [
+    { piece: 'landscape:nav', part: 'left', origin: 'left center' },
+    { piece: 'landscape:actions', part: 'right', origin: 'right center' },
+  ])
+  assert.deepEqual(sides(keypadPieces('t9', 'portrait', { swap: true })), [{ piece: 'portrait:full', part: 'full', origin: 'center bottom' }])
+})
+
+test('a game\'s touch layout reorders the digits, reassigns keys and turns the wheel of the T9 keypad', async () => {
+  const { withTouchLayout } = await import('./system.js')
+  const layout = getLayout('t9-portrait')
+  assert.equal(withTouchLayout(layout, null), layout)
+
+  const digits = (keys) => keys.filter((item) => item.group === 'numpad')
+  const original = digits(layout.keys)
+  const numbers = ['2', '1', '3', '4', '5', '6', '7', '8', '9', 'star', '0', 'pound']
+  const reordered = digits(withTouchLayout(layout, { numbers }).keys)
+  const legends = (keys) => keys.map(({ value, label, secondaryLegend }) => ({ value, label, secondaryLegend }))
+  assert.deepEqual(legends(reordered.slice(0, 2)), [
+    { value: 'num2', label: '2', secondaryLegend: 'abc' },
+    { value: 'num1', label: '1', secondaryLegend: '.,?' },
+  ])
+  assert.deepEqual(reordered.map((item) => item.x), original.map((item) => item.x), 'every slot keeps its place')
+  assert.deepEqual(legends(reordered.slice(2)), legends(original.slice(2)))
+
+  const choice = withTouchLayout(layout, { actions: { choice: 'ok' } }).keys.find((item) => item.id === 'choice')
+  assert.equal(choice.value, 'ok')
+  assert.equal(choice.label, '确认')
+  assert.equal(choice.icon, undefined)
+
+  const visualDpad = (direction) => ({ up: 'up', right: 'left', down: 'down', left: 'right' })[direction]
+  const wheel = withTouchLayout(layout, { dpad: 'mirror' }, visualDpad).keys.find((item) => item.shape === 'wheel').wheel
+  assert.equal(wheel.right, 'left')
+  assert.equal(wheel.left, 'right')
+  assert.equal(wheel.center, 'ok')
 })

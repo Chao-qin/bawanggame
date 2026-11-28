@@ -9,6 +9,7 @@
   var DEFAULT_ACTIONS = { choice: "choice", back: "back", ret: "ret", clear: "clear", ok: "ok" };
   var DEFAULT = { dpad: "standard", sides: "swapped", numbers: NUMBERS.slice(), actions: {} };
   var gameAdapter = null;
+  var EVENT = "xiaochao:touchlayout"; // keyboard/system.js TOUCH_LAYOUT_EVENT
   var D_PAD_VISUAL = {
     standard: { up: "up", right: "right", down: "down", left: "left" },
     mirror: { up: "up", right: "left", down: "down", left: "right" },
@@ -101,6 +102,8 @@
     });
     if (typeof window.__XIAOCHAO_KEYMAP_REBIND__ === "function") window.__XIAOCHAO_KEYMAP_REBIND__();
     if (window.KeypadCanvas) window.KeypadCanvas.refresh();
+    // The drawn keypads (apps/web/src/runtime/RuntimeKeypad.jsx) follow the same layout.
+    try { window.dispatchEvent(new CustomEvent(EVENT, { detail: copy(current) })); } catch (_) {}
     return current;
   }
 
@@ -115,7 +118,8 @@
     return el(tag, cls, { textContent: text });
   }
 
-  function renderControls(adapter) {
+  // opts.sides === false leaves out 「横屏两侧」: the drawn keypads take it from the keypad settings instead.
+  function renderControls(adapter, opts) {
     var sec = el("div", "touch-layout-controls");
     var current = adapter.get();
     var syncControls = [];
@@ -143,7 +147,7 @@
       ["rotate-cw", tr("顺时针 90°", "Rotate 90° clockwise", "顺时针 90°")],
       ["rotate-ccw", tr("逆时针 90°", "Rotate 90° counter-clockwise", "逆时针 90°")]
     ], "dpad", function (value) { saveLayout(Object.assign({}, current, { dpad: value })); }));
-    sec.appendChild(row(tr("横屏两侧", "Landscape sides", "横屏两侧"), [
+    if (!opts || opts.sides !== false) sec.appendChild(row(tr("横屏两侧", "Landscape sides", "横屏两侧"), [
       ["standard", tr("数字键左 / 导航键右", "Numbers left / navigation right", "数字键左 / 导航键右")],
       ["swapped", tr("导航键左 / 数字键右", "Navigation left / numbers right", "导航键左 / 数字键右")]
     ], "sides", function (value) { saveLayout(Object.assign({}, current, { sides: value })); }));

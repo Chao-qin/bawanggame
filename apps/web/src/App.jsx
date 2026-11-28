@@ -1,5 +1,5 @@
 import { Button, DotLoading, Empty, Input, Popup, SearchBar, TextArea } from 'antd-mobile'
-import { AppstoreOutline, ArrowsAltOutline, CalculatorOutline, CloseOutline, CompassOutline, EyeInvisibleOutline, EyeOutline, LeftOutline, MoreOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
+import { AppstoreOutline, ArrowsAltOutline, CloseOutline, CompassOutline, LeftOutline, MoreOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { recordPlay, fetchRecent, fetchPopular } from './cloud.js'
@@ -8,9 +8,7 @@ import { MrpPlayer } from './runtime/MrpPlayer.jsx'
 import { LocalRevivalPlayer } from './runtime/LocalRevivalPlayer.jsx'
 import { FlashPlayer } from './runtime/FlashPlayer.jsx'
 import { RuntimeLoading } from './runtime/RuntimeStatus.jsx'
-import { InputMappingPopup } from './runtime/InputMappingPopup.jsx'
-import { KeypadSettingsPopup } from './runtime/KeypadSettingsPopup.jsx'
-import { GameSettingsSheet } from './runtime/GameSettingsSheet.jsx'
+import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
 import { InstallShortcutButton } from './components/InstallShortcutButton.jsx'
@@ -73,10 +71,11 @@ function routePath(route) {
   return '/library/' + route.tab
 }
 
-function KeyboardIcon() {
+function KeyboardIcon({ off = false }) {
   return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
     <rect x="2.5" y="6" width="19" height="12" rx="2" />
     <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" />
+    {off && <path d="M4 4l16 16" />}
   </svg>
 }
 
@@ -938,13 +937,19 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   // The toolbar's room follows the screen itself (mobile-ui.css): a landscape screen starts with it collapsed.
   const toolbarLandscape = useViewportOrientation() === 'landscape'
   const [toolbarChoice, setToolbarChoice] = useState(null)
-  // One in-game sheet at a time: 'game' (J2ME settings), 'keypad' (游戏表现) or 'mapping' (key mapping).
-  const [openSheet, setOpenSheet] = useState(null)
-  const toggleSheet = (name) => setOpenSheet((open) => (open === name ? null : name))
-  const closeSheet = useCallback(() => setOpenSheet(null), [])
   const phoneRuntime = game.kind === 'j2me' || game.kind === 'maopao'
   const keypadFamily = phoneRuntime ? 'phone' : game.kind === 'flash' ? 'flash' : null
-  // The toolbar shows or hides the keypad at any time; the same choice as 「游戏表现 → 显示键盘」.
+  // The one 设置 sheet: the open tab, or null while closed. It reopens on the tab last shown.
+  const [sheetTab, setSheetTab] = useState(null)
+  const [lastSheetTab, setLastSheetTab] = useState(keypadFamily ? 'keypad' : 'emulator')
+  const openSheet = useCallback((tab) => {
+    setSheetTab(tab)
+    setLastSheetTab(tab)
+  }, [])
+  const closeSheet = useCallback(() => setSheetTab(null), [])
+  const toggleSheet = () => (sheetTab ? closeSheet() : openSheet(lastSheetTab))
+  const hasSettings = Boolean(keypadFamily) || game.kind === 'j2me'
+  // The toolbar shows or hides the keypad at any time; the same choice as 设置 → 键盘 → 显示屏幕键盘.
   const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs(keypadFamily || 'phone')
   const toolbarCollapsed = toolbarChoice?.landscape === toolbarLandscape ? toolbarChoice.collapsed : toolbarLandscape
   const playerRef = useRef(null)
@@ -1035,12 +1040,12 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     if (requestedOrientation) requestOrientation(requestedOrientation)
   }, [requestedOrientation])
   useEffect(() => () => requestOrientation('auto'), [])
-  // The floating keypad's menu opens the keypad and mapping sheets.
+  // The floating keypad's menu opens the 设置 sheet on its keyboard or mapping tab.
   useEffect(() => {
-    const open = (event) => { if (event.detail?.name === 'keypad' || event.detail?.name === 'mapping') setOpenSheet(event.detail.name) }
+    const open = (event) => { if (event.detail?.name === 'keypad' || event.detail?.name === 'mapping') openSheet(event.detail.name) }
     window.addEventListener(RUNTIME_SHEET_EVENT, open)
     return () => window.removeEventListener(RUNTIME_SHEET_EVENT, open)
-  }, [])
+  }, [openSheet])
   useEffect(() => {
     if (nativeBackSignal === lastNativeBackSignal.current) return
     lastNativeBackSignal.current = nativeBackSignal
@@ -1100,10 +1105,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
           <Button className="runtimeToolbarButton runtimeToolbarBack" onClick={requestBack} aria-label="返回大厅" title="返回大厅"><LeftOutline aria-hidden="true" /></Button>
           <strong className="runtimeGame" title={game.name || game.file}>{game.name || game.file}</strong>
           <span className="runtimeToolbarSpacer" />
-          {game.kind === 'j2me' && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => toggleSheet('game')} aria-label="游戏设置" title="游戏设置" disabled={!settingsReady}><SetOutline aria-hidden="true" /></Button>}
-          {keypadFamily && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => updateKeypadPrefs({ visible: !keypadPrefs.visible })} aria-label={keypadPrefs.visible ? '隐藏键盘' : '显示键盘'} aria-pressed={keypadPrefs.visible} title={keypadPrefs.visible ? '隐藏键盘' : '显示键盘'}>{keypadPrefs.visible ? <EyeOutline aria-hidden="true" /> : <EyeInvisibleOutline aria-hidden="true" />}</Button>}
-          {keypadFamily && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => toggleSheet('keypad')} aria-label="游戏表现" title="游戏表现"><AppstoreOutline aria-hidden="true" /></Button>}
-          {keypadFamily && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => toggleSheet('mapping')} aria-label="按键映射" title="按键映射" disabled={phoneRuntime && runtimeReadyFor !== game.file}><CalculatorOutline aria-hidden="true" /></Button>}
+          {keypadFamily && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => updateKeypadPrefs({ visible: !keypadPrefs.visible })} aria-pressed={keypadPrefs.visible} aria-label={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'} title={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'}><KeyboardIcon off={!keypadPrefs.visible} /></Button>}
+          {hasSettings && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleSheet} aria-expanded={Boolean(sheetTab)} aria-label="设置" title="设置"><SetOutline aria-hidden="true" /></Button>}
           <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleFullscreen} aria-label={isFullscreen ? '退出全屏' : '进入全屏'} title={isFullscreen ? '退出全屏' : '进入全屏'}>{isFullscreen ? <ShrinkOutline aria-hidden="true" /> : <ArrowsAltOutline aria-hidden="true" />}</Button>
         </div>}
       </div>
@@ -1111,9 +1114,9 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onReady={() => setRuntimeReadyFor(game.file)} />}
       </div>
       <div className="runtime-overlay-root" />
-      {game.kind === 'j2me' && <GameSettingsSheet visible={openSheet === 'game'} onClose={closeSheet} getContainer={popupContainer} />}
-      {keypadFamily && <KeypadSettingsPopup family={keypadFamily} runtime={game.kind} game={game.file} visible={openSheet === 'keypad'} onClose={closeSheet} getContainer={popupContainer} />}
-      {keypadFamily && <InputMappingPopup visible={openSheet === 'mapping'} onClose={closeSheet} getContainer={popupContainer} />}
+      {/* While closed it keeps the last tab, so the content does not blank out during the closing slide. */}
+      {hasSettings && <RuntimeSettingsSheet visible={Boolean(sheetTab)} tab={sheetTab || lastSheetTab} onTabChange={openSheet} onClose={closeSheet}
+        getContainer={popupContainer} family={keypadFamily} runtime={game.kind} game={game.file} emulatorReady={settingsReady} />}
       {confirming && (
         <div className="exitConfirm" role="dialog" aria-modal="true" aria-label="退出当前游戏？">
           <div className="exitBox">

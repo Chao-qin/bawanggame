@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Button, DotLoading, Tabs } from 'antd-mobile'
+import { Button, DotLoading, Segmented, Tabs } from 'antd-mobile'
 import { KeyboardCanvas } from './KeyboardCanvas.jsx'
+import { BindingTable, bindingNotice } from './BindingTable.jsx'
 import { getLayout } from './layouts.js'
 import {
-  bindControl, captureNextControl, controlsFor, gamepadConnected, INPUT_ENGINE_URL, KEYBOARD_FAMILIES, previewAction,
-  readGlobalBindings, unbindAction, writeGlobalBindings,
+  bindControl, captureNextControl, gamepadConnected, INPUT_ENGINE_URL, KEYBOARD_FAMILIES, keypadPieces, previewAction,
+  readGlobalBindings, screenKeypad, unbindAction, writeGlobalBindings,
 } from './system.js'
 import { loadClassic } from '../runtime/loadScript.js'
-import { KeypadSettingsFields } from '../runtime/KeypadSettingsPopup.jsx'
+import { FlashKeysFields, KeypadSettingsFields } from '../runtime/KeypadSettingsFields.jsx'
+import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { FLASH_KEYS_DEFAULT_GAME } from '../runtime/flash-keys.js'
+import './keyboard-system.css'
 
 /** The engine's default bindings per family (runtime/j2me/input-mapping.js is their single source). */
 function useEngineDefaults() {
@@ -42,27 +45,58 @@ function useGamepadPresence() {
   return connected
 }
 
+const VIEW_OPTIONS = [{ label: '屏幕键盘', value: 'keypad' }, { label: '按键映射', value: 'mapping' }]
+
+/** Width / height of a layout's key bounds, so the preview box fits the keys without letterboxing. */
+function layoutRatio(keys) {
+  const left = Math.min(...keys.map((item) => item.x))
+  const top = Math.min(...keys.map((item) => item.y))
+  const right = Math.max(...keys.map((item) => item.x + item.width))
+  const bottom = Math.max(...keys.map((item) => item.y + item.height))
+  return (right - left) / (bottom - top)
+}
+
+/** The family's chosen screen keyboard, drawn for display only (portrait, as a game shows it below the picture). */
+function KeypadPreview({ family }) {
+  const [prefs] = useKeypadPrefs(family)
+  const layout = keypadPieces(prefs.style, 'portrait')[0]?.layout
+  if (!layout) return <p className="keyboardSystemNote">经典键盘只在游戏中显示。</p>
+  return <div className="keyboardSystemKeypad" style={{ '--keypad-ratio': layoutRatio(layout.keys) }}>
+    <KeyboardCanvas layout={layout} accessibleLabel={`${screenKeypad(prefs.style)?.name || prefs.style}预览`} />
+  </div>
+}
+
 function BindingEditor({ family, defaults }) {
   const definition = KEYBOARD_FAMILIES[family]
   const [bindings, setBindings] = useState(() => readGlobalBindings(family, defaults))
   const [capturing, setCapturing] = useState('')
+  const [notice, setNotice] = useState('')
   const capture = useRef(null)
+  // The bindings a finished capture builds on: it resolves after renders the callback didn't see.
+  const latest = useRef(bindings)
+  latest.current = bindings
   const connected = useGamepadPresence()
 
   useEffect(() => () => capture.current?.abort(), [])
-  const save = (next) => setBindings(writeGlobalBindings(family, next))
+  const save = (next) => {
+    setNotice('')
+    setBindings(writeGlobalBindings(family, next))
+  }
 
   const startCapture = useCallback(async (action) => {
     capture.current?.abort()
     const controller = new AbortController()
     capture.current = controller
     setCapturing(action)
+    setNotice('')
     const result = await captureNextControl({ signal: controller.signal })
     if (capture.current !== controller) return
     capture.current = null
     setCapturing('')
     if (!result) return
-    setBindings((current) => writeGlobalBindings(family, { ...current, [result.kind]: bindControl(current[result.kind], action, result.control) }))
+    const current = latest.current
+    setNotice(bindingNotice(family, current[result.kind], action, result.control))
+    setBindings(writeGlobalBindings(family, { ...current, [result.kind]: bindControl(current[result.kind], action, result.control) }))
   }, [family])
   const cancelCapture = () => {
     capture.current?.abort()
@@ -71,47 +105,34 @@ function BindingEditor({ family, defaults }) {
   }
 
   const preview = definition.preview
-  const capturingLabel = definition.actions.find(([id]) => id === capturing)?.[1]
-  return <section className="keyboardSystemSection" aria-labelledby={`${family}-mapping`}>
-    <h3 id={`${family}-mapping`}>按键映射</h3>
-    <p className="keyboardSystemNote">
-      点按下方键盘上的键，或点「设置」，再按下实体键盘或手柄上要用的键。所有游戏默认使用这里的映射；在游戏里的「按键映射」中可以为单个游戏另行调整。
-      {family === 'flash' ? '没有绑定的实体键盘按键会直接输入 Flash 游戏。' : ''}
-    </p>
+  return <section className="keyboardSystemSection" aria-label="实体键盘和手柄">
+    {family === 'flash' && <h3>实体键盘和手柄</h3>}
     {preview && <div className={`keyboardSystemPreview keyboardSystemPreview-${family}`}>
       <KeyboardCanvas layout={getLayout(preview)} accessibleLabel={`${definition.name}：点按一个键设置它的映射`}
         onKeyDown={(unit) => { const action = previewAction(family, unit); if (action) startCapture(action) }} />
     </div>}
-    <div className="inputMappingStatus" role="status">
-      {capturing ? `请按下要用作「${capturingLabel}」的键盘按键或手柄按键…` : connected ? '已连接手柄' : '未检测到手柄：连接后按任意手柄按键即可识别'}
-      {capturing && <Button size="mini" fill="none" onClick={cancelCapture}>取消</Button>}
-    </div>
-    <div className="inputMappingRows keyboardSystemRows">
-      <div className="inputMappingLabels"><strong>动作</strong><strong>键盘</strong><strong>手柄</strong><span /></div>
-      {definition.actions.map(([action, label]) => <div className={capturing === action ? 'inputMappingRow inputMappingRowActive' : 'inputMappingRow'} key={action}>
-        <strong>{label}</strong>
-        <span title={controlsFor(bindings.keyboard, action)}>{controlsFor(bindings.keyboard, action)}</span>
-        <span title={controlsFor(bindings.gamepad, action)}>{controlsFor(bindings.gamepad, action)}</span>
-        <span className="keyboardSystemRowActions">
-          <Button size="small" fill="outline" onClick={() => startCapture(action)} aria-label={`设置「${label}」的按键或手柄映射`}>{capturing === action ? '等待输入' : '设置'}</Button>
-          <Button size="small" fill="none" onClick={() => save({ keyboard: unbindAction(bindings.keyboard, action), gamepad: unbindAction(bindings.gamepad, action) })} aria-label={`清除「${label}」的映射`}>清除</Button>
-        </span>
-      </div>)}
-    </div>
+    <BindingTable family={family} actions={definition.actions} bindings={bindings} capturing={capturing} notice={notice}
+      status={connected
+        ? '已连接手柄。点按上面的键或「设置」，再按下实体键盘或手柄上要用的键。'
+        : '未检测到手柄：连接后按任意手柄按键即可识别。点按上面的键或「设置」，再按下要用的键。'}
+      onCapture={startCapture} onCancel={cancelCapture}
+      onClear={(action) => save({ keyboard: unbindAction(bindings.keyboard, action), gamepad: unbindAction(bindings.gamepad, action) })} />
     <footer className="inputMappingFooter">
       <Button size="small" fill="outline" onClick={() => save({ ...bindings, keyboard: { ...defaults.keyboard } })}>恢复键盘默认</Button>
       <Button size="small" fill="outline" onClick={() => save({ ...bindings, gamepad: { ...defaults.gamepad } })}>恢复手柄默认</Button>
     </footer>
+    {family === 'flash' && <p className="keyboardSystemNote">没有绑定的实体键盘按键会直接输入 Flash 游戏。</p>}
   </section>
 }
 
 /**
- * 「键盘」: one place for every keyboard of the app — each runtime family's on-screen keypad (style, orientation,
- * placement, size, opacity) and its key mapping for physical keyboards and gamepads.
+ * 「键盘」: the global keyboard choices every game starts from — each runtime family's on-screen keypad and its key
+ * mapping for physical keyboards and gamepads. Display and per-game settings live in a game's 设置.
  */
 export function KeyboardSystemPage({ onBack }) {
   const engine = useEngineDefaults()
   const [family, setFamily] = useState('phone')
+  const [view, setView] = useState('keypad')
   useEffect(() => {
     // The app host's back key returns to the lobby instead of leaving the app.
     window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__ = () => { onBack(); return true }
@@ -119,19 +140,26 @@ export function KeyboardSystemPage({ onBack }) {
   }, [onBack])
   return <section className="keyboardSystem">
     <div className="sectionHeading">
-      <div><h2>键盘</h2><p className="keyboardSystemNote">统一管理屏幕键盘、实体键盘和手柄。</p></div>
+      <div><h2>键盘</h2><p className="keyboardSystemNote">屏幕键盘、实体键盘和手柄的全局设置，所有游戏默认使用。</p></div>
       <Button className="ghostButton" size="small" fill="outline" onClick={onBack}>返回游戏库</Button>
     </div>
     <Tabs activeKey={family} onChange={setFamily}>
-      {Object.values(KEYBOARD_FAMILIES).map((item) => <Tabs.Tab key={item.id} title={`${item.name}`}>
+      {Object.values(KEYBOARD_FAMILIES).map((item) => <Tabs.Tab key={item.id} title={item.name}>
         <p className="keyboardSystemNote">适用于：{item.runtimeLabel}</p>
-        <section className="keyboardSystemSection" aria-label="屏幕键盘">
-          <h3>屏幕键盘</h3>
-          <KeypadSettingsFields family={item.id} game={item.id === 'flash' ? FLASH_KEYS_DEFAULT_GAME : undefined} />
-        </section>
-        {engine.loading ? <div className="status" role="status"><DotLoading /> 正在读取按键映射…</div>
-          : engine.error ? <div className="status statusError" role="alert">按键映射暂不可用：{engine.error}</div>
-            : <BindingEditor key={item.id} family={item.id} defaults={engine.families[item.id]} />}
+        <Segmented className="keyboardSystemViews" block options={VIEW_OPTIONS} value={view} onChange={setView} />
+        {view === 'keypad' ? <section className="keyboardSystemSection" aria-label="屏幕键盘">
+          <KeypadPreview family={item.id} />
+          <KeypadSettingsFields family={item.id} />
+          <p className="keyboardSystemNote">屏幕方向、画面缩放和单个游戏的键位，在游戏顶栏的「设置」里调整。</p>
+        </section> : <>
+          {item.id === 'flash' && <section className="keyboardSystemSection" aria-label="动作发送给游戏的按键">
+            <h3>动作发送给游戏的按键</h3>
+            <FlashKeysFields game={FLASH_KEYS_DEFAULT_GAME} />
+          </section>}
+          {engine.loading ? <div className="status" role="status"><DotLoading /> 正在读取按键映射…</div>
+            : engine.error ? <div className="status statusError" role="alert">按键映射暂不可用：{engine.error}</div>
+              : <BindingEditor key={item.id} family={item.id} defaults={engine.families[item.id]} />}
+        </>}
       </Tabs.Tab>)}
     </Tabs>
   </section>

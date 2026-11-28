@@ -1,6 +1,6 @@
 import { SCREEN_KEYPADS } from '../keyboard/system.js'
 
-// How a runtime family shows its game (the 「游戏表现」 sheet), chosen once for every game of that family.
+// How a runtime family shows its game (the 设置 sheet: 键盘 and 画面 tabs), chosen once for every game of that family.
 //   style:     any on-screen keyboard of the catalog (keyboard/system.js SCREEN_KEYPADS: T9, gamepad, D-pad + ABXY,
 //              numeric keypad, 60% / 75% / TKL / full-size keyboards); J2ME and MRP default to 't9' and also offer
 //              'classic', the original DOM keypad (custom touch layouts live there); Flash defaults to 'gamepad'
@@ -13,6 +13,7 @@ import { SCREEN_KEYPADS } from '../keyboard/system.js'
 //   fit:       how the game screen fills its box: 'contain' whole picture, 'width' fill the width, 'height' fill the
 //              height (the other axis is cropped when the picture is larger)
 //   scale:     size of the floating keypad, 0.6–1.6 (the floating keypad's menu: 大小)
+//   swap:      a split keypad's halves trade sides in landscape (directions on the right, actions on the left)
 //   offsets:   where each floating keypad piece was dragged, per piece ('portrait:full', 'landscape:nav', …), as
 //              [x, y] fractions of the stage size from the piece's own place
 export const KEYPAD_PREFS_EVENT = 'xiaochao:keypadprefs'
@@ -33,13 +34,13 @@ export const KEYPAD_FAMILIES = Object.freeze({
     styles: Object.freeze([...firstThen('t9'), 'classic']),
     // Styles whose keypad can float over the screen: every drawn keyboard, not the classic DOM keypad.
     floating: Object.freeze(CANVAS_STYLES),
-    defaults: Object.freeze({ style: 't9', visible: true, placement: 'docked', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, offsets: Object.freeze({}) }),
+    defaults: Object.freeze({ style: 't9', visible: true, placement: 'docked', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, swap: false, offsets: Object.freeze({}) }),
   }),
   flash: Object.freeze({
     storageKey: 'xiaochao.flashKeypad.v1',
     styles: firstThen('gamepad'),
     floating: Object.freeze(CANVAS_STYLES),
-    defaults: Object.freeze({ style: 'gamepad', visible: true, placement: 'docked', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, offsets: Object.freeze({}) }),
+    defaults: Object.freeze({ style: 'gamepad', visible: true, placement: 'docked', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, swap: false, offsets: Object.freeze({}) }),
     // A mouse-and-keyboard device keeps a clear screen until the player asks for the keys.
     fineVisible: false,
   }),
@@ -89,6 +90,7 @@ export function normalizeKeypadPrefs(value, family = 'phone') {
     layout: pick(LAYOUTS, 'layout'),
     fit: pick(FITS, 'fit'),
     scale: source.scale == null ? defaults.scale : clampScale(source.scale),
+    swap: typeof source.swap === 'boolean' ? source.swap : defaults.swap,
     offsets: normalizeOffsets(source.offsets),
   }
 }

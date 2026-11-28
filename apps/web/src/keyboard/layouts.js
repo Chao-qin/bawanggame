@@ -141,6 +141,8 @@ const T9_DIGITS = [
   ['num7', '7', 'pqrs'], ['num8', '8', 'tuv'], ['num9', '9', 'wxyz'],
   ['star', '*', '+'], ['num0', '0', '␣'], ['pound', '#', '⇧'],
 ]
+// Each digit key's legends by its action, for a keypad whose numbers were reordered (keyboard/system.js).
+export const T9_DIGIT_LEGENDS = Object.freeze(Object.fromEntries(T9_DIGITS.map(([id, label, legend]) => [id, Object.freeze({ label, legend })])))
 const phoneKey = (id, label, x, y, width, height, block, group, secondaryLegend, extra) =>
   ({ ...key(id, label, id, x, y, width, block, 0, secondaryLegend), height, group, ...extra })
 
@@ -159,7 +161,7 @@ const t9Side = {
 const T9_ARC_GAP = 0.04
 // The four function keys are drawn as icons, not legends: check = left soft key, back = right soft key,
 // end = end/hang-up key, clear = clear key. The label/value remain the runtime action and its accessible name.
-const T9_ICON = { choice: 'check', back: 'back', ret: 'end', clear: 'clear' }
+export const T9_ICON = Object.freeze({ choice: 'check', back: 'back', ret: 'end', clear: 'clear' })
 const t9Arc = (cx, cy, wheelSize) => ({ cx, cy, radius: wheelSize / 2 + T9_ARC_GAP })
 const cornerKey = (id, x, y, width, height, corner, arc) => {
   const [label, legend, extra] = t9Side[id]
@@ -190,7 +192,8 @@ const PORTRAIT_CORNER_WIDTH = 3.6
 // Tall enough that the upper and lower function keys almost meet: the wide gap between them read as a dead zone.
 const PORTRAIT_CORNER_HEIGHT = 2.1
 const PORTRAIT_CORNER_RIGHT = PORTRAIT_DESIGN_WIDTH - PORTRAIT_CORNER_WIDTH
-const PORTRAIT_CORNER_BOTTOM = PORTRAIT_NAV_HEIGHT - PORTRAIT_CORNER_HEIGHT
+// Rounded: 4.3 - 2.1 is 2.1999999999999997 in floating point, which put the lower keys off the 2.2 grid.
+const PORTRAIT_CORNER_BOTTOM = Math.round((PORTRAIT_NAV_HEIGHT - PORTRAIT_CORNER_HEIGHT) * 100) / 100
 // The digit block: the same key size as before the wheel grew, starting just under the navigation area.
 export const T9_PORTRAIT_DIGITS = Object.freeze({ x: 0, y: PORTRAIT_NAV_HEIGHT + 0.15, width: 2.4, height: 0.8, stepX: 2.5, stepY: 0.9 })
 const t9Portrait = [
