@@ -134,14 +134,18 @@ public class Image extends NativeMem {
         return javax.microedition.lcdui.Image.createRGBImage(argb, width, height, true);
     }
 
-    /** Mirrors at the horizontal axis: top and bottom swap. */
+    /**
+     * Mirrors horizontally: left and right swap, as Sprite.TRANS_MIRROR does and as J2ME-Loader/JL-Mod implement this
+     * call (games use it to turn sprites around). The javadoc's "at its horizontal axis" wording reads the other way,
+     * but no game has been seen to rely on that.
+     */
     public static void mirrorImageHorizontally(javax.microedition.lcdui.Image image) {
-        nMirror(image, true);
+        nMirror(image, false);
     }
 
-    /** Mirrors at the vertical axis: left and right swap. */
+    /** Mirrors vertically: top and bottom swap. */
     public static void mirrorImageVertically(javax.microedition.lcdui.Image image) {
-        nMirror(image, false);
+        nMirror(image, true);
     }
 
     protected static void setNativeImage(javax.microedition.lcdui.Image img, Image simg) {
