@@ -1,0 +1,175 @@
+/* Key schemes, shared by the 「键盘」 page and the in-game panels: key caps, the trigger editor, scheme cards and
+   template tiles, the capture panel. Tokens only; `black` and `white` appear solely as light and shade mixed into a
+   token, so a cap keeps its depth on every theme. */
+.keyCap {
+  --cap: var(--ui-raised);
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--cap) 70%, var(--ui-muted));
+  border-radius: 7px;
+  background: linear-gradient(color-mix(in srgb, var(--cap) 88%, white), var(--cap));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cap) 70%, white), 0 2px 0 color-mix(in srgb, var(--cap) 62%, black), 0 3px 4px color-mix(in srgb, transparent 78%, black);
+  color: var(--ui-text);
+  font: 600 13px/1.25 inherit;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.keyChord, .keyChordPart { display: inline-flex; align-items: center; }
+.keyChord { flex-wrap: wrap; row-gap: 5px; padding-bottom: 2px; }
+.keyChord i { margin-inline: 4px; color: var(--ui-muted); font-style: normal; font-size: 12px; }
+
+/* ---- Trigger editor: virtual key | its triggers | add. ---- */
+.triggerEditor { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: 24px; margin: 0; padding: 0; list-style: none; }
+.triggerRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 0;
+  border-radius: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
+}
+.triggerRow[data-capturing] { background: var(--ui-accent-soft, #123a3a); }
+/* The virtual key, as a key of the console: set into the panel, where the controls that press it stand out of it. */
+.triggerAction {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  padding: 2px 4px;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ui-background) 80%, var(--ui-surface));
+  box-shadow: inset 0 2px 3px color-mix(in srgb, transparent 78%, black);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.triggerRow[data-capturing] .triggerAction { border-color: var(--ui-accent); color: var(--ui-accent); }
+.triggerChips { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; min-width: 0; }
+.triggerChip { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; }
+.triggerChip[data-conflict] .keyCap { --cap: color-mix(in srgb, var(--ui-danger) 24%, var(--ui-raised)); }
+.triggerEmpty { color: var(--ui-muted); font-size: 13px; }
+.triggerRemove, .triggerAdd {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 13px;
+  transition: color 160ms ease-out;
+}
+/* The hit area overlaps the cap's own margin, so a row of chips stays compact. */
+.triggerRemove { margin-left: -12px; margin-right: -6px; }
+.triggerRemove:hover:not(:disabled) { color: var(--ui-danger); }
+.triggerAdd::before { content: ''; position: absolute; width: 32px; height: 32px; border: 1px dashed var(--ui-border); border-radius: 9px; transition: border-color 160ms ease-out; }
+.triggerAdd { position: relative; color: var(--ui-accent); font-size: 20px; font-weight: 400; line-height: 1; }
+.triggerAdd:hover:not(:disabled)::before { border-color: var(--ui-accent); }
+.triggerConflict { grid-column: 2 / -1; padding-bottom: 4px; color: var(--ui-danger); font-size: 12px; line-height: 1.4; }
+:is(.triggerRemove, .triggerAdd, .templateTiles button):disabled { opacity: 0.45; }
+:is(.triggerRemove, .triggerAdd, .templateTiles button, .schemeCard):focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 10px; }
+
+/* ---- Capture panel ---- */
+.captureHud {
+  position: fixed;
+  z-index: 1002;
+  top: calc(max(8px, var(--safe-area-top, 0px)) + 4px);
+  left: 50%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: min(440px, 100% - 24px);
+  padding: 10px 14px;
+  border: 1px solid var(--ui-accent);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow, 0 12px 32px rgb(0 0 0 / 0.4));
+  color: var(--ui-text);
+  translate: -50% 0;
+  animation: capture-in 180ms ease-out;
+}
+.captureHud p { margin: 0; font-size: 13px; line-height: 1.4; }
+.captureHud .adm-button { grid-column: 2; grid-row: 1 / 3; min-width: 56px; min-height: 44px; }
+.captureEcho { display: flex; align-items: center; min-height: 34px; color: var(--ui-muted); font-size: 13px; }
+.captureEcho .keyCap { --cap: var(--ui-accent); color: var(--ui-accent-ink, #04221d); }
+@keyframes capture-in { from { opacity: 0; transform: translateY(-8px); } }
+
+/* ---- Scheme cards and template tiles ---- */
+.schemeCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: linear-gradient(color-mix(in srgb, var(--ui-raised) 60%, var(--ui-surface)), var(--ui-surface));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, transparent 92%, white), 0 2px 0 color-mix(in srgb, var(--ui-surface) 70%, black);
+  color: var(--ui-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out, transform 160ms ease-out;
+}
+.schemeCard:active { transform: translateY(1px); }
+.schemeCard[data-active] {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft, #123a3a);
+}
+.schemeCardBody { display: grid; gap: 6px; min-width: 0; }
+.schemeCardBody > strong { overflow-wrap: anywhere; font-size: 15px; font-weight: 650; line-height: 1.3; letter-spacing: -0.01em; }
+.schemeChips { display: flex; flex-wrap: wrap; gap: 4px; }
+.schemeChips > span {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ui-text) 9%, transparent);
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.schemeChips > span[data-strong] { color: var(--ui-text); }
+/* A console's power light: lit on the scheme in use. */
+.schemeLamp { width: 10px; height: 10px; border: 1px solid var(--ui-border); border-radius: 50%; background: color-mix(in srgb, var(--ui-text) 10%, transparent); transition: background-color 160ms ease-out, box-shadow 160ms ease-out; }
+.schemeCard[data-active] .schemeLamp { border-color: var(--ui-accent); background: var(--ui-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--ui-accent) 70%, transparent); }
+.templateTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+.templateTiles button {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  text-align: left;
+  transition: border-color 160ms ease-out;
+}
+.templateTiles button:hover:not(:disabled) { border-color: var(--ui-accent); }
+.templateTiles strong { font-size: 14px; }
+.templateTiles small { color: var(--ui-muted); font-size: 12px; line-height: 1.4; }
+.schemeError { margin: 0; padding: 8px 12px; border: 1px solid var(--ui-danger); border-radius: var(--ui-radius-sm); color: var(--ui-danger); font-size: 13px; line-height: 1.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .captureHud { animation: none; }
+  :is(.schemeCard, .schemeLamp, .triggerRemove, .triggerAdd, .templateTiles button), .triggerAdd::before { transition: none; }
+}

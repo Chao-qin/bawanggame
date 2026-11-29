@@ -9,6 +9,8 @@ import { LocalRevivalPlayer } from './runtime/LocalRevivalPlayer.jsx'
 import { FlashPlayer } from './runtime/FlashPlayer.jsx'
 import { RuntimeLoading } from './runtime/RuntimeStatus.jsx'
 import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
+import { RuntimeCapture, SchemeIcon, SchemeNotice, SchemePanel } from './runtime/SchemePanel.jsx'
+import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
 import { InstallShortcutButton } from './components/InstallShortcutButton.jsx'
@@ -945,15 +947,24 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   // The one 设置 sheet: the open tab, or null while closed. It reopens on the tab last shown.
   const [sheetTab, setSheetTab] = useState(null)
   const [lastSheetTab, setLastSheetTab] = useState(keypadFamily ? 'keypad' : 'emulator')
+  // The key scheme quick panel and the 设置 sheet: one open at a time.
+  const [schemesOpen, setSchemesOpen] = useState(false)
+  const closeSchemes = useCallback(() => setSchemesOpen(false), [])
   const openSheet = useCallback((tab) => {
+    setSchemesOpen(false)
     setSheetTab(tab)
     setLastSheetTab(tab)
   }, [])
   const closeSheet = useCallback(() => setSheetTab(null), [])
   const toggleSheet = () => (sheetTab ? closeSheet() : openSheet(lastSheetTab))
+  const toggleSchemes = () => {
+    closeSheet()
+    setSchemesOpen((open) => !open)
+  }
   const hasSettings = Boolean(keypadFamily) || game.kind === 'j2me'
   // The toolbar shows or hides the keypad at any time; the same choice as 设置 → 键盘 → 显示屏幕键盘.
-  const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs(keypadFamily || 'phone')
+  const schemes = useSchemeSession(game, runtimeOrientation)
+  const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs(keypadFamily || 'phone', schemes)
   const toolbarCollapsed = toolbarChoice?.landscape === toolbarLandscape ? toolbarChoice.collapsed : toolbarLandscape
   const playerRef = useRef(null)
   const stageRef = useRef(null)
@@ -1097,6 +1108,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     onBack()
   }
   return (
+    <SchemeContext.Provider value={schemes}>
     <div
       ref={playerRef}
       className={`player${toolbarCollapsed ? ' runtimePlayerToolbarCollapsed' : ''}`}
@@ -1109,6 +1121,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
           <strong className="runtimeGame" title={game.name || game.file}>{game.name || game.file}</strong>
           <span className="runtimeToolbarSpacer" />
           {keypadFamily && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => updateKeypadPrefs({ visible: !keypadPrefs.visible })} aria-pressed={keypadPrefs.visible} aria-label={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'} title={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'}><KeyboardIcon off={!keypadPrefs.visible} /></Button>}
+          {schemes && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleSchemes} aria-expanded={schemesOpen} aria-haspopup="dialog" aria-label={`按键方案：${schemes.scheme.name}`} title={`按键方案：${schemes.scheme.name}`}><SchemeIcon /></Button>}
           {hasSettings && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleSheet} aria-expanded={Boolean(sheetTab)} aria-label="设置" title="设置"><SetOutline aria-hidden="true" /></Button>}
           <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleFullscreen} aria-label={isFullscreen ? '退出全屏' : '进入全屏'} title={isFullscreen ? '退出全屏' : '进入全屏'}>{isFullscreen ? <ShrinkOutline aria-hidden="true" /> : <ArrowsAltOutline aria-hidden="true" />}</Button>
         </div>}
@@ -1120,6 +1133,11 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       {/* While closed it keeps the last tab, so the content does not blank out during the closing slide. */}
       {hasSettings && <RuntimeSettingsSheet visible={Boolean(sheetTab)} tab={sheetTab || lastSheetTab} onTabChange={openSheet} onClose={closeSheet}
         getContainer={popupContainer} family={keypadFamily} runtime={game.kind} game={game.file} emulatorReady={settingsReady} />}
+      {schemes && <>
+        <SchemePanel visible={schemesOpen} onClose={closeSchemes} getContainer={popupContainer} game={game} onEdit={() => openSheet('mapping')} />
+        <SchemeNotice />
+        <RuntimeCapture container={popupContainer} />
+      </>}
       {confirming && (
         <div className="exitConfirm" role="dialog" aria-modal="true" aria-label="退出当前游戏？">
           <div className="exitBox">
@@ -1133,6 +1151,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         </div>
       )}
     </div>
+    </SchemeContext.Provider>
   )
 }
 

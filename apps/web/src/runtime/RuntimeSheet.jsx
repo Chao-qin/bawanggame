@@ -1,9 +1,11 @@
 import { Button, Popup } from 'antd-mobile'
+import './runtime-sheet.css'
 
 /**
- * The one bottom sheet every in-game panel uses (game settings, keyboard settings, key mapping): same layer, size,
- * header and close behaviour. It renders into the player's overlay root (`getContainer`), which stays visible in
- * fullscreen, and it is the only sheet open at a time — the player keeps one `openSheet` state.
+ * The one bottom sheet every in-game panel uses (game settings, key schemes): same layer, size, header and close
+ * behaviour. The header never scrolls: content that can outgrow the sheet goes into a `.runtimeSheetScroll` (or the
+ * tabs of RuntimeSettingsSheet). It renders into the player's overlay root (`getContainer`), which stays visible in
+ * fullscreen, and it is the only sheet open at a time.
  */
 export function RuntimeSheet({ visible, onClose, title, getContainer, children, forceRender = false }) {
   return <Popup

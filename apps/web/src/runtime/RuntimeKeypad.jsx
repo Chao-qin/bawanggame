@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { phoneActionOf, screenKeypad, TOUCH_LAYOUT_EVENT, withTouchLayout } from '../keyboard/system.js'
 import { effectiveLayout, effectiveOpacity, effectivePlacement, KEYPAD_PREFS_EVENT, readKeypadPrefs, writeKeypadPrefs } from './keypad-prefs.js'
 import { keyHaptic } from './haptics.js'
+import { SchemeContext } from './scheme-session.js'
 import { ScreenKeypad } from './ScreenKeypad.jsx'
 import './runtime-keypad.css'
 
 /** The keypad choice of a runtime family ('phone' for J2ME and MRP, 'flash'), kept in sync across every component
- *  of this document that shows or edits it. */
-export function useKeypadPrefs(family = 'phone') {
+ *  of this document that shows or edits it. In a game, what the active key scheme pins (shown or hidden, style) covers
+ *  the choice, and changing it there changes the scheme. `session`: for the player, which provides the context. */
+export function useKeypadPrefs(family = 'phone', session = null) {
+  const context = useContext(SchemeContext)
+  const { scheme, update: updateScheme } = session || context || {}
+  const pinned = scheme?.keypad
   const [prefs, setPrefs] = useState(() => readKeypadPrefs(undefined, family))
   useEffect(() => {
     const sync = () => setPrefs(readKeypadPrefs(undefined, family))
@@ -19,7 +24,23 @@ export function useKeypadPrefs(family = 'phone') {
       window.removeEventListener('storage', sync)
     }
   }, [family])
-  return [prefs, useCallback((patch) => setPrefs(writeKeypadPrefs(patch, { family })), [family])]
+  const shown = useMemo(() => ({
+    ...prefs,
+    visible: pinned?.visible ?? prefs.visible,
+    style: pinned?.style ?? prefs.style,
+  }), [prefs, pinned?.visible, pinned?.style])
+  const update = useCallback((patch) => {
+    const keypad = {}
+    const own = { ...patch }
+    for (const key of ['visible', 'style']) {
+      if (!(key in own) || pinned?.[key] == null) continue
+      keypad[key] = own[key]
+      delete own[key]
+    }
+    if (Object.keys(keypad).length) updateScheme({ keypad: { ...pinned, ...keypad } })
+    if (Object.keys(own).length) setPrefs(writeKeypadPrefs(own, { family }))
+  }, [family, pinned, updateScheme])
+  return [shown, update]
 }
 
 /** The orientation of the viewport itself (responsive.js). */
@@ -138,7 +159,10 @@ export function RuntimeKeypad({ prefs }) {
   // The action each finger pressed, so it releases the same one even if the bindings change meanwhile.
   const held = useRef(new Map())
   const keyDown = useCallback((unit, pointerId, event) => {
-    const action = phoneActionOf(unit, window.__XIAOCHAO_INPUT_CONTROLLER__?.keyboardBindings?.())
+    let bindings = window.__XIAOCHAO_INPUT_CONTROLLER__?.keyboardBindings?.()
+    // A scheme without a physical keyboard still lets a drawn letter key press what it does by default.
+    if (bindings && !Object.keys(bindings).length) bindings = window.InputMapping.family('phone').defaults.keyboard
+    const action = phoneActionOf(unit, bindings)
     if (!action) return
     keyHaptic(event, window.config?.vibrate)
     held.current.set(`${pointerId}:${unit.id}`, action)

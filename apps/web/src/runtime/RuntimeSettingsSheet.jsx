@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { Tabs } from 'antd-mobile'
 import { RuntimeSheet } from './RuntimeSheet.jsx'
 import { DisplaySettingsFields, KeypadSettingsFields, TouchLayoutFields } from './KeypadSettingsFields.jsx'
 import { InputMappingPanel } from './InputMappingPanel.jsx'
 import { useKeypadPrefs } from './RuntimeKeypad.jsx'
+import { SchemeContext } from './scheme-session.js'
 
 /** The classic J2ME settings. panel.js still builds them; while this tab is shown it renders into the host
  *  (window.__XIAOCHAO_SETTINGS_HOST__), and closing from inside the panel closes the sheet. */
@@ -22,10 +23,12 @@ function EmulatorSettings({ active, ready, onClose }) {
   return <div ref={hostRef} className="gameSettingsHost" />
 }
 
-/** The player's one 设置 sheet: screen keyboard, key mapping, display and, for J2ME, the emulator's own settings. */
+/** The player's one 设置 sheet: screen keyboard, key mapping, display and, for J2ME, the emulator's own settings. It
+ *  steps aside while a key capture runs, so the keys on the screen can be pressed. */
 export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, game, emulatorReady }) {
   const [prefs] = useKeypadPrefs(family || 'phone')
-  return <RuntimeSheet visible={visible} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
+  const session = useContext(SchemeContext)
+  return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
     <Tabs className="runtimeSettingsTabs" activeKey={tab} onChange={onTabChange}>
       {family && <Tabs.Tab key="keypad" title="键盘">
         <KeypadSettingsFields family={family} />
@@ -35,7 +38,7 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
         </section>}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="mapping" title="按键映射">
-        <InputMappingPanel active={visible && tab === 'mapping'} family={family} game={game} />
+        {session && <InputMappingPanel runtime={runtime} game={game} />}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="display" title="画面">
         <DisplaySettingsFields family={family} runtime={runtime} />
