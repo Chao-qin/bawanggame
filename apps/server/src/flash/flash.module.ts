@@ -11,7 +11,7 @@ export class FlashService {
 
   private async page(path: string) {
     const response = await fetch(new URL(path, this.base), { signal: AbortSignal.timeout(15_000) })
-    if (!response.ok) throw new Error(`flash.homes HTTP ${response.status}`)
+    if (!response.ok) throw new Error(`catalog HTTP ${response.status}`)
     return response.text()
   }
 

@@ -39,7 +39,7 @@ export function storeCatalogUrl(base: string, options: Pick<StoreCatalogQuery, '
 
 /** Parses a catalog page; throws when the page is not the catalog markup this parser knows. */
 export function parseStoreCatalog(html: string, page: number): StoreCatalog {
-  if (!html.includes('id="results"') && !html.includes("id='results'")) throw new Error('52emu catalog markup was not recognized')
+  if (!html.includes('id="results"') && !html.includes("id='results'")) throw new Error('catalog markup was not recognized')
   const start = html.search(/<div\s+id=["']results["'][^>]*>/i)
   const tail = start < 0 ? '' : html.slice(start)
   const end = tail.indexOf('</div>\n<script')

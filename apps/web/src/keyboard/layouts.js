@@ -250,10 +250,10 @@ export const KEYBOARD_LAYOUTS = [
   { id: '60-percent', label: '60% 61 键', type: 'physical', keys: sixtyPercent },
   { id: 'dpad-abxy', label: '方向键 + ABXY', type: 'controller', keys: dpadAbxy },
   { id: 'numpad', label: '数字键盘', type: 'controller', keys: numericKeypad },
-  { id: T9_PORTRAIT, label: 'T9 直板（竖屏）', type: 'phone', keys: t9Portrait },
-  { id: T9_LANDSCAPE, label: 'T9 横屏（左方向 · 右数字）', type: 'phone', keys: t9Landscape },
-  { id: FLASH_PORTRAIT, label: 'Flash 手柄（竖屏）', type: 'controller', keys: flashPortrait },
-  { id: FLASH_LANDSCAPE, label: 'Flash 手柄（横屏）', type: 'controller', keys: flashLandscape },
+  { id: T9_PORTRAIT, label: '九宫格（竖屏）', type: 'phone', keys: t9Portrait },
+  { id: T9_LANDSCAPE, label: '九宫格横屏（左方向 · 右数字）', type: 'phone', keys: t9Landscape },
+  { id: FLASH_PORTRAIT, label: '网页游戏手柄（竖屏）', type: 'controller', keys: flashPortrait },
+  { id: FLASH_LANDSCAPE, label: '网页游戏手柄（横屏）', type: 'controller', keys: flashLandscape },
 ]
 
 export const getLayout = (id) => KEYBOARD_LAYOUTS.find((layout) => layout.id === id)

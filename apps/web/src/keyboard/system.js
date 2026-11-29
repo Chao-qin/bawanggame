@@ -2,6 +2,7 @@
 // press them. The input engine itself is runtime/j2me/input-mapping.js (window.InputMapping) and owns the default
 // bindings; the player's key schemes are in schemes.js.
 import { FLASH_LANDSCAPE, FLASH_PORTRAIT, getLayout, T9_DIGIT_LEGENDS, T9_ICON, T9_LANDSCAPE, T9_PORTRAIT } from './layouts.js'
+import { RUNTIME_NAMES } from '../names.js'
 import { directionCodes } from '../runtime/flash-keys.js'
 
 export const INPUT_ENGINE_URL = '/runtime/j2me/input-mapping.js'
@@ -12,7 +13,7 @@ export const MAX_CHORD = 3
 // says what a key carries: 'action' (a phone action: up, ok, num5…) or 'code' (a keyboard code: ArrowUp, KeyZ…).
 // A split keyboard sits in the two side columns of a landscape layout; a wide one stays whole.
 export const SCREEN_KEYPADS = Object.freeze([
-  { id: 't9', name: 'T9 手机键盘', description: '方向轮盘、软键与数字键', portrait: T9_PORTRAIT, landscape: T9_LANDSCAPE, values: 'action', split: true },
+  { id: 't9', name: '九宫格键盘', description: '方向轮盘、软键与数字键', portrait: T9_PORTRAIT, landscape: T9_LANDSCAPE, values: 'action', split: true },
   { id: 'gamepad', name: '游戏手柄', description: '方向轮盘与 A / B 键', portrait: FLASH_PORTRAIT, landscape: FLASH_LANDSCAPE, values: 'code', split: true },
   { id: 'dpad-abxy', name: '方向键 + ABXY', description: '十字方向键与 A、B、X、Y', portrait: 'dpad-abxy', landscape: 'dpad-abxy', values: 'code', split: true },
   { id: 'numpad', name: '数字小键盘', description: '0–9 与运算键', portrait: 'numpad', landscape: 'numpad', values: 'code', split: false },
@@ -103,15 +104,15 @@ export const KEYBOARD_FAMILIES = Object.freeze({
     id: 'phone',
     name: '手机键盘',
     runtimes: Object.freeze(['j2me', 'maopao']),
-    runtimeLabel: 'J2ME · 冒泡社区',
+    runtimeLabel: `${RUNTIME_NAMES.j2me}、${RUNTIME_NAMES.maopao}`,
     actions: Object.freeze(PHONE_ACTIONS),
     preview: T9_PORTRAIT,
   }),
   flash: Object.freeze({
     id: 'flash',
-    name: 'Flash 手柄',
+    name: `${RUNTIME_NAMES.flash}手柄`,
     runtimes: Object.freeze(['flash']),
-    runtimeLabel: 'Flash',
+    runtimeLabel: RUNTIME_NAMES.flash,
     actions: Object.freeze(FLASH_ACTIONS),
     preview: FLASH_PORTRAIT,
   }),

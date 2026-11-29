@@ -57,5 +57,5 @@ export function MrpPlayer({ game, onReady }) {
       cleanupRuntimeArtifacts()
     }
   }, [game.file])
-  return <div className="runtime-view">{loading && !error ? <RuntimeLoading label="正在启动冒泡社区…" /> : null}{error ? <RuntimeFailure message={error} /> : <PhoneMarkup mrp />}</div>
+  return <div className="runtime-view">{loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}{error ? <RuntimeFailure message={error} /> : <PhoneMarkup mrp />}</div>
 }

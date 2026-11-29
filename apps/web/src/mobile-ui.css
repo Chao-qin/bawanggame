@@ -94,7 +94,7 @@ textarea,
   -webkit-touch-callout: default;
 }
 /* The document never scrolls: Android 12+ answers a scrolling page's overscroll by stretching the whole WebView, the
-   fixed elements with it. Pages scroll in their own container (.main, .scrollPage). */
+   fixed elements with it. Pages scroll in their own container (.main, .subPageBody). */
 html,
 body,
 #root {
@@ -164,12 +164,6 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .routeFailure p { margin: 0; color: var(--ui-muted); }
 .routeFailure > div { display: flex; gap: 12px; }
 .routeFailure .adm-button { min-height: 44px; }
-/* A page outside the lobby that may be taller than the screen. */
-.scrollPage {
-  height: var(--viewport-height, 100dvh);
-  overflow: hidden auto;
-  overscroll-behavior: none;
-}
 .runtimeFrame {
   position: fixed;
   inset: 0;
@@ -301,17 +295,17 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   min-width: 0;
 }
 .search .adm-input { --font-size: 16px; }
-.appShell .adm-button, .optionSheet .adm-button, .exitBox .adm-button {
+:is(.appShell, .subPage, .optionSheet, .exitBox) .adm-button {
   --border-radius: var(--ui-radius-md);
   min-height: var(--ui-control-size);
 }
-:is(.appShell, .optionSheet, .installShortcutMessage) .adm-button-primary:not(.adm-button-fill-outline, .adm-button-fill-none) {
+:is(.appShell, .subPage, .optionSheet, .installShortcutMessage) .adm-button-primary:not(.adm-button-fill-outline, .adm-button-fill-none) {
   background-color: var(--ui-accent);
   color: var(--ui-accent-ink);
   font-weight: 700;
 }
-.appShell .adm-button-danger:not(.adm-button-fill-outline, .adm-button-fill-none) { background-color: var(--ui-danger); }
-.appShell .adm-button-default.adm-button-fill-outline { --border-color: var(--ui-border); }
+:is(.appShell, .subPage) .adm-button-danger:not(.adm-button-fill-outline, .adm-button-fill-none) { background-color: var(--ui-danger); }
+:is(.appShell, .subPage) .adm-button-default.adm-button-fill-outline { --border-color: var(--ui-border); }
 .appShell .adm-button:focus-visible, .optionSheet .adm-button:focus-visible, .player .adm-button:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
@@ -324,11 +318,11 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 }
 .toolbar .upload { flex-shrink: 0; }
 .toolbar .upload > span { display: flex; align-items: center; gap: 4px; }
-.toolbar.javaLibraryToolbar {
+.toolbar.libraryToolbar {
   display: grid;
   grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 1fr));
 }
-.javaLibraryToolbar > .adm-button {
+.libraryToolbar > .adm-button {
   display: grid;
   place-items: center;
   width: 100%;
@@ -337,11 +331,9 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   padding-inline: 2px;
   white-space: nowrap;
 }
-.appShell .ghostButton, .categorySelect {
-  white-space: nowrap;
-}
 .categorySelect { max-width: 132px; }
-a.ghostButton, .categorySelect {
+.categorySelect {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -351,7 +343,6 @@ a.ghostButton, .categorySelect {
   background: var(--ui-surface);
   font-size: 14px;
 }
-a.ghostButton:hover { border-color: var(--ui-accent); }
 
 .gameGrid, .storeGrid {
   display: grid;
@@ -431,7 +422,6 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
 .miniCard .gameArtwork { width: 48px; height: 48px; font-size: 18px; }
 
 .storePage { min-width: 0; }
-.flashImportPanel p { color: var(--ui-muted); font-size: 14px; }
 .storeGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
 .storeGrid .storeCard.adm-card {
   padding: 0;
@@ -456,15 +446,13 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
 }
 .storeInfoDesc { display: block; }
 .storeCard .downloadButton { flex-shrink: 0; }
-.flashImportFields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  align-items: end;
-  margin-top: 16px;
-}
-.flashImportFields > label { display: grid; gap: 6px; min-width: 0; color: var(--ui-muted); font-size: 13px; }
-.flashImportFields .field {
+/* A sheet opened from a page: its head, a note, its fields (直链添加, 新建方案). */
+.sheetHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheetHead strong { font-size: 17px; }
+.sheetNote { margin: 4px 0 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
+.sheetFields { display: grid; gap: 12px; margin-top: 14px; }
+.sheetFields > label { display: grid; gap: 6px; min-width: 0; color: var(--ui-muted); font-size: 13px; }
+.sheetFields .field {
   --font-size: 16px;
   --color: var(--ui-text);
   --placeholder-color: var(--ui-muted);
@@ -474,7 +462,8 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   border-radius: 12px;
   background: var(--ui-raised);
 }
-.flashImportFields .field:focus-within { border-color: var(--ui-accent); }
+.sheetFields .field:focus-within { border-color: var(--ui-accent); }
+.sheetFields .upload { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status {
   margin-block: 14px;
   padding: 14px;
@@ -702,16 +691,6 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .flashCover img, .flashCover span { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flashCover img { z-index: 1; }
 .flashCover span { display: grid; place-items: center; }
-.flashAdvanced {
-  margin-top: 24px;
-  border-top: 1px solid var(--ui-border);
-  border-bottom: 1px solid var(--ui-border);
-  padding-block: 14px;
-}
-.flashAdvanced summary { min-height: 36px; cursor: pointer; font-weight: 650; }
-.flashAdvanced > p, .flashBundledSection { color: var(--ui-muted); }
-.flashBundledSection { margin-top: 24px; }
-.flashBundledSection > h3 { margin-bottom: 12px; color: var(--ui-text); font-size: 17px; font-weight: 700; }
 /* Flash stage: the same contract as the phone runtimes (runtime-keypad.css). Docked keys take their own space —
    under the screen in portrait, the two side columns in landscape — and the Ruffle screen fits the rest; floating
    keys sit translucent over a full-stage screen. data-orientation follows the one runtime orientation rule
@@ -791,7 +770,6 @@ body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orienta
   }
   .tabs .tab > span { flex-direction: column; gap: 2px; }
   .gameGrid { grid-template-columns: minmax(0, 1fr); }
-  .flashImportFields { grid-template-columns: minmax(0, 1fr); }
   .storeCard .storeCardBody { gap: 8px; }
 }
 
@@ -913,6 +891,9 @@ body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orienta
     linear-gradient(var(--ui-text), var(--ui-text)) 5px 18px / calc(100% - 10px) 3px no-repeat,
     var(--ui-background);
 }
+/* A tab's page stays mounted while another one is on screen. */
+.pane[hidden] { display: none; }
+.main .adm-pull-to-refresh-head-content { color: var(--ui-muted); font-size: 13px; }
 @keyframes theme-menu-in { from { opacity: 0; transform: translateY(var(--theme-menu-from, -6px)); } }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
   .themeBackdrop { background: var(--ui-overlay); }
@@ -943,13 +924,11 @@ body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orienta
 .installShortcutMessage p { margin: 10px 0 16px; color: var(--ui-muted); line-height: 1.6; }
 
 /* 「键盘」 page (keyboard/KeyboardSystemPage.jsx). */
-.keyboardSystem { display: grid; gap: var(--ui-space-3); padding-block: var(--ui-space-4); }
-.keyboardSystem .adm-tabs-header { border-bottom: 1px solid var(--ui-border); }
+.keyboardSystem { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-3); }
 .keyboardSystemNote { margin: 4px 0 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
 .keyboardSystemSection {
   display: grid;
-  gap: var(--ui-space-2);
-  margin-top: var(--ui-space-3);
+  gap: var(--ui-space-3);
   padding: var(--ui-space-3);
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-md);

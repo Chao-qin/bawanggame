@@ -53,6 +53,7 @@ export function createApplicationRouter(runtimeFrame) {
           { path: 'play/:kind/*' },
           { path: 'test/keyboard' },
           { path: 'keyboard' },
+          { path: 'keyboard/scheme/:scheme' },
           { path: 'admin' },
           { path: '*', element: <UnknownRoute /> },
         ],

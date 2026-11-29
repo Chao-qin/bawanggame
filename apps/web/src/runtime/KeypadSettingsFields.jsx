@@ -5,7 +5,7 @@ import { clampScale, effectiveOpacity, effectivePlacement, KEYPAD_FAMILIES, SCAL
 import { FLASH_ACTION_KEYS, FLASH_DIRECTION_KEYS, FLASH_KEYS_DEFAULT_GAME } from './flash-keys.js'
 import { useFlashKeys } from './FlashKeypad.jsx'
 import { SchemeContext } from './scheme-session.js'
-import { CLASSIC_KEYPAD, screenKeypad, TOUCH_LAYOUT_STYLES } from '../keyboard/system.js'
+import { CLASSIC_KEYPAD, KEYBOARD_FAMILIES, screenKeypad, TOUCH_LAYOUT_STYLES } from '../keyboard/system.js'
 
 export const keypadOf = (id) => screenKeypad(id) || (id === CLASSIC_KEYPAD.id ? CLASSIC_KEYPAD : null)
 
@@ -13,7 +13,7 @@ export const keypadOf = (id) => screenKeypad(id) || (id === CLASSIC_KEYPAD.id ? 
 const styleOptions = (family) => KEYPAD_FAMILIES[family].styles.map((id) => ({ label: keypadOf(id)?.name || id, value: id }))
 
 /** One line on the chosen keyboard: its keys, where it sits in landscape and, on a phone, what its keys press. */
-function styleHint(family, id) {
+export function styleHint(family, id) {
   const keypad = keypadOf(id)
   if (!keypad) return ''
   const where = keypad === CLASSIC_KEYPAD ? '' : keypad.split ? '横屏时分列画面两侧' : '横屏时浮在画面下方，可拖动'
@@ -54,8 +54,8 @@ function SwitchRow({ label, hint, checked, onChange }) {
 const pick = (update, key) => ([value]) => value && update({ [key]: value })
 
 /** The on-screen keyboard of one runtime family — shown, style, placement, size, opacity and landscape sides — shared
- *  by the 「键盘」 page and a game's 设置 → 键盘; saved once for every game of the family. */
-export function KeypadSettingsFields({ family = 'phone' }) {
+ *  by the 「键盘」 page and a game's 设置 → 键盘; saved once for every game of the family. `styles`: whether the keyboard is chosen here too. */
+export function KeypadSettingsFields({ family = 'phone', styles = true }) {
   const [prefs, update] = useKeypadPrefs(family)
   const floatable = KEYPAD_FAMILIES[family].floating.includes(prefs.style)
   const floating = effectivePlacement(prefs, family) === 'floating'
@@ -66,9 +66,9 @@ export function KeypadSettingsFields({ family = 'phone' }) {
   const pinned = (key, hint) => (scheme?.keypad[key] == null ? hint : `由方案「${scheme.name}」决定，修改会存到这个方案里`)
   return <div className="keypadFields">
     <SwitchRow label="显示屏幕键盘" hint={pinned('visible', '顶栏的键盘按钮也可以随时显示或隐藏')} checked={prefs.visible} onChange={(value) => update({ visible: value })} />
-    <Field label="键盘样式" hint={pinned('style', styleHint(family, prefs.style))}>
+    {styles && <Field label="键盘样式" hint={pinned('style', styleHint(family, prefs.style))}>
       <Selector columns={3} options={styleOptions(family)} value={[prefs.style]} onChange={pick(update, 'style')} />
-    </Field>
+    </Field>}
     <Field label="键盘位置" hint={!floatable ? `${CLASSIC_KEYPAD.name}只能嵌入布局` : floating ? '画面占满舞台，键盘浮在上面；按住键盘角上的菜单键可拖动' : '键盘占用自己的位置，画面不被遮挡'}>
       <Selector columns={2} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value === 'floating' }))}
         value={[effectivePlacement(prefs, family)]} onChange={pick(update, 'placement')} />
@@ -97,7 +97,7 @@ export function DisplaySettingsFields({ family = 'phone', runtime }) {
     <Field label="画面缩放">
       <Selector columns={3} options={FIT_OPTIONS} value={[prefs.fit]} onChange={pick(update, 'fit')} />
     </Field>
-    <p className="inputMappingStatus">{family === 'flash' ? '所有 Flash 游戏共用这些设置。' : 'J2ME 与冒泡社区游戏共用这些设置。'}</p>
+    <p className="inputMappingStatus">所有{KEYBOARD_FAMILIES[family].runtimeLabel}共用这些设置。</p>
   </div>
 }
 
@@ -112,7 +112,7 @@ export function FlashKeysFields({ game }) {
     <Field label="A 键"><Selector columns={5} options={actionOptions} value={[keys.a]} onChange={pick(update, 'a')} /></Field>
     <Field label="B 键"><Selector columns={5} options={actionOptions} value={[keys.b]} onChange={pick(update, 'b')} /></Field>
     <p className="inputMappingStatus">{game === FLASH_KEYS_DEFAULT_GAME
-      ? '没有单独设置过的 Flash 游戏都用这组按键。'
+      ? '没有单独设置过的网页游戏都用这组按键。'
       : '只对当前游戏生效。'}</p>
   </div>
 }
@@ -130,7 +130,7 @@ export function TouchLayoutFields({ style, active }) {
     node.replaceChildren(window.TouchLayout.renderControls(adapter, { sides: style === CLASSIC_KEYPAD.id }))
     return () => node.replaceChildren()
   }, [active, applies, ready, style])
-  if (!applies) return <p className="inputMappingStatus">当前键盘没有可调的键位。换成 T9 手机键盘或经典键盘后，可以调整方向键朝向、数字键顺序和每个键的功能。</p>
+  if (!applies) return <p className="inputMappingStatus">当前键盘没有可调的键位。换成{screenKeypad('t9').name}或{CLASSIC_KEYPAD.name}后，可以调整方向键朝向、数字键顺序和每个键的功能。</p>
   if (!ready) return <p className="inputMappingStatus">游戏启动后可以调整键位。</p>
   return <div ref={host} className="touchLayoutEditor" />
 }

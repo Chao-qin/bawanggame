@@ -175,7 +175,7 @@ function Dashboard({ onSignedOut }) {
     <div className="adminActions">
       <Button color="primary" onClick={() => setEditing(emptyDraft('announcement'))}>新建公告</Button>
       <Button onClick={() => setEditing(emptyDraft('release'))}>新建新版本公告</Button>
-      <Button loading={syncing} onClick={sync}>立即同步 GitHub</Button>
+      <Button loading={syncing} onClick={sync}>立即同步新版本</Button>
       <Button fill="none" onClick={signOut}>退出登录</Button>
     </div>
     <p className="adminMuted">
@@ -232,7 +232,6 @@ export function AdminPage() {
 
   return (
     <div className="adminPage">
-      <h2 className="adminTitle">公告管理</h2>
       {state === 'embedded' && <p className="status">管理后台请在电脑或手机浏览器中打开本站的 #/admin 使用。</p>}
       {state === 'checking' && <div className="status" role="status"><DotLoading /> 加载中</div>}
       {state === 'disabled' && <p className="status">后台未启用：服务端没有设置 ADMIN_PASSWORD。</p>}

@@ -1,8 +1,6 @@
 .keyboardTest {
   width: min(100%, 1180px);
-  min-height: 100vh;
   margin-inline: auto;
-  padding: 28px 24px 40px;
   color: var(--ui-text);
 }
 .keyboardTestHeader {
@@ -13,13 +11,7 @@
   padding-bottom: 20px;
   border-bottom: 1px solid var(--ui-border);
 }
-.keyboardEyebrow {
-  margin: 0 0 6px;
-  color: var(--ui-accent);
-  font-size: 11px;
-  font-weight: 750;
-}
-.keyboardTestHeader h1 {
+.keyboardTestHeader h2 {
   margin: 0;
   font-size: 24px;
   font-weight: 720;
@@ -138,7 +130,7 @@
   .keyboardTest {
     padding: 20px 12px 30px;
   }
-  .keyboardTestHeader h1 {
+  .keyboardTestHeader h2 {
     font-size: 21px;
   }
   .keyboardCategoryTabs {

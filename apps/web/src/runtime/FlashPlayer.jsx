@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
+import { RUNTIME_NAMES } from '../names.js'
 import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
@@ -115,8 +116,9 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
           scale: 'showAll',
           letterbox: 'on',
           align: 'center',
-          // 触屏长按不弹 Ruffle 菜单，桌面右键保留。
-          contextMenu: 'rightClickOnly',
+          // 播放器自带的启动标志和右键菜单会露出播放器的名字。
+          splashScreen: false,
+          contextMenu: 'off',
           // Ruffle 自带的默认字体只有拉丁字形，使用设备字体（_sans、宋体等）的中文文本会整段不显示。
           // 附带中文字体并把默认字体都指向它；未知字体名在 Ruffle 里回退到 _sans，同样用这份字体。
           // 不改用 deviceFontRenderer: 'canvas'：Ruffle 在该模式下不应用 defaultFonts，_sans 仍无中文。
@@ -126,7 +128,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         if (!window.RufflePlayer.newest) await loadClassic('/ruffle/ruffle.js', session)
         ensureActive()
         const ruffle = window.RufflePlayer?.newest?.()
-        if (!ruffle) throw new Error('Ruffle 播放器未初始化')
+        if (!ruffle) throw new Error('播放器未初始化')
 
         player = ruffle.createPlayer()
         player.tabIndex = 0
@@ -223,8 +225,8 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
   const placement = effectivePlacement(keypadPrefs, 'flash')
   const halves = keypadPrefs.visible && placement === 'docked' && screenKeypad(keypadPrefs.style)?.split === true
   return <div className="runtime-view flashRuntimeView" data-orientation={layout} data-placement={placement} data-halves={halves}>
-    {loading && !error ? <RuntimeLoading label="正在启动 Flash 播放器…" /> : null}
-    {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? '返回 Flash 库' : undefined} /> : null}
+    {loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}
+    {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? `返回${RUNTIME_NAMES.flash}` : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
     <FlashKeypad target={playerElement} visible={keypadPrefs.visible} layout={layout}
       opacity={effectiveOpacity(keypadPrefs, 'flash')} keys={flashKeys} prefs={keypadPrefs} update={updateKeypadPrefs} />

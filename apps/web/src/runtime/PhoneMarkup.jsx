@@ -52,7 +52,7 @@ export function PhoneMarkup({ mrp = false }) {
       <div id="display">
         <canvas id="canvas" tabIndex="-1" onContextMenu={(e) => e.preventDefault()} />
         {mrp ? <>
-          <div id="mrp-loading"><div id="mrp-loading-text">正在启动冒泡社区…</div><progress id="mrp-progress" value="0" max="100" /></div>
+          <div id="mrp-loading"><div id="mrp-loading-text">正在启动游戏…</div><progress id="mrp-progress" value="0" max="100" /></div>
           <div id="mrp-dialog">
             <h2 id="mrp-dialog-title">标题</h2>
             <textarea id="mrp-dialog-text" />

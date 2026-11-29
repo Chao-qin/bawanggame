@@ -6,6 +6,9 @@ function initialFor(value) {
   return (value || '?').trim().charAt(0).toUpperCase()
 }
 
+/** Where a library's game is kept. */
+export const placeLabel = (game) => (game.local ? '本机已安装' : game.kind === 'j2me' ? '服务器提供' : game.kind === 'flash' ? '内置' : '')
+
 export function GameArtwork({ src, name, className = '' }) {
   const [failed, setFailed] = useState(null)
   return <span className={`gameArtwork ${className}`} aria-hidden="true">
@@ -27,7 +30,7 @@ export function LibraryGameEntry({ game, onOpen, selected, selecting, disabled }
     <GameArtwork src={game.iconUrl} name={game.name} className="cardIcon" />
     <span className="gameEntryInfo">
       <span className="cardName">{game.name}</span>
-      <span className="cardMeta">{[game.vendor, formatSize(game.size), game.kind === 'j2me' ? (game.local ? '本机已安装' : '服务器提供') : game.local ? '本机' : '', ...(game.kind === 'maopao' ? mrpBadges(game) : [])].filter(Boolean).join(' · ') || '\u00a0'}</span>
+      <span className="cardMeta">{[game.vendor, formatSize(game.size), placeLabel(game), ...(game.kind === 'maopao' ? mrpBadges(game) : [])].filter(Boolean).join(' · ') || '\u00a0'}</span>
     </span>
   </button>
 }
@@ -43,14 +46,12 @@ export function RecentGameEntry({ game, onOpen }) {
   </button>
 }
 
-export function StoreGameEntry({ icon, title, metadata, description, action, cover, className = 'storeCard' }) {
-  return <Card className={className} bodyClassName="storeCardBody">
-    {cover
-      ? <GameArtwork className="flashCover" src={cover.src} name={cover.fallback} />
-      : <div className="gameArtwork storeIcon">{icon}</div>}
+export function StoreGameEntry({ title, metadata, action, cover }) {
+  return <Card className="storeCard" bodyClassName="storeCardBody">
+    <GameArtwork className="flashCover" src={cover.src} name={cover.fallback} />
     <div className="storeInfo">
       <h3 className="storeInfoTitle">{title}</h3>
-      <p className="storeInfoMeta">{[metadata, description].filter(Boolean).join(' · ')}</p>
+      <p className="storeInfoMeta">{metadata}</p>
     </div>
     <Button className="downloadButton" color="primary" size="small" type="button" onClick={action.onClick} disabled={action.disabled}>
       {action.label}

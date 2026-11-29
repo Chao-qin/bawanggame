@@ -4,12 +4,13 @@
 //             null: the engine's defaults (runtime/j2me/input-mapping.js owns them)
 //   keypad    { visible, style }: pins the on-screen keypad while the scheme is active; null follows the 「键盘」 page
 import { actionLabel, controlName, familyForRuntime, MAX_CHORD } from './system.js'
+import { RUNTIME_NAMES } from '../names.js'
 import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
 import { browserStorage } from '../storage.js'
 
 export const SCHEMES_KEY = 'xiaochao.input.schemes.v1'
 export const SCHEMES_EVENT = 'xiaochao:schemes'
-export const RUNTIMES = Object.freeze([['j2me', 'J2ME'], ['maopao', '冒泡社区'], ['flash', 'Flash']].map(Object.freeze))
+export const RUNTIMES = Object.freeze(Object.entries(RUNTIME_NAMES).map(Object.freeze))
 const MAX_CHORDS = 12
 const MAX_SCHEMES = 200
 const MAX_NAME = 30
@@ -286,6 +287,13 @@ export function isDefaultScheme(scheme, options) {
   return Object.keys(active).some((slot) => isDefaultSlot(slot) && active[slot] === scheme.id)
 }
 
+/** Where games of its type that have neither a pick nor a scheme of their own use this scheme: 'both' orientations, one
+ *  of them, or null. */
+export function defaultScope(scheme, options) {
+  const used = ORIENTATIONS.filter((orientation) => resolveScheme({ runtime: scheme.runtime, orientation }, options)?.id === scheme.id)
+  return used.length === 2 ? 'both' : used[0] || null
+}
+
 /** Makes a scheme for every game of its type the default one (in its orientation), or stops it being that. */
 export function setDefaultScheme(id, on, options) {
   const env = environment(options)
@@ -317,10 +325,11 @@ export function templates(runtime, defaults) {
   ]
 }
 
-/** A new scheme from a template, saved. `scope`: { runtime, game, gameName, orientation }. */
+/** A new scheme from a template, saved. `scope`: { runtime, game, gameName, orientation }; `options.name`: what the player
+ *  calls it, or a name is made up. */
 export function createScheme(scope, templateId, defaults, options) {
   const template = templates(scope.runtime, defaults).find((item) => item.id === templateId)
-  const name = freeName(`${scope.gameName ? `${scope.gameName.slice(0, MAX_NAME - 8)} ` : ''}${template.name}方案`, options)
+  const name = text(options?.name, MAX_NAME) || freeName(`${scope.gameName ? `${scope.gameName.slice(0, MAX_NAME - 8)} ` : ''}${template.name}方案`, options)
   return saveScheme({ ...scope, id: newSchemeId(), name, triggers: template.triggers, keypad: template.keypad }, options)
 }
 

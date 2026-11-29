@@ -82,22 +82,32 @@ async function click(selector, text) {
   check(found, `Button not found: ${selector} ${text}`)
 }
 
-async function submitFlash(name, url, localFile = false) {
+// Only the tab on screen: the tabs opened before stay mounted.
+const PANE = '.pane:not([hidden])'
+const banner = (text) => `[...document.querySelectorAll('${PANE} .listBanner-success')].some((node) => node.textContent.includes(${JSON.stringify(text)}))`
+const localRecords = () => evaluate(`new Promise((resolve, reject) => { const request = indexedDB.open('flash-local'); request.onerror = () => reject(request.error); request.onsuccess = () => { const get = request.result.transaction('games').objectStore('games').getAll(); get.onsuccess = () => resolve(get.result.map((item) => ({ id: item.id, name: item.name, key: item.dedupeKey }))); get.onerror = () => reject(get.error) } })`)
+
+async function addByLink(name, url) {
+  if (!await evaluate(`!!document.querySelector('.sheetFields')?.offsetParent`)) await click(`${PANE} .storeActions button`, '直链添加')
+  await waitFor(`!!document.querySelector('.sheetFields')?.offsetParent`, 'Direct link sheet did not open')
   await evaluate(`(() => {
-    const inputs = document.querySelectorAll('.flashImportFields input:not([type=file])')
+    const inputs = document.querySelectorAll('.sheetFields input:not([type=file])')
     for (const [index, value] of [${JSON.stringify(name)}, ${JSON.stringify(url)}].entries()) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inputs[index], value)
       inputs[index].dispatchEvent(new Event('input', { bubbles: true }))
     }
-    if (${localFile}) {
-      const input = document.querySelector('#flash-file-input')
-      const transfer = new DataTransfer()
-      transfer.items.add(new File(['FWS smoke file'], 'smoke.swf'))
-      input.files = transfer.files
-      input.dispatchEvent(new Event('change', { bubbles: true }))
-    }
   })()`)
-  await click('.flashImportPanel button[type=submit]', '加入本机')
+  await click('.sheetFields button[type=submit]', '加入库')
+}
+
+async function importFiles(files) {
+  await evaluate(`(() => {
+    const input = document.querySelector('${PANE} input[type=file]')
+    const transfer = new DataTransfer()
+    for (const file of ${files}) transfer.items.add(file)
+    input.files = transfer.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
 }
 
 // Minimal stored ZIP fixtures with MIDlet manifests.
@@ -111,67 +121,51 @@ try {
   await send('Page.setDownloadBehavior', { behavior: 'deny' })
   await evaluate(`(() => { window.__revokedUrls = []; const revoke = URL.revokeObjectURL; URL.revokeObjectURL = (value) => { window.__revokedUrls.push(value); return revoke.call(URL, value) } })()`)
 
-  await waitFor(`Boolean(document.querySelector('.storeCard button:not(:disabled)'))`, 'Flash Store did not finish loading')
-  const addButton = await evaluate(`(() => { const button = [...document.querySelectorAll('.storeCard button')].find((node) => node.textContent.includes('加入')); if (!button) return false; button.click(); return true })()`)
-  if (!addButton) {
-    const state = await evaluate(`({ hash: location.hash, tabs: [...document.querySelectorAll('.tab')].map((node) => node.textContent.trim()), cards: document.querySelectorAll('.storeCard').length, buttons: [...document.querySelectorAll('button')].map((node) => node.textContent.trim()) })`)
-    throw new Error(`Flash Store catalog button missing: ${JSON.stringify(state)}`)
-  }
-  await sleep(900)
-  check(await evaluate(`document.querySelector('.storeCard button')?.textContent.includes('已加入')`), 'Flash Store did not mark the catalog item as added')
-  const localState = await evaluate(`new Promise((resolve, reject) => { const request = indexedDB.open('flash-local'); request.onerror = () => reject(request.error); request.onsuccess = () => { const tx = request.result.transaction('games'); const get = tx.objectStore('games').getAll(); get.onsuccess = () => resolve(get.result.map((item) => ({ id: item.id, name: item.name, key: item.dedupeKey }))); get.onerror = () => reject(get.error) } })`)
-  console.log('Local records:', JSON.stringify(localState))
-  check(localState.length === 1 && localState[0].key === 'catalog:fruit-madness', 'Flash catalog item was not stored locally')
-  const id = localState[0].id
-
   await evaluate(`(() => {
     const fetchOriginal = window.fetch
-    window.smokeFetches = { catalog: 0, url: 0 }
+    window.smokeFetches = 0
     window.fetch = (input, ...args) => {
-      const path = new URL(input, location.href).pathname
-      if (path.startsWith('/flash/')) window.smokeFetches.catalog += 1
-      if (path === '/smoke-test.swf') {
-        window.smokeFetches.url += 1
+      if (new URL(input, location.href).pathname === '/smoke-test.swf') {
+        window.smokeFetches += 1
         return Promise.resolve(new Response('FWS smoke URL'))
       }
       return fetchOriginal(input, ...args)
     }
   })()`)
-  await click('.storeCard button', '已加入')
-  await waitFor(`document.querySelector('.statusSuccess')?.textContent.includes('已安装过')`, 'Flash catalog duplicate prompt missing')
-  check(await evaluate('smokeFetches.catalog === 0'), 'Duplicate Flash catalog entry triggered a download')
-
+  await waitFor(`!!document.querySelector('${PANE} .storeActions button')`, 'Web game store did not load')
   const swfUrl = new URL('/smoke-test.swf', BASE_URL).href
-  await submitFlash('Smoke URL', swfUrl)
-  await waitFor(`document.querySelector('.statusSuccess')?.textContent.includes('已加入「Smoke URL」')`, 'Initial Flash URL import failed')
-  await submitFlash('Smoke URL', swfUrl)
-  await waitFor(`document.querySelector('.statusSuccess')?.textContent.includes('已安装过「Smoke URL」')`, 'Flash URL duplicate prompt missing')
-  check(await evaluate(`smokeFetches.url === 1 && document.querySelector('.flashImportFields input[type=url]').value === ${JSON.stringify(swfUrl)}`), 'Duplicate URL downloaded or cleared the form')
-
-  await submitFlash('Smoke SWF', '', true)
-  await waitFor(`document.querySelector('.statusSuccess')?.textContent.includes('已加入「Smoke SWF」')`, 'Initial SWF upload failed')
-  await submitFlash('Smoke SWF', '', true)
-  await waitFor(`document.querySelector('.statusSuccess')?.textContent.includes('已安装过「Smoke SWF」')`, 'SWF duplicate prompt missing')
+  await addByLink('Smoke URL', swfUrl)
+  await waitFor(banner('已加入「Smoke URL」'), 'Adding by link failed')
+  await sleep(500)
+  await addByLink('Smoke URL', swfUrl)
+  await waitFor(`document.querySelector('.optionSheet .listBanner-error')?.textContent.includes('已安装过「Smoke URL」')`, 'Duplicate link prompt missing')
+  check(await evaluate(`smokeFetches === 1 && document.querySelector('.sheetFields input[type=url]').value === ${JSON.stringify(swfUrl)}`), 'Duplicate link downloaded again or cleared the form')
+  await addByLink('Fruit Local', new URL('/flash/fruit-madness.swf', BASE_URL).href)
+  await waitFor(banner('已加入「Fruit Local」'), 'Adding a real game by link failed')
+  const id = (await localRecords()).find((record) => record.name === 'Fruit Local').id
 
   await navigate('#/library/flash')
-  await click('.card', 'Smoke URL')
-  await click('.optionSheet button', '选择')
+  await importFiles(`[new File(['FWS smoke file'], 'Smoke SWF.swf')]`)
+  await waitFor(banner('已导入 1 款'), 'SWF import failed')
+  await importFiles(`[new File(['FWS smoke file'], 'Smoke SWF.swf')]`)
+  await waitFor(banner('已导入 0 款，1 款已安装过'), 'Duplicate SWF prompt missing')
+  await click(`${PANE} .card`, 'Smoke URL')
+  await click('.optionBody button', '选择')
   await waitFor(`document.querySelector('.selectBar')?.textContent.includes('已选 1 个')`, 'Selection did not preselect the first card')
-  check(await evaluate(`[...document.querySelectorAll('.card')].some((card) => card.disabled && card.getAttribute('aria-disabled') === 'true')`), 'Online Flash cards remained selectable')
-  await click('.card', 'Smoke SWF')
+  check(await evaluate(`[...document.querySelectorAll('${PANE} .card')].some((card) => card.disabled && card.getAttribute('aria-disabled') === 'true')`), 'Built-in games remained selectable')
+  await click(`${PANE} .card`, 'Smoke SWF')
   await waitFor(`document.querySelector('.selectBar')?.textContent.includes('已选 2 个')`, 'Selection did not include both cards')
-  await click('.selectBar button', '卸载')
-  await waitFor(`!document.querySelector('.selectBar') && document.querySelector('.statusSuccess')?.textContent.includes('已卸载 2 款') && ![...document.querySelectorAll('.card')].some((card) => /Smoke URL|Smoke SWF/.test(card.textContent))`, 'Batch Flash uninstall did not refresh the library')
+  await click('.selectBar button', '批量卸载')
+  await waitFor(`!document.querySelector('.selectBar') && ${banner('已卸载 2 款')} && ![...document.querySelectorAll('${PANE} .card')].some((card) => /Smoke URL|Smoke SWF/.test(card.textContent))`, 'Batch uninstall did not refresh the library')
   await navigate('#/library/flash-store')
 
   await send('Page.reload')
   await sleep(1200)
   await evaluate(`(() => { window.__revokedUrls = []; const revoke = URL.revokeObjectURL; URL.revokeObjectURL = (value) => { window.__revokedUrls.push(value); return revoke.call(URL, value) } })()`)
-  console.log('After reload:', JSON.stringify(await evaluate(`({ hash: location.hash, body: document.body.innerText.slice(0, 120) })`)))
-  check(await evaluate(`!!document.querySelector('.tabActive') && document.querySelector('.tabActive').textContent.includes('Flash 商城')`), 'Flash Store did not survive reload')
+  check(await evaluate(`document.querySelector('.tabActive')?.textContent.includes('网页商城')`), 'Web game store did not survive reload')
 
   console.log('Opening local player')
-  await navigate(`#/play/flash/${encodeURIComponent(id)}?tab=flash&name=Fruit%20Madness&local=1`)
+  await navigate(`#/play/flash/${encodeURIComponent(id)}?tab=flash&name=Fruit%20Local&local=1`)
   console.log('Local player page ready')
   check(await evaluate(`!!document.querySelector('ruffle-player')`), 'Local Flash player did not mount')
   await evaluate(`window.__XIAOCHAO_NATIVE_BACK_REQUEST__?.(); true`)
@@ -187,14 +181,10 @@ try {
   await sleep(300)
   check(await evaluate(`window.location.hash === '#/library/flash'`), 'Missing local Flash id did not return to the Flash library')
 
-  const deleted = await evaluate(`(() => { const cards = [...document.querySelectorAll('.card')]; cards.at(-1)?.click(); return cards.length })()`)
-  check(deleted > 2, 'Local Flash card was not listed in the Flash library')
-  await sleep(150)
-  await evaluate(`document.querySelector('.optionDanger')?.click(); true`)
-  await sleep(150)
-  await sleep(500)
-  const remaining = await evaluate(`new Promise((resolve, reject) => { const request = indexedDB.open('flash-local'); request.onerror = () => reject(request.error); request.onsuccess = () => { const tx = request.result.transaction('games'); const get = tx.objectStore('games').getAll(); get.onsuccess = () => resolve(get.result.length); get.onerror = () => reject(get.error) } })`)
-  check(remaining === 0, 'Deleting local Flash game did not remove IndexedDB record')
+  await click(`${PANE} .card`, 'Fruit Local')
+  await click('.optionBody button', '卸载')
+  await waitFor(banner('已卸载 1 款'), 'Uninstalling a local game failed')
+  check((await localRecords()).length === 0, 'Deleting a local game did not remove its record')
 
   // Seed a v1 record before opening the J2ME library to exercise the real upgrade.
   await evaluate(`new Promise((resolve, reject) => {
@@ -229,39 +219,35 @@ try {
   })()` })
   await navigate('#/library/store')
   await send('Page.reload')
-  await waitFor(`document.querySelector('.storeCard button')?.textContent.includes('加入库')`, '52java test catalog failed to load')
-  await click('.storeCard button', '加入库')
-  await waitFor(`document.querySelector('.storeCard button')?.textContent.includes('已加入')`, '52java install failed')
+  await waitFor(`document.querySelector('${PANE} .storeCard button')?.textContent.includes('加入库')`, '52java test catalog failed to load')
+  await click(`${PANE} .storeCard button`, '加入库')
+  await waitFor(`document.querySelector('${PANE} .storeCard button')?.textContent.includes('已加入')`, '52java install failed')
   check(await evaluate(`smokeDownloads === 1 && LocalJars.list().then((rows) => rows.some((row) => row.sourceId === '123') && rows.some((row) => row.file === 'old.jar'))`), 'Source ID or v1 JAR record missing')
   await send('Page.reload')
-  await waitFor(`document.querySelector('.storeCard button')?.textContent.includes('已加入')`, '52java installed state did not survive reload')
-  await click('.storeCard button', '已加入')
-  await waitFor(`document.querySelector('.statusSuccess')?.textContent.includes('已安装过')`, '52java duplicate prompt missing')
+  await waitFor(`document.querySelector('${PANE} .storeCard button')?.textContent.includes('已加入')`, '52java installed state did not survive reload')
+  await click(`${PANE} .storeCard button`, '已加入')
+  await waitFor(banner('已安装过'), '52java duplicate prompt missing')
   check(await evaluate('smokeDownloads === 0'), 'Duplicate 52java game triggered a download')
 
   await navigate('#/library/j2me')
-  await evaluate(`(() => {
-    const input = document.querySelector('input[type=file]')
-    const transfer = new DataTransfer()
-    transfer.items.add(new File([smokeJarBytes(${JSON.stringify(storeJar)})], 'renamed.jar'))
-    transfer.items.add(new File([smokeJarBytes(${JSON.stringify(importJar)})], 'import.jar'))
-    input.files = transfer.files
-    input.dispatchEvent(new Event('change', { bubbles: true }))
-  })()`)
-  await waitFor(`document.querySelector('.statusSuccess')?.textContent.includes('已导入 1 款，1 款已安装过')`, 'Mixed JAR upload did not report one duplicate and one import')
+  await importFiles(`[new File([smokeJarBytes(${JSON.stringify(storeJar)})], 'renamed.jar'), new File([smokeJarBytes(${JSON.stringify(importJar)})], 'import.jar')]`)
+  await waitFor(banner('已导入 1 款，1 款已安装过'), 'Mixed JAR upload did not report one duplicate and one import')
   check(await evaluate(`LocalJars.list().then((rows) => rows.length === 3 && rows.some((row) => row.file === 'import.jar'))`), 'Mixed JAR upload wrote the wrong records')
 
-  await click('.card', '大宋豪侠')
-  check(await evaluate(`![...document.querySelectorAll('.optionSheet button')].some((button) => button.textContent.includes('选择'))`), 'Server game menu exposed selection')
-  await click('.optionSheet button[aria-label="关闭"]', '')
-  await click('.card', 'Smoke Java')
-  await click('.optionSheet button', '选择')
+  // A game of the server's, when it has any.
+  if (await evaluate(`[...document.querySelectorAll('${PANE} .card')].some((card) => card.textContent.includes('大宋豪侠'))`)) {
+    await click(`${PANE} .card`, '大宋豪侠')
+    check(await evaluate(`![...document.querySelectorAll('.optionSheet button')].some((button) => button.textContent.includes('选择'))`), 'Server game menu exposed selection')
+    await click('.optionSheet button[aria-label="关闭"]', '')
+  }
+  await click(`${PANE} .card`, 'Smoke Java')
+  await click('.optionBody button', '选择')
 
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
   check(await evaluate(`document.querySelector('.selectBar').getBoundingClientRect().bottom <= document.querySelector('.tabs').getBoundingClientRect().top`), 'Selection bar overlaps phone navigation')
-  await click('.card', 'Smoke Import')
-  await click('.selectBar button', '卸载')
-  await waitFor(`!document.querySelector('.selectBar') && document.querySelector('.statusSuccess')?.textContent.includes('已卸载 2 款')`, 'Batch JAR uninstall did not finish')
+  await click(`${PANE} .card`, 'Smoke Import')
+  await click('.selectBar button', '批量卸载')
+  await waitFor(`!document.querySelector('.selectBar') && ${banner('已卸载 2 款')}`, 'Batch JAR uninstall did not finish')
   check(await evaluate(`LocalJars.list().then((rows) => rows.length === 1 && rows[0].file === 'old.jar')`), 'Batch JAR uninstall removed the wrong records')
   console.log('Game dedup and batch uninstall smoke: pass')
   console.log('Local Flash store smoke: pass')

@@ -99,7 +99,7 @@ export function selectNotices(feed, { embedded, appVersion, dismissed = [] }) {
   const release = feed?.release
   if (release && !hidden.has(release.id)) {
     const download = release.download_url || APK_DOWNLOAD_URL
-    if (!embedded) popups.push({ id: release.id, title: release.title, body: release.body, link: { url: download, text: '下载 Android App' } })
+    if (!embedded) popups.push({ id: release.id, title: release.title, body: release.body, link: { url: download, text: '下载手机 App' } })
     else if (appVersion && compareVersions(release.version, appVersion) > 0) {
       popups.push({ id: release.id, title: release.title, body: release.body, link: { url: download, text: '下载新版安装包' } })
     }

@@ -72,7 +72,7 @@ function database() {
     try {
       request = indexedDB.open(DB_NAME, DB_VERSION)
     } catch (_) {
-      failOpen(flashError('storage_unavailable', '无法打开本机 Flash 存储'))
+      failOpen(flashError('storage_unavailable', '无法打开本机游戏存储'))
       return
     }
     request.onupgradeneeded = () => {
@@ -89,8 +89,8 @@ function database() {
       }
       resolve(db)
     }
-    request.onerror = () => failOpen(flashError('storage_unavailable', '无法打开本机 Flash 存储'))
-    request.onblocked = () => failOpen(flashError('storage_blocked', '本机 Flash 存储正被其他页面占用'))
+    request.onerror = () => failOpen(flashError('storage_unavailable', '无法打开本机游戏存储'))
+    request.onblocked = () => failOpen(flashError('storage_blocked', '本机游戏存储正被其他页面占用'))
   })
   openPromise = promise
   databasePromise = promise
@@ -123,7 +123,7 @@ function transaction(mode, operation) {
       settled = true
       const cause = tx.error
       if (cause?.name === 'QuotaExceededError') reject(flashError('quota_exceeded', '本机存储空间不足'))
-      else reject(flashError('storage_error', cause?.message || '本机 Flash 存储失败'))
+      else reject(flashError('storage_error', cause?.message || '本机游戏存储失败'))
     }
   }))
 }
@@ -131,7 +131,7 @@ function transaction(mode, operation) {
 function requestValue(request) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error || flashError('storage_error', '读取本机 Flash 存储失败'))
+    request.onerror = () => reject(request.error || flashError('storage_error', '读取本机游戏存储失败'))
   })
 }
 
@@ -180,7 +180,7 @@ export async function fetchSwf(url, signal) {
       response = await fetch(sourceUrl, { credentials: 'omit', redirect: 'manual', signal })
     } catch (cause) {
       if (cause?.name === 'AbortError') throw flashError('cancelled', '下载已取消')
-      throw flashError('network_error', '无法下载 SWF，请检查网络或目标站点的 CORS 设置')
+      throw flashError('network_error', '无法下载 SWF，请检查网络或对方网站是否允许跨域下载')
     }
     if (response.status < 300 || response.status >= 400) break
     if (redirects === MAX_REDIRECTS) throw flashError('redirect_error', 'SWF 重定向次数过多')
@@ -273,9 +273,9 @@ export async function add({ name, description = '', source, sourceUrl = '', blob
         }
         const request = store.add(record)
         request.onsuccess = () => resolve(record)
-        request.onerror = () => reject(request.error || flashError('storage_error', '保存本机 Flash 游戏失败'))
+        request.onerror = () => reject(request.error || flashError('storage_error', '保存本机游戏失败'))
       }
-      existingRequest.onerror = () => reject(existingRequest.error || flashError('storage_error', '读取本机 Flash 游戏失败'))
+      existingRequest.onerror = () => reject(existingRequest.error || flashError('storage_error', '读取本机游戏失败'))
     })
     return result
   })
@@ -319,20 +319,6 @@ export async function addFromUrl(url, metadata = {}, signal, fetchBlob) {
   return add({
     ...metadata,
     source: 'remote',
-    sourceUrl,
-    blob,
-    dedupeKey,
-  })
-}
-
-export async function addBundled(file, metadata = {}, catalogId = file) {
-  const sourceUrl = `/flash/${encodeURIComponent(file)}`
-  const dedupeKey = `catalog:${catalogId}`
-  if (await has(dedupeKey)) throw alreadyExists()
-  const blob = await fetchSwf(sourceUrl)
-  return add({
-    ...metadata,
-    source: 'bundled',
     sourceUrl,
     blob,
     dedupeKey,

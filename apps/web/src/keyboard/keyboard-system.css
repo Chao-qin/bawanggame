@@ -1,5 +1,4 @@
-/* 「键盘」 page (KeyboardSystemPage.jsx): the view switch, the scheme list beside the open scheme, the keypad preview and
-   the gamepad readout. Key caps, cards and the editor are in schemes.css. */
+/* 「键盘」 page (KeyboardSystemPage.jsx): the scheme list, a scheme's own page, the keyboards and the gamepad readout. Key caps, cards and the editor are in schemes.css. */
 .keyboardSystem .adm-segmented {
   padding: 4px;
   border-radius: var(--ui-radius-md);
@@ -16,47 +15,68 @@
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ui-raised) 70%, white), 0 2px 0 color-mix(in srgb, var(--ui-raised) 70%, black);
   color: var(--ui-text);
 }
-.keyboardSystem .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
 .keyboardSystem .adm-button { min-height: 44px; --border-color: var(--ui-border); }
 .keyboardSystem .adm-button-default:not(.adm-button-fill-none) { --background-color: var(--ui-raised); box-shadow: 0 2px 0 color-mix(in srgb, var(--ui-raised) 62%, black); font-weight: 600; transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
 .keyboardSystem .adm-button-default:not(.adm-button-fill-none):active { transform: translateY(2px); box-shadow: none; }
-.keyboardSystem .adm-button-small, .schemeList > .adm-button { font-size: 14px; }
+.keyboardSystem .adm-button-small { font-size: 14px; }
 .keyboardSystem .keyboardSystemSection > h3 { font-size: 15px; font-weight: 700; }
 /* On-screen keyboards are dark on every theme, so they are drawn on their own dark console. */
-.keyboardSystem .keyboardSystemPreview, .keyboardSystemKeypad { box-sizing: content-box; padding: 10px; border-radius: 22px; background: #0b1018; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 24px rgb(0 0 0 / 0.28); }
+.keyboardSystem .keyboardSystemPreview { box-sizing: content-box; padding: 10px; border-radius: 22px; background: #0b1018; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 24px rgb(0 0 0 / 0.28); }
 .keyboardSystem .keyboardSystemPreview { width: min(100% - 20px, 340px); }
 /* A low screen: the drawn keyboard fits it whole, beside the capture panel. */
 @media (max-height: 480px) {
   .keyboardSystem .keyboardSystemPreview { width: max(150px, (var(--visual-viewport-height, 100vh) - 170px) * 0.93); margin-left: 0; }
   .keyboardSystem .keyboardSystemPreview-flash { width: min(100% - 34vw, 340px); }
 }
-.keyboardSystemViews { margin-top: var(--ui-space-2); }
+.schemeManager { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-4); }
+.schemeFilter { display: flex; gap: 6px; margin-inline: -2px; padding: 2px; overflow-x: auto; }
+.schemeFilter > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.schemeFilter > button[aria-pressed="true"] { border-color: var(--ui-accent); background: var(--ui-accent-soft); color: var(--ui-accent); }
+.schemeFilter small { color: var(--ui-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.schemeGroup { display: grid; gap: 8px; }
+.schemeGroup > header { display: flex; align-items: center; gap: 10px; }
+.schemeGroup > header h2 { font: 800 18px/1.3 var(--ui-display-font); }
+.schemeGroup > header .adm-button { margin-left: auto; }
+.schemeGroup > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.schemeRow { display: grid; align-content: space-between; min-width: 0; overflow: hidden; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-surface); }
+.schemeRow[data-new] { border-color: var(--ui-accent); }
+.schemeRowMain { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 100%; padding: 12px 14px; border: 0; background: transparent; color: inherit; text-align: left; }
+.schemeBadge { display: inline-flex; align-items: center; gap: 6px; color: var(--ui-accent); font-size: 12px; font-weight: 700; line-height: 1.6; white-space: nowrap; }
+.schemeBadge .schemeLamp { border-color: var(--ui-accent); background: var(--ui-accent); }
+.schemeRowActions { display: flex; border-top: 1px solid var(--ui-border); }
+.schemeRowActions .adm-button.adm-button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 2px; border-radius: 0; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.schemeRowActions .adm-button + .adm-button { border-left: 1px solid var(--ui-border); }
+.schemeRowActions .adm-button:first-child { --text-color: var(--ui-accent); }
+.schemeRowActions .adm-button-danger { --text-color: var(--ui-danger); }
+:is(.schemeFilter > button, .schemeRowMain):focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; border-radius: 10px; }
+.schemeRowActions .adm-button:focus-visible { outline-offset: -3px; }
+.newScheme { padding-bottom: 4px; }
 
-.schemeManager { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-4); align-items: start; }
-.schemeManager > .schemeError { grid-column: 1 / -1; }
-.schemeList { display: grid; gap: var(--ui-space-3); min-width: 0; }
-.schemeList > ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.schemeDetail { min-width: 0; }
-.schemeDetail > .keyboardSystemSection { gap: var(--ui-space-3); }
-.schemeDetailHead { display: flex; align-items: center; gap: 8px; min-height: 52px; }
-.schemeDetailHead .schemeCardBody > strong { font-family: var(--ui-display-font, inherit); font-size: 20px; }
-.schemeDetailHead .schemeBack { display: grid; place-items: center; flex: none; width: 44px; padding: 0; font-size: 18px; }
-/* Too narrow for both: the list or the open scheme. */
-@media (max-width: 859px) {
-  .schemeManager[data-open="false"] > .schemeDetail, .schemeManager[data-open="true"] > .schemeList { display: none; }
-}
-@media (min-width: 860px) {
-  .schemeManager { grid-template-columns: 300px minmax(0, 1fr); }
-  .schemeBack.adm-button { display: none !important; }
-}
+.keypadGallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.keypadCard { display: grid; grid-template-rows: auto 1fr auto; gap: 10px; min-width: 0; padding: 10px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-surface); }
+.keypadCard[data-active] { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+.keypadCardPreview { display: grid; place-items: center; height: 150px; padding: 10px; border-radius: 14px; background: #0b1018; color: #a9b6cc; font-size: 13px; }
+.keypadCardText { display: grid; gap: 4px; }
+.keypadCardText small { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
 .schemeForm { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--ui-space-3); }
 .schemeActions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* Sized to the keys' own aspect ratio and capped at 220px tall, so wide keyboards stay full-width and the T9 keypad
-   doesn't fill the phone screen. */
+/* Sized to the keys' own aspect ratio and capped in height, so a phone keypad is no taller than a wide keyboard is wide. */
 .keyboardSystemKeypad {
-  width: min(100% - 20px, calc(220px * var(--keypad-ratio)));
-  margin-inline: auto;
+  width: min(100%, calc(130px * var(--keypad-ratio)));
   aspect-ratio: var(--keypad-ratio);
   pointer-events: none;
 }

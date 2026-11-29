@@ -72,7 +72,7 @@ describe('module routes', () => {
 
     const detail = await fetch(`${base}/__flash/detail/abc-1`)
     expect(detail.status).toBe(502)
-    expect(await detail.json()).toEqual({ error: 'flash.homes HTTP 500' })
+    expect(await detail.json()).toEqual({ error: 'catalog HTTP 500' })
     expect(upstreamPaths).toContain('/flash/ABC-1')
 
     const download = await fetch(`${base}/__flash/download/abc-2`)
