@@ -14,7 +14,7 @@ import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
 import { InstallShortcutButton } from './components/InstallShortcutButton.jsx'
 import { UpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
-import { BrandMark } from './components/BrandMark.jsx'
+import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
 import { ThemeMenu } from './components/ThemeMenu.jsx'
 import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './components/ListView.jsx'
 import { filterGames } from './list.js'
@@ -1347,7 +1347,7 @@ export default function App() {
   return <>
     <div className="appShell" hidden={playing || keyboardTest}>
       <header className="header">
-        <div className="brand"><BrandMark /><h1>小潮霸王</h1></div>
+        <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
         <PrimaryNavigation items={TABS} activeId={keyboardSystem || adminPage ? null : tab} onSelect={switchTab} />
         <div className="headerActions" role="group" aria-label="快捷操作">
           <Button className="headerAction" fill="none" onClick={keyboardSystem ? closeKeyboard : openKeyboard} aria-pressed={keyboardSystem} aria-label="键盘：屏幕键盘、实体键盘与手柄设置">

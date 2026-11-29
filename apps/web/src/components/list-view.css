@@ -52,20 +52,19 @@
 .listState strong { font-size: 17px; }
 .listState p { color: var(--ui-muted); font-size: 14px; }
 .listState .adm-button { margin-top: 10px; }
-/* A handheld's screen, lit by the state's icon. */
-.listStateScreen {
+.listStateIcon {
   display: grid;
   place-items: center;
-  width: 76px;
-  height: 60px;
-  margin-bottom: 8px;
-  border: 6px solid var(--ui-raised);
-  border-radius: 12px 12px 22px 12px;
-  background: var(--ui-artwork);
-  color: var(--ui-artwork-ink);
-  font-size: 26px;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font-size: 28px;
 }
-.listState-error .listStateScreen { border-color: var(--ui-danger); }
+.listState-error .listStateIcon { color: var(--ui-danger); }
+.listStateIcon .brandMark { width: 40px; height: 40px; opacity: 0.45; }
 
 .skeletonCard {
   display: flex;
@@ -85,7 +84,7 @@
 .skeletonCard span i + i { width: 45%; height: 10px; }
 .skeletonCard:nth-child(3n + 2) { animation-delay: 120ms; }
 .skeletonCard:nth-child(3n) { animation-delay: 240ms; }
-@keyframes skeleton-pulse { 50% { opacity: 0.55; } }
+@keyframes skeleton-pulse { 50% { opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) {
   .skeletonCard { animation: none; }
 }

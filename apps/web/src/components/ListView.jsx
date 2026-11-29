@@ -1,6 +1,7 @@
 import { Button, DotLoading, SearchBar } from 'antd-mobile'
-import { ExclamationTriangleOutline, GlobalOutline, LeftOutline, RightOutline, SearchOutline } from 'antd-mobile-icons'
+import { ExclamationTriangleOutline, GlobalOutline, LeftOutline, RightOutline } from 'antd-mobile-icons'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { BrandMark } from '../brand/Brand.jsx'
 import { clampPage, listStatus, PAGE_SIZE, pageCount, pageNumbers } from '../list.js'
 import './list-view.css'
 
@@ -24,12 +25,12 @@ export function StatusBanner({ tone, onRetry, children }) {
   </div>
 }
 
-const STATE_ICONS = { error: ExclamationTriangleOutline, offline: GlobalOutline, empty: SearchOutline }
+const STATE_ICONS = { error: ExclamationTriangleOutline, offline: GlobalOutline, empty: BrandMark }
 
 function ListState({ kind, title, hint, action }) {
   const Icon = STATE_ICONS[kind]
   return <div className={`listState listState-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
-    <span className="listStateScreen" aria-hidden="true"><Icon /></span>
+    <span className="listStateIcon" aria-hidden="true"><Icon /></span>
     <strong>{title}</strong>
     {hint && <p>{hint}</p>}
     {action && <Button size="small" fill="outline" onClick={action.onClick}>{action.label}</Button>}

@@ -20,7 +20,7 @@ function fakeWindow({ stored = {}, light = false, throws = false, parent } = {})
   const win = {
     meta, media, stored, CustomEvent: Event,
     document: { documentElement: root, querySelector: () => meta },
-    getComputedStyle: () => ({ getPropertyValue: () => ` ${palette(root.dataset.appTheme).header}` }),
+    getComputedStyle: () => ({ getPropertyValue: () => ` ${palette(root.dataset.appTheme).background}` }),
     matchMedia: () => media,
     addEventListener: target.addEventListener.bind(target),
     removeEventListener: target.removeEventListener.bind(target),
@@ -58,7 +58,7 @@ test('a saved choice wins over the system and reaches other documents through th
   installTheme(tab)
   writeTheme('retro', app)
   assert.equal(shown(app), 'retro')
-  assert.equal(app.meta.content, palette('retro').header)
+  assert.equal(app.meta.content, palette('retro').background)
   tab.dispatchEvent(storageEvent('unrelated'))
   assert.equal(shown(tab), 'light')
   tab.dispatchEvent(storageEvent(THEME_KEY))
@@ -107,10 +107,10 @@ test('every palette defines the same tokens', () => {
 })
 
 test('text meets AA contrast in every palette', () => {
-  const grounds = ['background', 'header', 'surface', 'raised']
+  const grounds = ['background', 'surface', 'raised', 'accent-soft']
   const pairs = [
     ...['text', 'muted', 'accent', 'danger', 'success'].flatMap((ink) => grounds.map((ground) => [ink, ground])),
-    ['accent-ink', 'accent'], ['accent-ink', 'danger'], ['accent', 'accent-soft'], ['text', 'accent-soft'], ['artwork-ink', 'artwork'],
+    ['accent-ink', 'accent'], ['accent-ink', 'danger'],
   ]
   for (const id of PALETTES) {
     const colors = palette(id)

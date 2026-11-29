@@ -8,76 +8,70 @@
   --ui-radius-sm: 8px;
   --ui-radius-md: 12px;
   --ui-radius-lg: 16px;
-  /* Heavy Song strokes, as on a cartridge label; every platform has one of these, and CJK never falls back to Latin. */
-  --ui-display-font: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", STZhongsong, "Microsoft YaHei", serif;
+  /* Heavy sans, next to the drawn wordmark; every platform has one of these, and CJK never falls back to Latin. */
+  --ui-display-font: "PingFang SC", "HarmonyOS Sans SC", MiSans, "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --ui-header-row: 60px;
   --ui-header-height: calc(var(--ui-header-row) + var(--safe-area-top, 0px));
   /* The game's surroundings stay dark in every theme. */
   --ui-stage: #05070a;
   --ui-stage-text: #b9bdc4;
 }
-/* The palettes (theme.js). Every text colour meets AA on every ground it is used on (theme.test.js). */
+/* The palettes (theme.js, brand/README.md). Every text colour meets AA on every ground it is used on (theme.test.js). */
+/* 夜潮 */
 :root,
 [data-app-theme="dark"] {
   color-scheme: dark;
-  --ui-background: #10151d;
-  --ui-header: #141c27;
-  --ui-surface: #19212d;
-  --ui-raised: #232e3e;
-  --ui-border: #384658;
-  --ui-text: #f0f4fc;
-  --ui-muted: #aebacf;
-  --ui-accent: #7ce8ce;
-  --ui-accent-ink: #102720;
-  --ui-accent-soft: #22403f;
-  --ui-danger: #ff9aa3;
-  --ui-success: #7ce8a4;
-  --ui-focus: #b8ffe9;
-  --ui-artwork: #243f4a;
-  --ui-artwork-ink: #7ce8ce;
-  --ui-overlay: rgb(3 6 10 / 0.62);
+  --ui-background: #0b1220;
+  --ui-surface: #131c2e;
+  --ui-raised: #1c2840;
+  --ui-border: #2e3d59;
+  --ui-text: #f2f5fa;
+  --ui-muted: #a9b6cc;
+  --ui-accent: #2fe0c2;
+  --ui-accent-ink: #04221d;
+  --ui-accent-soft: #123a3a;
+  --ui-danger: #ff8f86;
+  --ui-success: #6be3a2;
+  --ui-focus: #9ff5e3;
+  --ui-overlay: rgb(3 6 12 / 0.64);
   --ui-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
 }
+/* 晴滩 */
 [data-app-theme="light"] {
   color-scheme: light;
-  --ui-background: #eef1f5;
-  --ui-header: #ffffff;
-  --ui-surface: #ffffff;
-  --ui-raised: #e3e8ef;
-  --ui-border: #c4cdd8;
-  --ui-text: #16202c;
-  --ui-muted: #4c5b6c;
-  --ui-accent: #0b6554;
+  --ui-background: #f6f1e6;
+  --ui-surface: #fffcf5;
+  --ui-raised: #ede5d4;
+  --ui-border: #d5c9b1;
+  --ui-text: #14202b;
+  --ui-muted: #525d6b;
+  --ui-accent: #0b6f64;
   --ui-accent-ink: #ffffff;
-  --ui-accent-soft: #cfeee4;
-  --ui-danger: #b21f2d;
-  --ui-success: #146a39;
-  --ui-focus: #0b6554;
-  --ui-artwork: #d5e7e6;
-  --ui-artwork-ink: #0b5a56;
-  --ui-overlay: rgb(16 24 34 / 0.45);
-  --ui-shadow: 0 12px 32px rgb(22 32 44 / 0.2);
+  --ui-accent-soft: #d5ebe3;
+  --ui-danger: #b3261e;
+  --ui-success: #1c6b3d;
+  --ui-focus: #0b6f64;
+  --ui-overlay: rgb(20 32 43 / 0.45);
+  --ui-shadow: 0 12px 32px rgb(62 48 20 / 0.22);
 }
-/* Grey shell, pea-green screen and maroon buttons of a 1989 handheld. */
+/* 复古掌机 */
 [data-app-theme="retro"] {
-  color-scheme: light;
-  --ui-background: #cdc8b6;
-  --ui-header: #dcd7c6;
-  --ui-surface: #e0dccd;
-  --ui-raised: #d3cebb;
-  --ui-border: #a59e89;
-  --ui-text: #24221b;
-  --ui-muted: #514c3c;
-  --ui-accent: #8a1746;
-  --ui-accent-ink: #fff4e6;
-  --ui-accent-soft: #c6d08c;
-  --ui-danger: #960d17;
-  --ui-success: #1d5420;
-  --ui-focus: #8a1746;
-  --ui-artwork: #a9b860;
-  --ui-artwork-ink: #1d3312;
-  --ui-overlay: rgb(36 34 27 / 0.5);
-  --ui-shadow: 0 10px 24px rgb(36 34 27 / 0.32);
+  color-scheme: dark;
+  --ui-background: #1a120d;
+  --ui-surface: #261a12;
+  --ui-raised: #35251a;
+  --ui-border: #573e2b;
+  --ui-text: #ffe9c7;
+  --ui-muted: #d0ae86;
+  --ui-accent: #ff8a5c;
+  --ui-accent-ink: #2a0e03;
+  --ui-accent-soft: #4a2516;
+  --ui-danger: #ff9c94;
+  --ui-success: #c9d66b;
+  --ui-focus: #ffc9a8;
+  --ui-overlay: rgb(10 6 3 / 0.66);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  --brand-coral: #2fe0c2;
 }
 
 body {
@@ -152,7 +146,7 @@ body, :root:root {
   height: var(--ui-header-height);
   padding-top: var(--safe-area-top, 0px);
   border-bottom: 1px solid var(--ui-border);
-  background: var(--ui-header);
+  background: var(--ui-background);
 }
 /* The faceplate's trim. */
 .header::after {
@@ -187,15 +181,12 @@ body, :root:root {
   height: var(--ui-header-row);
   white-space: nowrap;
 }
-.brand h1 {
-  font: 900 23px/1 var(--ui-display-font);
-  letter-spacing: 0.04em;
-  text-shadow: 1px 1px 0 var(--ui-accent-soft), 2px 2px 0 var(--ui-accent-soft);
+.brand .brandMark { width: 36px; height: 36px; }
+.brand h1 .brandWordmark { height: 23px; }
+.brandTagline { display: none; margin-top: 5px; color: var(--ui-muted); font-size: 11px; line-height: 1; letter-spacing: 0.12em; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .brandTagline { display: block; }
 }
-.brandMark { width: 36px; height: 36px; }
-.brandMarkBody { fill: var(--ui-accent); }
-.brandMarkScreen { fill: var(--ui-artwork); stroke: var(--ui-accent-ink); stroke-width: 1.4; }
-.brandMarkKeys { fill: var(--ui-accent-ink); }
 .tabs {
   display: grid;
   flex: 1 1 auto;
@@ -266,7 +257,11 @@ body, :root:root {
   --border-radius: var(--ui-radius-md);
   min-height: var(--ui-control-size);
 }
-.appShell .adm-button-primary, .optionSheet .adm-button-primary { font-weight: 700; }
+.appShell .adm-button-primary, .optionSheet .adm-button-primary {
+  background-color: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font-weight: 700;
+}
 .appShell .adm-button-default.adm-button-fill-outline { --border-color: var(--ui-border); }
 .appShell .adm-button:focus-visible, .optionSheet .adm-button:focus-visible, .player .adm-button:focus-visible {
   outline: 2px solid var(--ui-focus);
@@ -296,7 +291,7 @@ body, :root:root {
 .appShell .ghostButton, .categorySelect {
   white-space: nowrap;
 }
-.categorySelect { max-width: 112px; }
+.categorySelect { max-width: 132px; }
 a.ghostButton, .categorySelect {
   display: inline-flex;
   align-items: center;
@@ -371,8 +366,8 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   height: 64px;
   overflow: hidden;
   border-radius: var(--ui-radius-sm);
-  background: var(--ui-artwork);
-  color: var(--ui-artwork-ink);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
   font-size: 21px;
   font-weight: 800;
 }
@@ -726,7 +721,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
     height: var(--library-nav-height);
     padding: 6px max(5px, var(--safe-area-right, 0px)) max(6px, var(--safe-area-bottom, 0px)) max(5px, var(--safe-area-left, 0px));
     border-top: 1px solid var(--ui-border);
-    background: var(--ui-header);
+    background: var(--ui-background);
     overscroll-behavior: none;
     touch-action: manipulation;
   }
@@ -788,13 +783,21 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 }
 .headerActions .headerAction.headerAction {
   --text-color: var(--ui-text);
-  --border-radius: 11px;
+  --border-radius: 0;
   flex: none;
   min-width: 46px;
   min-height: var(--ui-control-size);
   padding: 0 12px;
 }
-.headerActions .headerAction + .headerAction { box-shadow: -1px 0 0 var(--ui-border); }
+.headerActions .headerAction.headerAction:first-of-type { border-radius: 11px 0 0 11px; }
+.headerActions .headerAction.headerAction:last-of-type { border-radius: 0 11px 11px 0; }
+.headerActions .headerAction + .headerAction::after {
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 1px;
+  background: var(--ui-border);
+  content: "";
+}
 .headerAction > span { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
 .headerAction svg { width: 18px; height: 18px; font-size: 18px; }
 .headerActions .headerAction:is([aria-pressed="true"], [aria-expanded="true"]) { --text-color: var(--ui-accent); background: var(--ui-accent-soft); }
@@ -805,7 +808,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 @media (max-width: 359px) {
   .header { gap: 0 8px; }
   .brand { gap: 8px; }
-  .brand h1 { font-size: 20px; }
+  .brand h1 .brandWordmark { height: 20px; }
   .headerActions .headerAction.headerAction { min-width: var(--ui-control-size); padding: 0 4px; }
 }
 

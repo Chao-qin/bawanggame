@@ -7,8 +7,8 @@ export const THEME_KEY = 'xiaochao.theme.v1'
 export const THEME_EVENT = 'xiaochao:theme'
 export const THEMES = [
   { id: 'system', label: '跟随系统' },
-  { id: 'dark', label: '深色' },
-  { id: 'light', label: '浅色' },
+  { id: 'dark', label: '夜潮' },
+  { id: 'light', label: '晴滩' },
   { id: 'retro', label: '复古掌机' },
 ]
 const LIGHT_QUERY = '(prefers-color-scheme: light)'
@@ -25,7 +25,7 @@ export function applyTheme(win = window) {
   const choice = readTheme(win)
   const root = win.document.documentElement
   root.dataset.appTheme = choice === 'system' ? (win.matchMedia?.(LIGHT_QUERY).matches ? 'light' : 'dark') : choice
-  const color = win.getComputedStyle(root).getPropertyValue('--ui-header').trim()
+  const color = win.getComputedStyle(root).getPropertyValue('--ui-background').trim()
   if (color) win.document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
 }
 
