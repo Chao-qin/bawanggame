@@ -139,7 +139,6 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   padding: 0 calc(var(--ui-column-right) - var(--ui-scrollbar)) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
   overflow: hidden auto;
   overscroll-behavior: none;
-  -webkit-overflow-scrolling: touch;
 }
 /* A mouse shows a real scrollbar at the screen's edge; its known width keeps the column under the header's. */
 @media (pointer: fine) {
@@ -289,11 +288,12 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   --border-radius: var(--ui-radius-md);
   min-height: var(--ui-control-size);
 }
-.appShell .adm-button-primary, .optionSheet .adm-button-primary {
+:is(.appShell, .optionSheet, .installShortcutMessage) .adm-button-primary:not(.adm-button-fill-outline, .adm-button-fill-none) {
   background-color: var(--ui-accent);
   color: var(--ui-accent-ink);
   font-weight: 700;
 }
+.appShell .adm-button-danger:not(.adm-button-fill-outline, .adm-button-fill-none) { background-color: var(--ui-danger); }
 .appShell .adm-button-default.adm-button-fill-outline { --border-color: var(--ui-border); }
 .appShell .adm-button:focus-visible, .optionSheet .adm-button:focus-visible, .player .adm-button:focus-visible {
   outline: 2px solid var(--ui-focus);
