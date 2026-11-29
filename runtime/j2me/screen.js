@@ -449,10 +449,10 @@ var ScreenSetup = (function () {
     var text = document.createElement("span");
     text.textContent = tr("Игра рисует только в углу " + size.replace("x", "×") + ". Поставить этот размер?", "The game only draws in a " + size.replace("x", "×") + " corner. Use this size?");
     var yes = document.createElement("button");
-    yes.textContent = tr("Поставить", "Apply");
+    yes.textContent = tr("Поставить", "Apply", "应用");
     var no = document.createElement("button");
     no.className = "ghost";
-    no.textContent = tr("Не надо", "No");
+    no.textContent = tr("Не надо", "No", "不用");
     bar.append(text, yes, no);
     (window.__XIAOCHAO_RUNTIME_MOUNT_OVERLAY__ || function (node) { (document.querySelector(".runtime-overlay-root") || document.body).appendChild(node); })(bar);
     yes.addEventListener("click", function () {

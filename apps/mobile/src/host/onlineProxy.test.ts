@@ -93,6 +93,13 @@ describe('handleOnlineRequest', () => {
     expect((await handleOnlineRequest('/__flash/download/AB-12', bad.value)).status).toBe(415)
   })
 
+  it('answers one page of the flash.homes catalogue with its place in it', async () => {
+    const { value, requested } = deps({ 'https://flash.homes/flash?q=a&page=2': { body: '<a href="/flash/AB-12"><span data-work-title>Fruit</span></a> 8,355 个作品 · 第 2 / 523 页' } })
+    const result = await handleOnlineRequest('/__flash/catalog?query=a&page=2', value)
+    expect(result).toMatchObject({ status: 200, body: { page: 2, pages: 523, total: 8355, games: [{ code: 'AB-12', name: 'Fruit' }] } })
+    expect(requested).toEqual(['https://flash.homes/flash?q=a&page=2'])
+  })
+
   it('reports an upstream failure as 502 and an unknown path as 404', async () => {
     const { value } = deps({ 'https://flash.homes/flash': { status: 503 } })
     expect(await handleOnlineRequest('/__flash/catalog', value)).toEqual({ status: 502, body: { error: 'HTTP 503' } })

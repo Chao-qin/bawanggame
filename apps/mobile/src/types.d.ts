@@ -4,6 +4,7 @@ declare module 'react-native-static-server' {
     constructor(port?: number, root?: string, options?: StaticServerOptions)
     readonly origin?: string
     start(): Promise<string>
+    isRunning(): Promise<boolean>
     stop(): Promise<void> | void
     kill(): Promise<void> | void
   }

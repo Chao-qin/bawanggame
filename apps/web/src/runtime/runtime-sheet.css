@@ -1,0 +1,79 @@
+/* In-game sheets (RuntimeSheet.jsx). The header and the tab bar are rows of a column; only the body below them scrolls,
+   so nothing can show above or between them. Every scroller keeps clear of the safe areas itself. */
+.runtimeSheetPanel > .runtimeSheetHeader {
+  flex: none;
+  padding: 4px max(8px, var(--safe-area-right, 0px)) 0 max(16px, var(--safe-area-left, 0px));
+}
+.runtimeSheetPanel > .runtimeSheetHeader .adm-button { min-width: 56px; min-height: 44px; }
+.runtimeSheetScroll,
+.runtimeSettingsTabs > .adm-tabs-content {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px max(16px, var(--safe-area-right, 0px)) max(16px, var(--safe-area-bottom, 0px)) max(16px, var(--safe-area-left, 0px));
+}
+.runtimeSettingsTabs { --title-font-size: 14px; display: flex; flex-direction: column; min-height: 0; }
+.runtimeSettingsTabs > .adm-tabs-header { flex: none; padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px)); }
+.runtimeSettingsTabs .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
+.runtimeSettingsTabs > .adm-tabs-content > * + * { margin-top: 12px; }
+/* A question asked from a sheet is above it. */
+.runtime-overlay-root .adm-center-popup { --z-index: 1010; }
+/* The simulator panel's own header scrolls with its content: pinned, it would leave the tab's padding above it open. */
+.runtimeSheet .pb-head { position: static; background: transparent; }
+
+/* A landscape phone: the sheet takes the height it can get, and the title row gives way to the tab bar. */
+@media (max-height: 480px) {
+  .adm-popup .runtimeSheet { max-width: 720px; max-height: calc(var(--visual-viewport-height, 100vh) - max(8px, var(--safe-area-top, 0px))); }
+  .runtimeSheetPanel:has(> .runtimeSettingsTabs) > .runtimeSheetHeader { position: absolute; z-index: 2; top: 0; right: 0; padding-left: 0; }
+  .runtimeSheetPanel:has(> .runtimeSettingsTabs) > .runtimeSheetHeader > strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .runtimeSettingsTabs > .adm-tabs-header { padding-right: calc(72px + var(--safe-area-right, 0px)); }
+  .runtimeSettingsTabs .adm-tabs-tab { min-height: 48px; }
+}
+
+.runtimeSheet .adm-button-fill-outline { --background-color: var(--ui-raised); --border-color: var(--ui-border); --border-radius: var(--ui-radius-sm); font-weight: 600; }
+
+/* ---- 按键方案 quick panel ---- */
+.schemePanel { display: grid; gap: 12px; }
+.schemePanel .runtimeSheetSection { margin-top: 0; }
+.schemePanelList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
+.schemeRadio { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.schemeCard:has(.schemeRadio:focus-visible) { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.schemePanelRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14px; }
+.schemePanelRow small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 12px; line-height: 1.4; }
+.schemePanelRow .adm-button { flex: none; min-height: 44px; }
+.runtimeSheet .schemePanelEdit.adm-button { --text-color: var(--ui-accent-ink, #04221d); min-height: 48px; border-radius: var(--ui-radius-md); background: var(--ui-accent); box-shadow: 0 3px 0 color-mix(in srgb, var(--ui-accent) 62%, black); font-size: 15px; font-weight: 700; transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
+.runtimeSheet .schemePanelEdit.adm-button:active { transform: translateY(3px); box-shadow: none; }
+@media (min-width: 560px) {
+  .schemePanel { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .schemePanel > :not(.schemePanelRow) { grid-column: 1 / -1; }
+}
+.schemeEditorHead { padding-top: 0; border-top: 0; }
+.schemeEditorHead .inputMappingStatus { margin: 0; }
+.schemeEditorHead > .adm-button { justify-self: start; min-height: 44px; }
+
+/* ---- The scheme's name, for a moment after it changes ---- */
+.schemeNotice { position: absolute; z-index: 240; top: max(calc(var(--runtime-toolbar-row, 66px) + 8px), var(--safe-area-top, 0px)); left: 0; right: 0; display: grid; justify-items: center; padding-inline: 16px; pointer-events: none; }
+body.viewport-landscape .schemeNotice { top: max(64px, var(--safe-area-top, 0px)); }
+.schemeNotice > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px 16px 8px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow, 0 8px 24px rgb(0 0 0 / 0.4));
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 600;
+  animation: capture-in 200ms ease-out;
+}
+.schemeNotice .schemeLamp { flex: none; border-color: var(--ui-accent); background: var(--ui-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--ui-accent) 70%, transparent); }
+.schemeNotice > span[data-failed] { border-color: var(--ui-danger); border-radius: var(--ui-radius-md); }
+.schemeNotice > span[data-failed] .schemeLamp { border-color: var(--ui-danger); background: var(--ui-danger); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .schemeNotice > span { animation: none; }
+  .schemePanelEdit.adm-button { transition: none; }
+}

@@ -175,7 +175,7 @@ class FakeCanvas {
 
 // Loads gfx.js. wasm: true serves bld/pixels.wasm and counts its calls; false makes the fetch fail (JS fallback).
 async function loadGfx({ wasm = false, emoji = null, strings = {}, screen = [240, 320] } = {}) {
-  const env = { puts: [], strokes: 0, wasmCalls: 0, warnings: [] }
+  const env = { puts: [], strokes: 0, wasmCalls: 0, warnings: [], vibration: [] }
   const handles = new Map(), arrays = new Map()
   let next = 16
   const Native = {}, NativeMap = new Map()
@@ -189,6 +189,7 @@ async function loadGfx({ wasm = false, emoji = null, strings = {}, screen = [240
     release: true,
     U: 0,
     emoji: emoji || { loaded: false, loading: true },
+    GameVibration: { start: (ms, level) => env.vibration.push([ms, level]), stop: () => env.vibration.push('stop') },
     util: { rgbaToCSS: (r, g, b, a) => `rgba(${r},${g},${b},${a})` },
     Native,
     NativeMap,
@@ -552,4 +553,16 @@ test('default font sizes: 19px from 320px on the long side, scaled down with a 1
   assert.deepEqual(await sizes([320, 240]), [15, 19, 23])
   assert.deepEqual(await sizes([176, 208]), [12, 12, 15])
   assert.deepEqual(await sizes([128, 160]), [12, 12, 15])
+})
+
+test('Display.vibrate switches the vibration on until its Java timer switches it off', async () => {
+  const { env, call } = await loadGfx()
+  const name = 'com/sun/midp/lcdui/DisplayDeviceAccess.vibrate0.(IZ)Z'
+  assert.equal(call(name, 0, 1, 1), 1)
+  assert.equal(env.vibration.length, 1)
+  const [[ms, level]] = env.vibration
+  assert.ok(ms >= 10_000, 'long enough for the Java timer to end it')
+  assert.equal(level, 1)
+  assert.equal(call(name, 0, 1, 0), 1)
+  assert.equal(env.vibration[1], 'stop')
 })

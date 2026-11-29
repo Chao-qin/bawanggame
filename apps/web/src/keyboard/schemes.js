@@ -1,0 +1,342 @@
+// Key schemes: which controls press each virtual key, for a game type (required), one game and one screen orientation
+// (both optional). Stored in localStorage; every function takes its storage, like runtime/keypad-prefs.js.
+//   triggers  { [action]: string[][] }: any one chord presses the action, a chord needs all of its 1–3 controls held.
+//             null: the engine's defaults (runtime/j2me/input-mapping.js owns them)
+//   keypad    { visible, style }: pins the on-screen keypad while the scheme is active; null follows the 「键盘」 page
+import { actionLabel, controlName, familyForRuntime, MAX_CHORD } from './system.js'
+import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
+import { browserStorage } from '../storage.js'
+
+export const SCHEMES_KEY = 'xiaochao.input.schemes.v1'
+export const SCHEMES_EVENT = 'xiaochao:schemes'
+export const RUNTIMES = Object.freeze([['j2me', 'J2ME'], ['maopao', '冒泡社区'], ['flash', 'Flash']].map(Object.freeze))
+const MAX_CHORDS = 12
+const MAX_SCHEMES = 200
+const MAX_NAME = 30
+const ORIENTATIONS = ['portrait', 'landscape']
+
+const isMap = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+const familyId = (runtime) => familyForRuntime(runtime)?.id || 'phone'
+
+export const runtimeLabel = (runtime) => RUNTIMES.find(([id]) => id === runtime)?.[1] || ''
+export const builtinId = (runtime) => `builtin:${runtime}`
+export const isBuiltin = (scheme) => scheme.id === builtinId(scheme.runtime)
+
+/** The game a scheme is for, as the player names it: a JAR installed in this browser is not the server's file. */
+export const schemeGame = (game) => (game.local ? `local:${game.file}` : game.file)
+
+// A digit key is bound by code (Digit5) and by character ('5'); both spellings are one physical key.
+const canonical = (control) => (/^\d$/.test(control) ? `Digit${control}` : control)
+/** Equal for chords of the same physical controls. */
+export const chordKey = (chord) => chord.map(canonical).sort().join(' ')
+
+/** The chord as it is said: shoulder buttons, modifiers and soft keys before the key they combine with. */
+export function chordParts(chord) {
+  const weight = (control) => (/^(button:[4-7]|(Shift|Control|Alt|Meta)(Left|Right)|screen:(choice|back))$/.test(control) ? 0 : 1)
+  return [...chord].sort((a, b) => weight(a) - weight(b))
+}
+
+export const chordName = (chord, options) => chordParts(chord).map((control) => controlName(control, options)).join(' + ')
+
+/** An action's chords, one per physical combination (Digit5 and '5' read the same). */
+export function chordsOf(triggers, action) {
+  return [...new Map((triggers?.[action] || []).map((chord) => [chordKey(chord), chord])).values()]
+}
+
+function normalizeChord(value) {
+  if (!Array.isArray(value)) return null
+  if (!value.every((control) => typeof control === 'string' && control.length > 0 && control.length <= 40)) return null
+  const chord = [...new Set(value)].sort()
+  return chord.length >= 1 && chord.length <= MAX_CHORD ? chord : null
+}
+
+/** Unknown actions, empty, oversized and repeated chords dropped; null (the defaults) stays null. */
+export function normalizeTriggers(runtime, value) {
+  if (!isMap(value)) return null
+  const triggers = {}
+  for (const [action] of familyForRuntime(runtime)?.actions || []) {
+    if (!Object.hasOwn(value, action) || !Array.isArray(value[action])) continue
+    const chords = value[action].map(normalizeChord).filter(Boolean)
+    const unique = [...new Map(chords.map((chord) => [chord.join(' '), chord])).values()].slice(0, MAX_CHORDS)
+    if (unique.length) triggers[action] = unique
+  }
+  return triggers
+}
+
+export function addTrigger(triggers, action, chord) {
+  const own = triggers[action] || []
+  if (own.some((item) => chordKey(item) === chordKey(chord))) return triggers
+  return { ...triggers, [action]: [...own, chord] }
+}
+
+export function removeTrigger(triggers, action, chord) {
+  return { ...triggers, [action]: (triggers[action] || []).filter((item) => chordKey(item) !== chordKey(chord)) }
+}
+
+/** The other actions that the same chord presses, as labels. */
+export function conflictsOf(runtime, triggers, action, chord) {
+  const key = chordKey(chord)
+  const family = familyForRuntime(runtime)
+  return family.actions.filter(([other]) => other !== action && (triggers?.[other] || []).some((item) => chordKey(item) === key))
+    .map(([other]) => actionLabel(family.id, other))
+}
+
+/** Whether the triggers use on-screen keys as controls. */
+export const usesScreenKeys = (triggers) => Object.values(triggers || {}).some((chords) => chords.some((chord) => chord.some((control) => control.startsWith('screen:'))))
+
+function normalizeScheme(value) {
+  if (!isMap(value)) return null
+  const id = text(value.id, 500)
+  const runtime = RUNTIMES.find(([name]) => name === value.runtime)?.[0]
+  if (!id || !runtime || (id.startsWith('builtin:') && id !== builtinId(runtime))) return null
+  const builtin = id === builtinId(runtime)
+  // Compared with the running game's file name, so it is kept as it is.
+  const game = !builtin && typeof value.game === 'string' && value.game.length <= 400 ? value.game : ''
+  const keypad = isMap(value.keypad) ? value.keypad : {}
+  return {
+    id,
+    name: builtin ? '内置默认' : text(value.name, MAX_NAME) || '未命名方案',
+    runtime,
+    game: game || null,
+    gameName: game ? text(value.gameName, 120) || game : '',
+    orientation: !builtin && ORIENTATIONS.includes(value.orientation) ? value.orientation : null,
+    triggers: normalizeTriggers(runtime, value.triggers),
+    keypad: {
+      visible: typeof keypad.visible === 'boolean' ? keypad.visible : null,
+      style: KEYPAD_FAMILIES[familyId(runtime)].styles.includes(keypad.style) ? keypad.style : null,
+    },
+    updatedAt: Number.isFinite(value.updatedAt) ? value.updatedAt : 0,
+  }
+}
+
+function readJson(storage, key) {
+  try { return JSON.parse(storage?.getItem(key) || 'null') } catch { return null }
+}
+
+/** Flat bindings (control → action) as triggers. */
+function bindingTriggers(...maps) {
+  const triggers = {}
+  for (const [control, action] of maps.flatMap((map) => Object.entries(map))) {
+    if (typeof action === 'string') triggers[action] = [...(Object.hasOwn(triggers, action) ? triggers[action] : []), [control]]
+  }
+  return triggers
+}
+
+/** The built-in scheme of a game type that was never edited: the key mapping the 「键盘」 page kept before schemes. */
+function firstBuiltin(runtime, storage) {
+  const legacy = readJson(storage, `xiaochao.input.v1.global.${familyId(runtime)}`)
+  const triggers = isMap(legacy?.keyboard) && isMap(legacy?.gamepad) ? bindingTriggers(legacy.keyboard, legacy.gamepad) : null
+  return normalizeScheme({ id: builtinId(runtime), runtime, triggers })
+}
+
+function readStore(storage) {
+  const saved = readJson(storage, SCHEMES_KEY)
+  const schemes = new Map()
+  for (const value of Array.isArray(saved?.schemes) ? saved.schemes.slice(0, MAX_SCHEMES) : []) {
+    const scheme = normalizeScheme(value)
+    if (scheme) schemes.set(scheme.id, scheme)
+  }
+  for (const [runtime] of RUNTIMES) {
+    if (!schemes.has(builtinId(runtime))) schemes.set(builtinId(runtime), firstBuiltin(runtime, storage))
+  }
+  const active = isMap(saved?.active) ? Object.entries(saved.active).filter(([, id]) => schemes.has(id)) : []
+  return { version: 1, schemes: [...schemes.values()], active: Object.fromEntries(active) }
+}
+
+// `ok: false`: nothing was changed (storage full or blocked) and the caller has to say so.
+function writeStore(store, { storage, target }, scheme = null) {
+  try {
+    if (!storage) throw new Error('no storage')
+    storage.setItem(SCHEMES_KEY, JSON.stringify(store))
+  } catch {
+    return { ok: false, error: '没有保存成功：设备存储空间不足，或浏览器禁止了本站保存数据。', scheme: null }
+  }
+  try { target?.dispatchEvent?.(new CustomEvent(SCHEMES_EVENT)) } catch {}
+  return { ok: true, error: '', scheme }
+}
+
+const environment = ({ storage = browserStorage(), target = globalThis } = {}) => ({ storage, target })
+const refused = (error) => ({ ok: false, error, scheme: null })
+
+/** Every scheme: the built-in one of each game type first, then the most recently changed. */
+export function listSchemes(options) {
+  return readStore(environment(options).storage).schemes.sort((a, b) => isBuiltin(b) - isBuiltin(a) || b.updatedAt - a.updatedAt)
+}
+
+export const getScheme = (id, options) => listSchemes(options).find((scheme) => scheme.id === id) || null
+
+/** Adds the scheme or replaces the one with its id. */
+export function saveScheme(value, options) {
+  const env = environment(options)
+  const store = readStore(env.storage)
+  const index = store.schemes.findIndex((item) => item.id === value?.id)
+  // Two changes within a millisecond still have an order in the list.
+  const latest = Math.max(0, ...store.schemes.map((item) => item.updatedAt))
+  const scheme = normalizeScheme({ ...value, updatedAt: Math.max(Date.now(), latest + 1) })
+  if (!scheme) return refused('方案内容不完整，没有保存。')
+  if (index < 0 && store.schemes.length >= MAX_SCHEMES) return refused('方案数量已达上限，请先删除不用的方案。')
+  const previous = store.schemes[index]
+  if (index < 0) store.schemes.push(scheme)
+  else store.schemes[index] = scheme
+  // A default scheme stays it in the orientations it is given, without taking one over from another scheme; it is not one
+  // of another game type or of a single game. Any other edit leaves what is used alone.
+  if (previous && (scheme.game || scheme.runtime !== previous.runtime)) clearDefault(store, scheme.id)
+  else if (previous && scheme.orientation !== previous.orientation && clearDefault(store, scheme.id)) {
+    for (const slot of slotsFor(scheme, { runtime: scheme.runtime })) store.active[slot] ||= scheme.id
+  }
+  return writeStore(store, env, scheme)
+}
+
+export function removeScheme(id, options) {
+  const env = environment(options)
+  const store = readStore(env.storage)
+  const scheme = store.schemes.find((item) => item.id === id)
+  if (!scheme || isBuiltin(scheme)) return refused('内置方案不能删除。')
+  store.schemes = store.schemes.filter((item) => item.id !== id)
+  store.active = Object.fromEntries(Object.entries(store.active).filter(([, value]) => value !== id))
+  return writeStore(store, env)
+}
+
+export const newSchemeId = () => `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+/** `base`, or the first of 「base 2」, 「base 3」… that no scheme has yet. */
+export function freeName(base, options) {
+  const taken = new Set(listSchemes(options).map((scheme) => scheme.name))
+  const named = (suffix) => `${base.slice(0, MAX_NAME - suffix.length).trim()}${suffix}`
+  let name = named('')
+  for (let index = 2; taken.has(name); index += 1) name = named(` ${index}`)
+  return name
+}
+
+export function duplicateScheme(id, options) {
+  const source = getScheme(id, options)
+  if (!source) return refused('方案已不存在。')
+  return saveScheme({ ...source, id: newSchemeId(), name: freeName(`${source.name.slice(0, MAX_NAME - 5)} 副本`, options) }, options)
+}
+
+/** Adds a captured chord to the scheme it was captured for, as that scheme is now (`defaults`: the engine's). */
+export function addChord(id, action, chord, defaults, options) {
+  const scheme = getScheme(id, options)
+  if (!scheme) return refused('方案已不存在。')
+  const triggers = scheme.triggers || defaults?.triggers || {}
+  const next = addTrigger(triggers, action, chord)
+  if (next === triggers) return { ok: true, error: '', scheme }
+  if (next[action].length > MAX_CHORDS) return refused(`一个键最多有 ${MAX_CHORDS} 种按法，请先移除不用的。`)
+  return saveScheme({ ...scheme, triggers: next }, options)
+}
+
+/** Back to the default keys; the built-in scheme also stops pinning the on-screen keypad. */
+export function resetScheme(id, options) {
+  const source = getScheme(id, options)
+  if (!source) return refused('方案已不存在。')
+  return saveScheme({ ...source, triggers: null, keypad: isBuiltin(source) ? null : source.keypad }, options)
+}
+
+const matches = (scheme, { runtime, game = null, orientation = null }) => scheme.runtime === runtime
+  && (scheme.game === null || scheme.game === game)
+  && (scheme.orientation === null || scheme.orientation === orientation)
+const specificity = (scheme) => (isBuiltin(scheme) ? -1 : (scheme.game ? 2 : 0) + (scheme.orientation ? 1 : 0))
+const slotOf = ({ runtime, game = null, orientation = null }) => `${runtime}|${game || ''}|${orientation || ''}`
+
+// Oldest first among equals, so editing a scheme or adding another one never changes what a game uses.
+function matching(store, context) {
+  return store.schemes.filter((scheme) => matches(scheme, context)).sort((a, b) => specificity(b) - specificity(a))
+}
+
+/** The schemes a game can use in an orientation, most specific first (then in the order they were made); built-in last. */
+export function matchingSchemes(context, options) {
+  return matching(readStore(environment(options).storage), context)
+}
+
+/** The scheme in use: the player's pick for this game while it still matches, else a scheme made for this game, else the
+ *  game type's default (setDefaultScheme), else the built-in one. */
+export function resolveScheme(context, options) {
+  const store = readStore(environment(options).storage)
+  const candidates = matching(store, context)
+  const at = (slot) => candidates.find((scheme) => scheme.id === store.active[slot])
+  return at(slotOf(context)) || candidates.find((scheme) => scheme.game) || at(slotOf({ ...context, game: null }))
+    || candidates.find(isBuiltin) || null
+}
+
+// A pick of a scheme for both orientations holds in both.
+const slotsFor = (scheme, context) => (scheme.orientation ? [scheme.orientation] : ORIENTATIONS).map((orientation) => slotOf({ ...context, orientation }))
+
+export function selectScheme(context, id, options) {
+  const env = environment(options)
+  const store = readStore(env.storage)
+  const scheme = store.schemes.find((item) => item.id === id)
+  if (!scheme || !matches(scheme, context)) return refused('这个方案不适用于当前游戏。')
+  for (const slot of slotsFor(scheme, context)) store.active[slot] = id
+  return writeStore(store, env, scheme)
+}
+
+const isDefaultSlot = (slot) => slot.split('|')[1] === ''
+
+function clearDefault(store, id) {
+  const slots = Object.keys(store.active).filter((slot) => isDefaultSlot(slot) && store.active[slot] === id)
+  for (const slot of slots) delete store.active[slot]
+  return slots.length > 0
+}
+
+/** Whether games of its type that have neither a pick nor a scheme of their own use this scheme, in either orientation
+ *  (another default one may have the other). */
+export function isDefaultScheme(scheme, options) {
+  const { active } = readStore(environment(options).storage)
+  return Object.keys(active).some((slot) => isDefaultSlot(slot) && active[slot] === scheme.id)
+}
+
+/** Makes a scheme for every game of its type the default one (in its orientation), or stops it being that. */
+export function setDefaultScheme(id, on, options) {
+  const env = environment(options)
+  const store = readStore(env.storage)
+  const scheme = store.schemes.find((item) => item.id === id)
+  if (!scheme || scheme.game) return refused('只有适用于所有游戏的方案可以设为默认。')
+  clearDefault(store, id)
+  if (on) for (const slot of slotsFor(scheme, { runtime: scheme.runtime })) store.active[slot] = id
+  return writeStore(store, env, scheme)
+}
+
+const isGamepad = (chord) => chord.every((control) => /^(button|axis):/.test(control))
+const isKeyboard = (chord) => chord.every((control) => !/^(button|axis|screen):/.test(control))
+
+/** What a new scheme can start from; `defaults` are the engine's (InputMapping.family(id).defaults). */
+export function templates(runtime, defaults) {
+  const only = (keep) => Object.fromEntries(Object.entries(defaults?.triggers || {})
+    .map(([action, chords]) => [action, chords.filter(keep)]).filter(([, chords]) => chords.length))
+  // A Flash game reads the keyboard itself, whatever the scheme says.
+  const flash = runtime === 'flash'
+  return [
+    { id: 'default', name: '默认', description: '键盘、手柄和屏幕按键都能用', triggers: null, keypad: { visible: null, style: null } },
+    { id: 'gamepad', name: '手柄', description: flash ? '手柄操作，隐藏屏幕键盘；键盘按键直接输入游戏' : '只响应手柄，隐藏屏幕键盘', triggers: only(isGamepad), keypad: { visible: false, style: null } },
+    { id: 'touch', name: '触屏', description: flash ? '屏幕键盘操作；键盘按键直接输入游戏' : '只用屏幕键盘', triggers: {}, keypad: { visible: true, style: null } },
+    {
+      id: 'keyboard', name: '键盘', triggers: only(isKeyboard), keypad: { visible: false, style: null },
+      description: flash ? '按键直接输入游戏，隐藏屏幕键盘' : '只响应实体键盘，隐藏屏幕键盘',
+    },
+  ]
+}
+
+/** A new scheme from a template, saved. `scope`: { runtime, game, gameName, orientation }. */
+export function createScheme(scope, templateId, defaults, options) {
+  const template = templates(scope.runtime, defaults).find((item) => item.id === templateId)
+  const name = freeName(`${scope.gameName ? `${scope.gameName.slice(0, MAX_NAME - 8)} ` : ''}${template.name}方案`, options)
+  return saveScheme({ ...scope, id: newSchemeId(), name, triggers: template.triggers, keypad: template.keypad }, options)
+}
+
+/** A game's own key mapping from before schemes, as a scheme of that game. A half it does not have (keyboard or
+ *  gamepad) followed the shared mapping, so it comes from the built-in scheme. Safe to repeat. */
+export function migrateLegacyBindings({ runtime, game, gameName }, legacy, defaults, options) {
+  const id = `legacy:${runtime}:${game}`
+  const existing = getScheme(id, options)
+  if (existing) return { ok: true, error: '', scheme: existing }
+  const base = getScheme(builtinId(runtime), options).triggers || defaults?.triggers || {}
+  const half = (map, keep) => (isMap(map) ? bindingTriggers(map)
+    : Object.fromEntries(Object.entries(base).map(([action, chords]) => [action, chords.filter(keep)])))
+  const keyboard = half(legacy.keyboard, isKeyboard)
+  const gamepad = half(legacy.gamepad, (chord) => !isKeyboard(chord))
+  const triggers = {}
+  for (const action of Object.keys({ ...keyboard, ...gamepad })) triggers[action] = [...(keyboard[action] || []), ...(gamepad[action] || [])]
+  const suffix = '（原单独映射）'
+  return saveScheme({ id, name: `${gameName.slice(0, MAX_NAME - suffix.length)}${suffix}`, runtime, game, gameName, triggers }, options)
+}

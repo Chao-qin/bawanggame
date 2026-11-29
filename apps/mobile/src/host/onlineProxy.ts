@@ -2,7 +2,7 @@
 // paths and JSON as the desktop proxy (apps/server/src/java, apps/server/src/flash) and shares its page parsers. Native requests are
 // not subject to CORS, which is why the page cannot fetch these sites directly. A downloaded game is written into
 // the static web root and the page reads it back from the local server.
-import { parseFlashArchiveDetail, parseFlashArchiveGames } from '../../../server/src/flash/flashCatalog'
+import { flashCatalogPath, flashCatalogQuery, parseFlashArchiveCatalog, parseFlashArchiveDetail } from '../../../server/src/flash/flashCatalog'
 import {
   allowedStoreUrl, isZipHeader, JAVA_DEFAULT_BASE, parseStoreCatalog, parseStoreDetail, storeCatalogQuery,
   storeCatalogUrl, storeDetailUrl, storeHosts, storeJarName, validStoreId,
@@ -115,9 +115,8 @@ export async function handleOnlineRequest(path: string, deps: OnlineDeps): Promi
     if (url.pathname === '/__52java/download') return await javaDownload(deps, url.searchParams.get('id'))
     if (url.pathname === '/__52java/open') return json(200, { url: JAVA_DEFAULT_BASE })
     if (url.pathname === '/__flash/catalog') {
-      const query = (url.searchParams.get('query') || '').trim().slice(0, 120)
-      const html = await text(deps, `${FLASH_HOMES_BASE}/flash${query ? `?q=${encodeURIComponent(query)}` : ''}`, 15_000)
-      return json(200, { source: FLASH_HOMES_BASE, games: parseFlashArchiveGames(html) })
+      const html = await text(deps, FLASH_HOMES_BASE + flashCatalogPath(flashCatalogQuery(url.searchParams)), 15_000)
+      return json(200, { source: FLASH_HOMES_BASE, ...parseFlashArchiveCatalog(html) })
     }
     const flash = url.pathname.match(/^\/__flash\/(detail|download)\/([A-Z0-9-]+)$/i)
     if (flash) {

@@ -28,9 +28,9 @@ var Files = (function () {
   }
 
   function human(n) {
-    if (n < 1024) return n + tr(" Б", " B");
-    if (n < 1048576) return (n / 1024).toFixed(1) + tr(" КБ", " KB");
-    return (n / 1048576).toFixed(1) + tr(" МБ", " MB");
+    if (n < 1024) return n + tr(" Б", " B", " B");
+    if (n < 1048576) return (n / 1024).toFixed(1) + tr(" КБ", " KB", " KB");
+    return (n / 1048576).toFixed(1) + tr(" МБ", " MB", " MB");
   }
 
   function entries(dir) {
@@ -87,9 +87,9 @@ var Files = (function () {
 
   function folder(name) {
     name = name.trim();
-    if (!name || /[\/\\]/.test(name)) return render(tr("Недопустимое имя папки", "Invalid folder name"));
+    if (!name || /[\/\\]/.test(name)) return render(tr("Недопустимое имя папки", "Invalid folder name", "文件夹名称无效"));
     act(function () {
-      if (!fs.mkdir(join(cwd, name))) error = tr("Не удалось создать папку", "Could not create folder");
+      if (!fs.mkdir(join(cwd, name))) error = tr("Не удалось создать папку", "Could not create folder", "无法创建文件夹");
       making = false;
     });
   }
@@ -97,7 +97,7 @@ var Files = (function () {
   function crumbs() {
     var wrap = el("div", "fm-path");
     var parts = cwd === "/" ? [] : cwd.slice(1).split("/");
-    wrap.appendChild(btn("fm-crumb", tr("Телефон", "Phone"), "", function () { cd("/"); }));
+    wrap.appendChild(btn("fm-crumb", tr("Телефон", "Phone", "手机"), "", function () { cd("/"); }));
     parts.forEach(function (p, i) {
       var path = "/" + parts.slice(0, i + 1).join("/");
       wrap.append(txt("span", "fm-sep", "/"), btn("fm-crumb", p, "", function () { cd(path); }));
@@ -107,15 +107,15 @@ var Files = (function () {
 
   function row(e) {
     var r = el("div", "fm-row" + (e.isDir ? " fm-dir" : ""));
-    var open = btn("fm-name", "", e.isDir ? tr("Открыть", "Open") : tr("Скачать", "Download"), function () {
+    var open = btn("fm-name", "", e.isDir ? tr("Открыть", "Open", "打开") : tr("Скачать", "Download", "下载"), function () {
       if (e.isDir) cd(e.path);
       else download(e.path);
     });
     open.append(txt("span", "fm-icon", e.isDir ? "📁" : "📄"), txt("span", "fm-label", e.name));
     if (!e.isDir) open.appendChild(txt("span", "fm-meta", human(e.size)));
     r.appendChild(open);
-    if (!e.isDir) r.appendChild(btn("fm-act", "⬇", tr("Скачать", "Download"), function () { download(e.path); }));
-    var del = btn("fm-act del" + (armed === e.path ? " confirm" : ""), armed === e.path ? tr("Удалить?", "Delete?") : "✕", tr("Удалить", "Delete"), function () {
+    if (!e.isDir) r.appendChild(btn("fm-act", "⬇", tr("Скачать", "Download", "下载"), function () { download(e.path); }));
+    var del = btn("fm-act del" + (armed === e.path ? " confirm" : ""), armed === e.path ? tr("Удалить?", "Delete?", "确定删除？") : "✕", tr("Удалить", "Delete", "删除"), function () {
       if (armed !== e.path) {
         armed = e.path;
         return render();
@@ -136,21 +136,21 @@ var Files = (function () {
     } catch (e) {
       if (cwd !== "/") return cd("/");
       list = [];
-      error = tr("Файловая система ещё не готова", "File system is not ready yet");
+      error = tr("Файловая система ещё не готова", "File system is not ready yet", "文件系统还没有就绪");
     }
     var scroll = box.scrollTop;
     box.textContent = "";
 
     var head = el("div", "pb-head");
     var title = el("div", "pb-title");
-    title.append(txt("b", "", tr("Файлы телефона", "Phone files")), txt("span", "", tr("Общие для всех игр: карта памяти, память телефона, сохранения", "Shared by all games: memory card, phone memory, saves")));
-    head.append(title, btn("pb-close", "✕", tr("Закрыть", "Close"), close));
+    title.append(txt("b", "", tr("Файлы телефона", "Phone files", "手机文件")), txt("span", "", tr("Общие для всех игр: карта памяти, память телефона, сохранения", "Shared by all games: memory card, phone memory, saves", "所有游戏共用：存储卡、手机内存、存档")));
+    head.append(title, btn("pb-close", "✕", tr("Закрыть", "Close", "关闭"), close));
 
     var tools = el("section", "fm-tools");
     tools.append(crumbs());
     var bar = el("div", "fm-bar");
-    bar.append(btn("fm-btn", tr("Загрузить", "Upload"), tr("Загрузить файлы в эту папку", "Upload files to this folder"), function () { picker.click(); }),
-      btn("fm-btn ghost", tr("Новая папка", "New folder"), "", function () {
+    bar.append(btn("fm-btn", tr("Загрузить", "Upload", "上传"), tr("Загрузить файлы в эту папку", "Upload files to this folder", "上传文件到这个文件夹"), function () { picker.click(); }),
+      btn("fm-btn ghost", tr("Новая папка", "New folder", "新建文件夹"), "", function () {
         making = !making;
         armed = null;
         render();
@@ -158,8 +158,8 @@ var Files = (function () {
     tools.appendChild(bar);
     if (making) {
       var form = el("form", "fm-new");
-      var name = el("input", "", { placeholder: tr("Имя папки", "Folder name"), maxLength: 64, spellcheck: false, autocapitalize: "none" });
-      form.append(name, el("button", "fm-btn", { type: "submit", textContent: tr("Создать", "Create") }));
+      var name = el("input", "", { placeholder: tr("Имя папки", "Folder name", "文件夹名称"), maxLength: 64, spellcheck: false, autocapitalize: "none" });
+      form.append(name, el("button", "fm-btn", { type: "submit", textContent: tr("Создать", "Create", "创建") }));
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         folder(name.value);
@@ -170,14 +170,14 @@ var Files = (function () {
 
     var rows = el("section", "fm-list");
     if (cwd !== "/") {
-      var up = btn("fm-name", "", tr("Наверх", "Up"), function () { cd(fs.dirname(cwd)); });
+      var up = btn("fm-name", "", tr("Наверх", "Up", "上一级"), function () { cd(fs.dirname(cwd)); });
       up.append(txt("span", "fm-icon", "↩"), txt("span", "fm-label", ".."));
       var r = el("div", "fm-row fm-dir");
       r.appendChild(up);
       rows.appendChild(r);
     }
     list.forEach(function (e) { rows.appendChild(row(e)); });
-    if (!list.length) rows.appendChild(txt("div", "sub fm-empty", tr("Папка пуста. Файлы можно перетащить сюда.", "Folder is empty. Drop files here.")));
+    if (!list.length) rows.appendChild(txt("div", "sub fm-empty", tr("Папка пуста. Файлы можно перетащить сюда.", "Folder is empty. Drop files here.", "文件夹是空的，可以把文件拖到这里。")));
 
     box.append(head, tools, rows);
     box.scrollTop = scroll;

@@ -1,4 +1,5 @@
 import { SCREEN_KEYPADS } from '../keyboard/system.js'
+import { browserStorage } from '../storage.js'
 
 // How a runtime family shows its game (the 设置 sheet: 键盘 and 画面 tabs), chosen once for every game of that family.
 //   style:     any on-screen keyboard of the catalog (keyboard/system.js SCREEN_KEYPADS: T9, gamepad, D-pad + ABXY,
@@ -111,7 +112,12 @@ export function effectiveLayout(prefs, screenOrientation) {
   return prefs.layout === 'auto' ? screenOrientation : prefs.layout
 }
 
-export function readKeypadPrefs(storage = globalThis.localStorage, family = 'phone') {
+// A choice that could not be saved holds while the page is open: every component reads it from here.
+const unsaved = new WeakMap()
+
+export function readKeypadPrefs(storage = browserStorage(), family = 'phone') {
+  const kept = storage && unsaved.get(storage)?.[familyOf(family).storageKey]
+  if (kept) return kept
   try {
     return normalizeKeypadPrefs(JSON.parse(storage?.getItem(familyOf(family).storageKey) || 'null'), family)
   } catch {
@@ -120,9 +126,15 @@ export function readKeypadPrefs(storage = globalThis.localStorage, family = 'pho
 }
 
 /** Saves the merged prefs and tells every keypad in this document; returns what was saved. */
-export function writeKeypadPrefs(patch, { storage = globalThis.localStorage, target = globalThis, family = 'phone' } = {}) {
+export function writeKeypadPrefs(patch, { storage = browserStorage(), target = globalThis, family = 'phone' } = {}) {
   const next = normalizeKeypadPrefs({ ...readKeypadPrefs(storage, family), ...patch }, family)
-  try { storage?.setItem(familyOf(family).storageKey, JSON.stringify(next)) } catch {}
+  const { storageKey } = familyOf(family)
+  try {
+    storage?.setItem(storageKey, JSON.stringify(next))
+    if (storage) delete unsaved.get(storage)?.[storageKey]
+  } catch {
+    unsaved.set(storage, { ...unsaved.get(storage), [storageKey]: next })
+  }
   try { target?.dispatchEvent?.(new CustomEvent(KEYPAD_PREFS_EVENT, { detail: next })) } catch {}
   return next
 }

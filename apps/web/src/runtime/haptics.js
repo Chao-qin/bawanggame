@@ -12,7 +12,7 @@ export function hapticDuration(setting) {
 }
 
 /** This window and the same-origin windows above it, innermost first (a runtime frame, then the app window). */
-function windowChain(win) {
+export function windowChain(win) {
   const chain = []
   for (let current = win, depth = 0; current && depth < 4; depth += 1) {
     chain.push(current)
@@ -49,15 +49,31 @@ function vibrationNavigator(win) {
   return globalThis.navigator
 }
 
-/** One pulse of `duration` ms. Returns whether a channel accepted it. */
+// Until when the phone vibrates for the game: a phone has one motor, and a new vibration replaces the running one.
+let gameUntil = 0
+
+/** One pulse of `duration` ms. Returns whether a channel accepted it. It does not cut a vibration of the game short. */
 export function pulse(duration, { win = globalThis.window, nav } = {}) {
-  if (!(duration > 0)) return false
+  if (!(duration > 0) || Date.now() < gameUntil) return false
   const host = nativeHost(win)
   if (host) {
     try { if (host.haptic(duration) !== false) return true } catch {}
   }
   const vibration = nav || vibrationNavigator(win)
   try { return vibration?.vibrate?.(duration) === true } catch { return false }
+}
+
+/** Vibrates the phone for a game, 0 to stop: any length, unlike a key's pulse. An app host from before `game` gives
+ *  a short pulse and ignores the stop. */
+export function vibratePhone(duration, { win = globalThis.window, nav } = {}) {
+  const ms = Math.round(duration)
+  gameUntil = Date.now() + ms
+  const host = nativeHost(win)
+  if (host) {
+    try { if (host.send('haptic', { duration: ms, game: true }) !== false) return true } catch {}
+  }
+  const vibration = nav || vibrationNavigator(win)
+  try { return vibration?.vibrate?.(ms) === true } catch { return false }
 }
 
 /** Creates the haptic for key presses: one pulse per press event. A diagonal on the wheel presses two directions with

@@ -54,7 +54,10 @@ body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"]):not([d
      the digit keys keep their size. */
   aspect-ratio: 7.4 / 7.95;
   max-height: min(54vh, 490px);
-  padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 6px;
+}
+body.fullscreen-active.runtime-active[data-keypad-style]:not([data-keypad-style="classic"]):not([data-orientation="landscape"]) .t9KeypadFull {
+  padding-bottom: calc(4px + var(--safe-area-bottom, 0px));
 }
 
 body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-orientation="landscape"] :is(.t9KeypadNav, .t9KeypadNumpad) {
@@ -67,11 +70,17 @@ body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-o
 }
 body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-orientation="landscape"] .t9KeypadNav {
   grid-column: 1;
-  padding-left: max(6px, env(safe-area-inset-left, 0px));
 }
 body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-orientation="landscape"] .t9KeypadNumpad {
   grid-column: 3;
-  padding-right: max(6px, env(safe-area-inset-right, 0px));
+}
+/* Only in fullscreen does the stage reach under a cutout: docked halves start inside it with their column (mobile-ui.css),
+   floating ones keep clear themselves. */
+body.fullscreen-active.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-keypad-placement="floating"][data-orientation="landscape"] .t9KeypadNav {
+  padding-left: max(6px, var(--safe-area-left, 0px));
+}
+body.fullscreen-active.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-keypad-placement="floating"][data-orientation="landscape"] .t9KeypadNumpad {
+  padding-right: max(6px, var(--safe-area-right, 0px));
 }
 
 /* ---- Floating: the game screen gets the whole stage, the keypad floats over it. ---- */
@@ -177,8 +186,14 @@ body.runtime-active[data-orientation="landscape"] .t9KeypadWide,
   width: min(100%, 960px);
   height: min(46%, 300px);
   margin-inline: auto;
-  padding: 4px max(6px, var(--safe-area-right, 0px)) calc(4px + var(--safe-area-bottom, 0px)) max(6px, var(--safe-area-left, 0px));
+  padding: 4px 6px;
   pointer-events: auto;
+}
+/* The stage of J2ME and MRP is inside the safe area except in fullscreen; Flash's reaches the bottom edge, and the sides
+   in fullscreen. */
+.flashRuntimeView[data-orientation="landscape"] .flashKeypadWide { padding-bottom: calc(4px + var(--safe-area-bottom, 0px)); }
+body.fullscreen-active :is(.t9KeypadWide, .flashRuntimeView[data-orientation="landscape"] .flashKeypadWide) {
+  padding: 4px max(6px, var(--safe-area-right, 0px)) calc(4px + var(--safe-area-bottom, 0px)) max(6px, var(--safe-area-left, 0px));
 }
 /* Upright, a wide keyboard keeps its own proportions under the screen instead of the T9 keypad's. */
 body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"], [data-keypad-style="t9"]):not([data-orientation="landscape"]) .t9KeypadFull {

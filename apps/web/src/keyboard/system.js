@@ -1,11 +1,12 @@
-// The keyboard system: every runtime keyboard family, its actions and keypads, and the global key / gamepad
-// bindings the 「键盘」 page edits. The input engine itself is runtime/j2me/input-mapping.js (window.InputMapping);
-// it owns the default bindings and reads the same storage, so a game without bindings of its own follows this page.
+// The keyboard system: every runtime keyboard family, its actions and keypads, and the names of the controls that
+// press them. The input engine itself is runtime/j2me/input-mapping.js (window.InputMapping) and owns the default
+// bindings; the player's key schemes are in schemes.js.
 import { FLASH_LANDSCAPE, FLASH_PORTRAIT, getLayout, T9_DIGIT_LEGENDS, T9_ICON, T9_LANDSCAPE, T9_PORTRAIT } from './layouts.js'
 import { directionCodes } from '../runtime/flash-keys.js'
 
 export const INPUT_ENGINE_URL = '/runtime/j2me/input-mapping.js'
-export const INPUT_BINDING_EVENT = 'xiaochao:globalinput'
+// How many controls a combination can have, as the engine counts them.
+export const MAX_CHORD = 3
 
 // Every on-screen keyboard the runtimes can show, drawn by KeyboardCanvas from the presets in layouts.js. `values`
 // says what a key carries: 'action' (a phone action: up, ok, num5…) or 'code' (a keyboard code: ArrowUp, KeyZ…).
@@ -93,7 +94,7 @@ const PHONE_ACTIONS = [
   ['star', '*'], ['pound', '#'],
   ...Array.from({ length: 10 }, (_, digit) => [`num${digit}`, String(digit)]),
 ]
-const FLASH_ACTIONS = [['up', '上'], ['down', '下'], ['left', '左'], ['right', '右'], ['ok', '确认（OK）'], ['a', 'A 键'], ['b', 'B 键']]
+const FLASH_ACTIONS = [['up', '上'], ['down', '下'], ['left', '左'], ['right', '右'], ['ok', '确认'], ['a', 'A 键'], ['b', 'B 键']]
 
 /** Each family names the runtimes it serves, the actions its keys press, and the keyboard the 「键盘」 page draws so
  *  an action can be picked by tapping its key. Every family can show any keyboard of SCREEN_KEYPADS. */
@@ -131,11 +132,23 @@ const KEY_NAMES = {
   NumpadMultiply: '小键盘 *', NumpadAdd: '小键盘 +', SoftLeft: '左软键', SoftRight: '右软键',
 }
 
-/** A readable name for a binding control: a keyboard code or key, or a gamepad button / axis direction. */
-export function controlName(control) {
-  if (control.startsWith('button:')) return `手柄按钮 ${Number(control.slice(7)) + 1}`
+// The standard gamepad mapping (https://w3c.github.io/gamepad/#remapping): what is printed on the controller.
+const GAMEPAD_BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', '选择键', '开始键', '左摇杆按下', '右摇杆按下', '十字键上', '十字键下', '十字键左', '十字键右', '主页键']
+const GAMEPAD_AXES = [['左摇杆左', '左摇杆右'], ['左摇杆上', '左摇杆下'], ['右摇杆左', '右摇杆右'], ['右摇杆上', '右摇杆下']]
+
+/** A readable name for a control: a keyboard code or key, a gamepad button or axis direction, or a screen key.
+ *  `standard: false` for a controller whose buttons the browser could not identify. */
+export function controlName(control, { family = 'phone', standard = true } = {}) {
+  if (control.startsWith('screen:')) return `屏幕 ${actionLabel(family, control.slice(7))}`
+  if (control.startsWith('button:')) {
+    const index = Number(control.slice(7))
+    return (standard && GAMEPAD_BUTTONS[index]) || `手柄按钮 ${index + 1}`
+  }
   const axis = /^axis:(\d+):([+-])$/.exec(control)
-  if (axis) return `摇杆轴 ${Number(axis[1]) + 1} ${axis[2] === '-' ? '负向' : '正向'}`
+  if (axis) {
+    const [index, positive] = [Number(axis[1]), axis[2] === '+']
+    return (standard && GAMEPAD_AXES[index]?.[Number(positive)]) || `摇杆轴 ${index + 1} ${positive ? '正向' : '负向'}`
+  }
   if (KEY_NAMES[control]) return KEY_NAMES[control]
   if (/^Key[A-Z]$/.test(control)) return control.slice(3)
   if (/^Digit\d$/.test(control)) return control.slice(5)
@@ -143,116 +156,104 @@ export function controlName(control) {
   return control
 }
 
-/** The controls bound to one action, readable; '未绑定' when there is none. */
-export function controlsFor(bindings, action) {
-  // A key bound by code and by its character (Digit0 and 0) reads the same: name it once.
-  return [...new Set(Object.keys(bindings || {}).filter((control) => bindings[control] === action).map(controlName))].join('、') || '未绑定'
-}
-
-// The engine also binds a digit key by its character ('5' beside Digit5); both spellings are one physical key.
-const keyAliases = (control) => {
-  const digit = /^(?:Digit)?(\d)$/.exec(control)
-  return digit ? [`Digit${digit[1]}`, digit[1]] : [control]
-}
-
-/** Binds `control` to `action` alone: the action's previous controls are dropped, as a capture in a game does, and
- *  so is the other spelling of the same key, which would otherwise keep pressing its old action. */
-export function bindControl(bindings, action, control) {
-  const aliases = keyAliases(control)
-  const next = Object.fromEntries(Object.entries(bindings || {}).filter(([key, value]) => value !== action && !aliases.includes(key)))
-  next[control] = action
-  return next
-}
-
-export function unbindAction(bindings, action) {
-  return Object.fromEntries(Object.entries(bindings || {}).filter(([, value]) => value !== action))
-}
-
-export const globalBindingsKey = (family) => `xiaochao.input.v1.global.${family}`
-
-function isMap(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
-/** The family's global bindings, completed from the engine's defaults where the page has saved none. */
-export function readGlobalBindings(family, defaults, storage = globalThis.localStorage) {
-  let saved = {}
-  try { saved = JSON.parse(storage?.getItem(globalBindingsKey(family)) || '{}') || {} } catch {}
-  return {
-    keyboard: { ...(isMap(saved.keyboard) ? saved.keyboard : defaults.keyboard) },
-    gamepad: { ...(isMap(saved.gamepad) ? saved.gamepad : defaults.gamepad) },
+/** This window and the same-origin windows above it: a game runs in a frame, and a document only sees the gamepads once
+ *  it had their input itself. */
+export function gamepadWindows(win = globalThis) {
+  const chain = []
+  for (let current = win; current && chain.length < 4; current = current.parent) {
+    try { void current.navigator } catch { break } // another origin
+    if (chain.includes(current)) break
+    chain.push(current)
   }
+  return chain
 }
 
-export function writeGlobalBindings(family, bindings, { storage = globalThis.localStorage, target = globalThis } = {}) {
-  const value = { keyboard: { ...bindings.keyboard }, gamepad: { ...bindings.gamepad } }
-  try { storage?.setItem(globalBindingsKey(family), JSON.stringify(value)) } catch {}
-  try { target?.dispatchEvent?.(new CustomEvent(INPUT_BINDING_EVENT, { detail: { family, bindings: value } })) } catch {}
-  return value
+/** The connected gamepads, of the innermost window that sees any. */
+export function connectedPads(win = globalThis) {
+  for (const current of gamepadWindows(win)) {
+    try {
+      const pads = Array.from(current.navigator.getGamepads?.() || []).filter(Boolean)
+      if (pads.length) return pads
+    } catch {}
+  }
+  return []
 }
 
-/** The first gamepad control held down in `pads` ('button:N' or 'axis:N:±'), as the engine names it. */
-export function heldGamepadControl(pads) {
+/** A controller's own name, without the ids browsers add ("Xbox Controller (STANDARD GAMEPAD Vendor: 045e …)"). */
+export const padName = (id) => String(id || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, '').trim() || '手柄'
+
+/** Every gamepad control held down in `pads` ('button:N' or 'axis:N:±'), as the engine names them. */
+export function heldGamepadControls(pads) {
+  const held = new Set()
   for (const pad of pads || []) {
-    if (!pad) continue
-    const button = Array.from(pad.buttons || []).findIndex((item) => item?.pressed)
-    if (button >= 0) return `button:${button}`
-    const axes = Array.from(pad.axes || [])
-    for (let axis = 0; axis < axes.length; axis++) {
-      if (axes[axis] <= -0.7) return `axis:${axis}:-`
-      if (axes[axis] >= 0.7) return `axis:${axis}:+`
-    }
+    Array.from(pad?.buttons || []).forEach((button, index) => { if (button?.pressed) held.add(`button:${index}`) })
+    Array.from(pad?.axes || []).forEach((value, index) => {
+      if (value <= -0.7) held.add(`axis:${index}:-`)
+      if (value >= 0.7) held.add(`axis:${index}:+`)
+    })
   }
-  return null
+  return [...held]
 }
 
-/** Waits for the next key press or gamepad control; resolves with { kind, control } or null when `signal` aborts. */
-export function captureNextControl({ signal, win = globalThis } = {}) {
-  return new Promise((resolve) => {
-    let timer = 0
-    const finish = (value) => {
-      win.removeEventListener('keydown', onKey, true)
-      if (timer) win.clearInterval(timer)
-      signal?.removeEventListener?.('abort', onAbort)
-      resolve(value)
-    }
-    const onKey = (event) => {
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      finish({ kind: 'keyboard', control: event.code || event.key })
-    }
-    const onAbort = () => finish(null)
-    if (signal?.aborted) return resolve(null)
-    win.addEventListener('keydown', onKey, true)
-    signal?.addEventListener?.('abort', onAbort)
-    // A button already held when the capture starts (e.g. the one that opened it) does not count.
-    let ignored = heldGamepadControl(win.navigator?.getGamepads?.() || [])
-    timer = win.setInterval(() => {
-      let pads = []
-      try { pads = win.navigator?.getGamepads?.() || [] } catch {}
-      const control = heldGamepadControl(pads)
-      if (control && control !== ignored) finish({ kind: 'gamepad', control })
-      else if (!control) ignored = null
-    }, 50)
-  })
+/**
+ * Chord capture where no game (and so no input controller) runs, the same as the engine's captureChord: collects the
+ * controls pressed until all of them are let go, then calls onDone(controls); onChange(controls) reports each new one.
+ * Controls already held when it starts (e.g. the button that opened it) do not count, nor do more than MAX_CHORD. The
+ * page feeds its drawn keyboard through press / release; cancel() ends it without a result.
+ */
+export function captureChord({ family = 'phone', onDone, onChange, win = globalThis }) {
+  const held = new Map() // the key or pad control as it is held -> the control it counts as
+  let chord = []
+  let pads = new Set(heldGamepadControls(connectedPads(win)))
+  const press = (source, control = source) => {
+    held.set(source, control)
+    if (chord.includes(control) || chord.length >= MAX_CHORD) return
+    chord = [...chord, control]
+    onChange?.(chord)
+  }
+  const release = (source) => {
+    if (!held.delete(source) || held.size) return
+    stop()
+    onDone(chord)
+  }
+  const onKey = (event) => {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    const source = event.code || event.key
+    // A phone reads * and # by character, whichever key types them.
+    const symbol = family === 'phone' && (event.key === '*' || event.key === '#') && !chord.some((control) => /^Shift(Left|Right)$/.test(control))
+    if (event.type === 'keyup') release(source)
+    else if (!event.repeat) press(source, symbol ? event.key : source)
+  }
+  // A key let go while another window has the focus never reports its release: start over.
+  const onBlur = () => {
+    held.clear()
+    chord = []
+    onChange?.(chord)
+  }
+  const timer = win.setInterval(() => {
+    const now = new Set(heldGamepadControls(connectedPads(win)))
+    for (const control of now) if (!pads.has(control)) press(control)
+    for (const control of pads) if (!now.has(control)) release(control)
+    pads = now
+  }, 16)
+  function stop() {
+    win.clearInterval(timer)
+    win.removeEventListener('keydown', onKey, true)
+    win.removeEventListener('keyup', onKey, true)
+    win.removeEventListener('blur', onBlur)
+  }
+  win.addEventListener('keydown', onKey, true)
+  win.addEventListener('keyup', onKey, true)
+  win.addEventListener('blur', onBlur)
+  return { press, release, cancel: stop }
 }
 
-/** Whether a gamepad is connected now. */
-export function gamepadConnected(win = globalThis) {
-  try { return Array.from(win.navigator?.getGamepads?.() || []).some(Boolean) } catch { return false }
-}
-
-const FLASH_PREVIEW_ACTIONS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok' }
-
-/** The family action a key of the family's keypad preview stands for (the page binds it when the key is tapped). */
+/** The family action a key of a drawn keypad stands for (the 「键盘」 page edits or captures it when it is tapped). */
 export function previewAction(family, unit) {
   if (!unit) return null
-  if (family === 'flash') {
-    if (String(unit.id).startsWith('flash-a')) return 'a'
-    if (String(unit.id).startsWith('flash-b')) return 'b'
-    return FLASH_PREVIEW_ACTIONS[unit.value] || null
-  }
-  return KEYBOARD_FAMILIES.phone.actions.some(([id]) => id === unit.value) ? unit.value : null
+  if (family === 'flash') return flashActionOf(unit)
+  return PHONE_ACTION_IDS.has(unit.value) ? unit.value : null
 }
 
 // What a screen key does in each family. Phone runtimes take actions: a key that carries a keyboard code acts like
@@ -275,6 +276,15 @@ export function phoneActionOf(unit, keyboardBindings) {
 // preset's operator keys are named without their Numpad prefix.
 const FLASH_ACTION_CODES = Object.freeze({ ret: 'Escape', clear: 'Backspace', star: 'NumpadMultiply', pound: 'NumpadAdd' })
 const NUMPAD_CODES = Object.freeze({ Multiply: 'NumpadMultiply', Add: 'NumpadAdd', Divide: 'NumpadDivide', Subtract: 'NumpadSubtract', Decimal: 'NumpadDecimal' })
+
+/** The flash action a screen key stands for, or null for a key that only sends its own keyboard code. Wheel and A / B
+ *  keys of the gamepad are known by their part or id: the codes they carry are this game's own choice. */
+export function flashActionOf(unit) {
+  if (unit.keyId === 'flash-a' || unit.value === 'choice') return 'a'
+  if (unit.keyId === 'flash-b' || unit.value === 'back') return 'b'
+  if (unit.part) return unit.part === 'center' ? 'ok' : unit.part
+  return FLASH_ACTIONS.some(([id]) => id === unit.value) ? unit.value : null
+}
 
 /** The keyboard code a screen key sends to a Flash game, given the game's 本游戏按键 (directions, OK, A, B). */
 export function flashCodeOf(unit, flashKeys) {

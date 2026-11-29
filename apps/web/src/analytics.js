@@ -1,4 +1,5 @@
 import { randomId } from './localFlash.js'
+import { browserStorage } from './storage.js'
 
 // Anonymous usage reporting: how many devices use the app, which games they play and for how long.
 // The device is known by a random id (the app host's id in the APK, a browser-stored one on the web);
@@ -32,10 +33,10 @@ function deviceIdentity(win) {
   if (typeof host?.deviceId === 'string' && host.deviceId) return { deviceId: host.deviceId, platform: String(host.platform || 'app') }
   // Same test as online.js isEmbeddedHost(), which reads the global window.
   if (new URLSearchParams(win.location?.search).get('host') === 'rn') return null
-  let deviceId = readStorage(win.localStorage, DEVICE_KEY)
+  let deviceId = readStorage(browserStorage('localStorage', win), DEVICE_KEY)
   if (!deviceId) {
     deviceId = randomId()
-    writeStorage(win.localStorage, DEVICE_KEY, deviceId)
+    writeStorage(browserStorage('localStorage', win), DEVICE_KEY, deviceId)
   }
   return { deviceId, platform: 'web' }
 }
@@ -53,7 +54,7 @@ function readQueue(storage) {
 export function createAnalytics({ endpoint, win = window, now = Date.now, elapsed = () => win.performance.now(), heartbeatMs = HEARTBEAT_MS }) {
   let identity = null
   const sessionId = randomId()
-  const storage = win.localStorage
+  const storage = browserStorage('localStorage', win)
   let queue = readQueue(storage)
   let sending = false
   let hostActive = true

@@ -41,7 +41,7 @@ let id = 0
 const pending = new Map()
 const jsErrors = []
 const networkWarnings = []
-const optionalShellAssets = /(?:^|\/)(?:manifest\.webmanifest|icon-(?:180|192)\.png)(?:$|\?)/
+const optionalShellAssets = /(?:^|\/)(?:manifest\.webmanifest|icon-(?:180|192)\.png|apple-touch-icon\.png|icon\.svg)(?:$|\?)/
 function isOptionalShellAsset(url = '') {
   return optionalShellAssets.test(url) || (!MRP_FILE && /\/maopao\/hall\/manifest\.json(?:\?|$)/.test(url))
 }
@@ -171,6 +171,33 @@ async function inspectUiViewport(label, width, height) {
   }
 }
 
+// The lobby's header and tab bar are outside the scroll flow: only .main scrolls, the document never does (Android
+// stretches a scrolling document as a whole, fixed elements included).
+async function checkFixedShell(width, height) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 })
+  await sleep(200)
+  const edges = () => evaluate(`(() => {
+    document.documentElement.scrollTop = document.body.scrollTop = 1e6
+    const main = document.querySelector('.main')
+    return {
+      headerTop: document.querySelector('.brand').getBoundingClientRect().top,
+      tabsBottom: document.querySelector('.tabs').getBoundingClientRect().bottom,
+      document: document.scrollingElement.scrollTop,
+      toEnd: main.scrollHeight - main.clientHeight - main.scrollTop, main: main.scrollTop,
+    }
+  })()`)
+  await evaluate(`(() => { const filler = document.createElement('div'); filler.id = 'verify-filler'; filler.style.height = '3000px'; document.querySelector('.main').append(filler); return true })()`)
+  const before = await edges()
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: width / 2, y: height / 2, deltaX: 0, deltaY: 100000 })
+  await sleep(500)
+  const after = await edges()
+  await evaluate("document.querySelector('#verify-filler').remove(); true")
+  await send('Emulation.clearDeviceMetricsOverride')
+  console.log(`Fixed shell ${width}x${height}:`, JSON.stringify({ before, after }))
+  requireCheck(after.main > 1000 && Math.abs(after.toEnd) <= 1, `only .main should scroll at ${width}x${height}`)
+  requireCheck(after.headerTop === before.headerTop && after.tabsBottom === before.tabsBottom && after.document === 0, `header, tab bar or document moved while scrolling at ${width}x${height}`)
+}
+
 async function clickPlayerBack() {
   // Viewport changes and runtime startup can reapply the collapsed layout.
   await sleep(250)
@@ -290,6 +317,8 @@ try {
   console.log('Library:', JSON.stringify(library))
   requireCheck(JSON.stringify(library.tabs) === JSON.stringify(['J2ME', '冒泡社区', 'Flash', 'Flash 商城', '52java 商城']), 'library tabs missing')
   requireCheck(library.hasUpload, 'JAR import missing')
+  for (const [width, height] of [[390, 844], [1280, 800]]) await checkFixedShell(width, height)
+  await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false })
 
   await navigate('#/test/keyboard')
   await waitFor("document.querySelector('.keyboardCanvas[data-layout-id=\"full-size\"]')", 'keyboard test route')
@@ -429,8 +458,8 @@ try {
       await waitFor("document.querySelector('.flashCover img')", 'Flash catalog fixture')
       requireCheck(await evaluate(`(() => {
         const section = document.querySelector('.flashArchiveSection')
-        const form = section.querySelector('.flashImportFields')
-        const grid = section.querySelector('.archiveGrid')
+        const form = section.querySelector('.toolbar')
+        const grid = section.querySelector('.storeGrid')
         return grid.getBoundingClientRect().top > form.getBoundingClientRect().bottom &&
           getComputedStyle(grid.querySelector('img')).objectFit === 'contain'
       })()`), 'Flash results touch search or crop the thumbnail')
@@ -804,9 +833,9 @@ try {
     await sleep(400)
     await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '键盘').click(); true`)
     await sleep(400)
-    const sheetBox = await evaluate(`(() => { const sheet = [...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0); const r = sheet.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, overflow: sheet.scrollHeight - sheet.clientHeight, touchAction: getComputedStyle(sheet).touchAction } })()`)
+    const sheetBox = await evaluate(`(() => { const sheet = [...document.querySelectorAll('.runtimeSettingsTabs > .adm-tabs-content')].find((node) => node.getBoundingClientRect().height > 0); const r = sheet.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, overflow: sheet.scrollHeight - sheet.clientHeight, touchAction: getComputedStyle(sheet).touchAction } })()`)
     const frameBox = inRuntimeFrame ? await (async () => { inRuntimeFrame = false; const box = await evaluate(`(() => { const r = document.querySelector('.runtimeFrame').getBoundingClientRect(); return { x: r.left, y: r.top } })()`); inRuntimeFrame = true; return box })() : { x: 0, y: 0 }
-    const scrolledBefore = await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
+    const scrolledBefore = await evaluate(`[...document.querySelectorAll('.runtimeSettingsTabs > .adm-tabs-content')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
     const startY = frameBox.y + sheetBox.bottom - 30
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: frameBox.x + sheetBox.x, y: startY }] })
     for (let step = 1; step <= 8; step++) {
@@ -815,7 +844,7 @@ try {
     }
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await sleep(400)
-    const scrolled = await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
+    const scrolled = await evaluate(`[...document.querySelectorAll('.runtimeSettingsTabs > .adm-tabs-content')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
     console.log('Landscape keypad sheet:', JSON.stringify({ ...sheetBox, scrolledBefore, scrolled }))
     requireCheck(sheetBox.overflow > 0 && sheetBox.touchAction === 'pan-y' && scrolled > scrolledBefore, 'landscape keypad sheet does not scroll by touch')
     await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).querySelector('.runtimeSheetHeader button').click(); true`)

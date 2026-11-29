@@ -178,3 +178,9 @@ index a55a18f1e559142f2d2a7ed2ecde456e3775dfab..2801aa57c96bf8466bec062286ecc92e
 +          if ([filePath.pathExtension.lowercaseString isEqualToString:@"wasm"]) {
 +            response.contentType = @"application/wasm";
 +          }
+diff --git a/ios/FPStaticServer.m b/ios/FPStaticServer.m
+--- a/ios/FPStaticServer.m
++++ b/ios/FPStaticServer.m
+@@ -80 +80 @@ RCT_EXPORT_METHOD(start: (NSString *)port
+-    NSUInteger cacheAge = 3600;
++    NSUInteger cacheAge = 0;

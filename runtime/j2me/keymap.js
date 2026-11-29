@@ -60,7 +60,7 @@
   //   2) 每键只维护 want（用户想要）/ seen（游戏已经看到）两个状态，任一方变化时
   //      尝试立即结算 —— 所以**第一次按下是 0 延迟**的；
   //   3) 唯一的延迟发生在「同一帧内需要先松后按」时，等 1 帧（不满足条件才等 2 帧）；
-  //   4) 只有 release 在帧计数停滞时才使用受限 watchdog，正常按下路径没有定时器等待。
+  //   4) 帧计数停滞（画面不刷新）时，排队的边沿由受限 watchdog 逐个交付；第一次按下没有定时器等待。
   //
   // 手势识别（命中测试/滑动切向/滞回/中心确认/反馈动画/连发调度/防卡键）已抽到
   // touchpad.js 作为双运行时 SSOT；本文件只保留 j2me 平台层：帧同步交付、
@@ -127,10 +127,21 @@
     }
   }
 
+  // 画面是不是自己在连续出帧。按键引出来的那一帧不算：只在按键时才重绘的画面（菜单、回合制），
+  // 两帧的间隔是玩家按键的间隔，拿它当帧长，期限会越拖越长。
+  var IDLE_WATCHDOG_MS = 68;
+  var drawing = true;
+  var quietFrames = 0;
+  var edgeSinceFrame = false;
+
   function onFrame() {
     frameSeq++;
     var t = now();
-    if (lastFrameAt) {
+    var quiet = !edgeSinceFrame;
+    edgeSinceFrame = false;
+    quietFrames = quiet ? quietFrames + 1 : 0;
+    if (quietFrames >= 3) drawing = true;
+    if (lastFrameAt && quiet) {
       var g = t - lastFrameAt;
       if (g > 4 && g < 400) {
         frameGaps.push(g);
@@ -139,10 +150,11 @@
       }
     }
     lastFrameAt = t;
-    if (!hasPending()) { cancelReleaseWatchdog(); return; }
+    if (!hasPending()) { cancelWatchdog(); return; }
     try { flush(false); } catch (e) {}
-    if (hasPendingRelease()) scheduleReleaseWatchdog();
-    else cancelReleaseWatchdog();
+    // 游戏还在出帧，期限从这一帧重新算：到期只说明画面停了，不能抢在下一帧之前。
+    cancelWatchdog();
+    scheduleWatchdog();
   }
 
   var TRACE_MAX = 64;
@@ -174,9 +186,10 @@
 
   function minFrames() { return Math.max(1, Math.min(3, Math.round(num(config.tapFrames, 1)))); }
   function doubleTapMs() { return Math.max(120, Math.min(600, num(config.doubleTap, 320))); }
-  function releaseWatchdogMs() {
+  function watchdogMs() {
+    if (!drawing) return IDLE_WATCHDOG_MS;
     var frameMs = frameGaps.length >= 2 ? median(frameGaps) : 34;
-    return Math.max(32, Math.min(120, Math.round(frameMs * 2)));
+    return Math.max(32, Math.min(300, Math.round(frameMs * 2)));
   }
 
   // 每次「用户想让这个键变成 pressed / released」都入队一个边沿。
@@ -205,6 +218,7 @@
       next = s.q.shift();
       s.seen = next.value;
       s.changeSeq = frameSeq;
+      edgeSinceFrame = true;
       if (next.value) {
         var gap = s.releasedAt ? now() - s.releasedAt : 0;
         MIDP.sendKeyPress(+k);
@@ -227,34 +241,29 @@
   }
 
   var fbTimer = 0;
-  function cancelReleaseWatchdog() {
+  function cancelWatchdog() {
     if (fbTimer) { inputClear(fbTimer); fbTimer = 0; }
   }
-  function hasPendingRelease() {
-    for (var k in S) {
-      if (S[k].q.length && !S[k].q[0].value) return true;
-    }
-    return false;
-  }
-  function scheduleReleaseWatchdog() {
-    if (fbTimer || !hasPendingRelease()) return;
+  function scheduleWatchdog() {
+    if (fbTimer || !hasPending()) return;
     fbTimer = inputSet(function () {
       fbTimer = 0;
+      drawing = false;
       try { flush(true); } catch (e) {}
-      if (hasPendingRelease()) scheduleReleaseWatchdog();
-    }, releaseWatchdogMs());
+      if (hasPending()) scheduleWatchdog();
+    }, watchdogMs());
   }
 
   // 用户操作后立刻尝试结算；只有「本帧已经变过一次」才会落到帧边界上
   function kick() {
     installFrameHook();
     flush(false);
-    if (hasPendingRelease()) scheduleReleaseWatchdog();
-    else cancelReleaseWatchdog();
+    if (hasPending()) scheduleWatchdog();
+    else cancelWatchdog();
   }
 
   function releaseAll() {
-    cancelReleaseWatchdog();
+    cancelWatchdog();
     for (var k in S) {
       S[k].q.length = 0;
       if (S[k].seen) S[k].q.push({ value: false, meta: null });
@@ -363,6 +372,9 @@
     frameGaps.length = 0;
     lastFrameAt = 0;
     frameSeq = 0;
+    drawing = true;
+    quietFrames = 0;
+    edgeSinceFrame = false;
   }
   window.__XIAOCHAO_KEYMAP_BOOT__ = boot;
   window.__XIAOCHAO_KEYMAP_RESET__ = reset;

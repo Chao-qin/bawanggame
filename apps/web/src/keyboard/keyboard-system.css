@@ -1,12 +1,82 @@
-/* 「键盘」 page (KeyboardSystemPage.jsx): the 屏幕键盘 | 按键映射 switch and the display-only keypad preview. */
-.keyboardSystemViews { margin-top: var(--ui-space-3); }
+/* 「键盘」 page (KeyboardSystemPage.jsx): the view switch, the scheme list beside the open scheme, the keypad preview and
+   the gamepad readout. Key caps, cards and the editor are in schemes.css. */
+.keyboardSystem .adm-segmented {
+  padding: 4px;
+  border-radius: var(--ui-radius-md);
+  background: color-mix(in srgb, var(--ui-surface) 70%, var(--ui-background));
+  box-shadow: inset 0 1px 3px color-mix(in srgb, transparent 70%, black);
+  color: var(--ui-muted);
+}
+.keyboardSystem .adm-segmented-item { border-radius: var(--ui-radius-sm); }
+.keyboardSystem .adm-segmented-item:has(input:focus-visible) { outline: 2px solid var(--ui-focus); }
+.keyboardSystem .adm-segmented-item-label { min-height: 44px; font-weight: 600; line-height: 44px; }
+.keyboardSystem .adm-segmented .adm-segmented-item-selected,
+.keyboardSystem .adm-segmented .adm-segmented-thumb {
+  background: linear-gradient(color-mix(in srgb, var(--ui-raised) 88%, white), var(--ui-raised));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ui-raised) 70%, white), 0 2px 0 color-mix(in srgb, var(--ui-raised) 70%, black);
+  color: var(--ui-text);
+}
+.keyboardSystem .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
+.keyboardSystem .adm-button { min-height: 44px; --border-color: var(--ui-border); }
+.keyboardSystem .adm-button-default:not(.adm-button-fill-none) { --background-color: var(--ui-raised); box-shadow: 0 2px 0 color-mix(in srgb, var(--ui-raised) 62%, black); font-weight: 600; transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
+.keyboardSystem .adm-button-default:not(.adm-button-fill-none):active { transform: translateY(2px); box-shadow: none; }
+.keyboardSystem .adm-button-small, .schemeList > .adm-button { font-size: 14px; }
+.keyboardSystem .keyboardSystemSection > h3 { font-size: 15px; font-weight: 700; }
+/* On-screen keyboards are dark on every theme, so they are drawn on their own dark console. */
+.keyboardSystem .keyboardSystemPreview, .keyboardSystemKeypad { box-sizing: content-box; padding: 10px; border-radius: 22px; background: #0b1018; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 24px rgb(0 0 0 / 0.28); }
+.keyboardSystem .keyboardSystemPreview { width: min(100% - 20px, 340px); }
+/* A low screen: the drawn keyboard fits it whole, beside the capture panel. */
+@media (max-height: 480px) {
+  .keyboardSystem .keyboardSystemPreview { width: max(150px, (var(--visual-viewport-height, 100vh) - 170px) * 0.93); margin-left: 0; }
+  .keyboardSystem .keyboardSystemPreview-flash { width: min(100% - 34vw, 340px); }
+}
+.keyboardSystemViews { margin-top: var(--ui-space-2); }
+
+.schemeManager { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-4); align-items: start; }
+.schemeManager > .schemeError { grid-column: 1 / -1; }
+.schemeList { display: grid; gap: var(--ui-space-3); min-width: 0; }
+.schemeList > ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.schemeDetail { min-width: 0; }
+.schemeDetail > .keyboardSystemSection { gap: var(--ui-space-3); }
+.schemeDetailHead { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.schemeDetailHead .schemeCardBody > strong { font-family: var(--ui-display-font, inherit); font-size: 20px; }
+.schemeDetailHead .schemeBack { display: grid; place-items: center; flex: none; width: 44px; padding: 0; font-size: 18px; }
+/* Too narrow for both: the list or the open scheme. */
+@media (max-width: 859px) {
+  .schemeManager[data-open="false"] > .schemeDetail, .schemeManager[data-open="true"] > .schemeList { display: none; }
+}
+@media (min-width: 860px) {
+  .schemeManager { grid-template-columns: 300px minmax(0, 1fr); }
+  .schemeBack.adm-button { display: none !important; }
+}
+.schemeForm { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--ui-space-3); }
+.schemeActions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Sized to the keys' own aspect ratio and capped at 220px tall, so wide keyboards stay full-width and the T9 keypad
    doesn't fill the phone screen. */
 .keyboardSystemKeypad {
-  width: min(100%, calc(220px * var(--keypad-ratio)));
+  width: min(100% - 20px, calc(220px * var(--keypad-ratio)));
   margin-inline: auto;
   aspect-ratio: var(--keypad-ratio);
   pointer-events: none;
 }
 .keyboardSystemKeypad .keyboardCanvas { width: 100%; height: 100%; }
+
+.padList { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.padList > li { display: flex; align-items: center; gap: 10px; min-height: 32px; overflow-wrap: anywhere; font-weight: 600; }
+.padList .schemeLamp { flex: none; border-color: var(--ui-success, #6be3a2); background: var(--ui-success, #6be3a2); }
+.padReadout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 12px;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-background);
+  box-shadow: inset 0 2px 4px color-mix(in srgb, transparent 70%, black);
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) { .keyboardSystem .adm-button-default { transition: none; } }

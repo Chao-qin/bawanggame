@@ -1,0 +1,13 @@
+/* brand/Brand.jsx. Colours come from the theme, so the mark follows 夜潮 / 晴滩 / 复古掌机. */
+.brandMark { display: block; width: 32px; height: 32px; flex: none; }
+.brandMarkCrown { fill: var(--ui-accent); }
+.brandMarkButton { fill: var(--brand-coral, #ff5a3c); }
+.brandWordmark { display: block; height: 22px; width: auto; flex: none; fill: currentColor; stroke: currentColor; stroke-linejoin: round; }
+.brandWordmarkTide { fill: var(--ui-accent); stroke: var(--ui-accent); }
+/* The loading screens. */
+.brandMarkBoot { width: 64px; height: 64px; animation: brand-boot 1.6s ease-in-out infinite; }
+/* The stage stays dark in every theme, so the mark keeps its dark-ground colours there. */
+.brandMarkBoot .brandMarkCrown { fill: #2fe0c2; }
+.brandMarkBoot .brandMarkButton { fill: #ff5a3c; }
+@keyframes brand-boot { 50% { transform: translateY(-6px); opacity: 0.72; } }
+@media (prefers-reduced-motion: reduce) { .brandMarkBoot { animation: none; } }

@@ -8598,6 +8598,12 @@ var currentlyFocusedTextEditor;
     }
   };
   Native["com/sun/midp/lcdui/DisplayDeviceAccess.vibrate0.(IZ)Z"] = function(addr, displayId, on) {
+    // Display.vibrate(ms) switches on here and off again from a Java timer after ms.
+    if (on) {
+      GameVibration.start(60000, 1);
+    } else {
+      GameVibration.stop();
+    }
     return 1;
   };
   Native["com/sun/midp/lcdui/DisplayDeviceAccess.isBacklightSupported0.(I)Z"] = function(addr, displayId) {
@@ -12093,19 +12099,36 @@ Native["com/sun/j2me/pim/PIMProxy.getAttributesCount0.(I[I)I"] = function(addr, 
 Native["com/sun/j2me/pim/PIMProxy.getAttributes0.(I[Lcom/sun/j2me/pim/PIMAttribute;I)V"] = function(addr, listHandle, attrAddr, dataHandle) {
   console.warn("PIMProxy.getAttributes0.(I[Lcom/sun/j2me/pim/PIMAttribute;I)V not implemented");
 };
-Native["com/nokia/mid/ui/DeviceControl.startVibra.(IJ)V"] = function(addr, freq, longDurationLow, longDurationHigh) {
-  navigator.vibrate(0);
-  if (freq === 0) {
-    return;
+// The emulator's vibration: the page's channel (gamepad or phone, the player's settings), else the Vibration API.
+var GameVibration = {
+  start: function(duration, level) {
+    if (window.__XIAOCHAO_RUMBLE__) {
+      window.__XIAOCHAO_RUMBLE__.start(duration, level);
+    } else if (navigator.vibrate) {
+      navigator.vibrate(duration);
+    }
+  },
+  stop: function() {
+    if (window.__XIAOCHAO_RUMBLE__) {
+      window.__XIAOCHAO_RUMBLE__.stop();
+    } else if (navigator.vibrate) {
+      navigator.vibrate(0);
+    }
   }
+};
+Native["com/nokia/mid/ui/DeviceControl.startVibra.(IJ)V"] = function(addr, freq, longDurationLow, longDurationHigh) {
   var duration = J2ME.longToNumber(longDurationLow, longDurationHigh);
   if (freq < 0 || freq > 100 || duration < 0) {
-    throw new $.newIllegalArgumentException;
+    throw $.newIllegalArgumentException();
   }
-  navigator.vibrate(duration);
+  if (freq === 0 || duration === 0) {
+    GameVibration.stop();
+  } else {
+    GameVibration.start(duration, freq / 100);
+  }
 };
 Native["com/nokia/mid/ui/DeviceControl.stopVibra.()V"] = function(addr) {
-  navigator.vibrate(0);
+  GameVibration.stop();
 };
 
 {

@@ -1,4 +1,5 @@
 // Which keyboard keys the Flash gamepad sends, chosen per game (Flash games disagree: Space / X, Z / X, Shift, WASD…).
+import { browserStorage } from '../storage.js'
 export const FLASH_KEYS_STORAGE = 'xiaochao.flashKeys.v1'
 export const FLASH_KEYS_EVENT = 'xiaochao:flashkeys'
 // The entry the 「键盘」 page edits: the keys of every game that has no choice of its own.
@@ -57,13 +58,13 @@ function readAll(storage) {
   }
 }
 
-export function readFlashKeys(game, storage = globalThis.localStorage) {
+export function readFlashKeys(game, storage = browserStorage()) {
   const all = readAll(storage)
   return normalizeFlashKeys(all[game] ?? all[FLASH_KEYS_DEFAULT_GAME])
 }
 
 /** Saves one game's keys and tells this document; returns what was saved. */
-export function writeFlashKeys(game, patch, { storage = globalThis.localStorage, target = globalThis } = {}) {
+export function writeFlashKeys(game, patch, { storage = browserStorage(), target = globalThis } = {}) {
   const all = readAll(storage)
   const next = normalizeFlashKeys({ ...normalizeFlashKeys(all[game] ?? all[FLASH_KEYS_DEFAULT_GAME]), ...patch })
   all[game] = next

@@ -1,4 +1,4 @@
-const CACHE = 'xiaochao-bawang-v2'
+const CACHE = 'xiaochao-bawang-v3'
 
 self.addEventListener('install', () => self.skipWaiting())
 
@@ -16,6 +16,14 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   // The server's API answers (notices, admin session and list) are live state: never from or into the cache.
   if (url.pathname.startsWith('/api/')) return
+
+  // A page that reloads or leaves while a streamed .wasm passes through here gets it aborted, and every later load on that
+  // page fails. The browser fetches it itself; the copy kept on the side is only for offline.
+  if (url.pathname.endsWith('.wasm')) {
+    if (!self.navigator.onLine) event.respondWith(caches.match(request).then(cached => cached || fetch(request)))
+    else event.waitUntil(caches.open(CACHE).then(async cache => { if (!await cache.match(request)) await cache.add(request) }).catch(() => {}))
+    return
+  }
 
   // HTML and JSON must always see the current app/runtime state.
   if (request.mode === 'navigate' || request.url.endsWith('.json')) {

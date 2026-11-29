@@ -1,6 +1,7 @@
 import { AddCircleOutline } from 'antd-mobile-icons'
 import { Button, Popup } from 'antd-mobile'
 import { useEffect, useState } from 'react'
+import { useNativeBack } from '../native-back.js'
 import { isEmbeddedHost } from '../online.js'
 
 function isStandalone() {
@@ -39,11 +40,12 @@ export function InstallShortcutButton() {
     setMessageVisible(true)
   }
 
+  useNativeBack(messageVisible, () => setMessageVisible(false))
   if (standalone) return null
 
   const message = isEmbeddedHost()
-    ? '当前已经在应用中运行。请在手机浏览器打开本站，再使用浏览器菜单中的“添加到主屏幕”创建桌面快捷方式。'
-    : '请打开浏览器菜单，选择“添加到主屏幕”或“安装应用”，即可在桌面创建快捷方式。'
+    ? '当前已经在应用中运行。请在手机浏览器打开本站，再使用浏览器菜单中的「添加到主屏幕」创建桌面快捷方式。'
+    : '请打开浏览器菜单，选择「添加到主屏幕」或「安装应用」，即可在桌面创建快捷方式。'
 
   return (
     <>

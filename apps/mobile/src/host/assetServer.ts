@@ -1,6 +1,7 @@
 import { Platform } from 'react-native'
 import * as RNFS from 'react-native-fs'
 import StaticServer from 'react-native-static-server'
+import { serially, startOnFixedPort, type PortServer } from './fixedPort'
 import { DOWNLOADS_PATH, type OnlineFiles } from './onlineProxy'
 
 let activeServer: StaticServer | null = null
@@ -11,29 +12,39 @@ export function webRoot(): string | null {
   return activeServer ? activeRoot : null
 }
 
-export async function startAssetServer(): Promise<string> {
+// A screen that goes away while the server starts, and one that comes back meanwhile, must not get into each other's way.
+const inTurn = serially()
+
+export const startAssetServer = (): Promise<string> => inTurn(start)
+export const stopAssetServer = (): Promise<void> => inTurn(stop)
+
+async function start(): Promise<string> {
   if (activeServer?.origin) return activeServer.origin
 
   const root = await resolveWebRoot()
   // Downloads only live until the page has copied them into its own storage.
   if (Platform.OS === 'android') await removeDirectory(`${root}${DOWNLOADS_PATH}`).catch(() => {})
-  activeServer = new StaticServer(0, root, { localOnly: true, keepAlive: true })
+  const server: PortServer = {
+    start(port) {
+      activeServer = new StaticServer(port, root, { localOnly: true, keepAlive: true })
+      return activeServer.start()
+    },
+    listening: async () => Boolean(await activeServer?.isRunning()),
+    stop,
+  }
   activeRoot = root
   try {
-    return await activeServer.start()
+    return await startOnFixedPort(server, RNFS, `${RNFS.DocumentDirectoryPath}/server-port`)
   } catch (error) {
-    activeServer = null
-    activeRoot = null
+    await stop().catch(() => {})
     throw error
   }
 }
 
-export async function stopAssetServer(): Promise<void> {
-  if (!activeServer) return
+async function stop(): Promise<void> {
   const server = activeServer
   activeServer = null
-  activeRoot = null
-  server.kill()
+  if (server) await server.stop()
 }
 
 export const onlineFiles: OnlineFiles = {

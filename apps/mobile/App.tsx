@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppState, BackHandler, Linking, NativeModules, Platform, Pressable, StatusBar, Text, View, Vibration } from 'react-native'
+import { AppState, BackHandler, Image, Linking, NativeModules, Platform, Pressable, StatusBar, Text, View, Vibration } from 'react-native'
 import { WebView } from 'react-native-webview'
 import type { WebViewErrorEvent, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes'
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -42,7 +42,9 @@ function AppContent() {
     try {
       const [nextOrigin, deviceId, dismissed] = await Promise.all([startAssetServer(), deviceIdReady, closedNotices.load()])
       setBridgeScript(injectedBridge(hostCapabilities, { deviceId, platform: Platform.OS }, { dismissedNotices: dismissed }))
-      setOrigin(`${nextOrigin}/?host=rn`)
+      // The origin stays the same across launches (fixedPort.ts): the page itself must come from this version of the app,
+      // not from the WebView's cache.
+      setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}`)
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : String(startError))
     }
@@ -158,6 +160,10 @@ function AppContent() {
               mediaPlaybackRequiresUserAction={false}
               allowsInlineMediaPlayback
               allowsFullscreenVideo
+              // The page scrolls inside its own container; a stretch or bounce of the whole view would drag the fixed bars along.
+              overScrollMode="never"
+              bounces={false}
+              contentInsetAdjustmentBehavior="never"
               mixedContentMode="always"
               setSupportMultipleWindows={false}
               injectedJavaScriptBeforeContentLoaded={bridgeScript}
@@ -177,8 +183,9 @@ function AppContent() {
             </View>
           ) : (
             <View style={styles.center}>
-              <Text style={styles.title}>正在启动小潮霸王</Text>
-              <Text style={styles.message}>正在准备内置模拟器资源…</Text>
+              <Image style={styles.mark} source={require('./assets/brand-mark.png')} accessible={false} />
+              <Text style={styles.title}>小潮霸王</Text>
+              <Text style={styles.message}>老游戏，正当潮 · 正在启动…</Text>
             </View>
           )}
           {outdatedWebView !== null && (

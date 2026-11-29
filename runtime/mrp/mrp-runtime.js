@@ -302,7 +302,15 @@
     return 0;
   };
   var shakeTimer = 0;
+  // The page's channel (gamepad or phone, the player's settings), else the Vibration API.
+  function vibrate(ms) {
+    var rumble = window.__XIAOCHAO_RUMBLE__;
+    if (rumble) { if (ms > 0) rumble.start(ms, 1); else rumble.stop(); }
+    else if (navigator.vibrate) navigator.vibrate(Math.max(0, ms));
+  }
   window.js_startShake = function (ms) {
+    vibrate(ms);
+    clearInterval(shakeTimer);
     var start = Date.now();
     shakeTimer = setInterval(function () {
       if (Date.now() - start >= ms) {
@@ -315,6 +323,7 @@
     return 0;
   };
   window.js_stopShake = function () {
+    vibrate(0);
     if (shakeTimer) { clearInterval(shakeTimer); shakeTimer = 0; }
     canvas.style.marginLeft = '';
     return 0;

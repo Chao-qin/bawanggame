@@ -1,17 +1,19 @@
 import { Modal, NoticeBar } from 'antd-mobile'
 import { useCallback, useEffect, useState } from 'react'
+import { useNativeBack } from '../native-back.js'
 import { isEmbeddedHost } from '../online.js'
 import { cachedNotices, CHECK_INTERVAL_MS, hostDismissed, mergeDismissed, refreshNotices, rememberDismissed, resolveNoticesUrl, saveHostDismissed, selectNotices } from '../updates.js'
+import { browserStorage } from '../storage.js'
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || ''
 const DISMISSED_KEY = 'xiaochao-dismissed-notices'
 
 function readJson(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback }
+  try { return JSON.parse(browserStorage().getItem(key)) ?? fallback } catch { return fallback }
 }
 
 function writeJson(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch {}
+  try { browserStorage().setItem(key, JSON.stringify(value)) } catch {}
 }
 
 // A plain link click, not window.open: the APK's WebView hands target=_blank navigations to the system browser.
@@ -30,7 +32,7 @@ const Body = ({ text }) => (text ? <div className="noticeBody">{text}</div> : nu
  * a full-screen page covers the lobby: the queue waits instead of popping up over it.
  */
 export function UpdateNotices({ popups: popupsAllowed = true }) {
-  const [feed, setFeed] = useState(() => cachedNotices(localStorage))
+  const [feed, setFeed] = useState(() => cachedNotices(browserStorage()))
   // The page's own list is the newer one within an APK launch, so it goes last.
   const [dismissed, setDismissed] = useState(() => {
     const stored = readJson(DISMISSED_KEY, [])
@@ -45,7 +47,7 @@ export function UpdateNotices({ popups: popupsAllowed = true }) {
     // A failed check keeps the cached result on screen; the next one is at the regular interval.
     const check = () => {
       lastCheck = Date.now()
-      refreshNotices(url, localStorage).then((value) => { if (value && alive) setFeed(value) })
+      refreshNotices(url, browserStorage()).then((value) => { if (value && alive) setFeed(value) })
     }
     // Only while the page is in the foreground; coming back after the interval has passed checks right away.
     const tick = () => { if (document.visibilityState === 'visible') check() }
@@ -67,6 +69,7 @@ export function UpdateNotices({ popups: popupsAllowed = true }) {
 
   const { popups, banners } = selectNotices(feed, { embedded: isEmbeddedHost(), appVersion: APP_VERSION, dismissed })
   const popup = popupsAllowed ? popups[0] : null
+  useNativeBack(Boolean(popup), () => dismiss(popup.id))
 
   return <>
     {banners.length > 0 && (

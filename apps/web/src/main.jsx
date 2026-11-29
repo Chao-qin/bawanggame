@@ -11,8 +11,12 @@ import { createApplicationRouter } from './router.jsx'
 import { installSelectionGuard } from './selection-guard.js'
 import { installOrientationController } from './orientation.js'
 import { installAnalytics } from './analytics.js'
+import { isEmbeddedHost } from './online.js'
 import { installErrorReporting } from './error-reporting.js'
+import { installRumble } from './runtime/rumble.js'
+import { installTheme } from './theme.js'
 
+installTheme()
 installSelectionGuard()
 const runtimeFrame = isRuntimeFrame()
 // VITE_ANALYTICS_URL: a full URL reports there; 'off' turns reporting off. Unset or empty (a CI variable that was never
@@ -21,6 +25,7 @@ const configuredEndpoint = import.meta.env.VITE_ANALYTICS_URL || ''
 const endpoint = configuredEndpoint === 'off' ? '' : configuredEndpoint || (new URLSearchParams(location.search).get('host') === 'rn' ? '' : '/collect')
 if (!runtimeFrame) installAnalytics(endpoint)
 installErrorReporting()
+installRumble(window)
 // The J2ME / MRP frame turns itself (its own #root) and reaches the app host through the parent's bridge.
 installOrientationController()
 const router = createApplicationRouter(runtimeFrame)
@@ -50,7 +55,8 @@ document.head.appendChild(localJars)
 // 清理旧版本缓存，避免旧的 /app 页面或过期运行时继续被浏览器提供。
 if (!runtimeFrame && 'serviceWorker' in navigator && location.port !== '5173') {
   clearLegacyBrowserState().catch(() => {})
-  window.addEventListener('load', () => {
+  // The app's resources are on the device already; kept across its updates, a copy would only be an old one.
+  if (!isEmbeddedHost()) window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {})
   })
 }

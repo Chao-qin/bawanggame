@@ -1,8 +1,8 @@
 var BtRoom = (function () {
   var WORDS = ["volk", "lisa", "sokol", "kedr", "rys", "bars", "los", "orel", "yozh", "sova"];
-  var MODES = [["create", tr("Создать", "Create")], ["join", tr("Подключиться", "Join")], ["near", tr("Рядом", "Nearby")]];
-  var NETS = [["auto", tr("Авто", "Auto")], ["p2p", "P2P"], ["turn", "TURN"]];
-  var ACTION = { create: tr("Создать комнату", "Create room"), join: tr("Подключиться", "Join"), near: tr("Играть рядом", "Play nearby") };
+  var MODES = [["create", tr("Создать", "Create", "创建")], ["join", tr("Подключиться", "Join", "加入")], ["near", tr("Рядом", "Nearby", "附近")]];
+  var NETS = [["auto", tr("Авто", "Auto", "自动")], ["p2p", "P2P"], ["turn", "TURN"]];
+  var ACTION = { create: tr("Создать комнату", "Create room", "创建房间"), join: tr("Подключиться", "Join", "加入"), near: tr("Играть рядом", "Play nearby", "与附近的人玩") };
   var overlay = el("div", "", { id: "btroom", hidden: true });
   var box = el("form", "panel-box bt-box", { noValidate: true, tabIndex: -1 });
   var current = { room: null, peers: 0, via: "" }, watchers = [];
@@ -54,10 +54,10 @@ var BtRoom = (function () {
   }
 
   function copy(btn, f) {
-    var text = tr("Комната: ", "Room: ") + f.room + tr("\nПароль: ", "\nPassword: ") + f.pass;
+    var text = tr("Комната: ", "Room: ", "房间：") + f.room + tr("\nПароль: ", "\nPassword: ", "\n密码：") + f.pass;
     var ok = function () {
-      btn.textContent = tr("Скопировано", "Copied");
-      setTimeout(function () { btn.textContent = tr("Скопировать", "Copy"); }, 1500);
+      btn.textContent = tr("Скопировано", "Copied", "已复制");
+      setTimeout(function () { btn.textContent = tr("Скопировать", "Copy", "复制"); }, 1500);
     };
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(ok, function () { fallback(text); ok(); });
@@ -83,13 +83,13 @@ var BtRoom = (function () {
     box.textContent = "";
     var head = el("div", "pb-head");
     var title = el("div", "pb-title");
-    title.append(txt("b", "", tr("Сетевая игра", "Multiplayer")));
-    var x = el("button", "pb-close", { type: "button", title: tr("Закрыть", "Close"), textContent: "✕" });
+    title.append(txt("b", "", tr("Сетевая игра", "Multiplayer", "联机")));
+    var x = el("button", "pb-close", { type: "button", title: tr("Закрыть", "Close", "关闭"), textContent: "✕" });
     x.addEventListener("click", function () { close(false); });
     head.append(title, x);
 
     var who = el("section");
-    who.append(field(tr("Ваше имя в игре", "Your name in game"), form.name, { maxLength: 16, autocomplete: "nickname", spellcheck: false }, function (v) { form.name = v; }));
+    who.append(field(tr("Ваше имя в игре", "Your name in game", "游戏里的名字"), form.name, { maxLength: 16, autocomplete: "nickname", spellcheck: false }, function (v) { form.name = v; }));
 
     var seg = el("div", "seg");
     MODES.forEach(function (m) {
@@ -105,12 +105,12 @@ var BtRoom = (function () {
     var body = el("section");
     body.appendChild(seg);
     if (mode === "near") {
-      body.appendChild(txt("div", "sub", tr("Игроки из одной сети (один Wi‑Fi или один внешний IP) видят друг друга без комнаты и пароля.", "Players on the same network (same Wi‑Fi or public IP) see each other without a room or password.")));
+      body.appendChild(txt("div", "sub", tr("Игроки из одной сети (один Wi‑Fi или один внешний IP) видят друг друга без комнаты и пароля.", "Players on the same network (same Wi‑Fi or public IP) see each other without a room or password.", "同一网络（同一 Wi‑Fi 或公网 IP）的玩家互相可见，不需要房间和密码。")));
     } else {
       var f = form[mode];
       body.append(
-        field(tr("Название комнаты", "Room name"), f.room, { maxLength: 64, autocomplete: "off", spellcheck: false, autocapitalize: "none" }, function (v) { f.room = v; }),
-        field(tr("Пароль", "Password"), f.pass, { maxLength: 64, autocomplete: "off", spellcheck: false, autocapitalize: "none" }, function (v) { f.pass = v; })
+        field(tr("Название комнаты", "Room name", "房间名称"), f.room, { maxLength: 64, autocomplete: "off", spellcheck: false, autocapitalize: "none" }, function (v) { f.room = v; }),
+        field(tr("Пароль", "Password", "密码"), f.pass, { maxLength: 64, autocomplete: "off", spellcheck: false, autocapitalize: "none" }, function (v) { f.pass = v; })
       );
       if (mode === "create") {
         var net = el("div", "bt-field");
@@ -124,20 +124,20 @@ var BtRoom = (function () {
           });
           ns.appendChild(b);
         });
-        net.append(txt("span", "", tr("Соединение", "Connection")), ns);
+        net.append(txt("span", "", tr("Соединение", "Connection", "连接方式")), ns);
         body.appendChild(net);
       }
       body.appendChild(txt("div", "sub", mode === "create"
-        ? tr("Передайте второму игроку название и пароль любым способом. Он выберет «Подключиться».", "Send the room name and password to the other player any way you like. They choose “Join”.")
-        : tr("Введите название и пароль, которые прислал создатель комнаты.", "Enter the name and password from the room creator.")));
+        ? tr("Передайте второму игроку название и пароль любым способом. Он выберет «Подключиться».", "Send the room name and password to the other player any way you like. They choose “Join”.", "把房间名称和密码发给对方，对方选择「加入」。")
+        : tr("Введите название и пароль, которые прислал создатель комнаты.", "Enter the name and password from the room creator.", "填写房主给你的房间名称和密码。")));
     }
     if (error) body.appendChild(txt("div", "bt-error", error));
 
     var foot = el("div", "pb-foot bt-foot");
-    var go = el("button", "bt-go", { type: "submit", textContent: busy ? tr("Подключение…", "Connecting…") : ACTION[mode], disabled: busy });
+    var go = el("button", "bt-go", { type: "submit", textContent: busy ? tr("Подключение…", "Connecting…", "正在连接…") : ACTION[mode], disabled: busy });
     foot.appendChild(go);
     if (mode === "create") {
-      var cp = el("button", "ghost", { type: "button", textContent: tr("Скопировать", "Copy") });
+      var cp = el("button", "ghost", { type: "button", textContent: tr("Скопировать", "Copy", "复制") });
       cp.addEventListener("click", function () { copy(cp, form[mode]); });
       foot.appendChild(cp);
     }
@@ -182,7 +182,7 @@ var BtRoom = (function () {
     form.name = form.name.trim();
     if (mode !== "near") {
       f.room = f.room.trim();
-      if (!f.room) return render(tr("Введите название комнаты", "Enter a room name"));
+      if (!f.room) return render(tr("Введите название комнаты", "Enter a room name", "请填写房间名称"));
     }
     busy = true;
     render();

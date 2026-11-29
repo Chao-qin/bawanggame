@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   react-native-static-server@0.5.0:
-    hash: 12eeb59ec8895a03360be78c1e2700646f3dd300431b0f2bca1cfdb455dc53d2
+    hash: 6386125b8b45aaabafddd324f5cac96d2d6a4e2e1652a373948efd25fdfbcf99
     path: patches/react-native-static-server@0.5.0.patch
 
 importers:
@@ -33,7 +33,7 @@ importers:
         version: 5.11.1(react-native@0.88.1(@babel/core@7.29.13)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-static-server:
         specifier: ^0.5.0
-        version: 0.5.0(patch_hash=12eeb59ec8895a03360be78c1e2700646f3dd300431b0f2bca1cfdb455dc53d2)(react-native@0.88.1(@babel/core@7.29.13)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 0.5.0(patch_hash=6386125b8b45aaabafddd324f5cac96d2d6a4e2e1652a373948efd25fdfbcf99)(react-native@0.88.1(@babel/core@7.29.13)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-webview:
         specifier: ^14.0.1
         version: 14.0.1(react-native@0.88.1(@babel/core@7.29.13)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -10532,7 +10532,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.13)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0)
 
-  react-native-static-server@0.5.0(patch_hash=12eeb59ec8895a03360be78c1e2700646f3dd300431b0f2bca1cfdb455dc53d2)(react-native@0.88.1(@babel/core@7.29.13)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
+  react-native-static-server@0.5.0(patch_hash=6386125b8b45aaabafddd324f5cac96d2d6a4e2e1652a373948efd25fdfbcf99)(react-native@0.88.1(@babel/core@7.29.13)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.13)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.0)
