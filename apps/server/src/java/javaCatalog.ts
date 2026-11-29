@@ -39,7 +39,7 @@ export function storeCatalogUrl(base: string, options: Pick<StoreCatalogQuery, '
 
 /** Parses a catalog page; throws when the page is not the catalog markup this parser knows. */
 export function parseStoreCatalog(html: string, page: number): StoreCatalog {
-  if (!html.includes('id="results"') && !html.includes("id='results'")) throw new Error('52emu catalog markup was not recognized')
+  if (!html.includes('id="results"') && !html.includes("id='results'")) throw new Error('catalog markup was not recognized')
   const start = html.search(/<div\s+id=["']results["'][^>]*>/i)
   const tail = start < 0 ? '' : html.slice(start)
   const end = tail.indexOf('</div>\n<script')
@@ -87,7 +87,7 @@ export function storeHosts(base: string) {
 
 export function allowedStoreUrl(raw: string, hosts: Set<string>) {
   const url = new URL(raw)
-  if (!['https:', 'http:'].includes(url.protocol) || !hosts.has(url.hostname) || url.username || url.password || url.port) throw new Error('source is outside 52emu allowlist')
+  if (!['https:', 'http:'].includes(url.protocol) || !hosts.has(url.hostname) || url.username || url.password || url.port) throw new Error('download source is not allowed')
   return url
 }
 

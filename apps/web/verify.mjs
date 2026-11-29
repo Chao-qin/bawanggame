@@ -104,9 +104,11 @@ async function inspectUiViewport(label, width, height) {
     const navItems = [...document.querySelectorAll('.tabs .tab')]
     const shell = document.querySelector('.appShell')
     const main = document.querySelector('.main')
-    const gameGrid = document.querySelector('.gameGrid')
-    const storeGrid = document.querySelector('.storeGrid')
-    const entries = [...document.querySelectorAll('.card, .miniCard, .storeCard')].slice(0, 40)
+    // The tab on screen: the ones opened before stay mounted, hidden.
+    const pane = document.querySelector('.pane:not([hidden])') || document
+    const gameGrid = pane.querySelector('.gameGrid')
+    const storeGrid = pane.querySelector('.storeGrid')
+    const entries = [...pane.querySelectorAll('.card, .miniCard, .storeCard')].slice(0, 40)
     const overflowNodes = [...document.querySelectorAll('body *')].filter((node) => {
       const r = node.getBoundingClientRect()
       return r.width > 0 && r.right > innerWidth + 1
@@ -140,7 +142,7 @@ async function inspectUiViewport(label, width, height) {
       gameColumns: gameGrid ? getComputedStyle(gameGrid).gridTemplateColumns.split(' ').length : 0,
       storeColumns: storeGrid ? getComputedStyle(storeGrid).gridTemplateColumns.split(' ').length : 0,
       entryCount: entries.length, badEntries, badBarEntries,
-      controls: [...document.querySelectorAll('.toolbar, .storeFilters, .storeActions')].map((node) => {
+      controls: [...pane.querySelectorAll('.toolbar, .storeFilters, .storeActions')].map((node) => {
         const r = rect(node)
         const children = [...node.children].filter((child) => getComputedStyle(child).display !== 'none').map(rect)
         return {childOutside:children.some((child) => child && (child.left < r.left - 1 || child.right > r.right + 1))}
@@ -315,7 +317,7 @@ try {
     hasUpload: !!document.querySelector('.upload'),
   }))()`)
   console.log('Library:', JSON.stringify(library))
-  requireCheck(JSON.stringify(library.tabs) === JSON.stringify(['J2ME', '冒泡社区', 'Flash', 'Flash 商城', '52java 商城']), 'library tabs missing')
+  requireCheck(JSON.stringify(library.tabs) === JSON.stringify(['手机游戏', '社区游戏', '网页游戏', '网页商城', '手机商城']), 'library tabs missing')
   requireCheck(library.hasUpload, 'JAR import missing')
   for (const [width, height] of [[390, 844], [1280, 800]]) await checkFixedShell(width, height)
   await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false })
@@ -410,7 +412,7 @@ try {
   await send('Emulation.clearDeviceMetricsOverride')
 
   await evaluate("window.location.hash = '#/library/j2me'; true")
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('J2ME')", 'library after keyboard test')
+  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('手机游戏')", 'library after keyboard test')
   await evaluate('history.back(); true')
   await waitFor("document.querySelector('.keyboardCanvas[data-layout-id=\"full-size\"]')", 'browser back to keyboard test')
   await evaluate("window.location.hash = '#/unknown'; true")
@@ -419,7 +421,7 @@ try {
   requireCheck(await evaluate("!!document.querySelector('.tab[aria-current=page]')"), 'unknown hash did not render the library fallback')
   await navigate('#/library/flash', 500)
   await send('Page.reload')
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('Flash')", 'fresh Flash library route')
+  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('网页游戏')", 'fresh Flash library route')
   await sleep(250)
   await waitFor("document.querySelector('.card .cardName')", 'Flash library card')
   const openedFlashOptions = await evaluate(`(() => {
@@ -446,18 +448,18 @@ try {
   await waitFor("!!document.querySelector('.playerStage')", 'direct sample Flash play route')
   requireCheck(await evaluate("location.hash.includes('/play/flash/sample-game.swf')"), 'direct play route was not preserved')
   await navigate('#/library/flash', 500)
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('Flash') && !document.querySelector('.playerStage')", 'library after direct play route')
+  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('网页游戏') && !document.querySelector('.playerStage')", 'library after direct play route')
   await navigate('#/library/not-a-tab', 500)
   await waitFor("location.hash === '#/library/j2me'", 'invalid library tab normalization')
 
   if (!process.env.VERIFY_KEYBOARD_ONLY) {
   for (const [label, route] of UI_ROUTES) {
     await navigate(route, 500)
-    if (route.endsWith('/store')) await waitFor("document.querySelector('.storeCard')", 'Java catalog fixture')
+    if (route.endsWith('/store')) await waitFor("document.querySelector('.pane:not([hidden]) .storeCard')", 'Java catalog fixture')
     if (route.endsWith('/flash-store')) {
-      await waitFor("document.querySelector('.flashCover img')", 'Flash catalog fixture')
+      await waitFor("document.querySelector('.pane:not([hidden]) .flashCover img')", 'Flash catalog fixture')
       requireCheck(await evaluate(`(() => {
-        const section = document.querySelector('.flashArchiveSection')
+        const section = document.querySelector('.pane:not([hidden]) .storePage')
         const form = section.querySelector('.toolbar')
         const grid = section.querySelector('.storeGrid')
         return grid.getBoundingClientRect().top > form.getBoundingClientRect().bottom &&
@@ -472,8 +474,8 @@ try {
   await navigate('#/library/j2me', 350)
 
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true })
-  requireCheck(await evaluate(`[...document.querySelectorAll('.javaLibraryToolbar > button')].length === 2 &&
-    [...document.querySelectorAll('.javaLibraryToolbar > button')].every((button) => {
+  requireCheck(await evaluate(`[...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar > button')].length === 2 &&
+    [...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar > button')].every((button) => {
       const range = document.createRange()
       range.selectNodeContents(button)
       const label = range.getBoundingClientRect()
@@ -485,17 +487,17 @@ try {
     const nav = document.querySelector('.tabs')
     return { bottom: nav.getBoundingClientRect().bottom, height: innerHeight, active: nav.querySelector('[aria-current="page"]')?.innerText, overflow: document.documentElement.scrollWidth > innerWidth }
   })()`)
-  requireCheck(!mobileNav.overflow && Math.abs(mobileNav.bottom - mobileNav.height) < 2 && mobileNav.active === 'J2ME', 'mobile navigation overflows or lost its active state')
+  requireCheck(!mobileNav.overflow && Math.abs(mobileNav.bottom - mobileNav.height) < 2 && mobileNav.active === '手机游戏', 'mobile navigation overflows or lost its active state')
   // Tabs replace the history entry (App.jsx switchTab): a back gesture leaves the lobby instead of walking back through
   // every tab visited.
   const historyBeforeTab = await evaluate("({ length: history.length, idx: history.state?.idx })")
-  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent === 'Flash').click()`)
+  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent === '网页游戏').click()`)
   requireCheck(await evaluate("location.hash === '#/library/flash'"), 'mobile tab did not update route')
   requireCheck(await evaluate(`history.length === ${historyBeforeTab.length} && history.state?.idx === ${JSON.stringify(historyBeforeTab.idx ?? null)}`), 'switching tabs added a history entry')
   await send('Emulation.clearDeviceMetricsOverride')
 
   const optionTarget = await evaluate(`(() => {
-    const card = [...document.querySelectorAll('.card')].find((node) => node.querySelector('.cardName')?.textContent.includes('本地复活'))
+    const card = [...document.querySelectorAll('.pane:not([hidden]) .card')].find((node) => node.querySelector('.cardName')?.textContent.includes('本地复活'))
     card?.click()
     return !!card
   })()`)
@@ -606,7 +608,7 @@ try {
   await sleep(500)
   const flashExit = await evaluate(`(() => ({ hash: window.location.hash, tab: document.querySelector('.tabActive')?.textContent.trim() || '', reloads: window.__XIAOCHAO_RUNTIME_RELOAD_COUNT__ || 0, player: !!document.querySelector('.player') }))()`)
   console.log('Flash exit:', JSON.stringify(flashExit))
-  requireCheck(flashExit.hash === '#/library/flash' && flashExit.tab === 'Flash' && flashExit.reloads === 0 && !flashExit.player, 'Flash exit reloaded or lost the active library tab')
+  requireCheck(flashExit.hash === '#/library/flash' && flashExit.tab === '网页游戏' && flashExit.reloads === 0 && !flashExit.player, 'Flash exit reloaded or lost the active library tab')
 
   await navigate('#/play/j2me/layout-probe.jar?tab=j2me&name=Layout%20Probe', 800)
   await waitFor("document.querySelector('.runtimeFrame')?.contentDocument?.querySelector('#phone')", 'J2ME runtime markup')
@@ -673,11 +675,11 @@ try {
   await waitFor("!!document.querySelector('.exitConfirm')", 'Flash re-entry exit confirmation')
   await evaluate(`document.querySelector('.exitConfirm .optionDanger')?.click(); true`)
   await waitFor("!document.querySelector('.playerStage')", 'Flash re-entry exit')
-  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent.includes('Flash 商城'))?.click()`)
+  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent.includes('网页商城'))?.click()`)
   await sleep(3000)
-  const flashStore = await evaluate(`(() => ({ images: [...document.querySelectorAll('.flashCover img')].filter((image) => !!image.getAttribute('src')).length, failedImages: [...document.querySelectorAll('.flashCover img')].filter((image) => image.hidden).length, importCollapsed: !document.querySelector('.flashAdvanced')?.open }))()`)
+  const flashStore = await evaluate(`(() => ({ images: [...document.querySelectorAll('.flashCover img')].filter((image) => !!image.getAttribute('src')).length, failedImages: [...document.querySelectorAll('.flashCover img')].filter((image) => image.hidden).length }))()`)
   console.log('Flash store:', JSON.stringify(flashStore))
-  requireCheck(flashStore.images > 0 && flashStore.importCollapsed, 'Flash store did not show archive artwork or keep import secondary')
+  requireCheck(flashStore.images > 0, 'Web game store did not show artwork')
 
   await evaluate(`(() => {
     const originalFetch = window.fetch.bind(window)

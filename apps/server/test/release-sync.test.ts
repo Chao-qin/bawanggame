@@ -70,8 +70,8 @@ describe('ReleaseSync', () => {
     expect(await store.list()).toEqual([])
 
     fetcher.mockImplementation(async () => new Response('rate limited', { status: 403 }))
-    expect(await sync.run()).toEqual({ created: [], last_error: 'GitHub responded 403' })
-    expect(sync.lastError).toBe('GitHub responded 403')
+    expect(await sync.run()).toEqual({ created: [], last_error: 'release server responded 403' })
+    expect(sync.lastError).toBe('release server responded 403')
 
     fetcher.mockImplementation(async () => { throw new TypeError('fetch failed') })
     expect((await sync.run()).last_error).toBe('fetch failed')

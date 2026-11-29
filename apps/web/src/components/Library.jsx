@@ -1,0 +1,290 @@
+import { Button } from 'antd-mobile'
+import { CloseOutline } from 'antd-mobile-icons'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
+import { FLASH_GAMES } from '../games.js'
+import { filterGames } from '../list.js'
+import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
+import { TAB_NAMES } from '../names.js'
+import { useNativeBack } from '../native-back.js'
+import { explain } from '../readable.js'
+import { useRefresher } from '../refresher.js'
+import { useRemembered } from '../remembered.js'
+import { FilePicker } from './FilePicker.jsx'
+import { focusPage, Sheet } from './Sheet.jsx'
+import { useConfirm } from './use-confirm.js'
+import { GameArtwork, LibraryGameEntry, placeLabel, RecentGameEntry } from './GameEntry.jsx'
+import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
+
+const HISTORY_ROW_SIZE = 12
+// The libraries games can be added to, from which files and from which store.
+const INSTALL_FILES = { j2me: '.jar', flash: '.swf' }
+const INSTALL_ACCEPT = { j2me: '.jar', flash: '.swf,application/x-shockwave-flash' }
+const STORE_OF = { j2me: 'store', flash: 'flash-store' }
+/** Where a page puts actions that stay below the list (App.jsx). */
+export const SHELL_ACTIONS_ID = 'app-shell-actions'
+
+function GameRow({ title, items, onOpen }) {
+  if (!items || items.length === 0) return null
+  return (
+    <section className="row">
+      <h2 className="rowTitle">{title}</h2>
+      <div className="rowScroll">
+        {items.map((it) => (
+          <RecentGameEntry key={gameKey(it)} game={it} onOpen={onOpen} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function GameMenu({ game, onStart, onSelect, onRemove, onClose }) {
+  return <Sheet open={Boolean(game)} label="游戏选项" className="gameMenu" onClose={onClose}>
+    {game && <>
+      <div className="optionHead">
+        <GameArtwork src={game.iconUrl} name={game.name} className="optionIcon" />
+        <div className="optionTitle"><strong>{game.name}</strong><span>{[game.vendor, placeLabel(game)].filter(Boolean).join(' · ')}</span></div>
+        <Button fill="none" className="iconButton" onClick={onClose} aria-label="关闭"><CloseOutline aria-hidden="true" /></Button>
+      </div>
+      <div className="optionBody">
+        <Button className="optionButton" color="primary" onClick={() => { onStart(game); onClose() }}>启动</Button>
+        {game.local && <Button className="optionButton" onClick={() => { onSelect(game); onClose() }}>选择</Button>}
+        {game.local && <Button className="optionButton optionDanger" color="danger" fill="outline" onClick={() => { onRemove(game); onClose() }}>卸载</Button>}
+      </div>
+    </>}
+  </Sheet>
+}
+
+/** One game type's library. `active`: its tab is the one on screen (a tab that was opened stays mounted). `localVersion`
+ *  changes when any page installs or removes a game, which this page reports with `onLocalChange`. */
+export function Library({ kind, active, localVersion, onLocalChange, onPlay, onOpenStore, refresher }) {
+  // 三个 hook 无条件调用，保证 hooks 顺序稳定；未命中的运行时返回空列表
+  const server = useServerGames(kind)
+  const localFlash = useLocalFlash(kind === 'flash', localVersion)
+  const local = useLocalJars(kind === 'j2me', localVersion)
+  const [query, setQuery] = useRemembered(`${kind}.query`, '')
+  const [busy, setBusy] = useState(false)
+  const [recent, setRecent] = useState([])
+  const [popular, setPopular] = useState([])
+  const [menuGame, setMenuGame] = useState(null)
+  const [selectMode, setSelectMode] = useState(false)
+  const [picked, setPicked] = useState(() => new Set())
+  const [removing, setRemoving] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const confirm = useConfirm(active)
+  const loading = server.loading || local.loading || localFlash.loading
+  const failed = [server, local, localFlash].filter((source) => source.error)
+  const settled = useRef(false)
+  if (!loading) settled.current = true
+  const javaGames = useMemo(() => {
+    if (kind !== 'j2me') return []
+    const groups = new Map()
+    for (const game of [...local.games, ...server.games]) {
+      const identity = window.LocalJars?.identity?.(game) || gameKey(game)
+      const group = groups.get(identity)
+      if (!group) groups.set(identity, { ...game, identity, localFiles: game.local ? [game.file] : [] })
+      else if (game.local) group.localFiles.push(game.file)
+    }
+    return [...groups.values()]
+  }, [kind, local.games, server.games])
+  const installable = Boolean(INSTALL_FILES[kind])
+  const localGames = kind === 'flash' ? localFlash.games : javaGames.filter((game) => game.local)
+  const historySources = useMemo(() => {
+    const entries = new Map()
+    for (const game of [...local.games, ...server.games]) {
+      const key = `${game.kind}:${game.local ? 'local' : 'server'}:${game.file}`
+      if (!entries.has(key)) entries.set(key, game)
+    }
+    return entries
+  }, [local.games, server.games])
+  // Play history only records what was opened; the game itself comes from this tab's library, which says where it
+  // lives (a browser-installed JAR is not on the server). Records of other tabs and of games no longer in the library
+  // (uninstalled, or older records the library cannot place) are left out instead of opening a game that fails to load.
+  // The rows are limited after this filtering, so other tabs' records do not crowd this tab's games out.
+  const historyGames = (items) => {
+    if (!settled.current) return []
+    const seen = new Set()
+    return items.flatMap((item) => {
+      if (item.kind !== kind) return []
+      const where = item.local === true ? ['local'] : item.local === false ? ['server'] : ['local', 'server']
+      const game = where.map((place) => historySources.get(`${item.kind}:${place}:${item.file}`)).find(Boolean)
+      // The same identity the library groups by: a JAR installed in the browser and on the server is one game. Only
+      // the Java library groups that way (MRP hall games can share a name and vendor and still be different files).
+      const key = game && ((kind === 'j2me' && window.LocalJars?.identity?.(game)) || gameKey(game))
+      if (!game || seen.has(key)) return []
+      seen.add(key)
+      return [{ ...item, ...game }]
+    }).slice(0, HISTORY_ROW_SIZE)
+  }
+  const selectedGames = localGames.filter((game) => picked.has(gameKey(game)))
+
+  function refreshHistory() {
+    if (kind === 'flash') return
+    fetchRecent(Infinity).then(setRecent)
+    fetchPopular(Infinity).then(setPopular)
+  }
+  useEffect(refreshHistory, [kind])
+  async function refresh() {
+    refreshHistory()
+    const results = await Promise.all([server, local, localFlash].map((source) => source.refresh()))
+    return results.every(Boolean)
+  }
+  useRefresher(refresher, kind, refresh)
+  // A tab that is not on screen has nothing open over it.
+  useEffect(() => {
+    if (active) return
+    setMenuGame(null)
+    if (!removing) exitSelection()
+  }, [active, removing])
+
+  function handlePlay(g) {
+    onPlay(g)
+    if (g.kind !== 'flash') {
+      recordPlay(g)
+      refreshHistory()
+    }
+  }
+
+  function exitSelection() {
+    setSelectMode(false)
+    setPicked(new Set())
+    // The bar that had the focus is gone.
+    setTimeout(() => { if (active && document.activeElement === document.body) focusPage() })
+  }
+
+  // The back key ends the selection instead of leaving the app; an uninstall in progress ends first.
+  useNativeBack(active && selectMode, () => { if (!removing) exitSelection() }, { escape: true })
+  function openGame(game) {
+    if (removing) return
+    if (!selectMode) {
+      if (game.kind === 'j2me') {
+        const original = (game.local ? local.games : server.games).find((entry) => entry.file === game.file)
+        const identity = original && window.LocalJars?.identity?.(original)
+        game = javaGames.find((entry) => entry.identity === identity) || game
+      }
+      setMenuGame(game)
+      return
+    }
+    if (!game.local) return
+    const key = gameKey(game)
+    setPicked((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  function selectGame(game) {
+    setPicked(new Set([gameKey(game)]))
+    setNotice(null)
+    setSelectMode(true)
+  }
+
+  async function removeGames(targets, confirmation) {
+    if (busy || removing || targets.length === 0 || !(await confirm(confirmation, '卸载'))) return
+    setRemoving(true)
+    setNotice(null)
+    let failed = 0
+    for (const game of targets) {
+      try {
+        await uninstallLocalGame(game)
+      } catch (error) {
+        explain(error, '', 'uninstall')
+        failed += 1
+      }
+    }
+    onLocalChange()
+    const removed = targets.length - failed
+    setNotice({ text: `已卸载 ${removed} 款` + (failed ? `，${failed} 款卸载失败` : ''), failed })
+    exitSelection()
+    setRemoving(false)
+  }
+
+  const all = useMemo(
+    () => (kind === 'flash' ? FLASH_GAMES.concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games),
+    [kind, server.games, javaGames, localFlash.games],
+  )
+  const games = useMemo(() => filterGames(all, query), [all, query])
+  const searching = query.trim()
+  const paging = usePaging(games, searching, kind)
+
+  function handleUpload(e) {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    setBusy(true)
+    setNotice(null)
+    const source = kind === 'flash' ? localFlash : local
+    source.addFiles(files)
+      .then(({ added, duplicates, failed }) => {
+        setNotice({
+          text: [`已导入 ${added} 款`, duplicates && `${duplicates} 款已安装过`, failed.length && `${failed.length} 个失败（${failed.slice(0, 3).join('；')}）`].filter(Boolean).join('，'),
+          failed: failed.length,
+        })
+        if (added) onLocalChange()
+      })
+      .catch((error) => setNotice({ text: `导入失败：${explain(error, '本机存储不可用', 'import')}`, failed: true }))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <section className="library">
+      <ListHeading title={TAB_NAMES[kind]}
+        count={loading ? '加载中' : failed.length && !all.length ? '加载失败' : `${searching ? `找到 ${games.length} 款 · ` : ''}共 ${all.length} 款`}>
+        <Button size="small" fill="outline" disabled={loading} onClick={refresh}>刷新</Button>
+      </ListHeading>
+      <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
+        <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
+        {installable && (
+          <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple onChange={handleUpload} disabled={busy || selectMode || removing}>
+            {busy ? '导入中' : '添加'}
+          </FilePicker>
+        )}
+        {installable && (
+          <Button size="small" fill="outline" disabled={busy || removing || (!selectMode && !localGames.length)} onClick={() => {
+            if (selectMode) exitSelection()
+            else setSelectMode(true)
+          }}>{selectMode ? '取消' : '卸载'}</Button>
+        )}
+      </div>
+      {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
+      {!selectMode && kind !== 'flash' && <GameRow title="🔥 大家都在玩" items={historyGames(popular)} onOpen={openGame} />}
+      {!selectMode && kind !== 'flash' && <GameRow title="🕘 最近在玩" items={historyGames(recent)} onOpen={openGame} />}
+      <ListView loading={loading} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
+        items={paging.items} total={all.length} pager={paging.pager}
+        empty={searching
+          ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
+          : installable
+            ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件，或到${TAB_NAMES[STORE_OF[kind]]}下载。`, action: { label: `去${TAB_NAMES[STORE_OF[kind]]}`, onClick: () => onOpenStore(STORE_OF[kind]) } }
+            : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
+        {(g) => (
+          <LibraryGameEntry
+            key={gameKey(g)}
+            game={g}
+            onOpen={openGame}
+            selecting={selectMode}
+            selected={selectMode && picked.has(gameKey(g))}
+            disabled={removing || (selectMode && !g.local)}
+          />
+        )}
+      </ListView>
+      {selectMode && active && createPortal(<div className="selectBar" aria-label="已选游戏操作">
+        <span role="status">已选 {selectedGames.length} 个</span>
+        <Button color="danger" size="small" disabled={busy || removing || !selectedGames.length}
+          onClick={() => removeGames(selectedGames, `卸载所选 ${selectedGames.length} 款游戏？这会删除本机副本${kind === 'j2me' ? '及其存档' : ''}。`)}>
+          {removing ? '卸载中…' : '批量卸载'}
+        </Button>
+        <Button size="small" disabled={removing} onClick={exitSelection}>取消</Button>
+      </div>, document.getElementById(SHELL_ACTIONS_ID))}
+      <GameMenu
+        game={menuGame}
+        onStart={handlePlay}
+        onSelect={selectGame}
+        onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : `卸载「${game.name}」？这会删除本机副本。`)}
+        onClose={() => setMenuGame(null)}
+      />
+    </section>
+  )
+}

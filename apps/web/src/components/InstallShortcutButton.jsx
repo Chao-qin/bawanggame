@@ -8,7 +8,7 @@ function isStandalone() {
   return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
 }
 
-export function InstallShortcutButton() {
+export function InstallShortcutButton({ active }) {
   const [installPrompt, setInstallPrompt] = useState(null)
   const [messageVisible, setMessageVisible] = useState(false)
   const [standalone, setStandalone] = useState(() => isStandalone())
@@ -40,7 +40,8 @@ export function InstallShortcutButton() {
     setMessageVisible(true)
   }
 
-  useNativeBack(messageVisible, () => setMessageVisible(false))
+  useNativeBack(messageVisible, () => setMessageVisible(false), { escape: true })
+  useEffect(() => { if (!active) setMessageVisible(false) }, [active])
   if (standalone) return null
 
   const message = isEmbeddedHost()

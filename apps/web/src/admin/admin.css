@@ -1,6 +1,5 @@
 /* #/admin (AdminPage.jsx): notice list and edit form. Ships in the admin chunk only. */
 .adminPage { display: grid; gap: var(--ui-space-3); max-width: 720px; margin-inline: auto; padding-block: var(--ui-space-3); }
-.adminTitle { font-size: 18px; font-weight: 600; }
 .adminForm { display: grid; gap: var(--ui-space-3); }
 .adminForm h2 { font-size: 16px; font-weight: 600; }
 .adminForm label { display: grid; gap: var(--ui-space-1); color: var(--ui-muted); font-size: 14px; }

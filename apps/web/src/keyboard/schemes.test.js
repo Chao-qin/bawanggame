@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  addChord, addTrigger, builtinId, chordName, chordsOf, conflictsOf, createScheme, duplicateScheme, getScheme, isDefaultScheme, listSchemes,
+  addChord, addTrigger, builtinId, chordName, chordsOf, conflictsOf, createScheme, defaultScope, duplicateScheme, getScheme, isDefaultScheme, listSchemes,
   matchingSchemes, migrateLegacyBindings, removeScheme, removeTrigger, resetScheme, resolveScheme, saveScheme, schemeGame, SCHEMES_KEY,
   selectScheme, setDefaultScheme, templates, usesScreenKeys,
 } from './schemes.js'
@@ -223,4 +223,19 @@ test('an action takes several chords; the two spellings of a digit key are one',
 test('a JAR installed in the browser is another game than the server\'s file of the same name', () => {
   assert.equal(schemeGame({ file: 'a.jar' }), 'a.jar')
   assert.equal(schemeGame({ file: 'a.jar', local: true }), 'local:a.jar')
+})
+
+test('where a scheme is the one used by default', () => {
+  const options = environment()
+  const builtin = getScheme('builtin:flash', options)
+  assert.equal(defaultScope(builtin, options), 'both')
+  const portrait = createScheme({ runtime: 'flash', game: null, gameName: '', orientation: 'portrait' }, 'touch', DEFAULTS, { ...options, name: ' 我的方案 ' }).scheme
+  assert.equal(portrait.name, '我的方案')
+  assert.equal(defaultScope(portrait, options), null)
+  setDefaultScheme(portrait.id, true, options)
+  assert.equal(defaultScope(portrait, options), 'portrait')
+  assert.equal(defaultScope(builtin, options), 'landscape')
+  setDefaultScheme('builtin:flash', true, options)
+  assert.equal(defaultScope(portrait, options), null)
+  assert.equal(defaultScope(builtin, options), 'both')
 })

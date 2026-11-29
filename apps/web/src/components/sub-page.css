@@ -1,0 +1,56 @@
+/* A page opened from the lobby (SubPage.jsx): bar, tabs and the one scroll container, in a column as high as the viewport.
+   The document never scrolls, so the overscroll stretch of a WebView cannot reach the bar. */
+.subPage {
+  --ui-gutter: 16px;
+  --ui-column-left: max(var(--ui-gutter), var(--safe-area-left, 0px), calc((100% - var(--ui-content-width)) / 2));
+  --ui-column-right: max(var(--ui-gutter), var(--safe-area-right, 0px), calc((100% - var(--ui-content-width)) / 2));
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: var(--viewport-height, 100dvh);
+  overflow: hidden;
+  background: var(--ui-background);
+  color: var(--ui-text);
+}
+.subPage[hidden] { display: none; }
+body.keyboard-open .subPage { height: var(--visual-viewport-height, 100dvh); }
+.subPageBar {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: var(--safe-area-top, 0px) var(--ui-column-right) 0 calc(var(--ui-column-left) - 10px);
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-background);
+}
+.subPageBar:has(+ .subPageTabs) { border-bottom: 0; }
+.subPageBar .subPageBack.adm-button { display: grid; place-items: center; justify-self: start; width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
+.subPageTitle { overflow: hidden; font: 800 17px/1.3 var(--ui-display-font); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.subPageActions { display: flex; justify-content: flex-end; gap: 4px; }
+.subPageBar .adm-button { min-height: 44px; --border-radius: var(--ui-radius-md); }
+.subPageBar .subPageAction.adm-button { --text-color: var(--ui-accent); padding: 0 8px; font-size: 15px; font-weight: 700; }
+.subPageBar .subPageAction.adm-button-danger { --text-color: var(--ui-danger); }
+.subPage .adm-button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.subPageBar .adm-button:focus-visible { outline-offset: -3px; }
+.subPageTabs {
+  flex: none;
+  padding: 0 var(--ui-column-right) 8px var(--ui-column-left);
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-background);
+}
+.subPageBody {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0 var(--ui-column-right) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  outline: none;
+}
+.subPageColumn { min-width: 0; padding-top: var(--ui-space-4); }
+/* A landscape phone has no height to spare. */
+@media (max-height: 480px) {
+  .subPageBar { min-height: 44px; }
+  .subPageTabs { padding-bottom: 4px; }
+}

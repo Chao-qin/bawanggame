@@ -222,7 +222,7 @@ function chooseMIDlet(done) {
   var box = document.createElement("div");
   box.className = "mc-box";
   var title = document.createElement("h1");
-  title.textContent = tr("Выберите мидлет", "Choose MIDlet");
+  title.textContent = tr("Выберите программу", "Choose a program", "选择要运行的程序");
   var sub = document.createElement("div");
   sub.className = "mc-sub";
   sub.textContent = (MIDP.manifest["MIDlet-Name"] || "") + " — " + entries.length;
@@ -302,7 +302,9 @@ window.onload = function() {
       detail.style.cssText = "max-width:min(88vw,420px);padding:0 12px;color:#aeb8c7;font-size:12px;text-align:center;overflow-wrap:anywhere";
       title.parentNode.appendChild(detail);
     }
-    if (detail) detail.textContent = reason && (reason.message || String(reason)) || "Unknown loading error";
+    if (detail) detail.textContent = tr("Проверьте сеть и попробуйте ещё раз.", "Check the network and try again.", "请检查网络后重试；本机游戏可能已被卸载。");
+    // Reported by the page, not shown: it names files and parts of the emulator.
+    Promise.reject(reason);
     document.getElementById("download-bar").style.display = "none";
   });
 };

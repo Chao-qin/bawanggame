@@ -40,12 +40,9 @@ export function KeyboardTestPage() {
   }
 
   return (
-    <main className="keyboardTest">
+    <div className="keyboardTest">
       <header className="keyboardTestHeader">
-        <div>
-          <p className="keyboardEyebrow">REACT KONVA</p>
-          <h1>键盘交互测试</h1>
-        </div>
+        <h2>键盘交互测试</h2>
         <span className="keyboardLayoutCount">{layout.keys.length} 个按键</span>
       </header>
 
@@ -105,6 +102,6 @@ export function KeyboardTestPage() {
             : <span className="keyboardIdle">等待输入</span>}
         </div>
       </section>
-    </main>
+    </div>
   )
 }

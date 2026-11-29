@@ -370,12 +370,12 @@
   };
   window.onerror = function () {
     loading.classList.remove('hide');
-    loadingText.textContent = '启动失败，请看浏览器控制台';
-    if (window.toast) toast('冒泡内核启动失败', false);
+    loadingText.textContent = '启动失败，请重新加载';
+    if (window.toast) toast('游戏启动失败', false);
   };
 
   if (!f) {
-    loadingText.textContent = '缺少游戏参数：用 ?mrp=<文件名>.mrp 打开';
+    loadingText.textContent = '没有指定要打开的游戏';
   } else {
     Module.preRun.push(function () {
       var FS_ROOT = BASE + '/vmrp_v1.0/fs';
@@ -403,6 +403,6 @@
         }
       });
     });
-    Module.setStatus('Downloading...');
+    Module.setStatus('正在下载…');
   }
 })();

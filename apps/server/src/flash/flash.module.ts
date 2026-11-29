@@ -11,7 +11,7 @@ export class FlashService {
 
   private async page(path: string) {
     const response = await fetch(new URL(path, this.base), { signal: AbortSignal.timeout(15_000) })
-    if (!response.ok) throw new Error(`flash.homes HTTP ${response.status}`)
+    if (!response.ok) throw new Error(`catalog HTTP ${response.status}`)
     return response.text()
   }
 
@@ -35,7 +35,7 @@ export class FlashService {
     if (!game.sha256) return sendJson(res, 502, { error: 'flash_hash_unavailable' })
     const source = new URL(`https://swf.flash.homes/${game.sha256}.swf`)
     const response = await fetch(source, { signal: AbortSignal.timeout(60_000), redirect: 'follow' })
-    if (!response.ok || !response.body) return sendJson(res, 502, { error: `flash download HTTP ${response.status}` })
+    if (!response.ok || !response.body) return sendJson(res, 502, { error: `game download HTTP ${response.status}` })
     const length = Number(response.headers.get('content-length') || 0)
     if (length > this.maxBytes) return sendJson(res, 413, { error: 'flash_too_large' })
     res.writeHead(200, {

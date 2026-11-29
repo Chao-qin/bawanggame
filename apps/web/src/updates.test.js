@@ -63,7 +63,7 @@ test('the APK pops up the release only when it is newer than the installed build
 
 test('a browser pops up the release notes with the Android app download', () => {
   const { popups } = selectNotices(feed, { embedded: false, appVersion: '9.9.9' })
-  assert.deepEqual(popups[0], { id: 'r1', title: release.title, body: release.body, link: { url: release.download_url, text: '下载 Android App' } })
+  assert.deepEqual(popups[0], { id: 'r1', title: release.title, body: release.body, link: { url: release.download_url, text: '下载手机 App' } })
 })
 
 test('queues the release first, then popup announcements in feed order; banners are separate', () => {

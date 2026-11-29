@@ -1,5 +1,7 @@
-import { Button, Dialog, DotLoading, Input, Selector, Tag, TextArea, Toast } from 'antd-mobile'
-import { useCallback, useEffect, useState } from 'react'
+import { Button, DotLoading, Input, Selector, Tag, TextArea, Toast } from 'antd-mobile'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { SubPage } from '../components/SubPage.jsx'
+import { useConfirm } from '../components/use-confirm.js'
 import { isEmbeddedHost } from '../online.js'
 import './admin.css'
 
@@ -47,10 +49,15 @@ const fromLocalInput = value => (value ? new Date(value).toISOString() : '')
 
 const emptyDraft = kind => ({ kind, version: '', title: '', body: '', url: '', download_url: '', display: 'popup', start: '', end: '' })
 
+// What was being edited when the page was left some way that cannot ask first (the browser's back button): it is there
+// again when the page is opened again.
+let unfinished = null
+
 function NoticeForm({ initial, onCancel, onSaved }) {
   const creating = !initial.id
-  const [draft, setDraft] = useState(() => ({ ...emptyDraft(initial.kind), ...initial, start: toLocalInput(initial.start), end: toLocalInput(initial.end) }))
+  const [draft, setDraft] = useState(() => (unfinished?.initial === initial ? unfinished.draft : { ...emptyDraft(initial.kind), ...initial, start: toLocalInput(initial.start), end: toLocalInput(initial.end) }))
   const [saving, setSaving] = useState(false)
+  useEffect(() => { unfinished = { initial, draft } }, [initial, draft])
   const set = field => value => setDraft(current => ({ ...current, [field]: value }))
   const release = draft.kind === 'release'
 
@@ -122,10 +129,15 @@ function NoticeRow({ notice, onEdit, onAction }) {
   )
 }
 
-function Dashboard({ onSignedOut }) {
+function Dashboard({ guard, onSignedOut }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState(null)
+  const [editing, setEditing] = useState(unfinished?.initial || null)
+  const closeForm = () => {
+    unfinished = null
+    setEditing(null)
+  }
+  const confirm = useConfirm()
   const [syncing, setSyncing] = useState(false)
 
   const fail = useCallback((cause) => {
@@ -142,8 +154,7 @@ function Dashboard({ onSignedOut }) {
 
   async function act(notice, action) {
     if (action === 'delete') {
-      const confirmed = await Dialog.confirm({ content: `删除「${notice.title}」后无法恢复，确定删除吗？`, confirmText: '删除', cancelText: '取消' })
-      if (!confirmed) return
+      if (!await confirm(`删除「${notice.title}」后无法恢复，确定删除吗？`, '删除')) return
     }
     try {
       if (action === 'delete') await api('DELETE', `notices/${encodeURIComponent(notice.id)}`)
@@ -167,7 +178,14 @@ function Dashboard({ onSignedOut }) {
     onSignedOut()
   }
 
-  if (editing) return <NoticeForm initial={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />
+  // The page's back button leaves the form before it leaves the page.
+  useEffect(() => {
+    guard.current = editing ? async () => {
+      if (await confirm('放弃正在编辑的内容？', '放弃')) closeForm()
+    } : null
+    return () => { guard.current = null }
+  }, [editing])
+  if (editing) return <NoticeForm initial={editing} onCancel={closeForm} onSaved={() => { if (unfinished?.initial === editing) unfinished = null; setEditing((current) => (current === editing ? null : current)); load() }} />
   if (error) return <div className="status" role="alert">{error} <Button size="small" onClick={load}>重试</Button></div>
   if (!data) return <div className="status" role="status"><DotLoading /> 加载中</div>
 
@@ -175,7 +193,7 @@ function Dashboard({ onSignedOut }) {
     <div className="adminActions">
       <Button color="primary" onClick={() => setEditing(emptyDraft('announcement'))}>新建公告</Button>
       <Button onClick={() => setEditing(emptyDraft('release'))}>新建新版本公告</Button>
-      <Button loading={syncing} onClick={sync}>立即同步 GitHub</Button>
+      <Button loading={syncing} onClick={sync}>立即同步新版本</Button>
       <Button fill="none" onClick={signOut}>退出登录</Button>
     </div>
     <p className="adminMuted">
@@ -222,7 +240,9 @@ function Login({ onSignedIn }) {
 }
 
 /** #/admin: publish new-version popups and announcements. Loaded on demand, never part of the lobby bundle. */
-export function AdminPage() {
+export function AdminPage({ onBack }) {
+  // What the page's back button does instead while something is open in it.
+  const guard = useRef(null)
   const [state, setState] = useState(() => (isEmbeddedHost() ? 'embedded' : 'checking'))
 
   useEffect(() => {
@@ -231,13 +251,12 @@ export function AdminPage() {
   }, [state])
 
   return (
-    <div className="adminPage">
-      <h2 className="adminTitle">公告管理</h2>
+    <SubPage title="公告管理" onBack={() => (guard.current || onBack)()}><div className="adminPage">
       {state === 'embedded' && <p className="status">管理后台请在电脑或手机浏览器中打开本站的 #/admin 使用。</p>}
       {state === 'checking' && <div className="status" role="status"><DotLoading /> 加载中</div>}
-      {state === 'disabled' && <p className="status">后台未启用：服务端没有设置 ADMIN_PASSWORD。</p>}
+      {state === 'disabled' && <p className="status">后台未启用：服务端没有设置管理员密码。</p>}
       {state === 'signed-out' && <Login onSignedIn={() => setState('signed-in')} />}
-      {state === 'signed-in' && <Dashboard onSignedOut={() => setState('signed-out')} />}
-    </div>
+      {state === 'signed-in' && <Dashboard guard={guard} onSignedOut={() => setState('signed-out')} />}
+    </div></SubPage>
   )
 }

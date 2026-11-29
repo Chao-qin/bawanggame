@@ -1,6 +1,6 @@
 const entries = new Map()
 let nextSessionId = 1
-const RUNTIME_VERSION = '20261128-4'
+const RUNTIME_VERSION = '20261129-1'
 const DEFAULT_TIMEOUT_MS = 45_000
 
 export function versioned(src) {
@@ -77,7 +77,7 @@ function loadResource(kind, src, sessionValue, createElement) {
       element?.remove()
     },
     timeout() {
-      settle(new Error(`运行时资源加载超时: ${src}`))
+      settle(new Error('游戏组件加载超时，请检查网络后重试。', { cause: src }))
       element?.remove()
     },
   }
@@ -87,7 +87,7 @@ function loadResource(kind, src, sessionValue, createElement) {
   element = createElement(url, () => {
     if (!session.active) return settle(new Error('运行时已退出'))
     settle()
-  }, () => settle(new Error(`加载运行时失败: ${src}`)))
+  }, () => settle(new Error('游戏组件加载失败，请检查网络后重试。', { cause: src })))
   element.dataset.runtimeSession = String(session.id)
   session.touch()
   document.head.appendChild(element)

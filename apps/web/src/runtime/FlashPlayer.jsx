@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
+import { RUNTIME_NAMES } from '../names.js'
+import { readable } from '../readable.js'
 import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
@@ -23,6 +25,27 @@ function destroyDetachedPlayer(element) {
   element.style.display = 'none'
   document.body.appendChild(element)
   element.remove()
+}
+
+// The player's own failure and advice layers name it and link to its site: never shown. A failure is told to the game's
+// page instead, which says it in its own words.
+const PLAYER_LAYERS = '#panic, #panic-details-modal, #message-overlay, #hardware-acceleration-modal, #clipboard-modal'
+
+function watchFailures(element, onFailure) {
+  const root = element.shadowRoot
+  if (!root) return null
+  const style = document.createElement('style')
+  style.textContent = `:is(${PLAYER_LAYERS}) { display: none !important; }`
+  root.append(style)
+  const observer = new MutationObserver(() => {
+    const panic = root.querySelector('#panic')
+    if (!panic) return
+    observer.disconnect()
+    const details = root.querySelector('#panic-details-content textarea')?.value || panic.textContent
+    onFailure(details.replace(/\s+/g, ' ').trim().slice(0, 800))
+  })
+  observer.observe(root, { childList: true, subtree: true })
+  return observer
 }
 
 const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'japaneseGothicMono', 'japaneseMincho']
@@ -81,6 +104,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
     let objectUrl = ''
     let cleaned = false
     let input = null
+    let failures = null
     const session = createRuntimeSession()
     const cleanup = () => {
       if (cleaned) return
@@ -88,6 +112,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
       alive = false
       session.invalidate()
       resetInput()
+      failures?.disconnect()
       player?.remove()
       player = null
       if (objectUrl) {
@@ -102,6 +127,15 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
       if (window.__XIAOCHAO_INPUT_RESET__ === resetInput) delete window.__XIAOCHAO_INPUT_RESET__
     }
     onCleanupReady?.(cleanup)
+    const fail = (cause) => {
+      if (!alive) return
+      reportError(cause, { kind: 'runtime', context: 'flash:startup' })
+      cleanup()
+      setPlayerElement(null)
+      setLoading(false)
+      setError(readable(cause, '游戏无法运行：可能是网络断开，或游戏文件已损坏。'))
+      setCanReturn(cause?.code === 'missing_record')
+    }
     const ensureActive = () => {
       if (!alive || !session.active) throw new Error('运行时已退出')
     }
@@ -115,8 +149,9 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
           scale: 'showAll',
           letterbox: 'on',
           align: 'center',
-          // 触屏长按不弹 Ruffle 菜单，桌面右键保留。
-          contextMenu: 'rightClickOnly',
+          // 播放器自带的启动标志和右键菜单会露出播放器的名字。
+          splashScreen: false,
+          contextMenu: 'off',
           // Ruffle 自带的默认字体只有拉丁字形，使用设备字体（_sans、宋体等）的中文文本会整段不显示。
           // 附带中文字体并把默认字体都指向它；未知字体名在 Ruffle 里回退到 _sans，同样用这份字体。
           // 不改用 deviceFontRenderer: 'canvas'：Ruffle 在该模式下不应用 defaultFonts，_sans 仍无中文。
@@ -126,7 +161,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         if (!window.RufflePlayer.newest) await loadClassic('/ruffle/ruffle.js', session)
         ensureActive()
         const ruffle = window.RufflePlayer?.newest?.()
-        if (!ruffle) throw new Error('Ruffle 播放器未初始化')
+        if (!ruffle) throw new Error('播放器未初始化')
 
         player = ruffle.createPlayer()
         player.tabIndex = 0
@@ -138,6 +173,8 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         player.style.height = '100%'
         player.style.backgroundColor = '#05070a'
         hostRef.current?.appendChild(player)
+        // load()'s own rejection, which knows more, comes first.
+        failures = watchFailures(player, (details) => setTimeout(() => fail(new Error('web game player failed', { cause: details }))))
         setPlayerElement(player)
         player.addEventListener('pointerdown', () => player.focus({ preventScroll: true }))
         // The element from the event: cleanup clears `player`, and the event can still arrive after an exit.
@@ -184,12 +221,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         }
         setLoading(false)
       } catch (cause) {
-        if (alive && session.active) {
-          reportError(cause, { kind: 'runtime', context: 'flash:startup' })
-          setLoading(false)
-          setError(cause?.message || String(cause))
-          setCanReturn(cause?.code === 'missing_record')
-        }
+        if (session.active) fail(cause)
       }
     })()
 
@@ -223,8 +255,8 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
   const placement = effectivePlacement(keypadPrefs, 'flash')
   const halves = keypadPrefs.visible && placement === 'docked' && screenKeypad(keypadPrefs.style)?.split === true
   return <div className="runtime-view flashRuntimeView" data-orientation={layout} data-placement={placement} data-halves={halves}>
-    {loading && !error ? <RuntimeLoading label="正在启动 Flash 播放器…" /> : null}
-    {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? '返回 Flash 库' : undefined} /> : null}
+    {loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}
+    {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? `返回${RUNTIME_NAMES.flash}` : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
     <FlashKeypad target={playerElement} visible={keypadPrefs.visible} layout={layout}
       opacity={effectiveOpacity(keypadPrefs, 'flash')} keys={flashKeys} prefs={keypadPrefs} update={updateKeypadPrefs} />

@@ -23,7 +23,7 @@ export function InputMappingPanel({ runtime, game, container }) {
         <SchemeScope scheme={scheme} game={scheme.game} runtimeName={runtimeLabel(runtime)} />
       </div>
       {!scheme.game && <>
-        <p className="inputMappingStatus">{builtin ? `所有没有单独方案的 ${runtimeLabel(runtime)} 游戏都用它` : '这个方案不只用于本游戏'}，修改会一起生效。</p>
+        <p className="inputMappingStatus">{builtin ? `没有单独方案的${runtimeLabel(runtime)}都用它` : '这个方案不只用于本游戏'}，修改会一起生效。</p>
         <Button size="small" fill="outline" disabled={!ready} onClick={session.fork}>复制一份，只给本游戏用</Button>
       </>}
       {scheme.game && <>
