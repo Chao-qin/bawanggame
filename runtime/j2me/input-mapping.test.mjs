@@ -123,19 +123,6 @@ test('uses axis hysteresis to avoid repeated direction edges around the threshol
   input.destroy()
 })
 
-test('persists captured keyboard and gamepad controls per game', () => {
-  const { window, document } = createEnvironment()
-  const input = window.InputMapping.create({ gameId: 'capture', keyboard: true, gamepad: true, repeat: false })
-  input.captureControl('ok')
-  document.dispatch('keydown', keyEvent('KeyJ', 'j'))
-  assert.equal(input.keyboardBindings().KeyJ, 'ok')
-  input.captureControl('choice')
-  window.navigator.getGamepads = () => [{ index: 0, buttons: [{ pressed: false }, { pressed: true }], axes: [] }]
-  input.pollGamepads()
-  assert.equal(input.gamepadBindings()['button:1'], 'choice')
-  input.destroy()
-})
-
 test('keeps legacy delete-key and literal digit defaults', () => {
   const { window, document } = createEnvironment()
   const edges = []
@@ -189,7 +176,7 @@ test('the flash family has its own actions and leaves unbound keys to the game',
   document.dispatch('keydown', arrow)
   assert.equal(arrow.prevented, undefined, 'an unbound key reaches the Flash game untouched')
 
-  input.setKeyboardBinding('a', 'KeyJ')
+  input.setTriggers({ ...input.triggers(), a: [['KeyJ'], ['button:0']] })
   document.dispatch('keydown', { ...keyEvent('KeyJ', 'j'), isTrusted: false })
   assert.deepEqual(edges, [], 'the player\'s own synthetic key is not input')
   document.dispatch('keydown', { ...keyEvent('KeyJ', 'j'), isTrusted: true })
@@ -204,7 +191,7 @@ test('the flash family has its own actions and leaves unbound keys to the game',
   input.destroy()
 })
 
-test('games without their own bindings follow the family\'s global choice, and a reset returns to it', () => {
+test('games without their own bindings follow the family\'s global choice', () => {
   const { window, document } = createEnvironment()
   window.localStorage.setItem(window.InputMapping.globalKey('phone'), JSON.stringify({ keyboard: { KeyK: 'ok' }, gamepad: { 'button:7': 'ok' } }))
   const edges = []
@@ -213,17 +200,14 @@ test('games without their own bindings follow the family\'s global choice, and a
     sink: { press: (action) => edges.push(`P:${action}`) },
   })
   assert.deepEqual({ ...input.keyboardBindings() }, { KeyK: 'ok' }, 'a saved global map replaces the defaults')
+  assert.deepEqual({ ...input.gamepadBindings() }, { 'button:7': 'ok' })
   document.dispatch('keydown', keyEvent('Enter'))
   document.dispatch('keydown', keyEvent('KeyK', 'k'))
   assert.deepEqual(edges, ['P:ok'])
-
-  input.setKeyboardBinding('up', 'KeyW')
-  input.resetKeyboardBindings()
-  assert.deepEqual({ ...input.keyboardBindings() }, { KeyK: 'ok' })
-  assert.deepEqual({ ...input.gamepadBindings() }, { 'button:7': 'ok' })
   input.destroy()
 
-  // After the reset the game keeps no copy: a later global change reaches it.
+  // The game kept no copy: a later global change reaches it.
+  assert.equal(input.legacyBindings(), null)
   window.localStorage.setItem(window.InputMapping.globalKey('phone'), JSON.stringify({ keyboard: { KeyL: 'ok' } }))
   const again = window.InputMapping.create({ gameId: 'global', keyboard: true, repeat: false })
   assert.deepEqual({ ...again.keyboardBindings() }, { KeyL: 'ok' })
@@ -240,112 +224,84 @@ test('the shoulder buttons press the soft keys', () => {
   input.destroy()
 })
 
-test('a game\'s own saved map is complete: a moved default does not come back on the next launch', () => {
+test('a game\'s own saved map is complete, and comes before the global one', () => {
   const { window, document } = createEnvironment()
-  const input = window.InputMapping.create({ gameId: 'own-map', keyboard: true, gamepad: true, repeat: false })
-  input.captureControl('up')
-  document.dispatch('keydown', keyEvent('KeyW', 'w'))
-  input.captureControl('up')
-  window.navigator.getGamepads = () => [{ index: 0, buttons: [{}, {}, {}, {}, {}, {}, {}, { pressed: true }], axes: [] }]
-  input.pollGamepads()
-  input.destroy()
-
-  window.navigator.getGamepads = () => []
+  window.localStorage.setItem(window.InputMapping.globalKey('phone'), JSON.stringify({ keyboard: { KeyK: 'ok', ArrowUp: 'up' }, gamepad: { 'button:12': 'up' } }))
+  window.localStorage.setItem('xiaochao.input.v1.own-map', JSON.stringify({ keyboard: { KeyW: 'up' }, gamepad: { 'button:7': 'up' } }))
   const edges = []
-  const again = window.InputMapping.create({
+  const input = window.InputMapping.create({
     gameId: 'own-map', keyboard: true, gamepad: true, repeat: false,
     sink: { press: (action) => edges.push(`P:${action}`) },
   })
-  assert.equal(again.keyboardBindings().KeyW, 'up')
-  assert.equal(again.keyboardBindings().ArrowUp, undefined)
+  assert.deepEqual({ ...input.keyboardBindings() }, { KeyW: 'up' }, 'a key the player moved or cleared does not come back')
+  assert.deepEqual({ ...input.gamepadBindings() }, { 'button:7': 'up' })
   document.dispatch('keydown', keyEvent('ArrowUp'))
-  assert.deepEqual(edges, [], 'the default key no longer presses up')
-  assert.equal(again.gamepadBindings()['button:7'], 'up')
-  assert.equal(again.gamepadBindings()['button:12'], undefined)
-  assert.equal(again.gamepadBindings()['axis:1:-'], undefined)
-  assert.deepEqual({ ...again.customized() }, { keyboard: true, gamepad: true })
+  document.dispatch('keydown', keyEvent('KeyK', 'k'))
+  assert.deepEqual(edges, [])
+  document.dispatch('keydown', keyEvent('KeyW', 'w'))
+  assert.deepEqual(edges, ['P:up'])
+  input.destroy()
+
+  // A map of one device says nothing about the other.
+  window.localStorage.setItem('xiaochao.input.v1.own-map', JSON.stringify({ keyboard: { KeyW: 'up' } }))
+  const again = window.InputMapping.create({ gameId: 'own-map', keyboard: true, gamepad: true, repeat: false })
+  assert.deepEqual({ ...again.gamepadBindings() }, { 'button:12': 'up' })
+  assert.deepEqual(plain(again.legacyBindings()), { keyboard: { KeyW: 'up' } })
   again.destroy()
 })
 
-test('a legacy J2ME keymap becomes the game\'s own bindings once, and a reset returns the game to the global map', () => {
+test('a legacy J2ME keymap becomes the game\'s own bindings once, and stays gone once they are dropped', () => {
   const { window } = createEnvironment()
+  window.localStorage.removeItem = (key) => window.localStorage.setItem(key, '')
+  let keymap = { up: 'KeyW' }
   let migrated = 0
-  const input = window.InputMapping.create({
+  // The runtime drops its copy when told to.
+  const launch = () => window.InputMapping.create({
     gameId: 'legacy', keyboard: true, repeat: false,
-    legacyKeyboardMap: { up: 'KeyW' }, onLegacyKeymapMigrated: () => { migrated++ },
+    legacyKeyboardMap: keymap, onLegacyKeymapMigrated: () => { migrated++; keymap = {} },
   })
-  assert.deepEqual({ ...input.customized() }, { keyboard: true, gamepad: false })
+  const input = launch()
   assert.equal(input.keyboardBindings().KeyW, 'up')
+  assert.deepEqual(plain(input.legacyBindings()), { keyboard: plain(input.keyboardBindings()) }, 'a complete map')
   assert.equal(migrated, 1, 'the runtime is told to drop its old copy')
   input.destroy()
 
-  const saved = window.InputMapping.create({ gameId: 'legacy', keyboard: true, repeat: false })
-  assert.equal(saved.keyboardBindings().KeyW, 'up', 'the migrated map is saved for the game')
-  saved.resetKeyboardBindings()
+  const saved = launch()
+  assert.equal(saved.legacyBindings().keyboard.KeyW, 'up', 'the migrated map is saved for the game')
+  saved.dropLegacyBindings()
   saved.destroy()
 
-  const again = window.InputMapping.create({ gameId: 'legacy', keyboard: true, repeat: false })
-  assert.equal(again.customized().keyboard, false)
+  const again = launch()
+  assert.equal(again.legacyBindings(), null)
   assert.equal(again.keyboardBindings().KeyW, undefined)
   assert.equal(again.keyboardBindings().ArrowUp, 'up')
+  assert.equal(migrated, 1)
   again.destroy()
 })
 
-test('clearing an action removes every key of it and keeps the game\'s own map', () => {
+test('a legacy J2ME keymap does not replace the bindings the game already has', () => {
   const { window } = createEnvironment()
-  const input = window.InputMapping.create({ gameId: 'clear-action', keyboard: true, repeat: false })
-  input.clearKeyboardBinding('clear')
-  const keysOf = (bindings, action) => Object.keys(bindings).filter((key) => bindings[key] === action)
-  assert.deepEqual(keysOf(input.keyboardBindings(), 'clear'), [])
-  assert.equal(input.keyboardBindings().ArrowUp, 'up', 'other actions keep their keys')
-  assert.equal(input.customized().keyboard, true)
-  input.destroy()
-  const again = window.InputMapping.create({ gameId: 'clear-action', keyboard: true, repeat: false })
-  assert.deepEqual(keysOf(again.keyboardBindings(), 'clear'), [])
-  again.destroy()
-})
-
-test('setting a keyboard binding binds the action to that key alone', () => {
-  const { window } = createEnvironment()
-  const input = window.InputMapping.create({ gameId: 'set-binding', keyboard: true, repeat: false })
-  assert.equal(input.setKeyboardBinding('clear', 'KeyC'), true)
-  const bindings = input.keyboardBindings()
-  assert.deepEqual(Object.keys(bindings).filter((key) => bindings[key] === 'clear'), ['KeyC'])
-  assert.equal(input.customized().keyboard, true)
-  input.destroy()
-})
-
-test('rebinding a digit key moves both of its spellings', () => {
-  const { window, document } = createEnvironment()
-  const input = window.InputMapping.create({ gameId: 'digit-alias', keyboard: true, repeat: false })
-  input.captureControl('ok')
-  document.dispatch('keydown', keyEvent('Digit5', '5'))
-  const bindings = input.keyboardBindings()
-  assert.equal(bindings.Digit5, 'ok')
-  assert.equal(bindings['5'], undefined, 'the character spelling no longer presses 5')
-  assert.equal(bindings.Numpad5, 'num5', 'the numeric keypad is another key')
-  input.setKeyboardBinding('num5', '5')
-  assert.equal(input.keyboardBindings().Digit5, undefined)
-  input.destroy()
-})
-
-test('clearing an action with nothing bound keeps the game on the global map', () => {
-  const { window } = createEnvironment()
-  const input = window.InputMapping.create({ gameId: 'clear-nothing', keyboard: true, gamepad: true, repeat: false })
-  input.clearGamepadBinding('num5')
-  assert.equal(input.customized().gamepad, false, 'num5 has no gamepad control by default')
-  input.clearKeyboardBinding('num5')
-  assert.deepEqual({ ...input.customized() }, { keyboard: true, gamepad: false })
+  window.localStorage.setItem('xiaochao.input.v1.legacy-own', JSON.stringify({ keyboard: { KeyK: 'up' } }))
+  const input = window.InputMapping.create({ gameId: 'legacy-own', keyboard: true, repeat: false, legacyKeyboardMap: { up: 'KeyW' } })
+  assert.deepEqual({ ...input.keyboardBindings() }, { KeyK: 'up' })
   input.destroy()
 })
 
 test('a legacy keymap on a digit key moves both of its spellings', () => {
-  const { window } = createEnvironment()
-  const input = window.InputMapping.create({ gameId: 'legacy-digit', keyboard: true, repeat: false, legacyKeyboardMap: { up: 'Digit5' } })
-  const bindings = input.keyboardBindings()
-  assert.equal(bindings.Digit5, 'up')
-  assert.equal(bindings['5'], undefined)
-  input.destroy()
+  for (const spelling of ['Digit5', '5']) {
+    const { window, document } = createEnvironment()
+    const edges = []
+    const input = window.InputMapping.create({
+      gameId: 'legacy-digit', keyboard: true, repeat: false, legacyKeyboardMap: { up: spelling },
+      sink: { press: (action) => edges.push(action) },
+    })
+    document.dispatch('keydown', keyEvent('Digit5', '5'))
+    assert.deepEqual(edges, ['up'])
+    const bindings = input.keyboardBindings()
+    assert.deepEqual([bindings.Digit5, bindings['5']].filter(Boolean), ['up'])
+    assert.equal(bindings.Numpad5, 'num5', 'the numeric keypad is another key')
+    input.destroy()
+  }
 })
 
 // ---- Triggers and chords ----
@@ -415,7 +371,38 @@ test('a complete chord suppresses the chords and single controls it contains', (
   down('KeyC')
   assert.deepEqual(taken(), ['R:ok', 'P:right'])
   up('KeyC')
-  assert.deepEqual(taken(), ['R:right', 'P:ok'], 'the smaller chord is complete and no longer suppressed')
+  assert.deepEqual(taken(), ['R:right'])
+})
+
+test('letting go of a chord piece by piece does not fire the chords it contains', () => {
+  const { down, up, taken, advance } = startGame({ triggers: { right: [['KeyA', 'KeyB', 'KeyC']], ok: [['KeyA', 'KeyB']], num1: [['KeyB', 'KeyC']], up: [['KeyA']], left: [['KeyD']] } })
+  down('KeyA')
+  down('KeyB')
+  down('KeyC')
+  assert.deepEqual(taken(), ['P:ok', 'R:ok', 'P:right'])
+  up('KeyC')
+  advance(500)
+  assert.deepEqual(taken(), ['R:right'], 'A+B stays blocked')
+  down('KeyD')
+  assert.deepEqual(taken(), ['P:left'], 'whatever else is pressed')
+  down('KeyC')
+  assert.deepEqual(taken(), ['P:right'], 'the whole chord can fire again')
+  up('KeyC')
+  taken()
+  up('KeyB')
+  down('KeyB')
+  assert.deepEqual(taken(), ['P:ok'], 'pressing one of its own controls again makes A+B count')
+  up('KeyB')
+  down('KeyB')
+  assert.deepEqual(taken(), ['R:ok', 'P:ok'], 'each time')
+  up('KeyB')
+  taken()
+  down('KeyC')
+  down('KeyB')
+  assert.deepEqual(taken(), ['P:right'])
+  up('KeyA')
+  advance(500)
+  assert.deepEqual(taken(), ['R:right'], 'B+C was never pressed by itself')
 })
 
 test('a control that is part of a chord fires its own trigger after the wait', () => {

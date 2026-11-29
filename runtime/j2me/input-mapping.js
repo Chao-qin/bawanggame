@@ -148,7 +148,7 @@
     var ownGamepad = bindingMap(saved.gamepad);
     var base = baseBindings(family);
     // The J2ME settings panel kept its own keyboard map (config.keymap). It becomes this game's own bindings once,
-    // and the runtime drops the old copy (onLegacyKeymapMigrated), so 「恢复为全局映射」 is not undone next launch.
+    // and the runtime drops the old copy (onLegacyKeymapMigrated), so it does not come back once they are dropped.
     var legacy = options.legacyKeyboardMap || {};
     if (!ownKeyboard) {
       var migrated = Object.assign({}, base.keyboard);
@@ -186,12 +186,10 @@
     var screenRouted = false; // some trigger uses a screen key
     var sources = Object.create(null); // source -> the control it holds
     var held = Object.create(null); // control -> { source: true }
-    var consumed = Object.create(null); // controls a fired chord used, until they are released
     var waiting = Object.create(null); // controls whose own trigger waits for a chord: their timer
     var waited = Object.create(null); // controls that waited in vain
 
     var capture = null; // captureChord: { down: source -> control, controls, onDone, onChange }
-    var captureAction = null; // the single-key capture
     var pollTimer = 0;
     var destroyed = false;
     var windowFocused = true;
@@ -246,7 +244,7 @@
       var singles = Object.create(null);
       function add(action, controls) {
         triggers.push({
-          action: action, controls: controls, active: false, tapTimer: 0,
+          action: action, controls: controls, active: false, blocked: false, tapTimer: 0,
           source: "trigger:" + action + ":" + controls.join(" "), pad: controls.some(isPadControl)
         });
         controls.forEach(function (control) {
@@ -299,15 +297,14 @@
         emit(trigger.action, false, trigger.source);
       });
       live.forEach(function (trigger) {
-        if (trigger.active) return;
+        if (trigger.active || trigger.blocked) return;
         if (trigger.controls.length > 1) {
-          trigger.controls.forEach(function (control) {
-            consumed[control] = true;
-            stopWaiting(control);
-          });
+          // What the chord contains stays blocked until one of its own controls is pressed again, so letting go of
+          // the chord piece by piece does not fire it.
+          triggers.forEach(function (other) { if (isSuperset(trigger, other)) other.blocked = true; });
+          trigger.controls.forEach(stopWaiting);
         } else {
           var control = trigger.controls[0];
-          if (consumed[control]) return;
           if (inChord[control] && !waited[control]) {
             if (!waiting[control]) waiting[control] = root.setTimeout(function () {
               delete waiting[control];
@@ -339,7 +336,9 @@
       sources[source] = control;
       var holders = held[control] || (held[control] = Object.create(null));
       holders[source] = true;
-      if (Object.keys(holders).length === 1) resolve();
+      if (Object.keys(holders).length > 1) return;
+      triggers.forEach(function (trigger) { if (trigger.controls.indexOf(control) >= 0) trigger.blocked = false; });
+      resolve();
     }
 
     function letGo(source) {
@@ -351,7 +350,6 @@
       var tapped = Boolean(waiting[control]);
       stopWaiting(control);
       delete held[control];
-      delete consumed[control];
       delete waited[control];
       resolve();
       // Released before its own trigger fired: that press still counts, as a tap.
@@ -368,7 +366,6 @@
       });
       sources = Object.create(null);
       held = Object.create(null);
-      consumed = Object.create(null);
       waited = Object.create(null);
       Object.keys(owners).forEach(function (source) { emit(owners[source], false, source); });
     }
@@ -412,7 +409,6 @@
 
     function cancelCapture() {
       capture = null;
-      captureAction = null;
     }
 
     // ---- Physical inputs ----
@@ -465,12 +461,6 @@
         if (keyDown[source] || event.repeat) return;
         keyDown[source] = capturedKeyControl(event);
         inputDown(source, keyDown[source]);
-        return;
-      }
-      if (captureAction) {
-        swallow(event);
-        keyDown[source] = event.code || event.key;
-        bindCaptured("keyboard", keyDown[source]);
         return;
       }
       var target = event.target;
@@ -533,8 +523,7 @@
       Object.keys(down).forEach(function (source) {
         if (padDown[source]) return;
         padDown[source] = down[source];
-        if (captureAction) bindCaptured("gamepad", down[source]);
-        else inputDown(source, down[source]);
+        inputDown(source, down[source]);
       });
     }
 
@@ -564,60 +553,10 @@
       });
     }
 
-    // ---- The older single-key bindings ----
-
     function persist() {
       try {
         root.localStorage.setItem(id, JSON.stringify({ keyboard: ownKeyboard || undefined, gamepad: ownGamepad || undefined }));
       } catch (_) {}
-    }
-
-    // Replaces this game's own bindings of one device (null: back to the global ones); chords and screen keys stay.
-    function saveOwn(kind, bindings) {
-      if (kind === "keyboard") ownKeyboard = bindings;
-      else ownGamepad = bindings;
-      persist();
-      var next = triggersOf(family,
-        kind === "keyboard" ? bindings || baseBindings(family).keyboard : keyboardOf(table),
-        kind === "gamepad" ? bindings || baseBindings(family).gamepad : gamepadOf(table));
-      Object.keys(table).forEach(function (action) {
-        table[action].forEach(function (chord) {
-          if (chord.length > 1 || isScreenControl(chord[0])) (next[action] || (next[action] = [])).push(chord);
-        });
-      });
-      useTriggers(normalizeTriggers(family, next));
-    }
-
-    function bindingsOf(kind) { return kind === "keyboard" ? keyboardOf(table) : gamepadOf(table); }
-    function unbind(bindings, action) {
-      Object.keys(bindings).forEach(function (control) { if (bindings[control] === action) delete bindings[control]; });
-    }
-
-    // Binds `control` to `action` alone.
-    function bind(kind, action, control) {
-      if (!validAction(action) || typeof control !== "string") return false;
-      var bindings = bindingsOf(kind);
-      unbind(bindings, action);
-      if (kind === "keyboard") dropKeyAliases(bindings, control);
-      bindings[control] = action;
-      saveOwn(kind, bindings);
-      return true;
-    }
-
-    // Clearing an action that has nothing bound changes nothing: the game keeps following the global map.
-    function clearBinding(kind, action) {
-      var bindings = bindingsOf(kind);
-      var count = Object.keys(bindings).length;
-      unbind(bindings, action);
-      if (Object.keys(bindings).length !== count) saveOwn(kind, bindings);
-    }
-
-    function bindCaptured(kind, control) {
-      var action = captureAction;
-      captureAction = null;
-      bind(kind, action, control);
-      var detail = kind === "keyboard" ? { action: action, control: control, kind: kind } : { action: action, control: control };
-      root.dispatchEvent(new root.CustomEvent(kind === "keyboard" ? "xiaochao:inputbinding" : "xiaochao:gamepadbinding", { detail: detail }));
     }
 
     var profile = bindingMap(root.__XIAOCHAO_INPUT_PROFILE__);
@@ -680,18 +619,6 @@
       },
       gamepadBindings: function () { return gamepadOf(table); },
       keyboardBindings: function () { return keyboardOf(table); },
-      setKeyboardBinding: function (action, control) { return bind("keyboard", action, control); },
-      setGamepadBinding: function (action, control) { return bind("gamepad", action, control); },
-      // 「恢复默认」 in a game returns to the family's global choice and drops the game's own bindings, so later
-      // global changes reach it again.
-      resetGamepadBindings: function () { saveOwn("gamepad", null); },
-      resetKeyboardBindings: function () { saveOwn("keyboard", null); },
-      clearKeyboardBinding: function (action) { clearBinding("keyboard", action); },
-      clearGamepadBinding: function (action) { clearBinding("gamepad", action); },
-      // Whether this game keeps bindings of its own (else it follows the 「键盘」 page).
-      customized: function () { return { keyboard: Boolean(ownKeyboard), gamepad: Boolean(ownGamepad) }; },
-      captureGamepad: function (action) { if (validAction(action)) captureAction = action; },
-      captureControl: function (action) { if (validAction(action)) captureAction = action; },
       hasGamepad: function () { return lastPads.some(Boolean); },
       pollGamepads: pollGamepads,
       destroy: function () {
