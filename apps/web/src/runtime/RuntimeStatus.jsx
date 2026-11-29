@@ -1,5 +1,7 @@
+import { BrandMark } from '../brand/Brand.jsx'
+
 export function RuntimeLoading({ label = '正在准备模拟器…' }) {
-  return <div className="runtimeBoot" role="status" aria-live="polite"><span className="runtimeBootSpinner" aria-hidden="true" /><span>{label}</span></div>
+  return <div className="runtimeBoot" role="status" aria-live="polite"><BrandMark className="brandMarkBoot" /><span>{label}</span></div>
 }
 
 export function RuntimeFailure({ message, onAction, actionLabel = '重新加载' }) {
