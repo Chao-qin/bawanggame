@@ -27,6 +27,7 @@ import { trackPlay } from './analytics.js'
 
 const KeyboardTestPage = lazy(() => import('./keyboard/KeyboardTestPage.jsx').then((module) => ({ default: module.KeyboardTestPage })))
 const KeyboardSystemPage = lazy(() => import('./keyboard/KeyboardSystemPage.jsx').then((module) => ({ default: module.KeyboardSystemPage })))
+const AdminPage = lazy(() => import('./admin/AdminPage.jsx').then((module) => ({ default: module.AdminPage })))
 
 const TABS = [
   { id: 'j2me', label: 'J2ME', Icon: AppstoreOutline },
@@ -61,6 +62,7 @@ function routeForGame(game, tab) {
 function routePath(route) {
   if (route.type === 'keyboard-test') return '/test/keyboard'
   if (route.type === 'keyboard') return '/keyboard'
+  if (route.type === 'admin') return '/admin'
   if (route.type === 'play') {
     const params = new URLSearchParams()
     params.set('tab', route.tab)
@@ -1242,6 +1244,8 @@ export default function App() {
     ? 'keyboard-test'
     : location.pathname === '/keyboard'
       ? 'keyboard'
+    : location.pathname === '/admin'
+      ? 'admin'
     : location.pathname.startsWith('/play/')
       ? 'play'
       : 'library'
@@ -1261,12 +1265,15 @@ export default function App() {
       ? { type: 'keyboard-test' }
       : routeType === 'keyboard'
         ? { type: 'keyboard' }
-        : routeForLibrary(tab)
+        : routeType === 'admin'
+          ? { type: 'admin' }
+          : routeForLibrary(tab)
   const [nativeBackSignal, requestBack] = useNativeBackRequest()
   const libraryScroll = useRef(null)
   const playing = route.type === 'play'
   const keyboardTest = route.type === 'keyboard-test'
   const keyboardSystem = route.type === 'keyboard'
+  const adminPage = route.type === 'admin'
   const directEntryStarted = useRef(false)
   const pendingDirectPlay = useRef(null)
   // Set while the app itself leaves a play route (exiting a game, or turning a direct link into lobby + game): only
@@ -1378,13 +1385,15 @@ export default function App() {
           <KeyboardIcon /><span>键盘</span>
         </Button>
         <InstallShortcutButton />
-        <PrimaryNavigation items={TABS} activeId={keyboardSystem ? null : tab} onSelect={switchTab} />
+        <PrimaryNavigation items={TABS} activeId={keyboardSystem || adminPage ? null : tab} onSelect={switchTab} />
       </header>
       <DesktopSiteNotice />
-      <UpdateNotices />
+      {/* Not on the admin page; returning to the lobby mounts it again and fetches what was just published. */}
+      {!adminPage && <UpdateNotices popups={!playing && !keyboardTest} />}
       <main className="main">
         {keyboardSystem && <Suspense fallback={<div className="status" role="status"><DotLoading /> 加载中</div>}><KeyboardSystemPage onBack={closeKeyboard} /></Suspense>}
-        {!keyboardSystem && TABS.map((t) => (
+        {adminPage && <Suspense fallback={<div className="status" role="status"><DotLoading /> 加载中</div>}><AdminPage /></Suspense>}
+        {!keyboardSystem && !adminPage && TABS.map((t) => (
           <div key={t.id} className="pane">
             {tab === t.id && (t.id === 'store' ? <Store key={t.id} onRefreshLibrary={() => setLibraryTick((value) => value + 1)} /> : t.id === 'flash-store' ? <FlashStore key={t.id} onRefreshLibrary={() => setLibraryTick((value) => value + 1)} /> : <Library key={t.id + libraryTick} kind={t.id} onPlay={startGame} />)}
           </div>

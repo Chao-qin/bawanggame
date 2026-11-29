@@ -9,7 +9,7 @@
 | 文件 | 用途 |
 |---|---|
 | `xiaochao-bawang-v1.1.0.apk` | 带版本号的安装包 |
-| `xiaochao-bawang.apk` | 同一安装包的固定文件名副本；App 内的下载链接 `releases/latest/download/xiaochao-bawang.apk` 指向它 |
+| `xiaochao-bawang.apk` | 同一安装包的固定文件名副本；新版本公告没有下载地址时，客户端用 `releases/latest/download/xiaochao-bawang.apk` 兜底 |
 | `xiaochao-bawang-site-v1.1.0.tar.gz` | 与 APK 同一次构建的 Web 静态站包（`pnpm pack` 的 `site-deploy/`） |
 | `SHA256SUMS` | 以上文件的校验值 |
 
@@ -21,29 +21,51 @@ PR 和 `main` 的推送由 `CI` workflow 检查：Web 构建、服务端与 Web 
 |---|---|---|
 | Secret | `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` | 发版签名；缺任何一项发版都会失败 |
 | Variable | `ANALYTICS_URL` | APK 和同次构建的静态站包的上报地址，填完整 HTTPS 接口地址（例如 `https://<域名>/collect`）；不填时默认 `https://frp-net.com:59352/collect`，填 `off` 关闭上报 |
+| Variable | `NOTICES_URL` | APK 和同次构建的静态站包读取新版本与公告的地址，填完整 HTTPS 接口地址（例如 `https://<域名>/api/notices`）；不填时默认 `https://frp-net.com:59352/api/notices`，填 `off` 关闭 |
 
-服务端运行时的环境变量（飞书、日志目录等）见 `.env.example` 和 `docs/reporting.md`，与打包无关。
+服务端运行时的环境变量（飞书、日志目录、公告后台等）见 `.env.example`、`docs/reporting.md` 和下文「版本检测与公告」，与打包无关。
 
 未设置 `ANALYTICS_URL` 时，每次发版的 APK 与静态站包都向生产地址上报，测试用的发版也会写入生产表格；测试 tag 应先把变量设为测试环境地址或 `off`。客户端会发送不在游戏中的心跳，旧版服务端会拒收这类批次，所以**先部署服务端，再发布客户端**。
 
 ## 版本检测与公告
 
-App 和网页只从 GitHub 主分支读取两个文件，不请求本项目的服务器：先请求 `raw.githubusercontent.com`，失败时改用 jsDelivr 镜像。启动时检查一次，之后每 6 小时最多一次；上次结果保存在本地，6 小时内重开应用不会重复请求。
+新版本弹窗和公告都由本项目的服务端提供（`GET /api/notices`），在 `#/admin` 管理页编辑和发布。服务端从 GitHub Releases 同步新版本，生成草稿，不会自动发布。
 
-- **版本号**：根目录 `package.json` 的 `version`。安装包内页面的版本号在构建时写入，主分支更新时只在 App 里提示「发现新版本」，并附安装包下载链接（由系统浏览器打开）。浏览器访问的网页由服务器部署决定版本，不提示更新。
-- **公告**：根目录 `announcements.json`，格式为数组，最多显示前 3 条有效公告，用户关闭后不再显示：
+### 配置
 
-```json
-[
-  { "id": "2026-12-01-maintenance", "title": "服务维护", "body": "12 月 1 日 22:00–23:00 在线商城暂停", "url": "https://example.com", "start": "2026-11-30", "end": "2026-12-01T23:00:00+08:00" }
-]
-```
+| 位置 | 名称 | 说明 |
+|---|---|---|
+| 服务端环境变量 | `ADMIN_PASSWORD` | 后台密码。不设置时后台关闭：管理接口全部 404、不同步 GitHub、公开接口返回空结果。通过部署平台或 `.env` 注入，不要写进前端构建；改密码后已登录的会话全部失效 |
+| 服务端环境变量 | `NOTICES_DIR` | 公告数据目录，默认 `.data/notices`（`notices.json`）；Docker 镜像为 `/app/.data/notices`，`compose.yaml` 挂了持久卷 `notices`。一个目录只供一个服务实例使用 |
+| 构建变量 | `VITE_NOTICES_URL` | 完整地址时请求该地址，`off` 关闭，为空或不设置时网页请求同源 `/api/notices`（APK 没有自己的服务器，不设置时不检查）。规则与 `VITE_ANALYTICS_URL` 相同 |
+| GitHub 仓库变量 | `NOTICES_URL` | 发版流程传给 `VITE_NOTICES_URL`，见上文「仓库需要的配置」 |
 
-`id` 和 `title` 必填，`id` 要唯一；`body`、`url`（仅 https）、`start`、`end` 可选。
+后台的会话 Cookie 带 `Secure`，浏览器只在 HTTPS 或本机 `localhost` 上保存它，所以 `#/admin` 必须通过 HTTPS 或在服务器本机打开；用普通 HTTP 访问时能登录但会话保存不下来，页面会提示。同一 IP 1 分钟内输错 5 次密码会被锁 1 分钟；服务在反向代理后面时所有人可能共用一个 IP，输错过多会让所有人暂时无法登录（已登录的不受影响）。
 
-两个文件都没取到时保留上次的结果，到下一个检查周期再试；只取到一个时，另一个沿用上次的结果。
+**先部署服务端，再发布客户端**：新客户端读取 `/api/notices`，旧服务端没有这个接口，客户端会静默跳过。
 
-注意：修改主分支版本号到 Release 发布完成之间，下载链接仍指向上一个版本；jsDelivr 对 `@main` 有缓存，镜像上的更新可能延迟。国内访问 GitHub 和 jsDelivr 都不稳定（每个地址 8 秒超时），检查失败时静默跳过，不影响使用。版本号按纯数字比较，不支持 `1.0.0-rc.1` 这类预发布后缀。
+### 发版到弹窗
+
+1. 按上文「发版流程」改版本号、打 tag，workflow 发布 GitHub Release。
+2. 服务端设置了 `ADMIN_PASSWORD` 时，启动 30 秒后同步一次，之后每 10 分钟一次；也可以在后台点「立即同步 GitHub」。新 tag 会生成一条「新版本」草稿：标题 `v<版本> 已发布`，正文为 Release 说明，下载地址为该 Release 的 `xiaochao-bawang-v<版本>.apk`。已有同版本记录时不会覆盖，后台的修改不会被冲掉。
+3. 在后台编辑草稿：改发布说明（纯文本，按原样换行）；国内下载 GitHub 慢时可把下载地址改成镜像（仅 https）。发布前确认下载地址指向 `.apk` 文件：同步发生在 Release 上传安装包之前时，下载地址会是 Release 页面，之后的同步不会自动改正。
+4. 点「发布」。客户端下次检查时弹窗；不想再推送时点「下线」。GitHub 上的最新 Release 仍是该版本时不要「删除」这条记录，否则下次同步会重新生成同一份草稿。
+
+服务器访问不了 `api.github.com` 时，同步失败会显示在后台，可在后台手动「新建新版本公告」填写版本号。普通公告在后台新建，可选弹窗或顶部横幅、详情链接（仅 https）和有效期，同样要发布后才会出现。
+
+### 客户端显示
+
+客户端启动时检查一次，页面在前台时每 30 分钟一次，8 秒超时；失败时静默跳过，沿用本地保存的上次结果。
+
+| 场景 | 显示 |
+|---|---|
+| APK，已发布的最新版本比安装包新 | 弹窗：发布说明、「下载新版安装包」（系统浏览器打开）、「知道了」 |
+| APK，已是最新 | 不提示新版本 |
+| 浏览器 | 弹窗：最新版本的发布说明、「下载 Android App」、「知道了」 |
+| 弹窗公告 | 弹窗：标题、正文，有链接时显示「查看详情」 |
+| 横幅公告 | 顶部横幅，可关闭 |
+
+同一时刻只弹一个：先新版本，再按发布时间从新到旧弹公告，关闭一个后再弹下一个；游戏中不弹，退出游戏后继续。关闭或点「知道了」后不再出现（本机只记最近 50 条；App 的页面存储每次启动都会换新，所以由 App 保存在自己的文件里，清除应用数据后会重新弹出）。公开接口只返回已发布、在有效期内的内容，最多 10 条公告；版本号按纯数字比较，不支持 `1.0.0-rc.1` 这类预发布后缀。
 
 ## 系统 WebView 内核
 

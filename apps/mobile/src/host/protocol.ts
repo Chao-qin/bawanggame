@@ -37,7 +37,14 @@ export function resolveRequestScript(id: string, result: unknown): string {
 /** Who the page runs on, for its usage statistics: the app's anonymous device id (deviceId.ts) and Platform.OS. */
 export type HostIdentity = { deviceId: string | null; platform: string | null }
 
-export const injectedBridge = (capabilities: readonly HostCapability[], identity: HostIdentity = { deviceId: null, platform: null }) => `
+/** Page state the app keeps across launches for the page (dismissedNotices.ts); the page saves it with a message. */
+export type HostPageState = { dismissedNotices: readonly string[] }
+
+export const injectedBridge = (
+  capabilities: readonly HostCapability[],
+  identity: HostIdentity = { deviceId: null, platform: null },
+  pageState: HostPageState = { dismissedNotices: [] },
+) => `
 (function () {
   var version = ${BRIDGE_VERSION};
   var pending = {};
@@ -123,6 +130,7 @@ export const injectedBridge = (capabilities: readonly HostCapability[], identity
     capabilities: ${JSON.stringify(capabilities)},
     deviceId: ${JSON.stringify(identity.deviceId)},
     platform: ${JSON.stringify(identity.platform)},
+    dismissedNotices: ${JSON.stringify(pageState.dismissedNotices)},
     send: send,
     request: request,
     resolve: resolveRequest,

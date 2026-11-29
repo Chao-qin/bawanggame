@@ -1,10 +1,9 @@
-import { NoticeBar } from 'antd-mobile'
+import { Modal, NoticeBar } from 'antd-mobile'
 import { useCallback, useEffect, useState } from 'react'
 import { isEmbeddedHost } from '../online.js'
-import { APK_DOWNLOAD_URL, CHECK_INTERVAL_MS, compareVersions, fetchRemoteMeta, parseAnnouncements } from '../updates.js'
+import { cachedNotices, CHECK_INTERVAL_MS, hostDismissed, mergeDismissed, refreshNotices, rememberDismissed, resolveNoticesUrl, saveHostDismissed, selectNotices } from '../updates.js'
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || ''
-const META_KEY = 'xiaochao-remote-meta'
 const DISMISSED_KEY = 'xiaochao-dismissed-notices'
 
 function readJson(key, fallback) {
@@ -15,76 +14,90 @@ function writeJson(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch {}
 }
 
-/** Announcements for everyone; in the installed app, also a prompt to download a newer APK. */
-export function UpdateNotices() {
-  const [meta, setMeta] = useState(() => readJson(META_KEY, null))
+// A plain link click, not window.open: the APK's WebView hands target=_blank navigations to the system browser.
+function openExternal(url) {
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noreferrer'
+  link.click()
+}
+
+const Body = ({ text }) => (text ? <div className="noticeBody">{text}</div> : null)
+
+/**
+ * New-version and announcement popups (one at a time) and banner announcements. `popups` is false while a game or
+ * a full-screen page covers the lobby: the queue waits instead of popping up over it.
+ */
+export function UpdateNotices({ popups: popupsAllowed = true }) {
+  const [feed, setFeed] = useState(() => cachedNotices(localStorage))
+  // The page's own list is the newer one within an APK launch, so it goes last.
   const [dismissed, setDismissed] = useState(() => {
     const stored = readJson(DISMISSED_KEY, [])
-    return Array.isArray(stored) ? stored : []
+    return mergeDismissed(hostDismissed(window.__XIAOCHAO_RN_HOST__), Array.isArray(stored) ? stored : [])
   })
 
   useEffect(() => {
+    const url = resolveNoticesUrl(import.meta.env.VITE_NOTICES_URL, isEmbeddedHost())
+    if (!url) return undefined
     let alive = true
-    // The last result is kept so that reopening the app does not request GitHub again within the interval. The check
-    // time is taken before the request, so the interval timer finds the cache due instead of a few seconds early.
+    let lastCheck = 0
+    // A failed check keeps the cached result on screen; the next one is at the regular interval.
     const check = () => {
-      const cached = readJson(META_KEY, null)
-      const startedAt = Date.now()
-      if (cached && startedAt - cached.checkedAt < CHECK_INTERVAL_MS) return
-      fetchRemoteMeta().then((value) => {
-        // Nothing reached: keep what is shown and try again at the next interval.
-        if (value.version === null && value.announcements === null) return
-        const next = {
-          version: value.version ?? cached?.version ?? '',
-          announcements: value.announcements ?? cached?.announcements ?? [],
-          checkedAt: startedAt,
-        }
-        writeJson(META_KEY, next)
-        if (alive) setMeta(next)
-      }, () => {})
+      lastCheck = Date.now()
+      refreshNotices(url, localStorage).then((value) => { if (value && alive) setFeed(value) })
     }
+    // Only while the page is in the foreground; coming back after the interval has passed checks right away.
+    const tick = () => { if (document.visibilityState === 'visible') check() }
+    const resumed = () => { if (document.visibilityState === 'visible' && Date.now() - lastCheck >= CHECK_INTERVAL_MS) check() }
     check()
-    const timer = setInterval(check, CHECK_INTERVAL_MS)
-    return () => { alive = false; clearInterval(timer) }
+    const timer = setInterval(tick, CHECK_INTERVAL_MS)
+    document.addEventListener('visibilitychange', resumed)
+    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', resumed) }
   }, [])
 
   const dismiss = useCallback((id) => {
     setDismissed((current) => {
-      const next = [...current.filter((item) => item !== id), id].slice(-50)
+      const next = rememberDismissed(current, id)
       writeJson(DISMISSED_KEY, next)
+      saveHostDismissed(window.__XIAOCHAO_RN_HOST__, next)
       return next
     })
   }, [])
 
-  if (!meta) return null
-  const updateId = `update:${meta.version}`
-  const showUpdate = isEmbeddedHost() && APP_VERSION && meta.version && compareVersions(meta.version, APP_VERSION) > 0 && !dismissed.includes(updateId)
-  const announcements = parseAnnouncements(meta.announcements, { dismissed })
+  const { popups, banners } = selectNotices(feed, { embedded: isEmbeddedHost(), appVersion: APP_VERSION, dismissed })
+  const popup = popupsAllowed ? popups[0] : null
 
-  if (!showUpdate && !announcements.length) return null
-  return (
-    <div className="updateNotices">
-      {showUpdate && (
-        <NoticeBar
-          color="info"
-          wrap
-          closeable
-          onClose={() => dismiss(updateId)}
-          content={`发现新版本 v${meta.version.replace(/^v/i, '')}（当前 v${APP_VERSION}）`}
-          extra={<a href={APK_DOWNLOAD_URL} target="_blank" rel="noreferrer">下载安装包</a>}
-        />
-      )}
-      {announcements.map((item) => (
-        <NoticeBar
-          key={item.id}
-          color="alert"
-          wrap
-          closeable
-          onClose={() => dismiss(item.id)}
-          content={item.body ? `${item.title}：${item.body}` : item.title}
-          extra={item.url ? <a href={item.url} target="_blank" rel="noreferrer">查看</a> : null}
-        />
-      ))}
-    </div>
-  )
+  return <>
+    {banners.length > 0 && (
+      <div className="updateNotices">
+        {banners.map((item) => (
+          <NoticeBar
+            key={item.id}
+            color="alert"
+            wrap
+            closeable
+            onClose={() => dismiss(item.id)}
+            content={<><strong>{item.title}</strong><Body text={item.body} /></>}
+            extra={item.url ? <a href={item.url} target="_blank" rel="noreferrer">查看</a> : null}
+          />
+        ))}
+      </div>
+    )}
+    {popup && (
+      // A new key per notice: closing one mounts the next as a fresh modal instead of swapping the content in place.
+      <Modal
+        key={popup.id}
+        visible
+        title={popup.title}
+        content={<Body text={popup.body} />}
+        showCloseButton
+        onClose={() => dismiss(popup.id)}
+        actions={[
+          ...(popup.link ? [{ key: 'link', text: popup.link.text, primary: true, onClick: () => openExternal(popup.link.url) }] : []),
+          { key: 'dismiss', text: '知道了', onClick: () => dismiss(popup.id) },
+        ]}
+      />
+    )}
+  </>
 }

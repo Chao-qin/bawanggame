@@ -16,7 +16,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      # The app's update check compares its build with package.json on main (apps/web/src/updates.js).
+      # The APK's built version comes from package.json; it must match the tag the server syncs into the release notice.
       - name: Check tag matches package version
         run: |
           version=$(node -p "require('./package.json').version")
@@ -77,6 +77,8 @@ jobs:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
           # Usage statistics endpoint for the APK and the site archive built here (docs/reporting.md); defaults to production.
           VITE_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://frp-net.com:59352/collect' }}
+          # New-version popups and announcements (docs/release.md); defaults to production.
+          VITE_NOTICES_URL: ${{ vars.NOTICES_URL || 'https://frp-net.com:59352/api/notices' }}
         run: pnpm mobile:build-android
 
       - name: Verify APK signature
@@ -84,7 +86,8 @@ jobs:
           build_tools_version=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)
           "$ANDROID_HOME/build-tools/$build_tools_version/apksigner" verify apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 
-      # The fixed-name copy keeps releases/latest/download/xiaochao-bawang.apk valid for the in-app download link.
+      # The fixed-name copy keeps releases/latest/download/xiaochao-bawang.apk valid: the app offers it when the release
+      # notice has no download address (docs/release.md).
       # The site archive is the static web package the APK build produced (pnpm pack → site-deploy/).
       - name: Package release assets
         run: |
