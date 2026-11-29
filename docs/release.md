@@ -2,9 +2,10 @@
 
 ## 发版流程
 
-1. 在 `main` 上把根目录 `package.json` 的 `version` 改成新版本（例如 `1.1.0`）并合并。
-2. 在该提交上打 tag `v1.1.0` 并推送。tag 与 `package.json` 版本不一致时，`Android release` workflow 会直接失败。
-3. workflow 构建签名 APK，并发布 GitHub Release，附件如下：
+1. 功能 PR 添加 `.changeset/*.md`，描述变更和版本级别（`patch`、`minor` 或 `major`）。
+2. PR 合并到 `main` 后，`Version packages` workflow 自动创建或更新版本 PR；它运行 `pnpm release:version`，消费 changeset、更新 workspace package 的 `package.json.version`、同步根目录版本，并更新 `pnpm-lock.yaml`。
+3. 合并版本 PR 后，从包含新版本字段的 `main` 提交创建匹配的 tag，例如根目录版本为 `1.1.0` 时执行 `git tag v1.1.0 && git push origin v1.1.0`。tag 与根目录 `package.json` 版本不一致时，`Android release` workflow 会直接失败。
+4. workflow 构建签名 APK，并发布 GitHub Release，附件如下：
 
 | 文件 | 用途 |
 |---|---|
@@ -13,7 +14,9 @@
 | `xiaochao-bawang-site-v1.1.0.tar.gz` | 与 APK 同一次构建的 Web 静态站包（`pnpm pack` 的 `site-deploy/`） |
 | `SHA256SUMS` | 以上文件的校验值 |
 
-PR 和 `main` 的推送由 `CI` workflow 检查：Web 构建、服务端与 Web 测试、服务端类型检查与构建、移动端类型检查与测试。
+PR 和 `main` 的推送由 `CI` workflow 检查：版本字段、Web 构建、服务端与 Web 测试、服务端类型检查与构建、移动端类型检查与测试。
+
+根目录 `package.json` 的 `packageManager` 固定为 `pnpm@10.20.0`。本地先运行 `corepack enable`，所有 CI 工作流也固定使用该版本。`pnpm-lock.yaml` 是依赖锁文件，不作为产品版本来源；产品版本以各 workspace 的 `package.json.version` 为准，Android tag 以根目录版本为准。
 
 ## 仓库需要的配置
 

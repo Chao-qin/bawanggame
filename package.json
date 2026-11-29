@@ -15,6 +15,12 @@
     "mobile:prepare-web": "pnpm --filter @xiaochao/mobile prepare-web",
     "mobile:build-android": "pnpm --filter @xiaochao/mobile build-android-release",
     "mobile:typecheck": "pnpm --filter @xiaochao/mobile typecheck",
-    "mobile:verify-web": "pnpm --filter @xiaochao/mobile verify-web-assets"
+    "mobile:verify-web": "pnpm --filter @xiaochao/mobile verify-web-assets",
+    "changeset": "changeset",
+    "release:version": "changeset version && node scripts/sync-root-version.mjs && pnpm install --lockfile-only",
+    "release:check": "node scripts/check-release-version.mjs"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.29.7"
   }
 }
