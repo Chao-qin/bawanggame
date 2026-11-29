@@ -100,6 +100,11 @@ async function addByLink(name, url) {
   await click('.sheetFields button[type=submit]', '加入库')
 }
 
+async function confirmDialog() {
+  await waitFor(`!!document.querySelector('.adm-dialog')`, 'Confirmation did not open')
+  await click('.adm-dialog button', '卸载')
+}
+
 async function importFiles(files) {
   await evaluate(`(() => {
     const input = document.querySelector('${PANE} input[type=file]')
@@ -156,6 +161,7 @@ try {
   await click(`${PANE} .card`, 'Smoke SWF')
   await waitFor(`document.querySelector('.selectBar')?.textContent.includes('已选 2 个')`, 'Selection did not include both cards')
   await click('.selectBar button', '批量卸载')
+  await confirmDialog()
   await waitFor(`!document.querySelector('.selectBar') && ${banner('已卸载 2 款')} && ![...document.querySelectorAll('${PANE} .card')].some((card) => /Smoke URL|Smoke SWF/.test(card.textContent))`, 'Batch uninstall did not refresh the library')
   await navigate('#/library/flash-store')
 
@@ -183,6 +189,7 @@ try {
 
   await click(`${PANE} .card`, 'Fruit Local')
   await click('.optionBody button', '卸载')
+  await confirmDialog()
   await waitFor(banner('已卸载 1 款'), 'Uninstalling a local game failed')
   check((await localRecords()).length === 0, 'Deleting a local game did not remove its record')
 
@@ -247,6 +254,7 @@ try {
   check(await evaluate(`document.querySelector('.selectBar').getBoundingClientRect().bottom <= document.querySelector('.tabs').getBoundingClientRect().top`), 'Selection bar overlaps phone navigation')
   await click(`${PANE} .card`, 'Smoke Import')
   await click('.selectBar button', '批量卸载')
+  await confirmDialog()
   await waitFor(`!document.querySelector('.selectBar') && ${banner('已卸载 2 款')}`, 'Batch JAR uninstall did not finish')
   check(await evaluate(`LocalJars.list().then((rows) => rows.length === 1 && rows[0].file === 'old.jar')`), 'Batch JAR uninstall removed the wrong records')
   console.log('Game dedup and batch uninstall smoke: pass')

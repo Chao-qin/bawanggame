@@ -58,7 +58,7 @@ export class ReleaseSync {
     })
     // No release published yet.
     if (response.status === 404) return []
-    if (!response.ok) throw new Error(`GitHub responded ${response.status}`)
+    if (!response.ok) throw new Error(`release server responded ${response.status}`)
     const release = await response.json() as GitHubRelease
     const tag = typeof release.tag_name === 'string' ? release.tag_name : ''
     const version = normalizeVersion(tag)

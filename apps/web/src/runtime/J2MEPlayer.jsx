@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
 import { PhoneMarkup } from './PhoneMarkup.jsx'
+import { readable } from '../readable.js'
 import { createRuntimeSession, loadClassicInOrder, loadStyle } from './loadScript.js'
 import { cleanupRuntimeArtifacts } from './cleanup.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
@@ -49,7 +50,7 @@ export function J2MEPlayer({ game, onExit, onReady }) {
     // script before it has run. Start it now so it downloads alongside the scripts; main-all.js's load() takes it.
     const prefetch = new AbortController()
     const classes = fetch('/java/classes.jar', { signal: prefetch.signal }).then((response) => {
-      if (!response.ok) throw new Error(`java/classes.jar: HTTP ${response.status}`)
+      if (!response.ok) throw new Error(`runtime classes: HTTP ${response.status}`)
       return response.arrayBuffer()
     })
     classes.catch(() => {}) // an unused or aborted prefetch is not an error; load() retries a failed one
@@ -108,7 +109,7 @@ export function J2MEPlayer({ game, onExit, onReady }) {
           session.invalidate()
           cleanupRuntimeArtifacts()
           setLoading(false)
-          setError(e.message || String(e))
+          setError(readable(e, '模拟器无法启动，请重新加载。'))
         }
       }
     })()

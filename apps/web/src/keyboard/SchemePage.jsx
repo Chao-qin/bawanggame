@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Dialog, Segmented, Switch } from 'antd-mobile'
+import { Button, Segmented, Switch } from 'antd-mobile'
 import { SubPage } from '../components/SubPage.jsx'
+import { useConfirm } from '../components/use-confirm.js'
 import { FlashKeysFields, keypadOf } from '../runtime/KeypadSettingsFields.jsx'
 import { FLASH_KEYS_DEFAULT_GAME } from '../runtime/flash-keys.js'
 import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
@@ -17,22 +18,6 @@ import { captureChord, familyForRuntime, KEYBOARD_FAMILIES, previewAction } from
 import { CaptureHud, SchemeScope, TriggerEditor } from './TriggerEditor.jsx'
 
 const VISIBLE_OPTIONS = [{ label: '跟随设置', value: 'auto' }, { label: '显示', value: 'show' }, { label: '隐藏', value: 'hide' }]
-
-/** Asks before something that cannot be undone; the app host's back key answers no. */
-export function useConfirm() {
-  const [asking, setAsking] = useState(false)
-  useNativeBack(asking, () => {
-    setAsking(false)
-    Dialog.clear()
-  })
-  useEffect(() => () => Dialog.clear(), [])
-  return async (content, confirmText) => {
-    setAsking(true)
-    const confirmed = await Dialog.confirm({ content, confirmText, cancelText: '取消' })
-    setAsking(false)
-    return confirmed
-  }
-}
 
 /** Which games and screens a scheme of the player's is for. */
 function BasicFields({ scheme, update, keep }) {
@@ -73,7 +58,7 @@ function KeypadFields({ scheme, update }) {
 }
 
 /** One scheme, as a page: what it is for, its keys (on the drawn keyboard or in the table) and the on-screen keypad. */
-export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen }) {
+export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRemove }) {
   const family = familyForRuntime(scheme.runtime)
   const names = useControlNames(family.id)
   const [capture, setCapture] = useState(null)
@@ -89,6 +74,7 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen }) {
     setCapture(null)
   }
   useEffect(() => cancel, [scheme.id])
+  useNativeBack(Boolean(capture), cancel)
   const start = (action) => {
     cancel()
     setCapture({ action, controls: [] })
@@ -113,7 +99,9 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen }) {
   const previewUp = (unit) => running.current?.release(`screen:${previewAction(family.id, unit)}`)
   const confirm = useConfirm()
   const remove = async () => {
-    if (await confirm(`删除方案「${scheme.name}」？`, '删除') && keep(removeScheme(scheme.id))) onBack()
+    if (!await confirm(`删除方案「${scheme.name}」？`, '删除')) return
+    onRemove()
+    if (keep(removeScheme(scheme.id))) onBack()
   }
   const reset = async () => {
     if (await confirm(`「${scheme.name}」的按键恢复成默认？现在的按键会丢失。`, '恢复')) keep(resetScheme(scheme.id))

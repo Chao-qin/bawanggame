@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, DotLoading, Segmented } from 'antd-mobile'
+import { Button, DotLoading, Segmented, Toast } from 'antd-mobile'
 import { SubPage } from '../components/SubPage.jsx'
 import { loadClassic } from '../runtime/loadScript.js'
 import { GamepadPanel } from './GamepadPanel.jsx'
@@ -41,17 +41,20 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
   const [view, setView] = useState('schemes')
   const [family, setFamily] = useState('phone')
   const [newRuntime, setNewRuntime] = useState(null)
+  const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
   const keep = (result) => {
     setError(result.error)
+    // The list may be scrolled past the message.
+    if (!result.ok) Toast.show({ content: result.error, duration: 3000 })
     return result.ok
   }
   const opened = openId ? getScheme(openId) : null
   const ready = Boolean(engine.families)
-  // Deleted from its own page, which is about to close.
-  const shown = useRef(null)
-  if (opened) shown.current = openId
-  const missing = shown.current === openId ? null : <div className="status" role="status">这个方案已经不存在了。</div>
+  // Deleted on its own page, which is about to close.
+  const removed = useRef(null)
+  if (removed.current !== openId) removed.current = null
+  const missing = removed.current === openId ? null : <div className="status" role="status">这个方案已经不存在了。</div>
   const waiting = engine.error ? <div className="status statusError" role="alert">按键方案暂不可用：{engine.error}</div>
     : <div className="status" role="status"><DotLoading /> 正在读取按键方案…</div>
   // A page left or covered has nothing open over it.
@@ -59,10 +62,10 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
   useEffect(() => setError(''), [openId])
   return <>
     <SubPage title="键盘" hidden={Boolean(openId)} scrollKey={`${view}|${family}`} onBack={onBack}
-      actions={view === 'schemes' && ready && <Button className="subPageAction" fill="none" onClick={() => setNewRuntime('j2me')}>新建方案</Button>}
+      actions={view === 'schemes' && ready && <Button className="subPageAction" fill="none" onClick={() => setNewRuntime(filter === 'all' ? 'j2me' : filter)}>新建方案</Button>}
       tabs={<div className="keyboardSystem"><Segmented block options={VIEW_OPTIONS} value={view} onChange={setView} /></div>}>
       <div className="keyboardSystem">
-        {view === 'schemes' && (ready ? <SchemeManager error={error} keep={keep} onOpen={onOpen} onNew={setNewRuntime} /> : waiting)}
+        {view === 'schemes' && (ready ? <SchemeManager filter={filter} onFilter={setFilter} error={error} keep={keep} onOpen={onOpen} onNew={setNewRuntime} /> : waiting)}
         {view === 'keypad' && <>
           <Segmented block options={FAMILY_OPTIONS} value={family} onChange={setFamily} />
           <KeypadGallery key={family} family={family} />
@@ -71,7 +74,7 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
       </div>
     </SubPage>
     {openId && (opened && ready
-      ? <SchemePage key={opened.id} scheme={opened} defaults={engine.families} error={error} keep={keep} onBack={onBack} onOpen={onOpen} />
+      ? <SchemePage key={opened.id} scheme={opened} defaults={engine.families} error={error} keep={keep} onBack={onBack} onOpen={onOpen} onRemove={() => { removed.current = opened.id }} />
       : <SubPage title="按键方案" onBack={onBack}>{opened ? waiting : missing}</SubPage>)}
     {ready && <NewSchemeSheet runtime={newRuntime} defaults={engine.families} onClose={() => setNewRuntime(null)} onCreated={(scheme) => {
       setNewRuntime(null)

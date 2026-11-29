@@ -11,16 +11,22 @@ import './sub-page.css'
  */
 export function SubPage({ title, actions, tabs, hidden = false, scrollKey, onBack, children }) {
   const body = useRef(null)
+  const page = useRef(null)
   const scroll = useRef({ key: scrollKey, top: 0 })
+  const focused = useRef(null)
   useNativeBack(!hidden, onBack)
   useLayoutEffect(() => {
     if (hidden) return
     if (scroll.current.key !== scrollKey) scroll.current = { key: scrollKey, top: 0 }
     body.current.scrollTop = scroll.current.top
-    // The page scrolls in here, not in the body: without the focus, page and arrow keys would scroll nothing.
-    if (!document.activeElement || document.activeElement === document.body) body.current.focus({ preventScroll: true })
+    // The page scrolls in here, not in the body: without the focus, page and arrow keys would scroll nothing. What had it
+    // is being hidden with its page, and only loses it later. Back on this page, it returns to where it was.
+    if (page.current.contains(document.activeElement)) return
+    const last = focused.current
+    const target = last?.isConnected && page.current.contains(last) ? last : body.current
+    target.focus({ preventScroll: true })
   }, [hidden, scrollKey])
-  return <section className="subPage" hidden={hidden} aria-label={title}>
+  return <section ref={page} className="subPage" hidden={hidden} aria-label={title} onFocus={(event) => { if (page.current.contains(event.target)) focused.current = event.target }}>
     <header className="subPageBar">
       <Button className="subPageBack" fill="none" onClick={onBack} aria-label="返回"><LeftOutline aria-hidden="true" /></Button>
       <h1 className="subPageTitle">{title}</h1>

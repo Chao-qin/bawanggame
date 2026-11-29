@@ -34,7 +34,7 @@
 }
 .keyboardCategoryTabs button,
 .keyboardLayouts button {
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid transparent;
   padding: 8px 14px;
   background: transparent;
@@ -72,14 +72,14 @@
   border: 1px solid var(--ui-border);
   background: var(--ui-surface);
 }
-.keyboardCanvas {
+.keyboardTest .keyboardCanvas {
   width: 100%;
   height: min(44vw, 380px);
   min-height: 240px;
   touch-action: none;
   overflow: hidden;
 }
-.keyboardCanvas canvas {
+.keyboardTest .keyboardCanvas canvas {
   display: block;
 }
 .keyboardFeedback {
@@ -150,7 +150,7 @@
   .keyboardCanvasSection {
     padding: 8px;
   }
-  .keyboardCanvas {
+  .keyboardTest .keyboardCanvas {
     height: 240px;
     min-height: 200px;
   }

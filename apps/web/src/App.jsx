@@ -1,4 +1,4 @@
-import { Button, Dialog, PullToRefresh } from 'antd-mobile'
+import { Button, Dialog } from 'antd-mobile'
 import { AppstoreOutline, ArrowsAltOutline, CompassOutline, LeftOutline, MoreOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -20,6 +20,7 @@ import { ThemeMenu } from './components/ThemeMenu.jsx'
 import { Library, SHELL_ACTIONS_ID } from './components/Library.jsx'
 import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
+import { RefreshablePane } from './components/RefreshablePane.jsx'
 import { SubPage } from './components/SubPage.jsx'
 import { TAB_NAMES } from './names.js'
 import { cleanupRuntimeArtifacts } from './runtime/cleanup.js'
@@ -604,10 +605,13 @@ export default function App() {
   const [localVersion, setLocalVersion] = useState(0)
   const onLocalChange = useCallback(() => setLocalVersion((value) => value + 1), [])
   const refresher = useRef({})
-  const [refreshFailed, setRefreshFailed] = useState(false)
-  const refreshTab = async () => setRefreshFailed(!(await (refresher.current[tab]?.() ?? true)))
   // A page opened over the lobby goes back to what it was opened from; opened by its address, to what is above it.
+  // Once per page: a double tap would step back past the one below.
+  const closing = useRef(false)
+  useEffect(() => { closing.current = false }, [location])
   const closeSubPage = useCallback(() => {
+    if (closing.current) return
+    closing.current = true
     if (window.history.state?.idx > 0) navigate(-1)
     else navigate(routePath(route.scheme ? { type: 'keyboard' } : routeForLibrary(tab)), { replace: true })
   }, [navigate, route.scheme, tab])
@@ -630,23 +634,20 @@ export default function App() {
         <PrimaryNavigation items={TABS} activeId={tab} onSelect={switchTab} />
       </header>
       <main ref={mainRef} className="main" tabIndex={-1} onScroll={keepScroll}>
-        <PullToRefresh onRefresh={refreshTab} completeDelay={700}
-          renderText={(status) => ({ pulling: '下拉刷新', canRelease: '松开刷新', refreshing: '正在刷新…', complete: refreshFailed ? '刷新失败' : '已刷新' })[status]}>
           <DesktopSiteNotice />
           {/* Not on the admin page; returning to the lobby mounts it again and fetches what was just published. */}
           {!adminPage && <UpdateNotices popups={Boolean(lobbyTab)} />}
           {TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {
             const page = { active: id === lobbyTab, localVersion, onLocalChange, refresher }
-            return <div key={id} className="pane" hidden={id !== tab}>
+            return <RefreshablePane key={id} hidden={id !== tab} onRefresh={() => refresher.current[id]?.() ?? true}>
               {id === 'store' ? <JavaStore {...page} /> : id === 'flash-store' ? <FlashStore {...page} /> : <Library kind={id} onPlay={startGame} onOpenStore={switchTab} {...page} />}
-            </div>
+            </RefreshablePane>
           })}
-        </PullToRefresh>
       </main>
       <div id={SHELL_ACTIONS_ID} className="appShellActions" />
     </div>
     {keyboardSystem && <Suspense fallback={subPageLoading('键盘')}><KeyboardSystemPage scheme={route.scheme} onOpen={openScheme} onBack={closeSubPage} /></Suspense>}
-    {adminPage && <SubPage title="公告管理" onBack={closeSubPage}><Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><AdminPage /></Suspense></SubPage>}
+    {adminPage && <Suspense fallback={subPageLoading('公告管理')}><AdminPage onBack={closeSubPage} /></Suspense>}
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
     {playing && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />

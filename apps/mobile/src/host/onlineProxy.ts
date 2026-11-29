@@ -96,7 +96,7 @@ async function flashDownload(deps: OnlineDeps, code: string): Promise<OnlineResu
   const signature = String.fromCharCode(...(result.status === 200 ? await deps.files.head(target.path, 3) : []))
   if (result.status !== 200 || result.bytes > MAX_DOWNLOAD_BYTES || !SWF_SIGNATURES.has(signature)) {
     await deps.files.unlink(target.path).catch(() => {})
-    if (result.status !== 200) return json(502, { error: `flash download HTTP ${result.status}` })
+    if (result.status !== 200) return json(502, { error: `game download HTTP ${result.status}` })
     return json(result.bytes > MAX_DOWNLOAD_BYTES ? 413 : 415, { error: result.bytes > MAX_DOWNLOAD_BYTES ? 'flash_too_large' : 'not_a_swf' })
   }
   return { status: 200, file: target.url, body: { name: game.name } }

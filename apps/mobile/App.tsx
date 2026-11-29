@@ -138,7 +138,7 @@ function AppContent() {
     // The bundled page is the only allowed origin; game links stay in the WebView.
   }
 
-  // An external page (e.g. the 52java 「打开原站」 link) opens in the system browser instead of replacing the app.
+  // An external page (e.g. a notice's link) opens in the system browser instead of replacing the app.
   const handleShouldStartLoad = (request: { url: string }) => {
     if (!/^https?:\/\//i.test(request.url) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(request.url)) return true
     Linking.openURL(request.url).catch(() => {})
@@ -191,7 +191,7 @@ function AppContent() {
           {outdatedWebView !== null && (
             <View style={[styles.banner, { top: insets.top + 8 }]}>
               <Text style={styles.bannerText}>
-                系统 WebView 内核版本过低（Chrome {outdatedWebView}，需要 {MIN_WEBVIEW_CHROME} 或更高），部分页面和游戏可能无法运行。请在应用市场更新「Android System WebView」或系统浏览器。
+                系统的网页组件版本过低（当前 {outdatedWebView}，需要 {MIN_WEBVIEW_CHROME} 或更高），部分页面和游戏可能无法运行。请在应用市场更新系统网页组件或系统浏览器。
               </Text>
               <View style={styles.bannerActions}>
                 <Pressable style={styles.bannerButton} onPress={() => { openWebViewUpdate(Linking).catch(() => {}) }}>

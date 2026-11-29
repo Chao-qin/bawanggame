@@ -4,6 +4,9 @@ import { validArtwork } from './artwork.js'
 import { fetchServerGames, SERVER_LISTS } from './games.js'
 import { addFromFile, list as listLocalFlash, remove as removeLocalFlash } from './localFlash.js'
 import { onlineAvailable, onlineFetch } from './online.js'
+import { readable } from './readable.js'
+
+const CATALOG_TIMEOUT_MS = 30_000
 
 /** `refresh()` of a list resolves once the list has been read again: whether that worked. */
 function useWaiters() {
@@ -37,7 +40,7 @@ export function useServerGames(kind) {
         settle(true)
       })
       .catch((e) => {
-        const reason = controller.signal.aborted ? '连接超时' : e.message || e
+        const reason = controller.signal.aborted ? '连接超时' : /^HTTP/.test(e.message) ? e.message : readable(e, '网络不可用')
         if (!alive) return
         setState((current) => ({ ...current, loading: false, error: `服务器游戏列表加载失败（${reason}）` }))
         settle(false)
@@ -70,8 +73,16 @@ export function useOnlineCatalog(path) {
     setState((current) => ({ path, loading: true, error: null, data: current.path === path ? current.data : { ...current.data, games: [] } }))
     const request = path + (force.current ? '&refresh=1' : '')
     force.current = false
-    onlineFetch(request)
-      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() })
+    const controller = new AbortController()
+    let timer
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('连接超时'))
+        controller.abort()
+      }, CATALOG_TIMEOUT_MS)
+    })
+    Promise.race([onlineFetch(request, controller.signal)
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }), timeout])
       .then((data) => {
         if (!alive) return
         setState({ path, loading: false, error: null, data })
@@ -79,10 +90,15 @@ export function useOnlineCatalog(path) {
       })
       .catch((e) => {
         if (!alive) return
-        setState((current) => ({ ...current, loading: false, error: `商城目录加载失败（${e.message || e}）` }))
+        setState((current) => ({ ...current, loading: false, error: `商城目录加载失败（${/^HTTP/.test(e.message) ? e.message : readable(e, '网络不可用')}）` }))
         settle(false)
       })
-    return () => { alive = false }
+      .finally(() => clearTimeout(timer))
+    return () => {
+      alive = false
+      clearTimeout(timer)
+      controller.abort()
+    }
   }, [online, path, tick])
   return {
     loading: state.loading,
@@ -99,17 +115,16 @@ export function useOnlineCatalog(path) {
   }
 }
 
-/** Installs the files one after another; one that is installed already does not stop the rest. A failure carries what
- *  was added before it. */
+/** Installs the files one after another; one that is installed already or no game does not stop the rest. */
 async function addEach(files, add) {
-  const result = { added: 0, duplicates: 0 }
+  const result = { added: 0, duplicates: 0, failed: [] }
   for (const file of files) {
     try {
       await add(file)
       result.added += 1
     } catch (error) {
-      if (error.code !== 'already_installed' && error.code !== 'already_exists') throw Object.assign(error, result)
-      result.duplicates += 1
+      if (error?.code === 'already_installed' || error?.code === 'already_exists') result.duplicates += 1
+      else result.failed.push(`${file.name}：${readable(error, '文件损坏，或本机存储不可用')}`)
     }
   }
   return result
@@ -163,7 +178,7 @@ export function useLocalJars(enabled, version) {
         })
         .catch((e) => {
           if (!alive) return
-          setError(String(e.message || e))
+          setError(readable(e, '无法读取本机游戏，浏览器可能禁止了本站保存数据'))
           settle(false)
         })
         .finally(() => { if (alive) setLoading(false) })
@@ -247,7 +262,7 @@ export function useLocalFlash(enabled, version) {
       })
       .catch((error) => {
         if (!alive) return
-        setState((current) => ({ ...current, loading: false, error: String(error.message || error) }))
+        setState((current) => ({ ...current, loading: false, error: readable(error, '无法读取本机游戏，浏览器可能禁止了本站保存数据') }))
         settle(false)
       })
     return () => { alive = false }

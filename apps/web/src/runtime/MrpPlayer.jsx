@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
 import { PhoneMarkup } from './PhoneMarkup.jsx'
+import { readable } from '../readable.js'
 import { createRuntimeSession, loadClassicInOrder, loadStyle } from './loadScript.js'
 import { cleanupRuntimeArtifacts } from './cleanup.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
@@ -41,7 +42,7 @@ export function MrpPlayer({ game, onReady }) {
           session.invalidate()
           cleanupRuntimeArtifacts()
           setLoading(false)
-          setError(e.message || String(e))
+          setError(readable(e, '模拟器无法启动，请重新加载。'))
         }
       }
     })()

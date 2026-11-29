@@ -87,7 +87,7 @@ export function storeHosts(base: string) {
 
 export function allowedStoreUrl(raw: string, hosts: Set<string>) {
   const url = new URL(raw)
-  if (!['https:', 'http:'].includes(url.protocol) || !hosts.has(url.hostname) || url.username || url.password || url.port) throw new Error('source is outside 52emu allowlist')
+  if (!['https:', 'http:'].includes(url.protocol) || !hosts.has(url.hostname) || url.username || url.password || url.port) throw new Error('download source is not allowed')
   return url
 }
 

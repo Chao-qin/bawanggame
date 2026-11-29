@@ -158,7 +158,8 @@
   function propRow(key, own) {
     var row = el("label", "prop");
     var name = el("span", "opt-name");
-    name.append(txt("span", "prop-key", key));
+    var known = Settings.sysprops.indexOf(key);
+    name.append(txt("span", "prop-key", known < 0 ? key : Settings.sysPropLabels[known]));
     if (key in own) {
       var reset = el("button", "own", { type: "button", textContent: tr("своё ✕", "custom ✕", "已自定义 ✕"), title: tr("Вернуть значение по умолчанию", "Restore default", "恢复默认") });
       reset.addEventListener("click", function (e) {
@@ -169,7 +170,7 @@
       name.append(reset);
     }
     var def = propDefault(key);
-    var input = el("input", "", { value: key in own ? own[key] : "", placeholder: def || tr("не задано", "not set", "未设置"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
+    var input = el("input", "", { value: key in own ? own[key] : "", placeholder: !def ? tr("не задано", "not set", "未设置") : key === "microedition.platform" ? tr("по модели", "by model", "跟随机型") : def, spellcheck: false, autocomplete: "off", autocapitalize: "none" });
     input.addEventListener("change", function () {
       Settings.setProp(id, key, input.value === "" ? null : input.value);
       render();

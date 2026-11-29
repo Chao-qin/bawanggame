@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseAst, transformWithEsbuild } from 'vite'
 import { RUNTIMES, runtimeLabel } from './keyboard/schemes.js'
 import { KEYBOARD_FAMILIES, SCREEN_KEYPADS } from './keyboard/system.js'
 import { TAB_NAMES } from './names.js'
@@ -11,32 +12,63 @@ const root = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.join(root, '../../..')
 const OUTSIDE = /52java|52emu|7k7k|4399|j2me|冒泡|斯凯|flash|ruffle|adobe|\bjava\b|\bmrp\b|vmrp|\bT9\b|nokia|诺基亚|三星|西门子|摩托罗拉|konva|github|safari|chrome|android|iphone/i
 
-/** A source without its comments, each kept as blank so that line numbers stay. */
-function withoutComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\/|(^|[\s{(,;])\/\/[^\n]*/g, (comment, before = '') => before + comment.slice(before.length).replace(/[^\n]/g, ''))
+// Text a player reads without Han characters is told by where it stands: what an element contains or is labelled with, and
+// what an error says.
+const TEXT_PROPS = new Set(['children', 'title', 'label', 'aria-label', 'accessibleLabel', 'placeholder', 'alt', 'message', 'hint', 'text', 'content', 'confirmText', 'cancelText', 'description', 'error', 'textContent'])
+
+const CARRIES = new Set(['ArrayExpression', 'ConditionalExpression', 'LogicalExpression', 'TemplateLiteral'])
+
+/** Every string of a syntax tree as { text, shown }, also those inside templates. */
+function strings(node, shown, found) {
+  if (Array.isArray(node)) {
+    // [value, label] pairs of a choice: the label is read.
+    node.forEach((item, index) => strings(item, shown || (index > 0 && node.length === 2), found))
+    return found
+  }
+  if (!node || typeof node.type !== 'string') return found
+  if (node.type === 'ImportDeclaration' || node.type === 'BinaryExpression') return found
+  if (node.type === 'Literal' && typeof node.value === 'string') found.push({ text: node.value, shown })
+  else if (node.type === 'TemplateElement') found.push({ text: node.value.cooked || '', shown })
+  else if (node.type === 'Property') strings(node.value, shown || TEXT_PROPS.has(node.key.name ?? node.key.value), found)
+  else if (node.type === 'NewExpression' && node.callee.name === 'Error') strings(node.arguments, true, found)
+  else if (node.type === 'CallExpression' && ['tr', 'txt', 'toast'].includes(node.callee.name)) strings(node.arguments, true, found)
+  else for (const [key, value] of Object.entries(node)) if (key !== 'type' && value && typeof value === 'object') strings(value, shown && CARRIES.has(node.type), found)
+  return found
 }
 
-/** Text a player reads: strings, templates and JSX text, with the code in `${…}` and `{…}` left out. */
-function texts(source) {
-  const found = []
-  for (const [, , text] of source.matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) found.push(text.replace(/\$\{[^}]*\}/g, ''))
-  for (const [, text] of source.matchAll(/[>}]([^<>{}=;`'"]+)(?=[<{])/g)) found.push(text)
-  return found
+async function outsideNames(file, source) {
+  const { code } = await transformWithEsbuild(source, file, { jsx: 'automatic', sourcemap: false, target: 'esnext' })
+  return strings(parseAst(code), false, []).filter(({ text, shown }) => (shown || /\p{Script=Han}/u.test(text)) && OUTSIDE.test(text) && !CODE.test(text)).map(({ text }) => text.trim().slice(0, 80))
 }
 
 function sources(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(dir, entry.name)
-    if (entry.isDirectory()) return sources(file)
-    return /\.jsx?$/.test(entry.name) && !/\.test\.js$/.test(entry.name) ? [file] : []
+    if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : sources(file)
+    return /\.(jsx?|tsx?)$/.test(entry.name) && !/\.(test|d)\.[jt]sx?$/.test(entry.name) ? [file] : []
   })
 }
 
-test('no text on screen names an outside brand, technology or source site', () => {
-  const named = sources(root).flatMap((file) => texts(withoutComments(fs.readFileSync(file, 'utf8')))
-    .filter((text) => /\p{Script=Han}/u.test(text) && OUTSIDE.test(text))
-    .map((text) => `${path.relative(root, file)}: ${text.trim().slice(0, 80)}`))
+const RUNTIME = ['panel', 'files', 'saves', 'screen', 'ui-feedback', 'btroom', 'touch-layout', 'keypad-canvas', 'config/settings', 'config/localjars'].map((name) => `runtime/j2me/${name}.js`)
+// An identifier, a code, a file type or an address, not a word.
+const CODE = /^(https?:\/\/|\.?[a-z][\w.,:/+-]*$)/
+
+test('no text on screen names an outside brand, technology or source site', async () => {
+  const files = [root, 'apps/server/src', 'apps/mobile/src'].flatMap((dir) => sources(path.resolve(repo, dir)))
+    .concat(['apps/mobile/App.tsx', 'runtime/mrp/mrp-runtime.js', ...RUNTIME].map((file) => path.join(repo, file)))
+  const named = []
+  for (const file of files) {
+    for (const text of await outsideNames(file, fs.readFileSync(file, 'utf8'))) named.push(`${path.relative(repo, file)}: ${text}`)
+  }
   assert.deepEqual(named, [])
+})
+
+test('the check itself finds names wherever text can stand', async () => {
+  for (const source of [
+    'const a = <p>Flash</p>', 'const a = <p title={b ? "Ruffle" : ""} />', 'const a = `共 ${b ? "及 Flash 存档" : ""}`', 'const a = `x ${b ? `正在用 T9 键盘` : ""}`',
+    'throw new Error("Ruffle player not ready")', 'throw new Error(`加载失败: /ruffle/${b}`)', 'const a = { label: "J2ME" }', 'const items = [["nokia", "Nokia"]]', 'const a = tr("a", "b", "诺基亚")',
+  ]) assert.equal((await outsideNames('probe.jsx', source)).length, 1, source)
+  for (const source of ['const kind = "flash"', 'fetch("/__52java/catalog")', '// Ruffle 菜单\nconst a = <p>菜单</p>']) assert.deepEqual(await outsideNames('probe.jsx', source), [], source)
 })
 
 test('the page description and the installed app name none either', () => {

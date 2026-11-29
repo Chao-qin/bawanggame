@@ -38,12 +38,15 @@ var Settings = (function () {
       items: [["0", tr("Без ограничения", "Unlimited", "不限")], ["15", "15"], ["20", "20"], ["25", "25"], ["30", "30"]]
     },
     jit: {
-      label: tr("Ускорение", "Acceleration", "JIT 加速"),
+      label: tr("Ускорение", "Acceleration", "加速"),
       items: [["1", tr("Включено", "On", "开")], ["0", tr("Выключено", "Off", "关")]]
     },
     platform: {
       label: tr("Платформа", "Platform", "机型"),
-      items: [["se", "Sony Ericsson"], ["nokia", "Nokia"], ["samsung", "Samsung"], ["siemens", "Siemens"], ["motorola", "Motorola"], ["lg", "LG"]]
+      items: ["se", "nokia", "samsung", "siemens", "motorola", "lg"].map(function (id, i) {
+        var name = tr("Модель ", "Model ", "机型 ") + "ABCDEF".charAt(i);
+        return [id, i ? name : name + tr(" (обычная)", " (usual)", "（常用）")];
+      })
     },
     keyHold: {
       label: tr("Окно удержания", "Hold window", "容错窗口"),
@@ -91,12 +94,17 @@ var Settings = (function () {
     },
     midi: {
       label: tr("MIDI-синтезатор", "MIDI player", "MIDI 音源"),
-      items: [["tinysynth", "TinySynth"], ["pico", "PicoAudio · " + tr("8-бит", "8-bit", "8 位")]]
+      items: [["tinysynth", tr("Обычный", "Standard", "标准")], ["pico", tr("8-бит", "8-bit", "8 位")]]
     }
   };
   var SYSPROPS = [
     "microedition.locale", "microedition.platform", "microedition.encoding", "microedition.profiles", "microedition.configuration",
     "com.sun.cldc.util.j2me.TimeZoneImpl.timezone", "fileconn.dir.memorycard", "fileconn.dir.photos", "com.nokia.mid.imei", "com.nokia.mid.imsi", "com.nokia.mid.batterylevel"
+  ];
+  // What the panel calls the properties above; the keys themselves name platforms.
+  var PROP_LABELS = [
+    tr("Язык", "Language", "语言"), tr("Платформа", "Platform", "机型标识"), tr("Кодировка", "Encoding", "文字编码"), tr("Профиль", "Profile", "功能规范"), tr("Конфигурация", "Configuration", "基础规范"),
+    tr("Часовой пояс", "Time zone", "时区"), tr("Карта памяти", "Memory card", "存储卡目录"), tr("Фото", "Photos", "照片目录"), tr("Номер устройства", "Device number", "设备编号"), tr("Номер абонента", "Subscriber number", "用户编号"), tr("Заряд", "Battery", "电量")
   ];
   var PORTRAIT = [
     [96, 65], [101, 80], [128, 128], [128, 160], [132, 176], [176, 204], [176, 208], [176, 220], [208, 208],
@@ -238,6 +246,6 @@ var Settings = (function () {
     keys: Object.keys(DEFAULTS), options: OPTIONS, platforms: PLATFORMS, defaults: DEFAULTS, presets: PRESETS, profiles: PROFILES, portrait: PORTRAIT,
     global: global, game: game, resolve: resolve, setGame: setGame, resetGame: resetGame, makeGlobal: makeGlobal, parse: parse,
     props: props, setProp: setProp, resetProps: resetProps, keymap: keymap, setKeymap: setKeymap,
-    touchLayout: touchLayout, setTouchLayout: setTouchLayout, sysprops: SYSPROPS
+    touchLayout: touchLayout, setTouchLayout: setTouchLayout, sysprops: SYSPROPS, sysPropLabels: PROP_LABELS
   };
 })();

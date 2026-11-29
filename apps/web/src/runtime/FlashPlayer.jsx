@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
 import { RUNTIME_NAMES } from '../names.js'
+import { readable } from '../readable.js'
 import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
@@ -24,6 +25,25 @@ function destroyDetachedPlayer(element) {
   element.style.display = 'none'
   document.body.appendChild(element)
   element.remove()
+}
+
+// The player's own failure and advice layers name it and link to its site: never shown. A failure is told to the game's
+// page instead, which says it in its own words.
+const PLAYER_LAYERS = '#panic, #panic-details-modal, #message-overlay, #hardware-acceleration-modal'
+
+function watchFailures(element, onFailure) {
+  const root = element.shadowRoot
+  if (!root) return null
+  const style = document.createElement('style')
+  style.textContent = `:is(${PLAYER_LAYERS}) { display: none !important; }`
+  root.append(style)
+  const observer = new MutationObserver(() => {
+    if (!root.querySelector('#panic')) return
+    observer.disconnect()
+    onFailure()
+  })
+  observer.observe(root, { childList: true, subtree: true })
+  return observer
 }
 
 const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'japaneseGothicMono', 'japaneseMincho']
@@ -82,6 +102,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
     let objectUrl = ''
     let cleaned = false
     let input = null
+    let failures = null
     const session = createRuntimeSession()
     const cleanup = () => {
       if (cleaned) return
@@ -89,6 +110,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
       alive = false
       session.invalidate()
       resetInput()
+      failures?.disconnect()
       player?.remove()
       player = null
       if (objectUrl) {
@@ -140,6 +162,13 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         player.style.height = '100%'
         player.style.backgroundColor = '#05070a'
         hostRef.current?.appendChild(player)
+        failures = watchFailures(player, () => {
+          if (!alive) return
+          reportError(new Error('web game player failed'), { kind: 'runtime', context: 'flash:player' })
+          cleanup()
+          setLoading(false)
+          setError('游戏无法运行，文件可能已损坏或不完整。')
+        })
         setPlayerElement(player)
         player.addEventListener('pointerdown', () => player.focus({ preventScroll: true }))
         // The element from the event: cleanup clears `player`, and the event can still arrive after an exit.
@@ -189,7 +218,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         if (alive && session.active) {
           reportError(cause, { kind: 'runtime', context: 'flash:startup' })
           setLoading(false)
-          setError(cause?.message || String(cause))
+          setError(readable(cause, '游戏无法运行，文件可能已损坏或不完整。'))
           setCanReturn(cause?.code === 'missing_record')
         }
       }

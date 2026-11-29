@@ -1,5 +1,7 @@
 import { Button, Dialog, DotLoading, Input, Selector, Tag, TextArea, Toast } from 'antd-mobile'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { SubPage } from '../components/SubPage.jsx'
+import { useConfirm } from '../components/use-confirm.js'
 import { isEmbeddedHost } from '../online.js'
 import './admin.css'
 
@@ -122,10 +124,11 @@ function NoticeRow({ notice, onEdit, onAction }) {
   )
 }
 
-function Dashboard({ onSignedOut }) {
+function Dashboard({ guard, onSignedOut }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null)
+  const confirm = useConfirm()
   const [syncing, setSyncing] = useState(false)
 
   const fail = useCallback((cause) => {
@@ -167,6 +170,11 @@ function Dashboard({ onSignedOut }) {
     onSignedOut()
   }
 
+  // The page's back button leaves the form before it leaves the page.
+  useEffect(() => {
+    guard.current = editing ? async () => { if (await confirm('放弃正在编辑的内容？', '放弃')) setEditing(null) } : null
+    return () => { guard.current = null }
+  }, [editing])
   if (editing) return <NoticeForm initial={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />
   if (error) return <div className="status" role="alert">{error} <Button size="small" onClick={load}>重试</Button></div>
   if (!data) return <div className="status" role="status"><DotLoading /> 加载中</div>
@@ -222,7 +230,9 @@ function Login({ onSignedIn }) {
 }
 
 /** #/admin: publish new-version popups and announcements. Loaded on demand, never part of the lobby bundle. */
-export function AdminPage() {
+export function AdminPage({ onBack }) {
+  // What the page's back button does instead while something is open in it.
+  const guard = useRef(null)
   const [state, setState] = useState(() => (isEmbeddedHost() ? 'embedded' : 'checking'))
 
   useEffect(() => {
@@ -231,12 +241,12 @@ export function AdminPage() {
   }, [state])
 
   return (
-    <div className="adminPage">
+    <SubPage title="公告管理" onBack={() => (guard.current || onBack)()}><div className="adminPage">
       {state === 'embedded' && <p className="status">管理后台请在电脑或手机浏览器中打开本站的 #/admin 使用。</p>}
       {state === 'checking' && <div className="status" role="status"><DotLoading /> 加载中</div>}
-      {state === 'disabled' && <p className="status">后台未启用：服务端没有设置 ADMIN_PASSWORD。</p>}
+      {state === 'disabled' && <p className="status">后台未启用：服务端没有设置管理员密码。</p>}
       {state === 'signed-out' && <Login onSignedIn={() => setState('signed-in')} />}
-      {state === 'signed-in' && <Dashboard onSignedOut={() => setState('signed-out')} />}
-    </div>
+      {state === 'signed-in' && <Dashboard guard={guard} onSignedOut={() => setState('signed-out')} />}
+    </div></SubPage>
   )
 }

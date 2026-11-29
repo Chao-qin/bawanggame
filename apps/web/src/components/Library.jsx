@@ -1,4 +1,4 @@
-import { Button, Popup } from 'antd-mobile'
+import { Button } from 'antd-mobile'
 import { CloseOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -8,15 +8,19 @@ import { filterGames } from '../list.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
 import { TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
+import { readable } from '../readable.js'
 import { useRefresher } from '../refresher.js'
 import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
+import { Sheet } from './Sheet.jsx'
+import { useConfirm } from './use-confirm.js'
 import { GameArtwork, LibraryGameEntry, placeLabel, RecentGameEntry } from './GameEntry.jsx'
 import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
 
 const HISTORY_ROW_SIZE = 12
 // The libraries games can be added to, from which files and from which store.
 const INSTALL_FILES = { j2me: '.jar', flash: '.swf' }
+const INSTALL_ACCEPT = { j2me: '.jar', flash: '.swf,application/x-shockwave-flash' }
 const STORE_OF = { j2me: 'store', flash: 'flash-store' }
 /** Where a page puts actions that stay below the list (App.jsx). */
 export const SHELL_ACTIONS_ID = 'app-shell-actions'
@@ -36,35 +40,20 @@ function GameRow({ title, items, onOpen }) {
 }
 
 function GameMenu({ game, onStart, onSelect, onRemove, onClose }) {
-  const sheet = useRef(null)
-  useNativeBack(Boolean(game), onClose)
-  return (
-    <Popup visible={!!game} onClose={onClose} closeOnMaskClick destroyOnClose
-      afterShow={() => sheet.current?.focus()}
-      className="gameMenu" maskClassName="optionBackdrop" bodyClassName="optionSheet">
-      {game && <section ref={sheet} role="dialog" aria-modal="true" aria-label="游戏选项" tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key !== 'Tab') return
-          const buttons = event.currentTarget.querySelectorAll('button')
-          const target = event.shiftKey ? buttons[0] : buttons[buttons.length - 1]
-          if (event.target !== target && !(event.shiftKey && event.target === event.currentTarget)) return
-          event.preventDefault()
-          const next = event.shiftKey ? buttons[buttons.length - 1] : buttons[0]
-          next?.focus()
-        }}>
-        <div className="optionHead">
-          <GameArtwork src={game.iconUrl} name={game.name} className="optionIcon" />
-          <div className="optionTitle"><strong>{game.name}</strong><span>{[game.vendor, placeLabel(game)].filter(Boolean).join(' · ')}</span></div>
-          <Button fill="none" className="iconButton" onClick={onClose} aria-label="关闭"><CloseOutline aria-hidden="true" /></Button>
-        </div>
-        <div className="optionBody">
-          <Button className="optionButton" color="primary" onClick={() => { onStart(game); onClose() }}>启动</Button>
-          {game.local && <Button className="optionButton" onClick={() => { onSelect(game); onClose() }}>选择</Button>}
-          {game.local && <Button className="optionButton optionDanger" color="danger" fill="outline" onClick={() => { onRemove(game); onClose() }}>卸载</Button>}
-        </div>
-      </section>}
-    </Popup>
-  )
+  return <Sheet open={Boolean(game)} label="游戏选项" className="gameMenu" onClose={onClose}>
+    {game && <>
+      <div className="optionHead">
+        <GameArtwork src={game.iconUrl} name={game.name} className="optionIcon" />
+        <div className="optionTitle"><strong>{game.name}</strong><span>{[game.vendor, placeLabel(game)].filter(Boolean).join(' · ')}</span></div>
+        <Button fill="none" className="iconButton" onClick={onClose} aria-label="关闭"><CloseOutline aria-hidden="true" /></Button>
+      </div>
+      <div className="optionBody">
+        <Button className="optionButton" color="primary" onClick={() => { onStart(game); onClose() }}>启动</Button>
+        {game.local && <Button className="optionButton" onClick={() => { onSelect(game); onClose() }}>选择</Button>}
+        {game.local && <Button className="optionButton optionDanger" color="danger" fill="outline" onClick={() => { onRemove(game); onClose() }}>卸载</Button>}
+      </div>
+    </>}
+  </Sheet>
 }
 
 /** One game type's library. `active`: its tab is the one on screen (a tab that was opened stays mounted). `localVersion`
@@ -83,6 +72,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const [picked, setPicked] = useState(() => new Set())
   const [removing, setRemoving] = useState(false)
   const [notice, setNotice] = useState(null)
+  const confirm = useConfirm()
   const loading = server.loading || local.loading || localFlash.loading
   const failed = [server, local, localFlash].filter((source) => source.error)
   const settled = useRef(false)
@@ -129,17 +119,6 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
   const selectedGames = localGames.filter((game) => picked.has(gameKey(game)))
 
-  useEffect(() => {
-    if (!menuGame) return undefined
-    const opener = document.activeElement
-    const close = (event) => event.key === 'Escape' && setMenuGame(null)
-    window.addEventListener('keydown', close)
-    return () => {
-      window.removeEventListener('keydown', close)
-      if (opener?.isConnected) opener.focus({ preventScroll: true })
-    }
-  }, [menuGame])
-
   function refreshHistory() {
     if (kind === 'flash') return
     fetchRecent(Infinity).then(setRecent)
@@ -172,6 +151,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     setPicked(new Set())
   }
 
+  // The back key ends the selection instead of leaving the app; an uninstall in progress ends first.
+  useNativeBack(active && selectMode, () => { if (!removing) exitSelection() })
   useEffect(() => {
     if (!selectMode || removing) return undefined
     const close = (event) => {
@@ -209,7 +190,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
 
   async function removeGames(targets, confirmation) {
-    if (busy || removing || targets.length === 0 || !window.confirm(confirmation)) return
+    if (busy || removing || targets.length === 0 || !(await confirm(confirmation, '卸载'))) return
     setRemoving(true)
     setNotice(null)
     let failed = 0
@@ -242,21 +223,16 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     setBusy(true)
     setNotice(null)
     const source = kind === 'flash' ? localFlash : local
-    let added = 0
-    source
-      .addFiles(files)
-      .then((result) => {
-        added = result.added
-        setNotice({ text: `已导入 ${result.added} 款` + (result.duplicates ? `，${result.duplicates} 款已安装过` : '') })
-      })
-      .catch((err) => {
-        added = err.added || 0
-        setNotice({ text: (added ? `已导入 ${added} 款，其余` : '') + `导入失败：${err.message || err}`, failed: true })
-      })
-      .finally(() => {
-        setBusy(false)
+    source.addFiles(files)
+      .then(({ added, duplicates, failed }) => {
+        setNotice({
+          text: [`已导入 ${added} 款`, duplicates && `${duplicates} 款已安装过`, failed.length && `${failed.length} 个失败（${failed.slice(0, 3).join('；')}）`].filter(Boolean).join('，'),
+          failed: failed.length,
+        })
         if (added) onLocalChange()
       })
+      .catch((error) => setNotice({ text: `导入失败：${readable(error, '本机存储不可用')}`, failed: true }))
+      .finally(() => setBusy(false))
   }
 
   return (
@@ -268,7 +244,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
         <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
         {installable && (
-          <FilePicker fill="outline" accept={INSTALL_FILES[kind]} multiple onChange={handleUpload} disabled={busy || selectMode || removing}>
+          <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
           </FilePicker>
         )}

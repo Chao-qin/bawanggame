@@ -1,4 +1,4 @@
-// One way for the page to reach the online stores (52java, Flash 保存计划):
+// One way for the page to reach the online stores (phone games and web games):
 //   - a browser served by the Node server requests its relative /__52java/* and /__flash/* paths;
 //   - an app package built with MOBILE_52JAVA_API_BASE requests that remote server instead;
 //   - otherwise the installed app's host answers the same paths natively (apps/mobile/src/host/onlineProxy.ts).
@@ -29,9 +29,9 @@ function serverUrl(path) {
 }
 
 /** Requests an online store path and resolves with a standard Response, whichever side answers it. */
-export async function onlineFetch(path) {
+export async function onlineFetch(path, signal) {
   const mode = onlineMode()
-  if (mode === 'server') return fetch(serverUrl(path))
+  if (mode === 'server') return fetch(serverUrl(path), { signal })
   if (mode === 'offline') throw new Error('当前环境无法访问在线商城')
   let result
   try {

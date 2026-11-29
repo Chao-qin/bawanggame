@@ -893,6 +893,11 @@ body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orienta
 }
 /* A tab's page stays mounted while another one is on screen. */
 .pane[hidden] { display: none; }
+/* The page on screen fills what the list leaves free, which can be pulled too. */
+.main { display: flex; flex-direction: column; }
+.main > * { flex: none; }
+.main > .pane:not([hidden]) { display: flex; flex: 1 0 auto; min-width: 0; }
+.pane > .adm-pull-to-refresh { flex: 1 1 0; min-width: 0; }
 .main .adm-pull-to-refresh-head-content { color: var(--ui-muted); font-size: 13px; }
 @keyframes theme-menu-in { from { opacity: 0; transform: translateY(var(--theme-menu-from, -6px)); } }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
@@ -928,6 +933,7 @@ body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orienta
 .keyboardSystemNote { margin: 4px 0 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
 .keyboardSystemSection {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ui-space-3);
   padding: var(--ui-space-3);
   border: 1px solid var(--ui-border);

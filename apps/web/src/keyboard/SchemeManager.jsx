@@ -1,27 +1,26 @@
 import { useMemo, useState } from 'react'
-import { Button, Popup, Toast } from 'antd-mobile'
-import { useNativeBack } from '../native-back.js'
+import { Button, Toast } from 'antd-mobile'
+import { Sheet } from '../components/Sheet.jsx'
+import { useConfirm } from '../components/use-confirm.js'
 import { familyForRuntime } from './system.js'
 import { createScheme, defaultScope, duplicateScheme, isBuiltin, listSchemes, removeScheme, resetScheme, runtimeLabel, RUNTIMES, setDefaultScheme, templates } from './schemes.js'
 import { Field, GameField, OrientationField, RuntimeField } from './SchemeFields.jsx'
 import { useSchemesVersion } from './scheme-hooks.js'
-import { useConfirm } from './SchemePage.jsx'
 import { SchemeScope, TemplateTiles } from './TriggerEditor.jsx'
 
 const DEFAULT_LABELS = { both: '默认使用', portrait: '竖屏默认', landscape: '横屏默认' }
 
 /** 「新建方案」: what it is for and what it starts from. Starts from `runtime`, the group it was opened from. */
 export function NewSchemeSheet({ runtime, defaults, onClose, onCreated }) {
-  return <Popup visible={Boolean(runtime)} onClose={onClose} closeOnMaskClick destroyOnClose className="sheetPopup" maskClassName="optionBackdrop" bodyClassName="optionSheet">
+  return <Sheet open={Boolean(runtime)} label="新建方案" onClose={onClose}>
     {runtime && <NewSchemeForm runtime={runtime} defaults={defaults} onClose={onClose} onCreated={onCreated} />}
-  </Popup>
+  </Sheet>
 }
 
 function NewSchemeForm({ runtime, defaults, onClose, onCreated }) {
   const [draft, setDraft] = useState({ runtime, game: null, gameName: '', orientation: null, name: '' })
   const [error, setError] = useState('')
   const set = (patch) => setDraft((current) => ({ ...current, ...patch }))
-  useNativeBack(true, onClose)
   const familyDefaults = defaults[familyForRuntime(draft.runtime).id]
   const create = (template) => {
     const { name, ...scope } = draft
@@ -29,7 +28,7 @@ function NewSchemeForm({ runtime, defaults, onClose, onCreated }) {
     if (result.ok) onCreated(result.scheme)
     else setError(result.error)
   }
-  return <section className="keyboardSystem newScheme" role="dialog" aria-modal="true" aria-label="新建方案">
+  return <div className="keyboardSystem newScheme">
     <header className="sheetHead"><strong>新建方案</strong><Button size="small" fill="none" onClick={onClose}>关闭</Button></header>
     {error && <p className="schemeError" role="alert">{error}</p>}
     <div className="schemeForm">
@@ -41,7 +40,7 @@ function NewSchemeForm({ runtime, defaults, onClose, onCreated }) {
     <Field label="选一个模板，立即创建">
       <TemplateTiles templates={templates(draft.runtime, familyDefaults)} onPick={create} />
     </Field>
-  </section>
+  </div>
 }
 
 /** One scheme in the list: what it is for, whether games use it by default, and everything that can be done with it. */
@@ -63,10 +62,9 @@ function SchemeRow({ scheme, isNew, onEdit, onDuplicate, onDefault, onRemove, on
 }
 
 /** 「键盘」 page → 按键方案: every scheme there is, by game type. */
-export function SchemeManager({ error, keep, onOpen, onNew }) {
+export function SchemeManager({ filter, onFilter, error, keep, onOpen, onNew }) {
   const version = useSchemesVersion()
   const schemes = useMemo(() => listSchemes(), [version])
-  const [filter, setFilter] = useState('all')
   const [copied, setCopied] = useState(null)
   const confirm = useConfirm()
   const of = (runtime) => schemes.filter((scheme) => scheme.runtime === runtime)
@@ -87,7 +85,7 @@ export function SchemeManager({ error, keep, onOpen, onNew }) {
     <p className="keyboardSystemNote">一套方案就是一组按键设置。可以按游戏类型、单个游戏、横竖屏各存一套，游戏里点顶栏的手柄图标随时切换。</p>
     <div className="schemeFilter" role="group" aria-label="按游戏类型筛选">
       {[['all', '全部', schemes.length], ...RUNTIMES.map(([id, label]) => [id, label, of(id).length])].map(([id, label, count]) => (
-        <button type="button" key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}<small>{count}</small></button>
+        <button type="button" key={id} aria-pressed={filter === id} onClick={() => onFilter(id)}>{label}<small>{count}</small></button>
       ))}
     </div>
     {RUNTIMES.filter(([id]) => filter === 'all' || filter === id).map(([id, label]) => <section className="schemeGroup" key={id} aria-label={`${label}的方案`}>
