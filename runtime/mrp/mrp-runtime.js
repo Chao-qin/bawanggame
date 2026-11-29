@@ -403,6 +403,6 @@
         }
       });
     });
-    Module.setStatus('Downloading...');
+    Module.setStatus('正在下载…');
   }
 })();

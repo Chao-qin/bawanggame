@@ -1,4 +1,4 @@
-import { Button, Dialog, DotLoading, Input, Selector, Tag, TextArea, Toast } from 'antd-mobile'
+import { Button, DotLoading, Input, Selector, Tag, TextArea, Toast } from 'antd-mobile'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SubPage } from '../components/SubPage.jsx'
 import { useConfirm } from '../components/use-confirm.js'
@@ -145,8 +145,7 @@ function Dashboard({ guard, onSignedOut }) {
 
   async function act(notice, action) {
     if (action === 'delete') {
-      const confirmed = await Dialog.confirm({ content: `删除「${notice.title}」后无法恢复，确定删除吗？`, confirmText: '删除', cancelText: '取消' })
-      if (!confirmed) return
+      if (!await confirm(`删除「${notice.title}」后无法恢复，确定删除吗？`, '删除')) return
     }
     try {
       if (action === 'delete') await api('DELETE', `notices/${encodeURIComponent(notice.id)}`)
@@ -175,7 +174,7 @@ function Dashboard({ guard, onSignedOut }) {
     guard.current = editing ? async () => { if (await confirm('放弃正在编辑的内容？', '放弃')) setEditing(null) } : null
     return () => { guard.current = null }
   }, [editing])
-  if (editing) return <NoticeForm initial={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />
+  if (editing) return <NoticeForm initial={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing((current) => (current === editing ? null : current)); load() }} />
   if (error) return <div className="status" role="alert">{error} <Button size="small" onClick={load}>重试</Button></div>
   if (!data) return <div className="status" role="status"><DotLoading /> 加载中</div>
 

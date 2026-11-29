@@ -1,11 +1,12 @@
 import { Button, Input, TextArea } from 'antd-mobile'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchArtwork, validArtwork } from '../artwork.js'
+import { readBlob, withIdleWatch } from '../idle.js'
 import { duplicateMessage, hasLocalJars, localJarName, useLocalFlash, useOnlineCatalog } from '../lobby-data.js'
 import { addFromUrl, fillArtwork, list as listLocalFlash } from '../localFlash.js'
 import { TAB_NAMES } from '../names.js'
 import { onlineFetch, onlineMode, onlineSourceUrl } from '../online.js'
-import { readable } from '../readable.js'
+import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
 import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
@@ -62,6 +63,9 @@ function StorePage({ id, text, refresher, store, installed, filters, filterKey =
   </section>
 }
 
+// The app's host answers once the whole file is saved, within its own two minutes (online.js).
+const HOST_DOWNLOAD_MS = 130_000
+
 const addLabel = (busy, added) => (busy ? '下载中…' : added ? '已加入' : '加入库')
 
 /** 「直链添加」: a web game from an address the player has. */
@@ -85,7 +89,7 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
       setFields({ name: '', url: '', description: '', artwork: null })
       onAdded(name)
     } catch (cause) {
-      const text = cause.code === 'already_exists' ? duplicateMessage(name) : readable(cause, '添加失败，请检查地址和网络')
+      const text = cause.code === 'already_exists' ? duplicateMessage(name) : explain(cause, '添加失败，请检查地址和网络', 'direct link')
       if (shown.current) setError(text)
       else onFailed(`「${name}」${text}`)
     } finally {
@@ -96,13 +100,13 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
       <header className="sheetHead"><strong>直链添加</strong><Button size="small" fill="none" onClick={onClose}>关闭</Button></header>
       <p className="sheetNote">地址要指向 .swf 文件，并且对方网站允许跨域下载。手机里的文件在{TAB_NAMES.flash}页点「添加」导入。</p>
       {error && <StatusBanner tone="error">{error}</StatusBanner>}
-      <form className="sheetFields" onSubmit={submit}>
-        <label>游戏名称<Input className="field" placeholder="输入游戏名称" value={fields.name} onChange={set('name')} aria-required="true" /></label>
-        <label>文件地址<Input className="field" type="url" placeholder="https://…" value={fields.url} onChange={set('url')} aria-required="true" /></label>
-        <label>游戏说明<TextArea className="field" placeholder="选填" rows={2} value={fields.description} onChange={set('description')} /></label>
+      <form className="sheetFields" onSubmit={submit}><fieldset disabled={busy}>
+        <label>游戏名称<Input className="field" placeholder="输入游戏名称" disabled={busy} value={fields.name} onChange={set('name')} aria-required="true" /></label>
+        <label>文件地址<Input className="field" type="url" placeholder="https://…" disabled={busy} value={fields.url} onChange={set('url')} aria-required="true" /></label>
+        <label>游戏说明<TextArea className="field" placeholder="选填" rows={2} disabled={busy} value={fields.description} onChange={set('description')} /></label>
         <FilePicker accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={(event) => set('artwork')(event.target.files?.[0] || null)}>{fields.artwork ? fields.artwork.name : '选择封面（可选）'}</FilePicker>
         <Button color="primary" type="submit" disabled={busy}>{busy ? '下载中…' : '加入库'}</Button>
-      </form>
+      </fieldset></form>
   </Sheet>
 }
 
@@ -132,21 +136,23 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
         setMessage({ text: duplicateMessage(game.name) })
         return
       }
-      const detailResponse = await onlineFetch(`/__flash/detail/${encodeURIComponent(game.code)}`)
-      if (!detailResponse.ok) throw new Error(`详情获取失败（HTTP ${detailResponse.status}）`)
-      const detail = (await detailResponse.json()).game || game
+      const detail = await withIdleWatch(async ({ signal }) => {
+        const response = await onlineFetch(`/__flash/detail/${encodeURIComponent(game.code)}`, signal)
+        if (!response.ok) throw new Error(`详情获取失败（HTTP ${response.status}）`)
+        return (await response.json()).game || game
+      })
       // The app host saves the SWF locally first; the record keeps the stable address as its source.
-      const fetchBlob = onlineMode() === 'host' ? async () => {
-        const response = await onlineFetch(suffix)
+      const fetchBlob = onlineMode() === 'host' ? () => withIdleWatch(async (watch) => {
+        const response = await onlineFetch(suffix, watch.signal)
         if (!response.ok) throw new Error(`游戏下载失败（HTTP ${response.status}）`)
-        return response.blob()
-      } : undefined
-      await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(detail.coverUrl || game.coverUrl) }, undefined, fetchBlob)
+        return readBlob(response, watch)
+      }, HOST_DOWNLOAD_MS) : undefined
+      await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(detail.coverUrl || game.coverUrl) }, fetchBlob)
       setMessage({ text: `已加入「${detail.name}」，可以在${TAB_NAMES.flash}页启动。` })
       onLocalChange()
     } catch (cause) {
       if (cause.code === 'already_exists') setMessage({ text: duplicateMessage(game.name) })
-      else setMessage({ text: `下载失败：${readable(cause, '请检查网络后重试')}`, failed: true })
+      else setMessage({ text: `下载失败：${explain(cause, '请检查网络后重试', 'web store')}`, failed: true })
     } finally {
       setBusy('')
     }
@@ -196,7 +202,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
       setInstalledError('')
       return true
     } catch (error) {
-      setInstalledError(readable(error, '无法读取本机游戏，浏览器可能禁止了本站保存数据'))
+      setInstalledError(explain(error, '无法读取本机游戏，浏览器可能禁止了本站保存数据', 'local games'))
       return false
     }
   }
@@ -223,12 +229,12 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
         setMessage({ text: duplicateMessage(game.name) })
         return
       }
-      const response = await onlineFetch('/__52java/download?id=' + encodeURIComponent(id))
-      if (!response.ok) {
+      const blob = await withIdleWatch(async (watch) => {
+        const response = await onlineFetch('/__52java/download?id=' + encodeURIComponent(id), watch.signal)
+        if (response.ok) return readBlob(response, watch)
         const code = await response.json().then((body) => body?.error, () => '')
         throw new Error(DOWNLOAD_ERRORS[code] || `服务器没有返回游戏（HTTP ${response.status}）`)
-      }
-      const blob = await response.blob()
+      }, onlineMode() === 'host' ? HOST_DOWNLOAD_MS : undefined)
       if (!blob.size) throw new Error('下载内容为空')
       const file = new File([blob], localJarName(game.name, id), { type: 'application/java-archive' })
       const record = await window.LocalJars.add(file, { sourceId: id, icon: await fetchArtwork(game.iconUrl) })
@@ -237,7 +243,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
       onLocalChange()
     } catch (error) {
       if (error.code === 'already_installed') setMessage({ text: duplicateMessage(game.name) })
-      else setMessage({ text: `下载失败：${readable(error, '请检查网络后重试')}`, failed: true })
+      else setMessage({ text: `下载失败：${explain(error, '请检查网络后重试', 'phone store')}`, failed: true })
     } finally {
       setBusy('')
     }

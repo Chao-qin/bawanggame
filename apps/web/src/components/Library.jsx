@@ -8,7 +8,7 @@ import { filterGames } from '../list.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
 import { TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
-import { readable } from '../readable.js'
+import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
 import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
@@ -72,7 +72,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const [picked, setPicked] = useState(() => new Set())
   const [removing, setRemoving] = useState(false)
   const [notice, setNotice] = useState(null)
-  const confirm = useConfirm()
+  const confirm = useConfirm(active)
   const loading = server.loading || local.loading || localFlash.loading
   const failed = [server, local, localFlash].filter((source) => source.error)
   const settled = useRef(false)
@@ -152,16 +152,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
 
   // The back key ends the selection instead of leaving the app; an uninstall in progress ends first.
-  useNativeBack(active && selectMode, () => { if (!removing) exitSelection() })
-  useEffect(() => {
-    if (!selectMode || removing) return undefined
-    const close = (event) => {
-      if (event.key === 'Escape') exitSelection()
-    }
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
-  }, [selectMode, removing])
-
+  useNativeBack(active && selectMode, () => { if (!removing) exitSelection() }, { escape: true })
   function openGame(game) {
     if (removing) return
     if (!selectMode) {
@@ -197,7 +188,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     for (const game of targets) {
       try {
         await uninstallLocalGame(game)
-      } catch (_) {
+      } catch (error) {
+        explain(error, '', 'uninstall')
         failed += 1
       }
     }
@@ -231,7 +223,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         })
         if (added) onLocalChange()
       })
-      .catch((error) => setNotice({ text: `导入失败：${readable(error, '本机存储不可用')}`, failed: true }))
+      .catch((error) => setNotice({ text: `导入失败：${explain(error, '本机存储不可用', 'import')}`, failed: true }))
       .finally(() => setBusy(false))
   }
 

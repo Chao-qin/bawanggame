@@ -30,7 +30,7 @@ var LocalJars = (function () {
       };
       req.onblocked = function () {
         if (db === opening) db = null;
-        reject(new Error("本机 JAR 存储正被其他页面占用，请关闭旧页面后重试"));
+        reject(new Error("本机游戏存储正被其他页面占用，请关闭旧页面后重试"));
       };
     });
     db = opening;

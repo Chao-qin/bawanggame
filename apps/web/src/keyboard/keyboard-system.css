@@ -60,6 +60,7 @@
 .schemeRowActions .adm-button.adm-button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 2px; border-radius: 0; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .schemeRowActions .adm-button + .adm-button { border-left: 1px solid var(--ui-border); }
 .schemeRowActions .adm-button:first-child { --text-color: var(--ui-accent); }
+.schemeRowActions .adm-button[aria-disabled] { opacity: 0.4; cursor: default; }
 .schemeRowActions .adm-button-danger { --text-color: var(--ui-danger); }
 :is(.schemeFilter > button, .schemeRowMain):focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; border-radius: 10px; }
 .schemeRowActions .adm-button:focus-visible { outline-offset: -3px; }

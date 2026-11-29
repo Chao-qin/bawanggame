@@ -264,7 +264,7 @@ function text(value, limit) {
 
 export function normalizeError(error, context = {}) {
   try {
-    const result = { kind: text(context.kind || 'runtime', 80), message: text(error?.message ?? error, 1000) }
+    const result = { kind: text(context.kind || 'runtime', 80), message: text([error?.message ?? error, error?.cause && (error.cause.message ?? error.cause)].filter(Boolean).join(' | '), 1000) }
     if (error?.stack) result.stack = text(error.stack, 4000)
     if (context.url) result.url = text(context.url, 500).split(/[?#]/)[0]
     if (Number.isFinite(context.line)) result.line = context.line

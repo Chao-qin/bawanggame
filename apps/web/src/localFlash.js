@@ -1,3 +1,4 @@
+import { withIdleWatch } from './idle.js'
 export const MAX_FLASH_BYTES = 64 * 1024 * 1024
 
 const DB_NAME = 'flash-local'
@@ -53,8 +54,8 @@ function sha256Fallback(bytes) {
   return [h0, h1, h2, h3, h4, h5, h6, h7].map((value) => value.toString(16).padStart(8, '0')).join('')
 }
 
-function flashError(code, message) {
-  const error = new Error(message)
+function flashError(code, message, cause) {
+  const error = new Error(message, { cause })
   error.code = code
   return error
 }
@@ -123,7 +124,7 @@ function transaction(mode, operation) {
       settled = true
       const cause = tx.error
       if (cause?.name === 'QuotaExceededError') reject(flashError('quota_exceeded', '本机存储空间不足'))
-      else reject(flashError('storage_error', cause?.message || '本机游戏存储失败'))
+      else reject(flashError('storage_error', '本机游戏存储失败', cause))
     }
   }))
 }
@@ -131,7 +132,7 @@ function transaction(mode, operation) {
 function requestValue(request) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error || flashError('storage_error', '读取本机游戏存储失败'))
+    request.onerror = () => reject(flashError('storage_error', '读取本机游戏存储失败', request.error))
   })
 }
 
@@ -166,13 +167,17 @@ export async function validateSwf(blob) {
   if (!(blob instanceof Blob)) throw flashError('invalid_file', '请选择 SWF 文件')
   if (!blob.size) throw flashError('invalid_file', 'SWF 文件为空')
   if (blob.size > MAX_FLASH_BYTES) throw flashError('too_large', 'SWF 文件不能超过 64 MiB')
-  const header = new Uint8Array(await blob.slice(0, 3).arrayBuffer())
-  const signature = String.fromCharCode(...header)
+  const header = new Uint8Array(await blob.slice(0, 8).arrayBuffer())
+  const signature = String.fromCharCode(...header.slice(0, 3))
   if (!SWF_SIGNATURES.has(signature)) throw flashError('invalid_swf', '文件不是有效的 SWF')
+  // An uncompressed file says how long it is; the player would wait forever for what is missing.
+  if (signature === 'FWS' && (header.length < 8 || new DataView(header.buffer).getUint32(4, true) > blob.size)) throw flashError('invalid_swf', 'SWF 文件不完整或已损坏')
   return blob
 }
 
-export async function fetchSwf(url, signal) {
+export const fetchSwf = (url) => withIdleWatch((watch) => readSwf(url, watch))
+
+async function readSwf(url, { signal, touch }) {
   let sourceUrl = normalizedUrl(url)
   let response
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
@@ -182,6 +187,7 @@ export async function fetchSwf(url, signal) {
       if (cause?.name === 'AbortError') throw flashError('cancelled', '下载已取消')
       throw flashError('network_error', '无法下载 SWF，请检查网络或对方网站是否允许跨域下载')
     }
+    touch()
     if (response.status < 300 || response.status >= 400) break
     if (redirects === MAX_REDIRECTS) throw flashError('redirect_error', 'SWF 重定向次数过多')
     const location = response.headers.get('location')
@@ -201,6 +207,7 @@ export async function fetchSwf(url, signal) {
     while (true) {
       const part = await reader.read()
       if (part.done) break
+      touch()
       total += part.value.byteLength
       if (total > MAX_FLASH_BYTES) {
         await reader.cancel()
@@ -273,9 +280,9 @@ export async function add({ name, description = '', source, sourceUrl = '', blob
         }
         const request = store.add(record)
         request.onsuccess = () => resolve(record)
-        request.onerror = () => reject(request.error || flashError('storage_error', '保存本机游戏失败'))
+        request.onerror = () => reject(flashError('storage_error', '保存本机游戏失败', request.error))
       }
-      existingRequest.onerror = () => reject(existingRequest.error || flashError('storage_error', '读取本机游戏失败'))
+      existingRequest.onerror = () => reject(flashError('storage_error', '读取本机游戏失败', existingRequest.error))
     })
     return result
   })
@@ -311,11 +318,11 @@ export async function addFromFile(file, metadata = {}) {
 }
 
 /** Adds a SWF identified by `url`; `fetchBlob` fetches it some other way when the URL itself is not fetchable. */
-export async function addFromUrl(url, metadata = {}, signal, fetchBlob) {
+export async function addFromUrl(url, metadata = {}, fetchBlob) {
   const sourceUrl = normalizedUrl(url)
   const dedupeKey = `url:${sourceUrl}`
   if (await has(dedupeKey)) throw alreadyExists()
-  const blob = fetchBlob ? await validateSwf(await fetchBlob()) : await fetchSwf(sourceUrl, signal)
+  const blob = fetchBlob ? await validateSwf(await fetchBlob()) : await fetchSwf(sourceUrl)
   return add({
     ...metadata,
     source: 'remote',

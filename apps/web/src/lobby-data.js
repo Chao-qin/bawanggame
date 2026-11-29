@@ -4,7 +4,7 @@ import { validArtwork } from './artwork.js'
 import { fetchServerGames, SERVER_LISTS } from './games.js'
 import { addFromFile, list as listLocalFlash, remove as removeLocalFlash } from './localFlash.js'
 import { onlineAvailable, onlineFetch } from './online.js'
-import { readable } from './readable.js'
+import { explain, readable } from './readable.js'
 
 const CATALOG_TIMEOUT_MS = 30_000
 
@@ -124,7 +124,7 @@ async function addEach(files, add) {
       result.added += 1
     } catch (error) {
       if (error?.code === 'already_installed' || error?.code === 'already_exists') result.duplicates += 1
-      else result.failed.push(`${file.name}：${readable(error, '文件损坏，或本机存储不可用')}`)
+      else result.failed.push(`${file.name}：${explain(error, '文件损坏，或本机存储不可用', 'import')}`)
     }
   }
   return result
@@ -178,7 +178,7 @@ export function useLocalJars(enabled, version) {
         })
         .catch((e) => {
           if (!alive) return
-          setError(readable(e, '无法读取本机游戏，浏览器可能禁止了本站保存数据'))
+          setError(explain(e, '无法读取本机游戏，浏览器可能禁止了本站保存数据', 'local games'))
           settle(false)
         })
         .finally(() => { if (alive) setLoading(false) })
@@ -262,7 +262,7 @@ export function useLocalFlash(enabled, version) {
       })
       .catch((error) => {
         if (!alive) return
-        setState((current) => ({ ...current, loading: false, error: readable(error, '无法读取本机游戏，浏览器可能禁止了本站保存数据') }))
+        setState((current) => ({ ...current, loading: false, error: explain(error, '无法读取本机游戏，浏览器可能禁止了本站保存数据', 'local games') }))
         settle(false)
       })
     return () => { alive = false }

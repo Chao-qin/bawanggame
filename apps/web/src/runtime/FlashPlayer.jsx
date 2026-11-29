@@ -38,9 +38,11 @@ function watchFailures(element, onFailure) {
   style.textContent = `:is(${PLAYER_LAYERS}) { display: none !important; }`
   root.append(style)
   const observer = new MutationObserver(() => {
-    if (!root.querySelector('#panic')) return
+    const panic = root.querySelector('#panic')
+    if (!panic) return
     observer.disconnect()
-    onFailure()
+    const details = root.querySelector('#panic-details-content textarea')?.value || panic.textContent
+    onFailure(details.replace(/\s+/g, ' ').trim().slice(0, 800))
   })
   observer.observe(root, { childList: true, subtree: true })
   return observer
@@ -125,6 +127,15 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
       if (window.__XIAOCHAO_INPUT_RESET__ === resetInput) delete window.__XIAOCHAO_INPUT_RESET__
     }
     onCleanupReady?.(cleanup)
+    const fail = (cause) => {
+      if (!alive) return
+      reportError(cause, { kind: 'runtime', context: 'flash:startup' })
+      cleanup()
+      setPlayerElement(null)
+      setLoading(false)
+      setError(readable(cause, '游戏无法运行：可能是网络断开，或游戏文件已损坏。'))
+      setCanReturn(cause?.code === 'missing_record')
+    }
     const ensureActive = () => {
       if (!alive || !session.active) throw new Error('运行时已退出')
     }
@@ -162,13 +173,8 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         player.style.height = '100%'
         player.style.backgroundColor = '#05070a'
         hostRef.current?.appendChild(player)
-        failures = watchFailures(player, () => {
-          if (!alive) return
-          reportError(new Error('web game player failed'), { kind: 'runtime', context: 'flash:player' })
-          cleanup()
-          setLoading(false)
-          setError('游戏无法运行，文件可能已损坏或不完整。')
-        })
+        // load()'s own rejection, which knows more, comes first.
+        failures = watchFailures(player, (details) => setTimeout(() => fail(new Error('web game player failed', { cause: details }))))
         setPlayerElement(player)
         player.addEventListener('pointerdown', () => player.focus({ preventScroll: true }))
         // The element from the event: cleanup clears `player`, and the event can still arrive after an exit.
@@ -215,12 +221,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         }
         setLoading(false)
       } catch (cause) {
-        if (alive && session.active) {
-          reportError(cause, { kind: 'runtime', context: 'flash:startup' })
-          setLoading(false)
-          setError(readable(cause, '游戏无法运行，文件可能已损坏或不完整。'))
-          setCanReturn(cause?.code === 'missing_record')
-        }
+        if (session.active) fail(cause)
       }
     })()
 

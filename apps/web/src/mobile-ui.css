@@ -450,8 +450,8 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .sheetHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sheetHead strong { font-size: 17px; }
 .sheetNote { margin: 4px 0 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
-.sheetFields { display: grid; gap: 12px; margin-top: 14px; }
-.sheetFields > label { display: grid; gap: 6px; min-width: 0; color: var(--ui-muted); font-size: 13px; }
+.sheetFields > fieldset { display: grid; gap: 12px; min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+.sheetFields label { display: grid; gap: 6px; min-width: 0; color: var(--ui-muted); font-size: 13px; }
 .sheetFields .field {
   --font-size: 16px;
   --color: var(--ui-text);
@@ -473,7 +473,7 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 }
 .statusError { color: var(--ui-danger); }
 
-.gameMenu.adm-popup { touch-action: pan-y !important; }
+.sheetPopup.adm-popup { touch-action: pan-y !important; }
 .adm-popup .optionSheet {
   right: 0;
   left: 0;

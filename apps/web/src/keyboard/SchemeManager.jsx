@@ -47,6 +47,8 @@ function NewSchemeForm({ runtime, defaults, onClose, onCreated }) {
 function SchemeRow({ scheme, isNew, onEdit, onDuplicate, onDefault, onRemove, onReset }) {
   const scope = defaultScope(scheme)
   const builtin = isBuiltin(scheme)
+  // Stays focusable: a disabled button drops the focus of whoever just pressed it.
+  const isDefault = scope === 'both' || Boolean(scheme.orientation && scope)
   return <li className="schemeRow" data-new={isNew || undefined}>
     <button type="button" className="schemeRowMain" onClick={onEdit} aria-label={`编辑方案：${scheme.name}`}>
       <span className="schemeCardBody"><strong>{scheme.name}</strong><SchemeScope scheme={scheme} runtimeName={runtimeLabel(scheme.runtime)} /></span>
@@ -55,18 +57,18 @@ function SchemeRow({ scheme, isNew, onEdit, onDuplicate, onDefault, onRemove, on
     <div className="schemeRowActions" role="group" aria-label={`方案「${scheme.name}」的操作`}>
       <Button size="small" fill="none" onClick={onEdit}>编辑</Button>
       <Button size="small" fill="none" onClick={onDuplicate}>复制</Button>
-      {!scheme.game && <Button size="small" fill="none" onClick={onDefault} disabled={scope === 'both' || Boolean(scheme.orientation && scope)}>设为默认</Button>}
+      {!scheme.game && <Button size="small" fill="none" onClick={() => { if (!isDefault) onDefault() }} aria-disabled={isDefault || undefined}>设为默认</Button>}
       {builtin ? <Button size="small" fill="none" onClick={onReset}>重置</Button> : <Button size="small" fill="none" color="danger" onClick={onRemove}>删除</Button>}
     </div>
   </li>
 }
 
 /** 「键盘」 page → 按键方案: every scheme there is, by game type. */
-export function SchemeManager({ filter, onFilter, error, keep, onOpen, onNew }) {
+export function SchemeManager({ active, filter, onFilter, error, keep, onOpen, onNew }) {
   const version = useSchemesVersion()
   const schemes = useMemo(() => listSchemes(), [version])
   const [copied, setCopied] = useState(null)
-  const confirm = useConfirm()
+  const confirm = useConfirm(active)
   const of = (runtime) => schemes.filter((scheme) => scheme.runtime === runtime)
   const said = (result, content) => { if (keep(result)) Toast.show({ content }) }
   const duplicate = (scheme) => {

@@ -24,7 +24,7 @@ export function LibraryGameEntry({ game, onOpen, selected, selecting, disabled }
     aria-disabled={disabled || undefined}
     disabled={disabled}
     onClick={() => onOpen(game)}
-    title={game.desc || game.name}
+    title={game.name}
   >
     {selected && <span className="cardCheck" aria-hidden="true">✓</span>}
     <GameArtwork src={game.iconUrl} name={game.name} className="cardIcon" />

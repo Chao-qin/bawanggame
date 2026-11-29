@@ -126,18 +126,20 @@ try {
   await send('Page.setDownloadBehavior', { behavior: 'deny' })
   await evaluate(`(() => { window.__revokedUrls = []; const revoke = URL.revokeObjectURL; URL.revokeObjectURL = (value) => { window.__revokedUrls.push(value); return revoke.call(URL, value) } })()`)
 
+  await waitFor(`!!document.querySelector('${PANE} .storeActions button')`, 'Web game store did not load')
   await evaluate(`(() => {
     const fetchOriginal = window.fetch
     window.smokeFetches = 0
+    // An uncompressed header that says its own length.
+    window.smokeSwf = (text) => new Uint8Array([70, 87, 83, 6, 8 + text.length, 0, 0, 0, ...new TextEncoder().encode(text)])
     window.fetch = (input, ...args) => {
       if (new URL(input, location.href).pathname === '/smoke-test.swf') {
         window.smokeFetches += 1
-        return Promise.resolve(new Response('FWS smoke URL'))
+        return Promise.resolve(new Response(window.smokeSwf('URL')))
       }
       return fetchOriginal(input, ...args)
     }
   })()`)
-  await waitFor(`!!document.querySelector('${PANE} .storeActions button')`, 'Web game store did not load')
   const swfUrl = new URL('/smoke-test.swf', BASE_URL).href
   await addByLink('Smoke URL', swfUrl)
   await waitFor(banner('已加入「Smoke URL」'), 'Adding by link failed')
@@ -150,9 +152,9 @@ try {
   const id = (await localRecords()).find((record) => record.name === 'Fruit Local').id
 
   await navigate('#/library/flash')
-  await importFiles(`[new File(['FWS smoke file'], 'Smoke SWF.swf')]`)
+  await importFiles(`[new File([window.smokeSwf('file')], 'Smoke SWF.swf')]`)
   await waitFor(banner('已导入 1 款'), 'SWF import failed')
-  await importFiles(`[new File(['FWS smoke file'], 'Smoke SWF.swf')]`)
+  await importFiles(`[new File([window.smokeSwf('file')], 'Smoke SWF.swf')]`)
   await waitFor(banner('已导入 0 款，1 款已安装过'), 'Duplicate SWF prompt missing')
   await click(`${PANE} .card`, 'Smoke URL')
   await click('.optionBody button', '选择')

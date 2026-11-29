@@ -10,13 +10,16 @@ import { TAB_NAMES } from './names.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.join(root, '../../..')
-const OUTSIDE = /52java|52emu|7k7k|4399|j2me|冒泡|斯凯|flash|ruffle|adobe|\bjava\b|\bmrp\b|vmrp|\bT9\b|nokia|诺基亚|三星|西门子|摩托罗拉|konva|github|safari|chrome|android|iphone/i
+const OUTSIDE = /52java|52emu|7k7k|4399|j2me|冒泡|斯凯|flash|ruffle|adobe|\bjava\b|\bmrp\b|vmrp|\bT9\b|nokia|诺基亚|三星|西门子|摩托罗拉|konva|github|safari|chrome|android|iphone|\bMIDlet\b|\bMIDP\b|\bCLDC\b|\bRMS\b|\bMIDI\b|\bJIT\b|\bWASM\b/i
 
 // Text a player reads without Han characters is told by where it stands: what an element contains or is labelled with, and
 // what an error says.
 const TEXT_PROPS = new Set(['children', 'title', 'label', 'aria-label', 'accessibleLabel', 'placeholder', 'alt', 'message', 'hint', 'text', 'content', 'confirmText', 'cancelText', 'description', 'error', 'textContent'])
 
-const CARRIES = new Set(['ArrayExpression', 'ConditionalExpression', 'LogicalExpression', 'TemplateLiteral'])
+const CARRIES = new Set(['ArrayExpression', 'ConditionalExpression', 'LogicalExpression', 'TemplateLiteral', 'BinaryExpression'])
+
+// What these hold is always words, even one that looks like an identifier.
+const WORD_PROPS = new Set(['children', 'title', 'aria-label', 'placeholder', 'alt'])
 
 /** Every string of a syntax tree as { text, shown }, also those inside templates. */
 function strings(node, shown, found) {
@@ -26,10 +29,10 @@ function strings(node, shown, found) {
     return found
   }
   if (!node || typeof node.type !== 'string') return found
-  if (node.type === 'ImportDeclaration' || node.type === 'BinaryExpression') return found
+  if (node.type === 'ImportDeclaration' || (node.type === 'BinaryExpression' && node.operator !== '+')) return found
   if (node.type === 'Literal' && typeof node.value === 'string') found.push({ text: node.value, shown })
   else if (node.type === 'TemplateElement') found.push({ text: node.value.cooked || '', shown })
-  else if (node.type === 'Property') strings(node.value, shown || TEXT_PROPS.has(node.key.name ?? node.key.value), found)
+  else if (node.type === 'Property') strings(node.value, WORD_PROPS.has(node.key.name ?? node.key.value) ? 'word' : shown || TEXT_PROPS.has(node.key.name ?? node.key.value), found)
   else if (node.type === 'NewExpression' && node.callee.name === 'Error') strings(node.arguments, true, found)
   else if (node.type === 'CallExpression' && ['tr', 'txt', 'toast'].includes(node.callee.name)) strings(node.arguments, true, found)
   else for (const [key, value] of Object.entries(node)) if (key !== 'type' && value && typeof value === 'object') strings(value, shown && CARRIES.has(node.type), found)
@@ -38,7 +41,7 @@ function strings(node, shown, found) {
 
 async function outsideNames(file, source) {
   const { code } = await transformWithEsbuild(source, file, { jsx: 'automatic', sourcemap: false, target: 'esnext' })
-  return strings(parseAst(code), false, []).filter(({ text, shown }) => (shown || /\p{Script=Han}/u.test(text)) && OUTSIDE.test(text) && !CODE.test(text)).map(({ text }) => text.trim().slice(0, 80))
+  return strings(parseAst(code), false, []).filter(({ text, shown }) => (shown || /\p{Script=Han}/u.test(text)) && OUTSIDE.test(text) && (shown === 'word' || !CODE.test(text))).map(({ text }) => text.trim().slice(0, 80))
 }
 
 function sources(dir) {
@@ -49,9 +52,9 @@ function sources(dir) {
   })
 }
 
-const RUNTIME = ['panel', 'files', 'saves', 'screen', 'ui-feedback', 'btroom', 'touch-layout', 'keypad-canvas', 'config/settings', 'config/localjars'].map((name) => `runtime/j2me/${name}.js`)
-// An identifier, a code, a file type or an address, not a word.
-const CODE = /^(https?:\/\/|\.?[a-z][\w.,:/+-]*$)/
+const RUNTIME = ['panel', 'files', 'saves', 'screen', 'ui-feedback', 'btroom', 'touch-layout', 'keypad-canvas', 'config/settings', 'config/localjars', 'kernel/main'].map((name) => `runtime/j2me/${name}.js`)
+// An identifier, a code, a file type, a manifest attribute or an address, not a word.
+const CODE = /^(https?:\/\/|\.?[a-z][\w.,:/+-]*$|[\w-]*MIDlet-[\w-]+$)/
 
 test('no text on screen names an outside brand, technology or source site', async () => {
   const files = [root, 'apps/server/src', 'apps/mobile/src'].flatMap((dir) => sources(path.resolve(repo, dir)))
@@ -66,7 +69,7 @@ test('no text on screen names an outside brand, technology or source site', asyn
 test('the check itself finds names wherever text can stand', async () => {
   for (const source of [
     'const a = <p>Flash</p>', 'const a = <p title={b ? "Ruffle" : ""} />', 'const a = `共 ${b ? "及 Flash 存档" : ""}`', 'const a = `x ${b ? `正在用 T9 键盘` : ""}`',
-    'throw new Error("Ruffle player not ready")', 'throw new Error(`加载失败: /ruffle/${b}`)', 'const a = { label: "J2ME" }', 'const items = [["nokia", "Nokia"]]', 'const a = tr("a", "b", "诺基亚")',
+    'throw new Error("Ruffle player not ready")', 'throw new Error(`加载失败: /ruffle/${b}`)', 'const a = { label: "J2ME" }', 'const items = [["nokia", "Nokia"]]', 'const a = tr("a", "b", "诺基亚")', 'const a = "共 " + n + " 款 Flash"', 'const a = <p>flash</p>', 'const a = tr("a", "b", "机型 ") + "诺基亚手机"',
   ]) assert.equal((await outsideNames('probe.jsx', source)).length, 1, source)
   for (const source of ['const kind = "flash"', 'fetch("/__52java/catalog")', '// Ruffle 菜单\nconst a = <p>菜单</p>']) assert.deepEqual(await outsideNames('probe.jsx', source), [], source)
 })

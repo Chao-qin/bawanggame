@@ -170,7 +170,7 @@
       name.append(reset);
     }
     var def = propDefault(key);
-    var input = el("input", "", { value: key in own ? own[key] : "", placeholder: !def ? tr("не задано", "not set", "未设置") : key === "microedition.platform" ? tr("по модели", "by model", "跟随机型") : def, spellcheck: false, autocomplete: "off", autocapitalize: "none" });
+    var input = el("input", "", { value: key in own ? own[key] : "", placeholder: !def ? tr("не задано", "not set", "未设置") : key === "microedition.platform" ? tr("по модели", "by model", "跟随机型") : /^microedition\.(profiles|configuration)$/.test(key) ? tr("по умолчанию", "default", "跟随默认") : def, spellcheck: false, autocomplete: "off", autocapitalize: "none" });
     input.addEventListener("change", function () {
       Settings.setProp(id, key, input.value === "" ? null : input.value);
       render();
@@ -226,7 +226,7 @@
   }
 
   function savesView() {
-    box.append(head(tr("Сохранения", "Save slots", "存档槽"), tr("Записи RMS и файлы карты памяти этой игры", "This game's record stores and memory-card files", "本游戏的 RMS 存档和存储卡文件"), true));
+    box.append(head(tr("Сохранения", "Save slots", "存档槽"), tr("Записи и файлы карты памяти этой игры", "This game's record stores and memory-card files", "本游戏的 存档和存储卡文件"), true));
     var sec = el("section");
     var storageError = tr("Хранилище браузера недоступно, слоты сохранений не работают", "Browser storage is unavailable, so save slots cannot be used", "浏览器存储不可用，无法使用存档槽");
     var pending = Saves.pending();

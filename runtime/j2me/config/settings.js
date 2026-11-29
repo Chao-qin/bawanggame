@@ -93,7 +93,7 @@ var Settings = (function () {
       items: [["0.5", "×0.5"], ["1", "×1"], ["2", "×2"], ["3", "×3"], ["4", "×4"]]
     },
     midi: {
-      label: tr("MIDI-синтезатор", "MIDI player", "MIDI 音源"),
+      label: tr("Музыка", "Music player", "音源"),
       items: [["tinysynth", tr("Обычный", "Standard", "标准")], ["pico", tr("8-бит", "8-bit", "8 位")]]
     }
   };

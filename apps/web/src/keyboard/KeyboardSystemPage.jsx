@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, DotLoading, Segmented, Toast } from 'antd-mobile'
 import { SubPage } from '../components/SubPage.jsx'
+import { explain } from '../readable.js'
 import { loadClassic } from '../runtime/loadScript.js'
 import { GamepadPanel } from './GamepadPanel.jsx'
 import { KeypadGallery } from './KeypadGallery.jsx'
@@ -15,8 +16,10 @@ import './keyboard-system.css'
 /** The engine's default bindings per family (runtime/j2me/input-mapping.js is their single source). */
 function useEngineDefaults() {
   const [state, setState] = useState({ loading: true, error: '', families: null })
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let alive = true
+    setState({ loading: true, error: '', families: null })
     loadClassic(INPUT_ENGINE_URL)
       .then(() => {
         if (!alive) return
@@ -24,10 +27,10 @@ function useEngineDefaults() {
         if (!engine?.family) throw new Error('输入引擎未就绪')
         setState({ loading: false, error: '', families: Object.fromEntries(Object.keys(KEYBOARD_FAMILIES).map((id) => [id, engine.family(id).defaults])) })
       })
-      .catch((cause) => { if (alive) setState({ loading: false, error: cause.message || String(cause), families: null }) })
+      .catch((cause) => { if (alive) setState({ loading: false, error: explain(cause, '请检查网络后重试。', 'input engine'), families: null }) })
     return () => { alive = false }
-  }, [])
-  return state
+  }, [attempt])
+  return { ...state, retry: () => setAttempt((value) => value + 1) }
 }
 
 const VIEW_OPTIONS = [{ label: '按键方案', value: 'schemes' }, { label: '屏幕键盘', value: 'keypad' }, { label: '手柄', value: 'gamepad' }]
@@ -55,7 +58,7 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
   const removed = useRef(null)
   if (removed.current !== openId) removed.current = null
   const missing = removed.current === openId ? null : <div className="status" role="status">这个方案已经不存在了。</div>
-  const waiting = engine.error ? <div className="status statusError" role="alert">按键方案暂不可用：{engine.error}</div>
+  const waiting = engine.error ? <div className="status statusError" role="alert">按键方案暂不可用：{engine.error} <Button size="small" fill="outline" onClick={engine.retry}>重试</Button></div>
     : <div className="status" role="status"><DotLoading /> 正在读取按键方案…</div>
   // A page left or covered has nothing open over it.
   useEffect(() => setNewRuntime(null), [openId, view])
@@ -65,7 +68,7 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
       actions={view === 'schemes' && ready && <Button className="subPageAction" fill="none" onClick={() => setNewRuntime(filter === 'all' ? 'j2me' : filter)}>新建方案</Button>}
       tabs={<div className="keyboardSystem"><Segmented block options={VIEW_OPTIONS} value={view} onChange={setView} /></div>}>
       <div className="keyboardSystem">
-        {view === 'schemes' && (ready ? <SchemeManager filter={filter} onFilter={setFilter} error={error} keep={keep} onOpen={onOpen} onNew={setNewRuntime} /> : waiting)}
+        {view === 'schemes' && (ready ? <SchemeManager active={!openId} filter={filter} onFilter={setFilter} error={error} keep={keep} onOpen={onOpen} onNew={setNewRuntime} /> : waiting)}
         {view === 'keypad' && <>
           <Segmented block options={FAMILY_OPTIONS} value={family} onChange={setFamily} />
           <KeypadGallery key={family} family={family} />

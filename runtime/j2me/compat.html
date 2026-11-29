@@ -138,14 +138,14 @@
   advice.appendChild(el("div", "", "针对性说明："));
   var added = 0;
   function say(cond, text) { if (cond) { advice.appendChild(el("div", "", "· " + text)); added++; } }
-  say(missingCritical.indexOf("URLSearchParams") >= 0, "浏览器内核过老（需 Chrome 49+）：页面加载第一行就会报错白屏，换浏览器或换设备。");
-  say(missingCritical.indexOf("CSS 自定义属性") >= 0, "CSS 变量不支持（需 Chrome 49+）：键盘尺寸体系失效，属于内核过老。");
-  say(missingSoft.indexOf("CSS min() / clamp()") >= 0, "min() 不支持（需 Chrome 79+）：键盘会退回固定 46px 档位，窄屏可能溢出。");
+  say(missingCritical.indexOf("URLSearchParams") >= 0, "浏览器内核过老（需内核 49 以上）：页面加载第一行就会报错白屏，换浏览器或换设备。");
+  say(missingCritical.indexOf("CSS 自定义属性") >= 0, "CSS 变量不支持（需内核 49 以上）：键盘尺寸体系失效，属于内核过老。");
+  say(missingSoft.indexOf("CSS min() / clamp()") >= 0, "min() 不支持（需内核 79 以上）：键盘会退回固定 46px 档位，窄屏可能溢出。");
   say(missingSoft.indexOf("CSS mask") >= 0, "mask 不支持：四个象限按钮会变成完整方块盖住方向键圆盘，看起来像布局坏了。");
-  say(missingSoft.indexOf("DecompressionStream deflate-raw") >= 0, "deflate-raw 不支持（需 Chrome 103+）：页面「添加 .jar」会失败；把 jar 放进服务端 jar/ 目录即可照常玩。");
-  say(missingSoft.indexOf("WebAssembly") >= 0, "WASM 不支持（需 Chrome 57+）：3D（M3G）游戏不可用，2D 游戏不受影响。");
-  say(missingSoft.indexOf(":has() 选择器") >= 0, ":has() 不支持（需 Chrome 105+）：仅横屏布局退化，竖屏不受影响。");
-  say(missingSoft.indexOf("100dvh") >= 0, "dvh 不支持（需 Chrome 108+）：已有 height:100% 兜底，实际无感。");
+  say(missingSoft.indexOf("DecompressionStream deflate-raw") >= 0, "deflate-raw 不支持（需内核 103 以上）：页面「添加 .jar」会失败；把 jar 放进服务端 jar/ 目录即可照常玩。");
+  say(missingSoft.indexOf("WebAssembly") >= 0, "运算加速不支持（需内核 57 以上）：3D（M3G）游戏不可用，2D 游戏不受影响。");
+  say(missingSoft.indexOf(":has() 选择器") >= 0, ":has() 不支持（需内核 105 以上）：仅横屏布局退化，竖屏不受影响。");
+  say(missingSoft.indexOf("100dvh") >= 0, "dvh 不支持（需内核 108 以上）：已有 height:100% 兜底，实际无感。");
   say(window.isSecureContext !== true, "当前是 http:// 局域网地址（非安全上下文）：屏幕常亮、AudioWorklet 不可用，属正常，不影响游戏。");
   if (!added) advice.appendChild(el("div", "", "· 无额外限制，直接用这个浏览器打开模拟器即可。"));
   advice.appendChild(el("div", "note", "模拟器地址：本页 URL 去掉 compat.html，或直接打开 index.html"));
