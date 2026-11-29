@@ -1,4 +1,4 @@
-const CACHE = 'xiaochao-bawang-v2'
+const CACHE = 'xiaochao-bawang-v3'
 
 self.addEventListener('install', () => self.skipWaiting())
 
