@@ -226,7 +226,7 @@
   }
 
   function savesView() {
-    box.append(head(tr("Сохранения", "Save slots", "存档槽"), tr("Записи и файлы карты памяти этой игры", "This game's record stores and memory-card files", "本游戏的 存档和存储卡文件"), true));
+    box.append(head(tr("Сохранения", "Save slots", "存档槽"), tr("Записи и файлы карты памяти этой игры", "This game's record stores and memory-card files", "本游戏的存档和存储卡文件"), true));
     var sec = el("section");
     var storageError = tr("Хранилище браузера недоступно, слоты сохранений не работают", "Browser storage is unavailable, so save slots cannot be used", "浏览器存储不可用，无法使用存档槽");
     var pending = Saves.pending();

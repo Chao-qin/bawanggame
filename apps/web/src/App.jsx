@@ -627,8 +627,8 @@ export default function App() {
             <Button className="headerAction" fill="none" onClick={() => navigate(routePath({ type: 'keyboard' }))} aria-label="键盘：按键方案、屏幕键盘与手柄">
               <KeyboardIcon /><span>键盘</span>
             </Button>
-            <InstallShortcutButton />
-            <ThemeMenu />
+            <InstallShortcutButton active={Boolean(lobbyTab)} />
+            <ThemeMenu active={Boolean(lobbyTab)} />
           </div>
         </div>
         <PrimaryNavigation items={TABS} activeId={tab} onSelect={switchTab} />

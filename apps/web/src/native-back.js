@@ -7,7 +7,7 @@ const layers = []
 // Escape closes the top layer too, when that is something over a page (not a page): one key press, one layer.
 function onEscape(event) {
   const top = layers[layers.length - 1]
-  if (event.key !== 'Escape' || event.defaultPrevented || !top?.escape) return
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !top?.escape) return
   event.preventDefault()
   top.close()
 }

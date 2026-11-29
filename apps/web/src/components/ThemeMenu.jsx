@@ -11,7 +11,7 @@ function ThemeIcon() {
 }
 
 /** 「主题」 in the header: a popover under the button, on phones a bottom sheet (mobile-ui.css). */
-export function ThemeMenu() {
+export function ThemeMenu({ active }) {
   const [choice, setTheme] = useTheme()
   const [open, setOpen] = useState(false)
   const button = useRef(null)
@@ -24,6 +24,7 @@ export function ThemeMenu() {
     button.current?.nativeElement?.focus({ preventScroll: true })
   }
   useNativeBack(open, close)
+  useEffect(() => { if (!active) setOpen(false) }, [active])
   const move = (event) => {
     if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault()

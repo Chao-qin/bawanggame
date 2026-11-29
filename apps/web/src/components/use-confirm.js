@@ -1,7 +1,7 @@
 import { Dialog } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
-import { focusPage, keepTab } from './Sheet.jsx'
+import { focusPage, keepTab, question } from './Sheet.jsx'
 
 const box = () => document.querySelector('.confirmDialog')
 
@@ -28,20 +28,22 @@ export function useConfirm(active = true) {
       const settle = (answer) => {
         if (pending.current !== settle) return
         pending.current = null
+        question.open = false
         setAsking(false)
         handler.close()
-        // After what was asked about has changed: the button that asked may be gone with it.
-        setTimeout(() => {
-          const at = document.activeElement
-          if (!pending.current && (!at || at === document.body || at.closest('.adm-center-popup, [hidden]'))) focusPage(opener)
-        }, 350)
         resolve(answer)
       }
       pending.current = settle
+      question.open = true
       // What had the focus would answer Enter once more until the dialog has it.
       opener?.blur?.()
       const handler = Dialog.show({
         content, bodyClassName: 'confirmDialog', closeOnAction: false,
+        // The button that asked may be gone with what was asked about.
+        afterClose: () => {
+          const at = document.activeElement
+          if (!at || at === document.body || at.closest('.adm-center-popup, [hidden]')) focusPage(opener)
+        },
         afterShow: () => {
           const dialog = box()
           dialog?.setAttribute('role', 'alertdialog')

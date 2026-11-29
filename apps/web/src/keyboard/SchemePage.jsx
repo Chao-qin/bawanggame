@@ -99,14 +99,18 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
   const previewUp = (unit) => running.current?.release(`screen:${previewAction(family.id, unit)}`)
   const confirm = useConfirm()
   const remove = async () => {
+    // The keys answer the question, not the capture.
+    cancel()
     if (!await confirm(`删除方案「${scheme.name}」？`, '删除')) return
     onRemove()
     if (keep(removeScheme(scheme.id))) onBack()
   }
   const reset = async () => {
+    cancel()
     if (await confirm(`「${scheme.name}」的按键恢复成默认？现在的按键会丢失。`, '恢复')) keep(resetScheme(scheme.id))
   }
   const duplicate = () => {
+    cancel()
     const result = duplicateScheme(scheme.id)
     if (keep(result)) onOpen(result.scheme.id)
   }

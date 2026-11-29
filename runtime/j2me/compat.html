@@ -61,7 +61,7 @@
   var groups = [
     { title: "启动必需（缺一项就可能白屏）", level: 1, items: [
       ["URLSearchParams", function () { return has("URLSearchParams"); }, "config/urlparams.js:2 页面加载即调用"],
-      ["fetch", function () { return has("fetch"); }, "首页 /__jars、M3G WASM 加载"],
+      ["fetch", function () { return has("fetch"); }, "首页 /__jars、三维画面加载"],
       ["Promise", function () { return has("Promise"); }, "上传与列表加载"],
       ["Set", function () { return has("Set"); }, "config/default.js:35"],
       ["Element.closest", function () { return !!(window.Element && Element.prototype.closest); }, "keymap.js 命中按键"],
@@ -76,7 +76,7 @@
       [":has() 选择器", function () { return hasSelector(":has(*)"); }, "仅横屏布局"],
       ["100dvh", function () { return styleTest("height", "100dvh"); }, "有 height:100% 兜底，缺失无感"],
       ["DecompressionStream deflate-raw", function () { return tryIt(function () { return !!new DecompressionStream("deflate-raw"); }); }, "页面上传 jar；放服务端 jar/ 可绕过"],
-      ["WebAssembly", function () { return has("WebAssembly") && typeof WebAssembly.instantiate === "function"; }, "仅 M3G 3D 游戏，2D 不受影响"],
+      ["运算加速", function () { return has("WebAssembly") && typeof WebAssembly.instantiate === "function"; }, "仅三维游戏，其他不受影响"],
       ["Blob.stream / pipeThrough", function () { return has("ReadableStream") && !!(window.Blob && Blob.prototype.stream) && !!(ReadableStream.prototype.pipeThrough); }, "上传 jar 解压"],
       ["WebSocket", function () { return has("WebSocket"); }, "网络代理 / 蓝牙联机"],
       ["requestAnimationFrame", function () { return has("requestAnimationFrame"); }, "帧同步"],
@@ -86,7 +86,7 @@
       ["TextDecoder gb18030", function () { return tryIt(function () { return !!new TextDecoder("gb18030"); }); }, "项目自带 encoding.js 兜底"],
       ["navigator.vibrate", function () { return !!(navigator.vibrate); }, "按键振动"],
       ["navigator.wakeLock", function () { return !!(navigator.wakeLock); }, "屏幕常亮，需 HTTPS/localhost"],
-      ["AudioWorklet", function () { return has("AudioWorkletNode"); }, "外部脚本与音频增强"],
+      ["低延迟声音", function () { return has("AudioWorkletNode"); }, "外部脚本与音频增强"],
       ["isSecureContext", function () { return window.isSecureContext === true; }, "局域网 http://IP 为 false 属正常"]
     ]}
   ];
@@ -117,7 +117,7 @@
   var m = /Chrome\/(\d+)/.exec(ua);
   var cm = m ? parseInt(m[1], 10) : 0;
   var fx = /Firefox\/(\d+)/.exec(ua);
-  var ver = cm ? "Chrome " + cm : (fx ? "Firefox " + fx[1] : "未知内核");
+  var ver = cm ? "内核 " + cm : (fx ? "内核 " + fx[1] : "未知内核");
   document.getElementById("meta").textContent =
     ver + " · " + ua + " · " + screen.width + "×" + screen.height + " @" + (window.devicePixelRatio || 1) + "x";
 
@@ -143,10 +143,10 @@
   say(missingSoft.indexOf("CSS min() / clamp()") >= 0, "min() 不支持（需内核 79 以上）：键盘会退回固定 46px 档位，窄屏可能溢出。");
   say(missingSoft.indexOf("CSS mask") >= 0, "mask 不支持：四个象限按钮会变成完整方块盖住方向键圆盘，看起来像布局坏了。");
   say(missingSoft.indexOf("DecompressionStream deflate-raw") >= 0, "deflate-raw 不支持（需内核 103 以上）：页面「添加 .jar」会失败；把 jar 放进服务端 jar/ 目录即可照常玩。");
-  say(missingSoft.indexOf("WebAssembly") >= 0, "运算加速不支持（需内核 57 以上）：3D（M3G）游戏不可用，2D 游戏不受影响。");
+  say(missingSoft.indexOf("运算加速") >= 0, "运算加速不支持（需内核 57 以上）：3D游戏不可用，2D 游戏不受影响。");
   say(missingSoft.indexOf(":has() 选择器") >= 0, ":has() 不支持（需内核 105 以上）：仅横屏布局退化，竖屏不受影响。");
   say(missingSoft.indexOf("100dvh") >= 0, "dvh 不支持（需内核 108 以上）：已有 height:100% 兜底，实际无感。");
-  say(window.isSecureContext !== true, "当前是 http:// 局域网地址（非安全上下文）：屏幕常亮、AudioWorklet 不可用，属正常，不影响游戏。");
+  say(window.isSecureContext !== true, "当前是 http:// 局域网地址（非安全上下文）：屏幕常亮、低延迟声音不可用，属正常，不影响游戏。");
   if (!added) advice.appendChild(el("div", "", "· 无额外限制，直接用这个浏览器打开模拟器即可。"));
   advice.appendChild(el("div", "note", "模拟器地址：本页 URL 去掉 compat.html，或直接打开 index.html"));
 })();

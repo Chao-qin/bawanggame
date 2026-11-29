@@ -49,10 +49,15 @@ const fromLocalInput = value => (value ? new Date(value).toISOString() : '')
 
 const emptyDraft = kind => ({ kind, version: '', title: '', body: '', url: '', download_url: '', display: 'popup', start: '', end: '' })
 
+// What was being edited when the page was left some way that cannot ask first (the browser's back button): it is there
+// again when the page is opened again.
+let unfinished = null
+
 function NoticeForm({ initial, onCancel, onSaved }) {
   const creating = !initial.id
-  const [draft, setDraft] = useState(() => ({ ...emptyDraft(initial.kind), ...initial, start: toLocalInput(initial.start), end: toLocalInput(initial.end) }))
+  const [draft, setDraft] = useState(() => (unfinished?.initial === initial ? unfinished.draft : { ...emptyDraft(initial.kind), ...initial, start: toLocalInput(initial.start), end: toLocalInput(initial.end) }))
   const [saving, setSaving] = useState(false)
+  useEffect(() => { unfinished = { initial, draft } }, [initial, draft])
   const set = field => value => setDraft(current => ({ ...current, [field]: value }))
   const release = draft.kind === 'release'
 
@@ -127,7 +132,11 @@ function NoticeRow({ notice, onEdit, onAction }) {
 function Dashboard({ guard, onSignedOut }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState(null)
+  const [editing, setEditing] = useState(unfinished?.initial || null)
+  const closeForm = () => {
+    unfinished = null
+    setEditing(null)
+  }
   const confirm = useConfirm()
   const [syncing, setSyncing] = useState(false)
 
@@ -171,10 +180,12 @@ function Dashboard({ guard, onSignedOut }) {
 
   // The page's back button leaves the form before it leaves the page.
   useEffect(() => {
-    guard.current = editing ? async () => { if (await confirm('放弃正在编辑的内容？', '放弃')) setEditing(null) } : null
+    guard.current = editing ? async () => {
+      if (await confirm('放弃正在编辑的内容？', '放弃')) closeForm()
+    } : null
     return () => { guard.current = null }
   }, [editing])
-  if (editing) return <NoticeForm initial={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing((current) => (current === editing ? null : current)); load() }} />
+  if (editing) return <NoticeForm initial={editing} onCancel={closeForm} onSaved={() => { if (unfinished?.initial === editing) unfinished = null; setEditing((current) => (current === editing ? null : current)); load() }} />
   if (error) return <div className="status" role="alert">{error} <Button size="small" onClick={load}>重试</Button></div>
   if (!data) return <div className="status" role="status"><DotLoading /> 加载中</div>
 

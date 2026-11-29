@@ -5,11 +5,15 @@ import { useNativeBack } from '../native-back.js'
 const FOCUSABLE = 'button, input, select, textarea, [tabindex="0"]'
 const reachable = (node) => !node.disabled && node.offsetParent !== null && !(node.type === 'radio' && !node.checked)
 
-/** Where the focus goes when what had it is gone: the question being asked, what opened the closed layer, or the page on
- *  screen, so that its keys still scroll it. */
+/** Whether something is being asked (use-confirm.js): the question has the focus and Tab, and gives them back itself. */
+export const question = { open: false }
+
+/** Where the focus goes when what had it is gone: what opened the closed layer, or the page on screen, so that its keys
+ *  still scroll it. */
 export function focusPage(preferred) {
+  if (question.open) return
   const opener = preferred?.isConnected && !preferred.closest('[hidden], .adm-popup, .adm-center-popup') ? preferred : null
-  const target = document.querySelector('.confirmDialog button') || opener || document.querySelector('.subPage:not([hidden]) .subPageBody, .appShell:not([hidden]) .main')
+  const target = opener || document.querySelector('.subPage:not([hidden]) .subPageBody, .appShell:not([hidden]) .main')
   target?.focus({ preventScroll: true })
 }
 
@@ -35,7 +39,11 @@ export function Sheet({ open, label, className = '', onClose, children }) {
   useEffect(() => {
     if (!open) return undefined
     const opener = document.activeElement
+    // On the window: what had the focus in the sheet can be disabled or gone.
+    const tab = (event) => { if (!question.open) keepTab(event, sheet.current) }
+    window.addEventListener('keydown', tab)
     return () => {
+      window.removeEventListener('keydown', tab)
       const active = document.activeElement
       // Not when the focus has moved on to another page meanwhile.
       if (!active || active === document.body || active.closest('.adm-popup')) focusPage(opener)
@@ -43,6 +51,6 @@ export function Sheet({ open, label, className = '', onClose, children }) {
   }, [open])
   return <Popup visible={open} onClose={onClose} closeOnMaskClick destroyOnClose afterShow={() => sheet.current?.focus()}
     className={`sheetPopup ${className}`} maskClassName="optionBackdrop" bodyClassName="optionSheet">
-    <section ref={sheet} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onKeyDown={(event) => keepTab(event, event.currentTarget)}>{children}</section>
+    <section ref={sheet} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>{children}</section>
   </Popup>
 }

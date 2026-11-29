@@ -170,8 +170,13 @@ export async function validateSwf(blob) {
   const header = new Uint8Array(await blob.slice(0, 8).arrayBuffer())
   const signature = String.fromCharCode(...header.slice(0, 3))
   if (!SWF_SIGNATURES.has(signature)) throw flashError('invalid_swf', '文件不是有效的 SWF')
-  // An uncompressed file says how long it is; the player would wait forever for what is missing.
-  if (signature === 'FWS' && (header.length < 8 || new DataView(header.buffer).getUint32(4, true) > blob.size)) throw flashError('invalid_swf', 'SWF 文件不完整或已损坏')
+  // The player would wait forever for the rest of an uncompressed file that was cut off: shorter than it says and without
+  // its end tag. Only the length being wrong does not matter to it.
+  if (signature === 'FWS') {
+    const declared = header.length < 8 ? Infinity : new DataView(header.buffer).getUint32(4, true)
+    const end = new Uint8Array(await blob.slice(-2).arrayBuffer())
+    if (header.length < 8 || (declared > blob.size && (end[0] || end[1]))) throw flashError('invalid_swf', 'SWF 文件不完整或已损坏')
+  }
   return blob
 }
 

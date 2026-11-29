@@ -12,7 +12,7 @@ import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
 import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
-import { Sheet } from './Sheet.jsx'
+import { focusPage, Sheet } from './Sheet.jsx'
 import { useConfirm } from './use-confirm.js'
 import { GameArtwork, LibraryGameEntry, placeLabel, RecentGameEntry } from './GameEntry.jsx'
 import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
@@ -149,6 +149,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   function exitSelection() {
     setSelectMode(false)
     setPicked(new Set())
+    // The bar that had the focus is gone.
+    setTimeout(() => { if (active && document.activeElement === document.body) focusPage() })
   }
 
   // The back key ends the selection instead of leaving the app; an uninstall in progress ends first.

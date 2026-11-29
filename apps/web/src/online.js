@@ -37,7 +37,7 @@ export async function onlineFetch(path, signal) {
   try {
     result = await nativeHost().request('online.fetch', { path }, HOST_TIMEOUT_MS)
   } catch (cause) {
-    throw new Error(cause?.message === 'host_timeout' ? '请求超时' : '安装包服务不可用')
+    throw new Error(cause?.message === 'host_timeout' ? '请求超时' : '安装包服务不可用', { cause })
   }
   const status = Number(result?.status) || 502
   // A download is saved into the app's static root; read it back from the local server.

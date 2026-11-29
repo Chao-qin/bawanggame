@@ -29,7 +29,7 @@ function destroyDetachedPlayer(element) {
 
 // The player's own failure and advice layers name it and link to its site: never shown. A failure is told to the game's
 // page instead, which says it in its own words.
-const PLAYER_LAYERS = '#panic, #panic-details-modal, #message-overlay, #hardware-acceleration-modal'
+const PLAYER_LAYERS = '#panic, #panic-details-modal, #message-overlay, #hardware-acceleration-modal, #clipboard-modal'
 
 function watchFailures(element, onFailure) {
   const root = element.shadowRoot

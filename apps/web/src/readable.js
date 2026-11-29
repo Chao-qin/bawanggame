@@ -7,6 +7,6 @@ export const readable = (error, fallback) => (forPlayers(error) ? error.message 
 
 /** The same where nothing else reports the error: what the player is not shown is. */
 export function explain(error, fallback, context) {
-  if (!forPlayers(error)) reportError(error, { kind: 'handled', context })
+  if (!forPlayers(error) || error.cause) reportError(error, { kind: 'handled', context })
   return readable(error, fallback)
 }

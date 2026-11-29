@@ -1,5 +1,6 @@
 // A download may take as long as it needs while data keeps coming; one that stands still is given up.
-export const IDLE_MS = 60_000
+// The server may need 75 seconds for the first byte (its own limits for the source's pages and file).
+export const IDLE_MS = 90_000
 
 /** `signal` aborts after `ms` without `touch()`; `done()` ends the watch; `expired()`: it gave up. */
 export function idleWatch(ms = IDLE_MS) {

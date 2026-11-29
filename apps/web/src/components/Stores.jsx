@@ -77,6 +77,11 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
   // The sheet can be closed while it downloads: then the page says what came of it.
   const shown = useRef(visible)
   shown.current = visible
+  // Waiting took the focus off the disabled fields.
+  const form = useRef(null)
+  useEffect(() => {
+    if (!busy && shown.current && document.activeElement === document.body) form.current?.querySelector('input')?.focus()
+  }, [busy])
   async function submit(event) {
     event.preventDefault()
     const name = fields.name.trim()
@@ -100,7 +105,7 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
       <header className="sheetHead"><strong>直链添加</strong><Button size="small" fill="none" onClick={onClose}>关闭</Button></header>
       <p className="sheetNote">地址要指向 .swf 文件，并且对方网站允许跨域下载。手机里的文件在{TAB_NAMES.flash}页点「添加」导入。</p>
       {error && <StatusBanner tone="error">{error}</StatusBanner>}
-      <form className="sheetFields" onSubmit={submit}><fieldset disabled={busy}>
+      <form ref={form} className="sheetFields" onSubmit={submit}><fieldset disabled={busy}>
         <label>游戏名称<Input className="field" placeholder="输入游戏名称" disabled={busy} value={fields.name} onChange={set('name')} aria-required="true" /></label>
         <label>文件地址<Input className="field" type="url" placeholder="https://…" disabled={busy} value={fields.url} onChange={set('url')} aria-required="true" /></label>
         <label>游戏说明<TextArea className="field" placeholder="选填" rows={2} disabled={busy} value={fields.description} onChange={set('description')} /></label>
