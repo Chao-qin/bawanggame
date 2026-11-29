@@ -1,8 +1,10 @@
 import { TOUCH_LAYOUT_EVENT } from '../keyboard/system.js'
+import { stopRumble } from './rumble.js'
 
 const RUNTIME_NODE_IDS = ['fps-hud', 'screen-hint', 'text-diag', 'drawlog-btn']
 
 export function cleanupRuntimeArtifacts() {
+  stopRumble()
   try { window.KeypadCanvas?.destroy?.() } catch (_) {}
   try { window.__XIAOCHAO_RUNTIME_EXTRAS_CLEANUP__?.() } catch (_) {}
   try { window.__XIAOCHAO_TOUCH_LAYOUT_RESET__?.() } catch (_) {}
