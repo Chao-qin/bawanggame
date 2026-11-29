@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -25,6 +26,15 @@ class MainActivity : ReactActivity() {
   private fun applyImmersiveWindow() {
     window.statusBarColor = android.graphics.Color.TRANSPARENT
     window.navigationBarColor = android.graphics.Color.TRANSPARENT
+    // With the status bar hidden, the default mode keeps an upright window below the display cutout: a black strip
+    // across the top that no page can draw into. The page gets the cutout as its safe area instead.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      val attributes = window.attributes
+      attributes.layoutInDisplayCutoutMode =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+      window.attributes = attributes
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       window.setDecorFitsSystemWindows(false)
       window.insetsController?.let { controller ->

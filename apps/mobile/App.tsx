@@ -158,6 +158,10 @@ function AppContent() {
               mediaPlaybackRequiresUserAction={false}
               allowsInlineMediaPlayback
               allowsFullscreenVideo
+              // The page scrolls inside its own container; a stretch or bounce of the whole view would drag the fixed bars along.
+              overScrollMode="never"
+              bounces={false}
+              contentInsetAdjustmentBehavior="never"
               mixedContentMode="always"
               setSupportMultipleWindows={false}
               injectedJavaScriptBeforeContentLoaded={bridgeScript}
