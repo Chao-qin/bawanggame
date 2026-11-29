@@ -939,8 +939,9 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const [isFullscreen, setIsFullscreen] = useState(() => Boolean(fullscreenElement()))
   const runtimeOrientation = useRuntimeOrientation()
   const [runtimeReadyFor, setRuntimeReadyFor] = useState('')
-  // The toolbar's room follows the screen itself (mobile-ui.css): a landscape screen starts with it collapsed.
-  const toolbarLandscape = useViewportOrientation() === 'landscape'
+  // The toolbar's room follows the screen itself (mobile-ui.css): a landscape or fullscreen one starts with it collapsed.
+  const viewportOrientation = useViewportOrientation()
+  const toolbarRoom = isFullscreen ? 'fullscreen' : viewportOrientation
   const [toolbarChoice, setToolbarChoice] = useState(null)
   const phoneRuntime = game.kind === 'j2me' || game.kind === 'maopao'
   const keypadFamily = phoneRuntime ? 'phone' : game.kind === 'flash' ? 'flash' : null
@@ -965,9 +966,10 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   // The toolbar shows or hides the keypad at any time; the same choice as 设置 → 键盘 → 显示屏幕键盘.
   const schemes = useSchemeSession(game, runtimeOrientation)
   const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs(keypadFamily || 'phone', schemes)
-  const toolbarCollapsed = toolbarChoice?.landscape === toolbarLandscape ? toolbarChoice.collapsed : toolbarLandscape
+  const toolbarCollapsed = toolbarChoice?.room === toolbarRoom ? toolbarChoice.collapsed : toolbarRoom !== 'portrait'
   const playerRef = useRef(null)
   const stageRef = useRef(null)
+  const applyFullscreenRef = useRef(noopCleanup)
   const lastNativeBackSignal = useRef(nativeBackSignal)
   const runtimeCleanupRef = useRef(noopCleanup)
   const exitStartedRef = useRef(false)
@@ -1017,8 +1019,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         try { refit.call(window.ScreenSetup) } finally { refitting = false }
       })
     }
-    const syncFullscreen = () => {
-      const active = !!fullscreenElement()
+    const applyFullscreen = (active) => {
       document.body.classList.toggle('fullscreen-active', active)
       if (active) window.ScreenSetup?.lockOrientation?.()
       else window.ScreenSetup?.unlockOrientation?.()
@@ -1031,6 +1032,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         playerRef.current?.querySelector('ruffle-player')?.focus({ preventScroll: true })
       }
     }
+    const syncFullscreen = () => applyFullscreen(Boolean(fullscreenElement()))
+    applyFullscreenRef.current = applyFullscreen
     syncFullscreen()
     const onViewportResize = () => { if (!refitting) requestRefit() }
     document.addEventListener('fullscreenchange', syncFullscreen)
@@ -1074,6 +1077,9 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     if (!exitStartedRef.current) setConfirming(true)
   }, [])
   const toggleFullscreen = async () => {
+    // The app already has the whole screen. The WebView's own fullscreen would move the page into another view and
+    // reset the activity's orientation on the way in and out, so there only the layout changes.
+    if (isEmbeddedHost()) return applyFullscreenRef.current(!isFullscreen)
     try {
       if (fullscreenElement()) await exitFullscreen()
       else if (playerRef.current?.requestFullscreen || playerRef.current?.webkitRequestFullscreen) {
@@ -1115,7 +1121,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       data-runtime-orientation={runtimeOrientation}
     >
       <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制" onClick={(event) => event.stopPropagation()}>
-        <Button className="runtimeToolbarToggle" onClick={() => setToolbarChoice({ landscape: toolbarLandscape, collapsed: !toolbarCollapsed })} aria-expanded={!toolbarCollapsed} aria-label={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'} title={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'}><MoreOutline aria-hidden="true" /></Button>
+        <Button className="runtimeToolbarToggle" onClick={() => setToolbarChoice({ room: toolbarRoom, collapsed: !toolbarCollapsed })} aria-expanded={!toolbarCollapsed} aria-label={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'} title={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'}><MoreOutline aria-hidden="true" /></Button>
           {!toolbarCollapsed && <div className="runtimeToolbarContent">
           <Button className="runtimeToolbarButton runtimeToolbarBack" onClick={requestBack} aria-label="返回大厅" title="返回大厅"><LeftOutline aria-hidden="true" /></Button>
           <strong className="runtimeGame" title={game.name || game.file}>{game.name || game.file}</strong>

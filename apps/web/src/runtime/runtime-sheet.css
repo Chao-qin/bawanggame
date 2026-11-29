@@ -51,7 +51,7 @@
 .schemeEditorHead > .adm-button { justify-self: start; min-height: 44px; }
 
 /* ---- The scheme's name, for a moment after it changes ---- */
-.schemeNotice { position: absolute; z-index: 240; top: calc(var(--runtime-toolbar-row, 66px) + 8px); left: 0; right: 0; display: grid; justify-items: center; padding-inline: 16px; pointer-events: none; }
+.schemeNotice { position: absolute; z-index: 240; top: max(calc(var(--runtime-toolbar-row, 66px) + 8px), var(--safe-area-top, 0px)); left: 0; right: 0; display: grid; justify-items: center; padding-inline: 16px; pointer-events: none; }
 body.viewport-landscape .schemeNotice { top: max(64px, var(--safe-area-top, 0px)); }
 .schemeNotice > span {
   display: inline-flex;

@@ -454,6 +454,15 @@ body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
   border-color: var(--ui-border);
 }
 
+/* Fullscreen: the toolbar has no room of its own, and the stage takes the whole screen, cutout included. Only what is
+   pressed or read (the toolbar, the keys) keeps clear of the safe area. */
+body.fullscreen-active {
+  --runtime-toolbar-row: 0px;
+  --runtime-toolbar-strip: 0px;
+}
+body.fullscreen-active .player.player .playerStage { inset: 0; }
+body.fullscreen-active.runtime-active .player .runtime-stage { padding: 0; }
+
 body.viewport-landscape .player .runtimeToolbarContent {
   min-height: 42px;
   padding: 4px 6px;
