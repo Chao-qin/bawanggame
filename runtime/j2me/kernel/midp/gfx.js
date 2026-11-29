@@ -70,6 +70,12 @@ var currentlyFocusedTextEditor;
     }
   };
   Native["com/sun/midp/lcdui/DisplayDeviceAccess.vibrate0.(IZ)Z"] = function(addr, displayId, on) {
+    // Display.vibrate(ms) switches on here and off again from a Java timer after ms.
+    if (on) {
+      GameVibration.start(60000, 1);
+    } else {
+      GameVibration.stop();
+    }
     return 1;
   };
   Native["com/sun/midp/lcdui/DisplayDeviceAccess.isBacklightSupported0.(I)Z"] = function(addr, displayId) {
