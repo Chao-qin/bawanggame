@@ -1,12 +1,13 @@
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { Selector, Slider, Switch } from 'antd-mobile'
 import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
 import { clampScale, effectiveOpacity, effectivePlacement, KEYPAD_FAMILIES, SCALE_RANGE } from './keypad-prefs.js'
 import { FLASH_ACTION_KEYS, FLASH_DIRECTION_KEYS, FLASH_KEYS_DEFAULT_GAME } from './flash-keys.js'
 import { useFlashKeys } from './FlashKeypad.jsx'
+import { SchemeContext } from './scheme-session.js'
 import { CLASSIC_KEYPAD, screenKeypad, TOUCH_LAYOUT_STYLES } from '../keyboard/system.js'
 
-const keypadOf = (id) => screenKeypad(id) || (id === CLASSIC_KEYPAD.id ? CLASSIC_KEYPAD : null)
+export const keypadOf = (id) => screenKeypad(id) || (id === CLASSIC_KEYPAD.id ? CLASSIC_KEYPAD : null)
 
 /** The keyboards a family can show, from the catalog (keyboard/system.js). */
 const styleOptions = (family) => KEYPAD_FAMILIES[family].styles.map((id) => ({ label: keypadOf(id)?.name || id, value: id }))
@@ -61,9 +62,11 @@ export function KeypadSettingsFields({ family = 'phone' }) {
   const split = Boolean(screenKeypad(prefs.style)?.split)
   const opacity = Math.round(effectiveOpacity(prefs, family) * 100)
   const scale = Math.round(prefs.scale * 100)
+  const scheme = useContext(SchemeContext)?.scheme
+  const pinned = (key, hint) => (scheme?.keypad[key] == null ? hint : `由方案「${scheme.name}」决定，修改会存到这个方案里`)
   return <div className="keypadFields">
-    <SwitchRow label="显示屏幕键盘" hint="顶栏的键盘按钮也可以随时显示或隐藏" checked={prefs.visible} onChange={(value) => update({ visible: value })} />
-    <Field label="键盘样式" hint={styleHint(family, prefs.style)}>
+    <SwitchRow label="显示屏幕键盘" hint={pinned('visible', '顶栏的键盘按钮也可以随时显示或隐藏')} checked={prefs.visible} onChange={(value) => update({ visible: value })} />
+    <Field label="键盘样式" hint={pinned('style', styleHint(family, prefs.style))}>
       <Selector columns={3} options={styleOptions(family)} value={[prefs.style]} onChange={pick(update, 'style')} />
     </Field>
     <Field label="键盘位置" hint={!floatable ? `${CLASSIC_KEYPAD.name}只能嵌入布局` : floating ? '画面占满舞台，键盘浮在上面；按住键盘角上的菜单键可拖动' : '键盘占用自己的位置，画面不被遮挡'}>

@@ -474,9 +474,10 @@ body.viewport-landscape .player .runtimeToolbar .runtimeGame {
   width: 100%;
   max-width: 560px;
   max-height: min(85dvh, calc(var(--visual-viewport-height, 100vh) - max(12px, var(--safe-area-top, 0px))));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 12px max(12px, var(--safe-area-right, 0px)) max(12px, var(--safe-area-bottom, 0px)) max(12px, var(--safe-area-left, 0px));
+  /* The header and the tab bar stay outside whatever scrolls (runtime/runtime-sheet.css). */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--ui-border);
   border-bottom: 0;
   border-radius: 12px 12px 0 0;
@@ -505,17 +506,19 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   transition: transform 160ms ease-out;
   will-change: transform;
 }
-.runtimeSheetPanel { display: grid; gap: 10px; }
+.runtimeSheetPanel { display: flex; flex-direction: column; min-height: 0; }
 .runtimeSheetHeader, .inputMappingFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .runtimeSheetHeader strong { font-size: 16px; }
-/* J2ME game settings: panel.js renders into the sheet; its own drawer chrome is not needed there. */
+/* J2ME game settings: panel.js renders into the sheet; its own drawer chrome is not needed there. Its
+   controls are drawn for a dark panel, so it keeps one on every theme. */
 .runtimeSheet .panel-box {
   width: 100%;
   height: auto;
   max-height: none;
   overflow: visible;
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--ui-radius-md);
+  color-scheme: dark;
+  background: #1c2029;
   box-shadow: none;
   animation: none;
   padding-bottom: 0;
@@ -524,11 +527,13 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .runtimeSheet .pb-head > .pb-close:last-child { display: none; }
 .runtimeSheet .adm-selector,
 .keyboardSystem .adm-selector {
-  --color: rgba(255, 255, 255, 0.06);
-  --checked-color: rgba(127, 214, 255, 0.16);
+  --color: var(--ui-raised);
+  --checked-color: var(--ui-accent-soft, #123a3a);
   --text-color: var(--ui-text);
-  --checked-text-color: #bfeaff;
-  --checked-border: solid 1px rgba(127, 214, 255, 0.55);
+  --checked-text-color: var(--ui-text);
+  --border: solid 1px transparent;
+  --checked-border: solid 1px var(--ui-accent);
+  --border-radius: var(--ui-radius-sm);
 }
 :is(.runtimeSheet, .keyboardSystem) .adm-selector-item-description { color: var(--ui-muted); }
 .runtimeSheetSection { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
@@ -539,37 +544,21 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .inputMappingStatus { color: var(--ui-muted); font-size: 13px; }
 .inputMappingFooter { justify-content: flex-start; padding-top: 8px; border-top: 1px solid var(--ui-border); }
 .inputMappingFooter .adm-button { font-size: 12px; }
-.runtimeSheetPanel .adm-tabs-content { padding-top: 8px; }
-/* The 设置 sheet's tabs: the tab bar stays reachable while a long tab scrolls the sheet. */
-.runtimeSettingsTabs { --title-font-size: 14px; --content-padding: 8px 0 0; }
-.runtimeSettingsTabs .adm-tabs-header { position: sticky; z-index: 2; top: 0; background: var(--ui-surface); }
 /* Screen-keyboard settings (runtime/KeypadSettingsFields.jsx), in the sheet and on the 「键盘」 page. Narrower
    option padding so labels such as 「方向键 + ABXY」 wrap inside a 3-column Selector instead of overflowing. */
 .keypadFields { display: grid; gap: 12px; }
 .keypadFields .adm-selector { --padding: 8px 6px; }
 .keypadFields .adm-selector-item { overflow-wrap: anywhere; }
-/* Key and gamepad bindings (keyboard/BindingTable.jsx): action | keyboard and gamepad stacked | 设置 清除. */
-.bindingTable { display: grid; gap: 8px; }
-.bindingStatus { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; color: var(--ui-muted); font-size: 13px; line-height: 1.4; }
-.bindingStatusActive { color: var(--ui-accent); }
-.bindingStatus .adm-button { flex: none; }
-.bindingRows { display: grid; }
-.bindingRow { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--ui-border); font-size: 13px; }
-.bindingRowActive { background: color-mix(in srgb, var(--ui-accent) 14%, transparent); }
-.bindingAction { font-weight: 600; }
-.bindingControls { display: grid; gap: 2px; min-width: 0; }
-.bindingControls > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bindingControls em { margin-right: 6px; color: var(--ui-muted); font-size: 11px; font-style: normal; }
-.bindingButtons { display: inline-flex; gap: 2px; }
-/* The app keeps 44px touch targets; a wider button keeps 设置 / 清除 from reading as tall ovals. */
-.bindingButtons .adm-button { min-width: 52px; padding: 4px 10px; font-size: 12px; }
-.touchLayoutEditor { display: grid; gap: 8px; max-height: min(58vh, 520px); overflow-y: auto; padding-right: 2px; }
+.touchLayoutEditor { display: grid; gap: 8px; }
 .touchLayoutEditor .touch-layout-controls { display: grid; gap: 8px; }
 .touchLayoutEditor select { max-width: 100%; }
 .touchLayoutEditor .opt { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; }
 .touchLayoutEditor .layout-action-row { grid-template-columns: 52px minmax(0, 1fr); }
 .touchLayoutEditor .layout-order { gap: 5px; }
 .touchLayoutEditor .layout-note { margin: 0; }
+/* touch-layout.js draws these controls for the dark simulator panel; here they follow the theme. */
+.touchLayoutEditor.touchLayoutEditor :is(.opt, .opt > *, .layout-actions, .layout-action-row, .layout-action-row > *, .layout-note) { color: var(--ui-text); }
+.touchLayoutEditor.touchLayoutEditor :is(select, button) { border-color: var(--ui-border); background-color: var(--ui-raised); color: var(--ui-text); }
 .flashArchiveSection { margin-top: 12px; }
 .flashArchiveSection .sectionHeading { margin-top: 12px; }
 .flashArchiveSection .flashImportFields { grid-template-columns: minmax(0, 1fr) auto; }

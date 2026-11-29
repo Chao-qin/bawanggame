@@ -1,11 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bindControl, controlName, controlsFor, familyForRuntime, globalBindingsKey, heldGamepadControl, previewAction, readGlobalBindings, unbindAction, writeGlobalBindings } from './system.js'
-
-const memoryStorage = () => {
-  const values = new Map()
-  return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }
-}
+import { captureChord, controlName, familyForRuntime, flashActionOf, heldGamepadControls, previewAction } from './system.js'
 
 test('every runtime belongs to one keyboard family', () => {
   assert.equal(familyForRuntime('j2me').id, 'phone')
@@ -14,45 +9,65 @@ test('every runtime belongs to one keyboard family', () => {
   assert.equal(familyForRuntime('local-revival'), null)
 })
 
-test('controls read as key names and gamepad parts', () => {
-  assert.deepEqual(['KeyJ', 'Digit3', 'Numpad5', 'ArrowUp', 'button:0', 'axis:1:-', 'F13'].map(controlName),
-    ['J', '3', '小键盘 5', '↑', '手柄按钮 1', '摇杆轴 2 负向', 'F13'])
-  assert.equal(controlsFor({ KeyJ: 'ok', Enter: 'ok', KeyK: 'up' }, 'ok'), 'J、Enter')
-  assert.equal(controlsFor({}, 'ok'), '未绑定')
-  assert.equal(controlsFor({ Digit0: 'num0', 0: 'num0', Numpad0: 'num0' }, 'num0'), '0、小键盘 0', 'one name per key')
+test('controls read as what is printed on the key or the controller', () => {
+  assert.deepEqual(['KeyJ', 'Digit3', 'Numpad5', 'ArrowUp', 'button:0', 'button:4', 'button:12', 'axis:1:-', 'screen:choice', 'F13'].map((control) => controlName(control)),
+    ['J', '3', '小键盘 5', '↑', 'A', 'LB', '十字键上', '左摇杆上', '屏幕 左软键', 'F13'])
+  assert.deepEqual(['button:0', 'axis:1:-'].map((control) => controlName(control, { standard: false })), ['手柄按钮 1', '摇杆轴 2 负向'])
+  assert.equal(controlName('screen:a', { family: 'flash' }), '屏幕 A 键')
 })
 
-test('binding a control replaces the action\'s previous controls; clearing removes them', () => {
-  const bindings = { Enter: 'ok', KeyJ: 'ok', ArrowUp: 'up' }
-  assert.deepEqual(bindControl(bindings, 'ok', 'KeyK'), { ArrowUp: 'up', KeyK: 'ok' })
-  assert.deepEqual(bindControl(bindings, 'up', 'KeyJ'), { Enter: 'ok', KeyJ: 'up' }, 'a control moves to its new action')
-  assert.deepEqual(bindControl({ Digit5: 'num5', 5: 'num5', Numpad5: 'num5' }, 'ok', 'Digit5'), { Numpad5: 'num5', Digit5: 'ok' },
-    'the character spelling of the same key goes with it')
-  assert.deepEqual(unbindAction(bindings, 'ok'), { ArrowUp: 'up' })
+test('held gamepad controls are named as the engine names them', () => {
+  assert.deepEqual(heldGamepadControls([null, { buttons: [{ pressed: true }, { pressed: true }], axes: [0, 0.9, 0.3] }]), ['button:0', 'button:1', 'axis:1:+'])
 })
 
-test('global bindings complete from the engine defaults, save as whole maps and announce the change', () => {
-  const storage = memoryStorage()
-  const defaults = { keyboard: { Enter: 'ok' }, gamepad: { 'button:0': 'ok' } }
-  assert.deepEqual(readGlobalBindings('phone', defaults, storage), defaults)
-  const events = []
-  writeGlobalBindings('phone', { keyboard: {}, gamepad: { 'button:1': 'ok' } }, { storage, target: { dispatchEvent: (event) => events.push(event.detail) } })
-  assert.deepEqual(JSON.parse(storage.getItem(globalBindingsKey('phone'))), { keyboard: {}, gamepad: { 'button:1': 'ok' } })
-  assert.deepEqual(readGlobalBindings('phone', defaults, storage), { keyboard: {}, gamepad: { 'button:1': 'ok' } }, 'an emptied map stays empty')
-  assert.equal(events[0].family, 'phone')
-})
+test('a chord capture collects what is pressed until everything is let go, and ignores what was already held', () => {
+  const listeners = new Map()
+  let poll = null
+  let buttons = [4]
+  const win = {
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    removeEventListener: (type) => listeners.delete(type),
+    setInterval: (callback) => { poll = callback; return 1 },
+    clearInterval: () => { poll = null },
+    navigator: { getGamepads: () => [{ buttons: Array.from({ length: 6 }, (_, index) => ({ pressed: buttons.includes(index) })), axes: [] }] },
+  }
+  const key = (type, code, repeat = false) => listeners.get(type)({ type, code, repeat, preventDefault() {}, stopImmediatePropagation() {} })
+  const echoes = []
+  const done = []
+  const capture = captureChord({ win, onChange: (controls) => echoes.push(controls.join('+')), onDone: (controls) => done.push(controls) })
+  key('keydown', 'Enter', true) // the key that opened the capture, still down
+  key('keyup', 'Enter')
+  poll()
+  buttons = [0]
+  poll()
+  capture.press('screen:up')
+  key('keydown', 'KeyJ')
+  key('keyup', 'KeyJ')
+  capture.release('screen:up')
+  assert.deepEqual(done, [], 'the pad button is still held')
+  buttons = []
+  poll()
+  assert.deepEqual(echoes, ['button:0', 'button:0+screen:up', 'button:0+screen:up+KeyJ'])
+  assert.deepEqual(done, [['button:0', 'screen:up', 'KeyJ']])
+  assert.equal(listeners.size, 0)
+  assert.equal(poll, null)
 
-test('a held gamepad control is named as the engine names it', () => {
-  assert.equal(heldGamepadControl([null, { buttons: [{ pressed: false }, { pressed: true }], axes: [] }]), 'button:1')
-  assert.equal(heldGamepadControl([{ buttons: [], axes: [0, 0.9] }]), 'axis:1:+')
-  assert.equal(heldGamepadControl([{ buttons: [], axes: [0.3] }]), null)
+  captureChord({ win, onChange: () => {}, onDone: (controls) => done.push(controls) })
+  for (const code of ['KeyA', 'KeyB']) key('keydown', code)
+  listeners.get('blur')()
+  key('keyup', 'KeyA')
+  for (const code of ['KeyW', 'KeyX', 'KeyY', 'KeyZ']) key('keydown', code)
+  for (const code of ['KeyW', 'KeyX', 'KeyY', 'KeyZ']) key('keyup', code)
+  assert.deepEqual(done[1], ['KeyW', 'KeyX', 'KeyY'], 'lost focus starts over; a fourth control does not count')
 })
 
 test('tapping a preview key picks the action it stands for', () => {
   assert.equal(previewAction('phone', { value: 'num5' }), 'num5')
   assert.equal(previewAction('phone', { value: 'dpad' }), null)
-  assert.equal(previewAction('flash', { id: 'flash-a', value: 'Space' }), 'a')
-  assert.equal(previewAction('flash', { id: 'flash-dpad', value: 'ArrowLeft' }), 'left')
+  assert.equal(previewAction('flash', { keyId: 'flash-a', value: 'Space' }), 'a')
+  assert.equal(previewAction('flash', { keyId: 'flash-dpad', part: 'left', value: 'ArrowLeft' }), 'left')
+  assert.equal(flashActionOf({ keyId: 'flash-dpad', part: 'center', value: 'Enter' }), 'ok')
+  assert.equal(flashActionOf({ keyId: 'num5', value: 'num5' }), null, 'a digit is no gamepad action')
 })
 
 test('every screen keyboard yields its pieces: whole in portrait, halves or whole in landscape', async () => {
