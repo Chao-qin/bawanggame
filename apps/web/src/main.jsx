@@ -12,7 +12,10 @@ import { installSelectionGuard } from './selection-guard.js'
 import { installOrientationController } from './orientation.js'
 import { installAnalytics } from './analytics.js'
 import { installErrorReporting } from './error-reporting.js'
+import { installRumble } from './runtime/rumble.js'
+import { installTheme } from './theme.js'
 
+installTheme()
 installSelectionGuard()
 const runtimeFrame = isRuntimeFrame()
 // VITE_ANALYTICS_URL: a full URL reports there; 'off' turns reporting off. Unset or empty (a CI variable that was never
@@ -21,6 +24,7 @@ const configuredEndpoint = import.meta.env.VITE_ANALYTICS_URL || ''
 const endpoint = configuredEndpoint === 'off' ? '' : configuredEndpoint || (new URLSearchParams(location.search).get('host') === 'rn' ? '' : '/collect')
 if (!runtimeFrame) installAnalytics(endpoint)
 installErrorReporting()
+installRumble(window)
 // The J2ME / MRP frame turns itself (its own #root) and reaches the app host through the parent's bridge.
 installOrientationController()
 const router = createApplicationRouter(runtimeFrame)

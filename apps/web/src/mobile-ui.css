@@ -1,14 +1,4 @@
 :root {
-  color-scheme: dark;
-  --ui-background: #10151d;
-  --ui-surface: #19212d;
-  --ui-raised: #232e3e;
-  --ui-border: #384658;
-  --ui-text: #f0f4fc;
-  --ui-muted: #aebacf;
-  --ui-accent: #7ce8ce;
-  --ui-danger: #ff9aa3;
-  --ui-focus: #b8ffe9;
   --ui-content-width: 1100px;
   --ui-control-size: 44px;
   --ui-space-1: 4px;
@@ -18,6 +8,69 @@
   --ui-radius-sm: 8px;
   --ui-radius-md: 12px;
   --ui-radius-lg: 16px;
+  /* Heavy sans, next to the drawn wordmark; every platform has one of these, and CJK never falls back to Latin. */
+  --ui-display-font: "PingFang SC", "HarmonyOS Sans SC", MiSans, "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --ui-header-row: 60px;
+  /* The game's surroundings stay dark in every theme. */
+  --ui-stage: #05070a;
+  --ui-stage-text: #b9bdc4;
+}
+/* The palettes (theme.js, brand/README.md). Every text colour meets AA on every ground it is used on (theme.test.js). */
+/* 夜潮 */
+:root,
+[data-app-theme="dark"] {
+  color-scheme: dark;
+  --ui-background: #0b1220;
+  --ui-surface: #131c2e;
+  --ui-raised: #1c2840;
+  --ui-border: #2e3d59;
+  --ui-text: #f2f5fa;
+  --ui-muted: #a9b6cc;
+  --ui-accent: #2fe0c2;
+  --ui-accent-ink: #04221d;
+  --ui-accent-soft: #123a3a;
+  --ui-danger: #ff8f86;
+  --ui-success: #6be3a2;
+  --ui-focus: #9ff5e3;
+  --ui-overlay: rgb(3 6 12 / 0.64);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+/* 晴滩 */
+[data-app-theme="light"] {
+  color-scheme: light;
+  --ui-background: #f6f1e6;
+  --ui-surface: #fffcf5;
+  --ui-raised: #ede5d4;
+  --ui-border: #d5c9b1;
+  --ui-text: #14202b;
+  --ui-muted: #525d6b;
+  --ui-accent: #0b6f64;
+  --ui-accent-ink: #ffffff;
+  --ui-accent-soft: #d5ebe3;
+  --ui-danger: #b3261e;
+  --ui-success: #1c6b3d;
+  --ui-focus: #0b6f64;
+  --ui-overlay: rgb(20 32 43 / 0.45);
+  --ui-shadow: 0 12px 32px rgb(62 48 20 / 0.22);
+}
+/* 复古掌机 */
+[data-app-theme="retro"] {
+  color-scheme: dark;
+  --ui-background: #1a120d;
+  --ui-surface: #261a12;
+  --ui-raised: #35251a;
+  --ui-border: #573e2b;
+  --ui-text: #ffe9c7;
+  --ui-muted: #d0ae86;
+  --ui-accent: #ff8a5c;
+  --ui-accent-ink: #2a0e03;
+  --ui-accent-soft: #4a2516;
+  --ui-danger: #ff9c94;
+  --ui-success: #c9d66b;
+  --ui-focus: #ffc9a8;
+  --ui-overlay: rgb(10 6 3 / 0.66);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  --brand-coral: #2fe0c2;
 }
 
 body {
@@ -27,7 +80,7 @@ body {
 /* 应用界面不是文档：长按不选字、不弹系统菜单；输入控件保留选择和粘贴。JS 兜底见 selection-guard.js。 */
 html,
 body {
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -40,28 +93,66 @@ textarea,
   user-select: text;
   -webkit-touch-callout: default;
 }
+/* The document never scrolls: Android 12+ answers a scrolling page's overscroll by stretching the whole WebView, the
+   fixed elements with it. Pages scroll in their own container (.main, .scrollPage). */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
 body, :root:root {
   --adm-color-primary: var(--ui-accent);
-  --adm-color-danger: #ff9aa3;
+  --adm-color-success: var(--ui-success);
+  --adm-color-danger: var(--ui-danger);
+  --adm-color-wathet: var(--ui-accent-soft);
+  --adm-color-box: var(--ui-raised);
   --adm-color-text: var(--ui-text);
   --adm-color-text-secondary: var(--ui-muted);
   --adm-color-weak: var(--ui-muted);
   --adm-color-light: var(--ui-muted);
   --adm-color-background: var(--ui-surface);
-  --adm-color-text-light-solid: #102720;
+  --adm-color-text-light-solid: var(--ui-accent-ink);
   --adm-color-border: var(--ui-border);
   --adm-color-fill-content: var(--ui-raised);
   --adm-font-family: system-ui, sans-serif;
 }
 
+/* The lobby: header, the one scroll container, and on phones the tab bar, in a column as high as the viewport. */
 .appShell {
+  /* The header spans the screen; its content and the page's share one centred column. */
+  --ui-gutter: 16px;
+  --ui-column-left: max(var(--ui-gutter), var(--safe-area-left, 0px), calc((100% - var(--ui-content-width)) / 2));
+  --ui-column-right: max(var(--ui-gutter), var(--safe-area-right, 0px), calc((100% - var(--ui-content-width)) / 2));
+  --ui-scrollbar: 0px;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-width: var(--ui-content-width);
-  min-height: 100vh;
-  min-height: 100dvh;
-  margin-inline: auto;
-  padding: 0 max(16px, var(--safe-area-right, 0px)) 32px max(16px, var(--safe-area-left, 0px));
-  overflow-x: clip;
+  height: var(--viewport-height, 100dvh);
+  overflow: hidden;
+}
+.appShell[hidden] { display: none; }
+body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
+.main {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0 calc(var(--ui-column-right) - var(--ui-scrollbar)) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+/* A mouse shows a real scrollbar at the screen's edge; its known width keeps the column under the header's. */
+@media (pointer: fine) {
+  .appShell { --ui-scrollbar: 10px; }
+  .main { overflow-y: scroll; }
+  .main::-webkit-scrollbar { width: var(--ui-scrollbar); }
+  .main::-webkit-scrollbar-thumb { border: 2px solid var(--ui-background); border-radius: 5px; background: var(--ui-border); }
+}
+/* A page outside the lobby that may be taller than the screen. */
+.scrollPage {
+  height: var(--viewport-height, 100dvh);
+  overflow: hidden auto;
+  overscroll-behavior: none;
 }
 .runtimeFrame {
   position: fixed;
@@ -69,16 +160,34 @@ body, :root:root {
   width: 100%;
   height: 100%;
   border: 0;
-  background: var(--ui-bg, #12151b);
+  background: var(--ui-stage);
 }
-.header {
+/* On desktop .headerBar dissolves into the header, around the tabs; on phones the header dissolves instead, so its
+   bar and the tabs become the column's first and last rows. No filter or transform on either: the theme sheet inside
+   is fixed. */
+.header,
+.headerBar {
+  position: relative;
+  z-index: 20;
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  min-width: 0;
-  padding-block: calc(14px + var(--safe-area-top, 0px)) 14px;
+  gap: 0 16px;
+  padding: var(--safe-area-top, 0px) var(--ui-column-right) 0 var(--ui-column-left);
   border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-background);
+}
+.headerBar { display: contents; }
+/* The faceplate's trim. */
+.headerBar::after {
+  position: absolute;
+  bottom: -1px;
+  left: var(--ui-column-left);
+  width: 88px;
+  height: 3px;
+  background: var(--ui-accent);
+  content: "";
 }
 .updateNotices {
   display: grid;
@@ -86,34 +195,36 @@ body, :root:root {
   margin-top: 12px;
 }
 .updateNotices .adm-notice-bar { border-radius: var(--ui-radius-md); }
-.updateNotices .adm-notice-bar-info { --text-color: #0b3a75; }
+.updateNotices .adm-notice-bar.adm-notice-bar {
+  --background-color: var(--ui-accent-soft);
+  --border-color: var(--ui-border);
+  --text-color: var(--ui-text);
+}
 .updateNotices a { color: inherit; font-weight: 600; }
 /* Notice bodies are plain text: line breaks are kept as written, and long links wrap instead of widening the box. */
 .noticeBody { white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm-modal .noticeBody { text-align: left; }
 .brand {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
-  font-size: 20px;
-  font-weight: 800;
+  min-height: var(--ui-header-row);
   white-space: nowrap;
 }
-.brand > svg {
-  box-sizing: content-box;
-  padding: 9px;
-  border-radius: 12px;
-  background: var(--ui-accent);
-  color: #102720;
+.brand .brandMark { width: 36px; height: 36px; }
+.brand h1 .brandWordmark { height: 23px; }
+.brandTagline { display: none; margin-top: 5px; color: var(--ui-muted); font-size: 11px; line-height: 1; letter-spacing: 0.12em; }
+@media (min-width: 1024px) and (min-height: 600px) {
+  .brandTagline { display: block; }
 }
 .tabs {
   display: grid;
+  flex: 1 1 auto;
+  order: 1;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--ui-space-1);
-  padding: 4px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-lg);
-  background: var(--ui-surface);
+  max-width: 620px;
 }
 .tabs .tab {
   --border-radius: var(--ui-radius-md);
@@ -125,7 +236,7 @@ body, :root:root {
   min-width: 0;
   min-height: var(--ui-control-size);
   margin: 0;
-  padding: 8px 12px;
+  padding: 4px 6px;
   font-size: 13px;
 }
 .tabs .tab > span {
@@ -139,8 +250,8 @@ body, :root:root {
 }
 .tabs .tab svg { flex: 0 0 18px; width: 18px; height: 18px; font-size: 18px; }
 .tabs .tabActive {
-  background: #263f42;
-  color: var(--ui-accent);
+  --text-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
   font-weight: 700;
 }
 .tabs .tab:focus-visible {
@@ -148,25 +259,23 @@ body, :root:root {
   outline-offset: -3px;
 }
 
-.sectionHeading, .storeHero {
+.sectionHeading {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin: 24px 0 14px;
+  gap: 8px 12px;
+  margin: 22px 0 8px;
 }
-.sectionHeading h2, .storeHeroTitle {
-  font-size: clamp(23px, 4vw, 30px);
-  font-weight: 790;
+.sectionHeading h2 {
+  font: 900 clamp(23px, 4vw, 28px)/1.25 var(--ui-display-font);
 }
 .count { color: var(--ui-muted); font-size: 13px; }
-.toolbar, .storeFilters, .storeActions, .storePagination > div {
+.toolbar, .storeActions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.toolbar, .storeFilters { margin: 14px 0 18px; }
 .search {
   --background: var(--ui-raised);
   --height: var(--ui-control-size);
@@ -182,9 +291,10 @@ body, :root:root {
 }
 .appShell .adm-button-primary, .optionSheet .adm-button-primary {
   background-color: var(--ui-accent);
-  color: #102720;
+  color: var(--ui-accent-ink);
   font-weight: 700;
 }
+.appShell .adm-button-default.adm-button-fill-outline { --border-color: var(--ui-border); }
 .appShell .adm-button:focus-visible, .optionSheet .adm-button:focus-visible, .player .adm-button:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
@@ -213,6 +323,7 @@ body, :root:root {
 .appShell .ghostButton, .categorySelect {
   white-space: nowrap;
 }
+.categorySelect { max-width: 132px; }
 a.ghostButton, .categorySelect {
   display: inline-flex;
   align-items: center;
@@ -258,13 +369,10 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   height: 22px;
   border-radius: 50%;
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-accent-ink);
 }
-.librarySelecting { padding-bottom: 76px; }
+/* The batch-select bar takes its own row below the list. */
 .selectBar {
-  position: fixed;
-  z-index: 9;
-  inset: auto 0 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -272,12 +380,6 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   padding: 8px max(12px, var(--safe-area-right, 0px)) max(8px, var(--safe-area-bottom, 0px)) max(12px, var(--safe-area-left, 0px));
   border-top: 1px solid var(--ui-border);
   background: var(--ui-surface);
-}
-@media (max-width: 767px) and (min-height: 481px), (pointer: coarse) and (min-height: 481px) and (max-height: 599px) {
-  .selectBar {
-    bottom: var(--library-nav-height);
-    padding-bottom: 8px;
-  }
 }
 .gameArtwork, .optionIcon {
   display: grid;
@@ -287,7 +389,7 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   height: 64px;
   overflow: hidden;
   border-radius: var(--ui-radius-sm);
-  background: linear-gradient(135deg, #294c53, #233247);
+  background: var(--ui-accent-soft);
   color: var(--ui-accent);
   font-size: 21px;
   font-weight: 800;
@@ -312,10 +414,7 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
 .miniCard .gameArtwork { width: 48px; height: 48px; font-size: 18px; }
 
 .storePage { min-width: 0; }
-.storeHero { align-items: center; }
-.storeHeroText, .flashImportPanel p { color: var(--ui-muted); font-size: 14px; }
-.storeFilters { flex-wrap: wrap; }
-.storeFilters .search { flex: 1 1 160px; }
+.flashImportPanel p { color: var(--ui-muted); font-size: 14px; }
 .storeGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
 .storeGrid .storeCard.adm-card {
   padding: 0;
@@ -340,7 +439,6 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
 }
 .storeInfoDesc { display: block; }
 .storeCard .downloadButton { flex-shrink: 0; }
-.storePagination { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 18px; color: var(--ui-muted); }
 .flashImportPanel {
   margin-block: 16px;
   padding: 16px;
@@ -368,17 +466,14 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   background: var(--ui-raised);
 }
 .flashImportFields .field:focus-within { border-color: var(--ui-accent); }
-.status, .emptyPanel {
+.status {
   margin-block: 14px;
   padding: 14px;
   border-radius: 12px;
   background: var(--ui-surface);
   color: var(--ui-muted);
 }
-.emptyPanel { display: grid; justify-items: center; gap: 8px; text-align: center; }
-.statusError { color: #ffb2b8; }
-.statusSuccess { color: var(--ui-accent); }
-.status .inlineAction { min-height: 0; }
+.statusError { color: var(--ui-danger); }
 
 .gameMenu.adm-popup { touch-action: pan-y !important; }
 .adm-popup .optionSheet {
@@ -412,9 +507,9 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
 .player .exitBox { background: var(--ui-surface); border-color: var(--ui-border); border-radius: 18px; }
 .exitBox > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .player .runtimeToolbar .adm-button {
-  --text-color: #f0f4fc;
-  --background-color: #202b3b;
-  --border-color: #354254;
+  --text-color: var(--ui-text);
+  --background-color: var(--ui-raised);
+  --border-color: var(--ui-border);
   --border-radius: 8px;
   place-items: center;
   padding: 0;
@@ -568,10 +663,6 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 /* touch-layout.js draws these controls for the dark simulator panel; here they follow the theme. */
 .touchLayoutEditor.touchLayoutEditor :is(.opt, .opt > *, .layout-actions, .layout-action-row, .layout-action-row > *, .layout-note) { color: var(--ui-text); }
 .touchLayoutEditor.touchLayoutEditor :is(select, button) { border-color: var(--ui-border); background-color: var(--ui-raised); color: var(--ui-text); }
-.flashArchiveSection { margin-top: 12px; }
-.flashArchiveSection .sectionHeading { margin-top: 12px; }
-.flashArchiveSection .flashImportFields { grid-template-columns: minmax(0, 1fr) auto; }
-.flashArchiveSection .archiveGrid { margin-top: var(--ui-space-4); }
 .flashCover {
   position: relative;
 }
@@ -596,7 +687,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   flex-direction: column;
   align-items: stretch;
   justify-content: stretch;
-  background: #05070a;
+  background: var(--ui-stage);
 }
 .flashRuffleHost {
   position: relative;
@@ -639,73 +730,43 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] .flashKeypadActions { right: 0; }
 /* Phones: narrower than 768px, or a touch screen less than 600px high (a phone in landscape). */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
-  .appShell {
-    --library-nav-height: calc(66px + max(6px, var(--safe-area-bottom, 0px)));
-    padding-bottom: calc(94px + var(--safe-area-bottom, 0px));
-  }
+  .header { display: contents; }
+  .headerBar { display: flex; }
+  .appShellActions { order: 1; }
   .tabs {
-    position: fixed;
-    z-index: 10;
-    inset: auto 0 0;
-    height: var(--library-nav-height);
+    order: 2;
+    flex: none;
+    max-width: none;
     padding: 6px max(5px, var(--safe-area-right, 0px)) max(6px, var(--safe-area-bottom, 0px)) max(5px, var(--safe-area-left, 0px));
-    border-width: 1px 0 0;
-    border-radius: 0;
-    overscroll-behavior: none;
+    border-top: 1px solid var(--ui-border);
+    background: var(--ui-background);
     touch-action: manipulation;
   }
-  .tabs .tab { padding: 7px 0; font-size: 10px; }
+  /* The tab bar is below: the bottom inset is its business. */
+  .main { padding-bottom: 24px; }
+  .selectBar { padding-bottom: 8px; }
+  /* With the soft keyboard up, the content gets the room. */
+  body.keyboard-open .tabs { display: none; }
   .tabs .tab {
     width: 100%;
-    height: 100%;
-    min-height: 0;
+    min-height: 60px;
     padding: 4px 2px;
-    flex-direction: column;
-    gap: 2px;
-    border-radius: var(--ui-radius-md);
+    font-size: 10px;
   }
-  .tabs .tab > span {
-    flex: 0 1 auto;
-    flex-direction: column;
-    gap: 2px;
-    overflow: hidden;
-    white-space: normal;
-  }
+  .tabs .tab > span { flex-direction: column; gap: 2px; }
   .gameGrid { grid-template-columns: minmax(0, 1fr); }
   .flashImportFields { grid-template-columns: minmax(0, 1fr); }
   .storeCard .storeCardBody { gap: 8px; }
 }
 
-@media (max-width: 767px) and (max-height: 480px), (pointer: coarse) and (max-height: 480px) {
-  .appShell { padding-bottom: 24px; }
-  .tabs { position: fixed; width: auto; height: var(--library-nav-height); border-width: 1px 0 0; border-radius: 0; }
-  .header { flex-wrap: wrap; }
-}
-
 @media (min-width: 768px) and (min-height: 600px), (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: none) {
-  .appShell {
-    padding: 0 max(20px, var(--safe-area-right, 0px)) 32px max(20px, var(--safe-area-left, 0px));
-  }
-  .header {
-    justify-content: space-between;
-  }
-  .tabs {
-    position: static;
-    width: auto;
-    height: auto;
-    padding: 4px;
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius-lg);
-  }
-  .tabs .tab { padding: 8px 12px; font-size: 13px; }
-  .tabs .tab > span { flex-direction: row; gap: 6px; }
-  .appShell { padding-bottom: 32px; }
+  .appShell { --ui-gutter: 20px; }
   .gameGrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px), (min-width: 768px) and (max-width: 1023px) and (pointer: fine), (min-width: 768px) and (max-width: 1023px) and (pointer: none) {
-  .header { flex-wrap: wrap; }
-  .header .tabs { flex: 1 1 100%; }
+  .header { flex-wrap: wrap; padding-bottom: 8px; }
+  .header .tabs { flex: 1 1 100%; order: 3; max-width: none; }
 }
 
 @media (max-width: 420px) {
@@ -713,16 +774,6 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   .storeCard .storeCardBody { gap: 10px; }
   .storeCard .downloadButton { min-width: 72px; }
   .gameArtwork { width: 56px; height: 56px; }
-}
-
-/* Only very narrow phones drop the label: from 360px the header still fits 「键盘」 and 「桌面」 on one line. */
-@media (max-width: 359px) {
-  .header .installShortcut {
-    width: var(--ui-control-size);
-    min-width: var(--ui-control-size);
-    padding-inline: 0;
-  }
-  .header .headerAction.installShortcut > span { display: none; }
 }
 
 @media (min-width: 421px) and (max-width: 767px), (pointer: coarse) and (min-width: 421px) and (max-height: 599px) {
@@ -734,32 +785,117 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   .storeGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
 }
 
+/* A phone this short has the soft keyboard up in a WebView that resizes the page (no body.keyboard-open then): the bars
+   would leave less than half of it. */
+@media (max-width: 767px) and (max-height: 264px), (pointer: coarse) and (max-height: 264px) {
+  .tabs { display: none; }
+}
+
 /* A wide phone in landscape keeps the phone layout; two columns use the width. */
 @media (pointer: coarse) and (min-width: 768px) and (max-height: 599px) {
   .gameGrid, .storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 767px) and (max-height: 480px), (pointer: coarse) and (max-height: 480px) {
-  .header { flex-wrap: nowrap; }
-  .header .brand { flex: 0 0 auto; }
-  .header .tabs { flex: 1 1 auto; }
-  .tabs .tab { min-width: 0; padding-inline: 2px; font-size: 10px; }
-  .tabs .tab > span { white-space: normal; text-align: center; }
-  .appShell { padding-bottom: calc(82px + var(--safe-area-bottom, 0px)); }
+/* Header actions: 键盘 | 桌面 | 主题 as one control, icon beside the label; on phones the label goes below the icon. */
+.headerActions {
+  position: relative;
+  display: flex;
+  flex: none;
+  order: 2;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-raised);
+}
+.headerActions .headerAction.headerAction {
+  --text-color: var(--ui-text);
+  --border-radius: 0;
+  flex: none;
+  min-width: 46px;
+  min-height: var(--ui-control-size);
+  padding: 0 12px;
+}
+.headerActions .headerAction.headerAction:first-of-type { border-radius: 11px 0 0 11px; }
+.headerActions .headerAction.headerAction:last-of-type { border-radius: 0 11px 11px 0; }
+.headerActions .headerAction + .headerAction::after {
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 1px;
+  background: var(--ui-border);
+  content: "";
+}
+.headerAction > span { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+.headerAction svg { width: 18px; height: 18px; font-size: 18px; }
+.headerActions .headerAction:is([aria-pressed="true"], [aria-expanded="true"]) { --text-color: var(--ui-accent); background: var(--ui-accent-soft); }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
+  .headerActions .headerAction.headerAction { padding: 0 8px; }
+  .headerAction > span { flex-direction: column; gap: 3px; font-size: 10px; }
+}
+@media (max-width: 359px) {
+  .headerBar { gap: 0 8px; }
+  .brand { gap: 8px; }
+  .brand h1 .brandWordmark { height: 20px; }
+  .headerActions .headerAction.headerAction { min-width: var(--ui-control-size); padding: 0 4px; }
 }
 
-/* Header entry to the 「键盘」 page. */
-.header .headerAction {
-  margin-left: auto;
-  --text-color: var(--ui-text);
-  flex: none;
-  min-height: var(--ui-control-size);
-  padding: 0 var(--ui-space-3);
-  border-radius: var(--ui-radius-sm);
-  white-space: nowrap;
+/* 「主题」 menu (components/ThemeMenu.jsx): a popover under its button, on phones a bottom sheet. */
+.themeBackdrop { position: fixed; z-index: 30; inset: 0; }
+.themeMenu {
+  position: absolute;
+  z-index: 31;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  gap: 2px;
+  width: 220px;
+  padding: 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+  animation: theme-menu-in 160ms ease-out;
 }
-.header .headerAction > span { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; }
-.header .headerAction[aria-pressed='true'] { background: var(--ui-raised); color: var(--ui-accent); }
+.themeOption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--ui-control-size);
+  padding: 4px 10px;
+  border-radius: var(--ui-radius-md);
+  font-size: 15px;
+  text-align: left;
+}
+.themeOption:hover { background: var(--ui-raised); }
+.themeOption[aria-checked="true"] { background: var(--ui-accent-soft); color: var(--ui-accent); font-weight: 700; }
+.themeOption[aria-checked="true"]::after { margin-left: auto; content: "✓"; }
+.themeOption:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+.themeSwatch { display: flex; flex: none; width: 44px; height: 28px; overflow: hidden; border: 1px solid var(--ui-border); border-radius: 7px; }
+/* Each half shows its own palette: ground, text line and accent dot. */
+.themeSwatch i {
+  flex: 1;
+  background:
+    radial-gradient(circle at calc(100% - 9px) 9px, var(--ui-accent) 4px, transparent 4.5px),
+    linear-gradient(var(--ui-text), var(--ui-text)) 5px 18px / calc(100% - 10px) 3px no-repeat,
+    var(--ui-background);
+}
+@keyframes theme-menu-in { from { opacity: 0; transform: translateY(var(--theme-menu-from, -6px)); } }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
+  .themeBackdrop { background: var(--ui-overlay); }
+  .themeMenu {
+    --theme-menu-from: 24px;
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    max-width: 520px;
+    margin-inline: auto;
+    padding: 12px max(12px, var(--safe-area-right, 0px)) max(12px, var(--safe-area-bottom, 0px)) max(12px, var(--safe-area-left, 0px));
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+  }
+  .themeOption { min-height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .themeMenu { animation: none; }
+}
 .installShortcutMessage {
   padding: 20px max(16px, var(--safe-area-right, 0px)) calc(20px + var(--safe-area-bottom, 0px)) max(16px, var(--safe-area-left, 0px));
   color: var(--ui-text);
@@ -827,7 +963,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   background: var(--ui-surface);
   color: var(--ui-text);
   font-size: 13px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  box-shadow: var(--ui-shadow);
 }
 .keypadMenuHint { margin: 0 0 4px; color: var(--ui-muted); font-size: 12px; }
 .keypadMenuRow { display: grid; grid-template-columns: 1fr 34px 48px 34px; align-items: center; gap: 4px; }

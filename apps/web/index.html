@@ -2,17 +2,33 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
-    <meta name="theme-color" content="#12151b" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0b1220" />
+    <!-- 首次绘制前定下主题，避免先闪出另一种配色；规则和颜色与 src/theme.js、mobile-ui.css 的 --ui-background 一致（theme.test.js 校验）。 -->
+    <script>
+      (function () {
+        var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d' }
+        var theme
+        try { theme = window.parent.__XIAOCHAO_THEME__ } catch (_) {}
+        try { theme = theme || window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
+        if (!Object.prototype.hasOwnProperty.call(colors, theme)) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        }
+        document.documentElement.dataset.appTheme = theme
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', colors[theme])
+      })()
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="小潮霸王" />
     <!-- UC 系内核（夸克）的应用模式：关闭浏览器自带的长按菜单和手势；其他浏览器忽略。 -->
     <meta name="browsermode" content="application" />
+    <meta name="description" content="老游戏，正当潮：J2ME、冒泡社区与 Flash 游戏" />
     <title>小潮霸王</title>
   </head>
   <body>

@@ -1,6 +1,7 @@
-import { Button, DotLoading, Empty, Input, Popup, SearchBar, TextArea } from 'antd-mobile'
+import { Button, Input, Popup, TextArea } from 'antd-mobile'
 import { AppstoreOutline, ArrowsAltOutline, CloseOutline, CompassOutline, LeftOutline, MoreOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { recordPlay, fetchRecent, fetchPopular } from './cloud.js'
 import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
@@ -16,6 +17,10 @@ import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
 import { InstallShortcutButton } from './components/InstallShortcutButton.jsx'
 import { UpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
+import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
+import { ThemeMenu } from './components/ThemeMenu.jsx'
+import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './components/ListView.jsx'
+import { filterGames } from './list.js'
 import { fetchArtwork, validArtwork } from './artwork.js'
 import { GameArtwork, LibraryGameEntry, RecentGameEntry, StoreGameEntry } from './components/GameEntry.jsx'
 import { cleanupRuntimeArtifacts } from './runtime/cleanup.js'
@@ -97,71 +102,50 @@ function hasLocalJars() {
   return typeof window !== 'undefined' && window.LocalJars && typeof window.LocalJars.list === 'function'
 }
 
-function useServerGames(kind) {
-  const [state, setState] = useState({ loading: true, error: null, games: [] })
-  useEffect(() => {
-    if (kind !== 'maopao') return
-    let alive = true
-    setState({ loading: true, error: null, games: [] })
-    fetch(MRP_CATALOG_URL)
-      .then((r) => {
-        if (!r.ok) throw new Error('HTTP ' + r.status)
-        return r.json()
-      })
-      .then((data) => {
-        if (!alive) return
-        setState({
-          loading: false,
-          error: null,
-          games: data.map(normalizeMrpEntry),
-        })
-      })
-      .catch((e) => {
-        if (alive) setState({ loading: false, error: String(e.message || e), games: [] })
-      })
-    return () => {
-      alive = false
-    }
-  }, [kind])
-  return kind === 'maopao' ? state : { loading: false, error: null, games: [] }
+function normalizeServerJar(game) {
+  return {
+    kind: 'j2me',
+    file: game.file,
+    name: game.name || game.file,
+    vendor: game.vendor || '',
+    suiteName: game.suiteName,
+    version: game.version,
+    desc: '',
+    size: 0,
+    iconUrl: typeof game.iconUrl === 'string' ? game.iconUrl : game.icon ? '/__icon?jar=' + encodeURIComponent(game.file) : null,
+    local: false,
+  }
 }
 
-function useServerJars(enabled) {
-  const [state, setState] = useState({ loading: true, error: null, games: [] })
+const SERVER_LISTS = {
+  // The RN package serves a static manifest from APK assets; desktop keeps
+  // the Node endpoint so its live catalog and icon extraction still work.
+  j2me: { url: () => (isEmbeddedHost() ? '/jar-manifest.json' : '/__jars'), timeout: 8000, normalize: normalizeServerJar },
+  maopao: { url: () => MRP_CATALOG_URL, timeout: 30000, normalize: normalizeMrpEntry },
+}
+
+/** The server's games of one library tab; the Flash tab has none. */
+function useServerGames(kind) {
+  const source = SERVER_LISTS[kind]
+  const [state, setState] = useState({ loading: !!source, error: null, games: [] })
+  const [tick, setTick] = useState(0)
   useEffect(() => {
-    if (!enabled) return
+    if (!source) return undefined
     let alive = true
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 8000)
-    // The RN package serves a static manifest from APK assets; desktop keeps
-    // the Node endpoint so its live catalog and icon extraction still work.
-    const endpoint = isEmbeddedHost() ? '/jar-manifest.json' : '/__jars'
-    fetch(endpoint, { signal: controller.signal })
+    const timeout = setTimeout(() => controller.abort(), source.timeout)
+    setState((current) => ({ ...current, loading: true, error: null }))
+    fetch(source.url(), { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw new Error('HTTP ' + r.status)
         return r.json()
       })
       .then((data) => {
-        if (!alive) return
-        setState({
-          loading: false,
-          error: null,
-          games: data.map((g) => ({
-            kind: 'j2me',
-            file: g.file,
-            name: g.name || g.file,
-            vendor: g.vendor || '',
-            suiteName: g.suiteName,
-            version: g.version,
-            desc: '',
-            size: 0,
-            iconUrl: typeof g.iconUrl === 'string' ? g.iconUrl : g.icon ? '/__icon?jar=' + encodeURIComponent(g.file) : null,
-            local: false,
-          })),
-        })
+        if (alive) setState({ loading: false, error: null, games: data.map(source.normalize) })
       })
       .catch((e) => {
-        if (alive) setState({ loading: false, error: controller.signal.aborted ? '读取服务器列表超时' : String(e.message || e), games: [] })
+        const reason = controller.signal.aborted ? '连接超时' : e.message || e
+        if (alive) setState((current) => ({ ...current, loading: false, error: `服务器游戏列表加载失败（${reason}）` }))
       })
       .finally(() => clearTimeout(timeout))
     return () => {
@@ -169,32 +153,36 @@ function useServerJars(enabled) {
       clearTimeout(timeout)
       controller.abort()
     }
-  }, [enabled])
-  return enabled ? state : { loading: false, error: null, games: [] }
+  }, [source, tick])
+  return { ...state, refresh: () => setTick((value) => value + 1) }
 }
 
-function useJavaStore(query, category, page) {
+/** An online store's catalogue page. Repeating the same request (刷新 / 重试) keeps the games already shown. */
+function useOnlineCatalog(path) {
   const online = onlineAvailable()
-  const [state, setState] = useState({ loading: online, error: null, offline: !online, games: [], siteUrl: 'https://java.52emu.cn', pages: 1, total: 0 })
+  const [state, setState] = useState({ path, loading: online, error: null, data: {} })
   const [tick, setTick] = useState(0)
+  const force = useRef(false)
   useEffect(() => {
+    if (!online) return undefined
     let alive = true
-    if (!online) {
-      setState({ loading: false, error: null, offline: true, games: [], siteUrl: 'https://java.52emu.cn', pages: 1, total: 0 })
-      return () => { alive = false }
-    }
-    setState((current) => ({ ...current, loading: true, error: null }))
-    const params = new URLSearchParams({ page: String(page) })
-    if (query) params.set('query', query)
-    if (category) params.set('category', category)
-    if (tick) params.set('refresh', '1')
-    onlineFetch('/__52java/catalog?' + params)
+    setState((current) => ({ path, loading: true, error: null, data: current.path === path ? current.data : { ...current.data, games: [] } }))
+    const request = path + (force.current ? '&refresh=1' : '')
+    force.current = false
+    onlineFetch(request)
       .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() })
-      .then((data) => { if (alive) setState({ loading: false, error: null, offline: false, games: data.games || [], siteUrl: data.siteUrl || 'https://java.52emu.cn', pages: data.pages || 1, total: data.total || 0 }) })
-      .catch((e) => { if (alive) setState((current) => ({ ...current, loading: false, error: String(e.message || e) })) })
+      .then((data) => { if (alive) setState({ path, loading: false, error: null, data }) })
+      .catch((e) => { if (alive) setState((current) => ({ ...current, loading: false, error: `商城目录加载失败（${e.message || e}）` })) })
     return () => { alive = false }
-  }, [online, tick, query, category, page])
-  return { ...state, refresh: () => setTick((value) => value + 1) }
+  }, [online, path, tick])
+  return {
+    loading: state.loading,
+    error: state.error,
+    offline: !online,
+    games: state.data.games || [],
+    data: state.data,
+    refresh: () => { force.current = true; setTick((value) => value + 1) },
+  }
 }
 
 function useLocalJars(enabled) {
@@ -255,6 +243,10 @@ function useLocalJars(enabled) {
   }, [games])
 
   function refresh() {
+    if (error) {
+      setError(null)
+      setLoading(true)
+    }
     setTick((t) => t + 1)
   }
 
@@ -359,6 +351,7 @@ function duplicateMessage(name) {
 }
 
 const HISTORY_ROW_SIZE = 12
+const SHELL_ACTIONS_ID = 'app-shell-actions'
 
 function GameRow({ title, items, onOpen }) {
   if (!items || items.length === 0) return null
@@ -405,12 +398,10 @@ function GameMenu({ game, onStart, onSelect, onRemove, onClose }) {
   )
 }
 
-function Library({ kind, onPlay }) {
-  // 两个 hook 无条件调用，保证 hooks 顺序稳定；未命中的运行时返回空列表
-  const serverJars = useServerJars(kind === 'j2me')
-  const serverMrps = useServerGames(kind)
+function Library({ kind, onPlay, onOpenStore }) {
+  // 三个 hook 无条件调用，保证 hooks 顺序稳定；未命中的运行时返回空列表
+  const server = useServerGames(kind)
   const localFlash = useLocalFlash(kind === 'flash')
-  const server = kind === 'j2me' ? serverJars : kind === 'maopao' ? serverMrps : { loading: false, error: null, games: [] }
   const local = useLocalJars(kind === 'j2me')
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
@@ -422,6 +413,9 @@ function Library({ kind, onPlay }) {
   const [removing, setRemoving] = useState(false)
   const [notice, setNotice] = useState(null)
   const loading = server.loading || local.loading || localFlash.loading
+  const failed = [server, local, localFlash].filter((source) => source.error)
+  const settled = useRef(false)
+  if (!loading) settled.current = true
   const javaGames = useMemo(() => {
     if (kind !== 'j2me') return []
     const groups = new Map()
@@ -447,7 +441,7 @@ function Library({ kind, onPlay }) {
   // (uninstalled, or older records the library cannot place) are left out instead of opening a game that fails to load.
   // The rows are limited after this filtering, so other tabs' records do not crowd this tab's games out.
   const historyGames = (items) => {
-    if (loading) return []
+    if (!settled.current) return []
     const seen = new Set()
     return items.flatMap((item) => {
       if (item.kind !== kind) return []
@@ -550,14 +544,13 @@ function Library({ kind, onPlay }) {
     setRemoving(false)
   }
 
-  const games = useMemo(() => {
-    const all = kind === 'flash' ? FLASH_GAMES.concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games
-    const q = query.trim().toLowerCase()
-    if (!q) return all
-    return all.filter(
-      (g) => (g.name || '').toLowerCase().includes(q) || (g.vendor || '').toLowerCase().includes(q)
-    )
-  }, [kind, server.games, javaGames, localFlash.games, query])
+  const all = useMemo(
+    () => (kind === 'flash' ? FLASH_GAMES.concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games),
+    [kind, server.games, javaGames, localFlash.games],
+  )
+  const games = useMemo(() => filterGames(all, query), [all, query])
+  const searching = query.trim()
+  const paging = usePaging(games, searching)
 
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
@@ -575,20 +568,11 @@ function Library({ kind, onPlay }) {
   }
 
   return (
-    <section className={selectMode ? "library librarySelecting" : "library"}>
-      <div className="sectionHeading">
-        <h2>{TABS.find((tab) => tab.id === kind)?.label}游戏库</h2>
-        <span className="count" role="status">
-          {loading ? <><DotLoading /> 加载中</> : server.error || local.error || localFlash.error ? '部分加载失败' : games.length + ' 款'}
-        </span>
-      </div>
+    <section className="library">
+      <ListHeading title={`${TABS.find((tab) => tab.id === kind)?.label}游戏库`}
+        count={loading ? '加载中' : failed.length && !all.length ? '加载失败' : `${searching ? `找到 ${games.length} 款 · ` : ''}共 ${all.length} 款`} />
       <div className={kind === 'j2me' ? 'toolbar javaLibraryToolbar' : 'toolbar'}>
-        <SearchBar
-          className="search"
-          placeholder={kind === 'j2me' ? '搜索游戏' : kind === 'flash' ? '搜索 Flash 游戏…' : '搜索冒泡游戏…'}
-          value={query}
-          onChange={setQuery}
-        />
+        <SearchField placeholder={kind === 'j2me' ? '搜索游戏' : '搜索游戏名或厂商'} value={query} onChange={setQuery} />
         {kind === 'j2me' && (
           <FilePicker fill="outline" accept=".jar" multiple onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
@@ -601,34 +585,35 @@ function Library({ kind, onPlay }) {
           }}>{selectMode ? '取消' : '卸载'}</Button>
         )}
       </div>
-      {notice && <div className={notice.failed ? 'status statusError' : 'status statusSuccess'} role={notice.failed ? 'alert' : 'status'}>{notice.text}</div>}
+      {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
       {!selectMode && kind !== 'flash' && <GameRow title="🔥 大家都在玩" items={historyGames(popular)} onOpen={openGame} />}
       {!selectMode && kind !== 'flash' && <GameRow title="🕘 最近在玩" items={historyGames(recent)} onOpen={openGame} />}
-      {server.error && <div className="status statusError" role="alert">在线列表加载失败：{server.error}（请确认本地服务已在 8080 端口运行）</div>}
-      {(kind === 'j2me' ? local.error : localFlash.error) && (
-        <div className="status statusError" role="alert">{kind === 'j2me' ? local.error : localFlash.error}</div>
-      )}
-      <div className="gameGrid">
-          {(!loading || kind === 'flash') && games.map((g) => (
-            <LibraryGameEntry
-              key={gameKey(g)}
-              game={g}
-              onOpen={openGame}
-              selecting={selectMode}
-              selected={selectMode && picked.has(gameKey(g))}
-              disabled={removing || (selectMode && !g.local)}
-            />
-          ))}
-      </div>
-      {!loading && !server.error && !local.error && !localFlash.error && games.length === 0 && <Empty className="emptyPanel" description="没有匹配的游戏" />}
-      {selectMode && <div className="selectBar" aria-label="已选游戏操作">
+      <ListView loading={loading} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
+        items={paging.items} total={all.length} pager={paging.pager}
+        empty={searching
+          ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
+          : kind === 'j2me'
+            ? { title: '还没有游戏', hint: '点「添加」导入 JAR 文件，或到 52java 商城下载。', action: { label: '去 52java 商城', onClick: onOpenStore } }
+            : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: server.refresh } }}>
+        {(g) => (
+          <LibraryGameEntry
+            key={gameKey(g)}
+            game={g}
+            onOpen={openGame}
+            selecting={selectMode}
+            selected={selectMode && picked.has(gameKey(g))}
+            disabled={removing || (selectMode && !g.local)}
+          />
+        )}
+      </ListView>
+      {selectMode && createPortal(<div className="selectBar" aria-label="已选游戏操作">
         <span role="status">已选 {selectedGames.length} 个</span>
         <Button color="danger" size="small" disabled={busy || removing || !selectedGames.length}
           onClick={() => removeGames(selectedGames, `卸载所选 ${selectedGames.length} 款游戏？这会删除本机副本及其存档。`)}>
           {removing ? '卸载中…' : kind === 'j2me' ? '批量卸载' : '卸载'}
         </Button>
         <Button size="small" disabled={removing} onClick={exitSelection}>取消</Button>
-      </div>}
+      </div>, document.getElementById(SHELL_ACTIONS_ID))}
       <GameMenu
         game={menuGame}
         onStart={handlePlay}
@@ -652,7 +637,6 @@ function FilePicker({ children, fill, ...inputProps }) {
 
 function FlashStore({ onRefreshLibrary }) {
   const local = useLocalFlash(true)
-  const archiveOnline = onlineAvailable()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [url, setUrl] = useState('')
@@ -661,37 +645,18 @@ function FlashStore({ onRefreshLibrary }) {
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [archiveQuery, setArchiveQuery] = useState('')
-  const [archiveGames, setArchiveGames] = useState([])
-  const [archiveLoading, setArchiveLoading] = useState(archiveOnline)
-  const [archiveError, setArchiveError] = useState('')
-  const archiveRequest = useRef(0)
+  const [query, setQuery] = useState('')
+  const [appliedQuery, setAppliedQuery] = useState('')
+  const archive = useOnlineCatalog(`/__flash/catalog?query=${encodeURIComponent(appliedQuery)}`)
+  const paging = usePaging(archive.games, appliedQuery)
   const added = useMemo(() => new Set(local.games.map((game) => game.dedupeKey)), [local.games])
 
-  async function searchArchive(value = archiveQuery) {
-    if (!archiveOnline) return
-    const requestId = ++archiveRequest.current
-    setArchiveLoading(true)
-    setArchiveError('')
-    try {
-      const response = await onlineFetch(`/__flash/catalog?query=${encodeURIComponent(value.trim())}`)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const data = await response.json()
-      if (requestId === archiveRequest.current) setArchiveGames(data.games || [])
-    } catch (cause) {
-      if (requestId === archiveRequest.current) {
-        setArchiveGames([])
-        setArchiveError('Flash 保存计划暂时不可用：' + (cause.message || cause))
-      }
-    } finally {
-      if (requestId === archiveRequest.current) setArchiveLoading(false)
-    }
+  function search(value) {
+    const next = value.trim()
+    if (next === appliedQuery && archive.error) archive.refresh()
+    setQuery(value)
+    setAppliedQuery(next)
   }
-
-  useEffect(() => {
-    searchArchive('')
-    return () => { archiveRequest.current += 1 }
-  }, [])
 
   async function addArchiveGame(game) {
     setBusy(`archive:${game.code}`)
@@ -787,30 +752,31 @@ function FlashStore({ onRefreshLibrary }) {
   }
 
   return <section className="storePage">
-    <div className="storeHero flashStoreHero">
-      <div><h2 className="storeHeroTitle">Flash 游戏商城</h2><p className="storeHeroText">搜索并加入可在 Ruffle 中运行的 Flash 游戏。</p></div>
-      <Button className="ghostButton" size="small" fill="outline" type="button" onClick={() => searchArchive()} disabled={!archiveOnline || archiveLoading}>刷新目录</Button>
-    </div>
-    {(local.error || error) && <div className="status statusError" role="alert">{error || local.error} <Button className="inlineAction" fill="none" type="button" onClick={local.refresh}>重试</Button></div>}
-    {message && <div className="status statusSuccess" role="status">{message}</div>}
+    <ListHeading title="Flash 游戏商城" text="从 Flash 保存计划查找游戏并加入本机库。"
+      count={archive.offline ? '' : archive.loading ? '加载中' : archive.error && !archive.games.length ? '加载失败' : `共 ${archive.games.length} 款`}>
+      <Button size="small" fill="outline" onClick={archive.refresh} disabled={archive.offline || archive.loading}>刷新目录</Button>
+    </ListHeading>
+    {local.error && <StatusBanner tone="error" onRetry={local.refresh}>{local.error}</StatusBanner>}
+    {error && <StatusBanner tone="error">{error}</StatusBanner>}
+    {message && <StatusBanner tone="success">{message}</StatusBanner>}
     <section className="flashArchiveSection">
-      <div className="sectionHeading">
-        <div><h3>游戏目录</h3><p>从 Flash 保存计划查找游戏并加入本机库。</p></div>
-      </div>
-      {archiveOnline ? <form className="flashImportFields" onSubmit={(event) => { event.preventDefault(); searchArchive() }}>
-        <label>搜索作品<Input className="field" type="search" placeholder="搜索 Flash 游戏" value={archiveQuery} onChange={setArchiveQuery} /></label>
-        <Button className="downloadButton" color="primary" size="small" type="submit" disabled={archiveLoading}>{archiveLoading ? '搜索中…' : '搜索'}</Button>
-      </form> : <div className="status" role="status">当前环境无法访问在线商城，请更新到最新安装包后重试。</div>}
-      {archiveError && <div className="status statusError" role="alert">{archiveError}</div>}
-      {archiveLoading && <div className="status" role="status"><DotLoading /> 正在加载游戏目录…</div>}
-      {archiveOnline && !archiveLoading && !archiveError && archiveGames.length === 0 && <div className="emptyPanel"><strong>{archiveQuery.trim() ? '没有找到匹配的游戏' : '目录暂无游戏'}</strong><span>尝试其他关键词，或稍后刷新目录。</span></div>}
-      {archiveGames.length > 0 && <div className="storeGrid archiveGrid">{archiveGames.map((game) => {
-        const isAdded = added.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
-        return <StoreGameEntry key={game.code}
-          cover={{ src: game.coverUrl, fallback: game.name }}
-          title={game.name} metadata="Flash 保存计划" description={game.code}
-          action={{ onClick: () => addArchiveGame(game), disabled: busy !== '' || local.loading, label: busy === `archive:${game.code}` ? '下载中…' : isAdded ? '已加入' : '加入' }} />
-      })}</div>}
+      {!archive.offline && <form className="toolbar" onSubmit={(event) => { event.preventDefault(); search(query) }}>
+        <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onClear={() => search('')} />
+        <Button size="small" fill="outline" type="submit">搜索</Button>
+      </form>}
+      <ListView grid="storeGrid" loading={archive.loading} error={archive.error} offline={archive.offline} onRetry={archive.refresh}
+        items={paging.items} pager={paging.pager}
+        empty={appliedQuery
+          ? { title: `没有找到「${appliedQuery}」`, hint: '换个关键词再试。', action: { label: '清除搜索', onClick: () => search('') } }
+          : { title: '目录暂时没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新目录', onClick: archive.refresh } }}>
+        {(game) => {
+          const isAdded = added.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
+          return <StoreGameEntry key={game.code}
+            cover={{ src: game.coverUrl, fallback: game.name }}
+            title={game.name} metadata="Flash 保存计划" description={game.code}
+            action={{ onClick: () => addArchiveGame(game), disabled: busy !== '' || local.loading, label: busy === `archive:${game.code}` ? '下载中…' : isAdded ? '已加入' : '加入' }} />
+        }}
+      </ListView>
     </section>
     <details className="flashAdvanced">
       <summary>添加本地或直链 SWF</summary>
@@ -839,7 +805,11 @@ function Store({ onRefreshLibrary }) {
   const [appliedQuery, setAppliedQuery] = useState('')
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(1)
-  const store = useJavaStore(appliedQuery, category, page)
+  const params = new URLSearchParams({ page: String(page) })
+  if (appliedQuery) params.set('query', appliedQuery)
+  if (category) params.set('category', category)
+  const store = useOnlineCatalog('/__52java/catalog?' + params)
+  const { pages = 1, total = 0, siteUrl = 'https://java.52emu.cn' } = store.data
   const [busy, setBusy] = useState('')
   const [installed, setInstalled] = useState([])
   const [message, setMessage] = useState('')
@@ -859,9 +829,6 @@ function Store({ onRefreshLibrary }) {
     return records.some((record) => record.sourceId === id || record.file === file)
   }
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' })
-  }, [appliedQuery, category, page])
   async function download(game) {
     const id = String(game.id)
     setBusy(id)
@@ -899,38 +866,40 @@ function Store({ onRefreshLibrary }) {
     finally { setBusy('') }
   }
   function search(value) {
+    const next = value.trim()
+    if (next === appliedQuery && store.error) store.refresh()
     setPage(1)
-    setAppliedQuery(value.trim())
+    setQuery(value)
+    setAppliedQuery(next)
   }
-  if (store.offline) {
-    return <section className="storePage">
-      <div className="emptyPanel">
-        <strong>当前环境无法访问在线商城</strong>
-        <span>请更新到最新安装包后重试。</span>
-      </div>
-    </section>
+  function chooseCategory(value) {
+    setPage(1)
+    setCategory(value)
   }
+  const filtered = appliedQuery || category
   return <section className="storePage">
-    <div className="storeHero">
-      <div><h2 className="storeHeroTitle">52java 游戏商城</h2><p className="storeHeroText">从经典 Java 游戏目录直接加入你的本地模拟器。</p></div>
-      <div className="storeActions"><Button className="ghostButton" size="small" fill="outline" onClick={store.refresh} disabled={store.loading}>刷新目录</Button><a className="ghostButton" href={store.siteUrl} target="_blank" rel="noreferrer">打开原站 ↗</a></div>
-    </div>
-    <form className="storeFilters" onSubmit={(event) => { event.preventDefault(); search(query) }}>
-      <SearchBar className="search" placeholder="搜索 52java 游戏" value={query} onChange={setQuery} onSearch={search} />
-      <select className="categorySelect" value={category} onChange={(event) => { setPage(1); setCategory(event.target.value) }} aria-label="游戏分类">
+    <ListHeading title="52java 游戏商城" text="从经典 Java 游戏目录直接加入本机库。"
+      count={store.offline ? '' : store.loading ? '加载中' : store.error && !store.games.length ? '加载失败' : `共 ${total.toLocaleString()} 款`}>
+      {!store.offline && <div className="storeActions"><Button size="small" fill="outline" onClick={store.refresh} disabled={store.loading}>刷新目录</Button><a className="ghostButton" href={siteUrl} target="_blank" rel="noreferrer">打开原站 ↗</a></div>}
+    </ListHeading>
+    {!store.offline && <form className="toolbar storeFilters" onSubmit={(event) => { event.preventDefault(); search(query) }}>
+      <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onClear={() => search('')} />
+      <Button size="small" fill="outline" type="submit">搜索</Button>
+      <select className="categorySelect" value={category} onChange={(event) => chooseCategory(event.target.value)} aria-label="游戏分类">
         <option value="">全部分类</option><option value="1">角色</option><option value="2">动作</option><option value="3">益智</option><option value="4">策略</option><option value="5">射击</option><option value="7">冒险</option><option value="8">赛车</option><option value="9">棋牌</option><option value="10">养成</option><option value="11">经营</option><option value="12">飞行</option><option value="13">格斗</option><option value="14">体育</option>
       </select>
-      <Button className="ghostButton" size="small" fill="outline" type="submit">搜索</Button>
-    </form>
-    {message && <div className="status statusSuccess" role="status">{message}</div>}
-    {store.error && <div className="status statusError" role="alert">商城目录加载失败：{store.error} <Button className="inlineAction" fill="none" onClick={store.refresh}>重试</Button></div>}
-    {store.loading && <div className="status" role="status"><DotLoading /> 正在同步 52java 目录…</div>}
-    {!store.loading && !store.error && !store.games.length && <div className="emptyPanel"><strong>{appliedQuery ? '没有匹配的游戏' : '目录暂时为空'}</strong><span>可以调整筛选条件，或稍后刷新目录。</span></div>}
-    <div className="storeGrid">{store.games.map((game) => <StoreGameEntry key={game.id}
-      cover={{ src: game.iconUrl, fallback: game.name }}
-      title={game.name} metadata={`52java · ${game.plays.toLocaleString()} 次下载`} description="经典 Java 手机游戏"
-      action={{ onClick: () => download(game), disabled: busy !== '', label: busy === String(game.id) ? '下载中…' : isInstalled(game) ? '已加入' : '加入库' }} />)}</div>
-    {!store.loading && !store.error && store.games.length > 0 && <div className="storePagination"><span>第 {page} / {store.pages} 页 · {store.total.toLocaleString()} 款</span><div><Button type="button" size="small" fill="outline" className="ghostButton" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</Button><Button type="button" size="small" fill="outline" className="ghostButton" disabled={page >= store.pages} onClick={() => setPage(page + 1)}>下一页</Button></div></div>}
+    </form>}
+    {message && <StatusBanner tone="success">{message}</StatusBanner>}
+    <ListView grid="storeGrid" loading={store.loading} error={store.error} offline={store.offline} onRetry={store.refresh}
+      items={store.games} pager={{ page, pages, total, resetKey: `${appliedQuery}|${category}`, onChange: setPage }}
+      empty={filtered
+        ? { title: '没有匹配的游戏', hint: '换个关键词或分类再试。', action: { label: '清除筛选', onClick: () => { search(''); chooseCategory('') } } }
+        : { title: '目录暂时没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新目录', onClick: store.refresh } }}>
+      {(game) => <StoreGameEntry key={game.id}
+        cover={{ src: game.iconUrl, fallback: game.name }}
+        title={game.name} metadata={`52java · ${game.plays.toLocaleString()} 次下载`} description="经典 Java 手机游戏"
+        action={{ onClick: () => download(game), disabled: busy !== '', label: busy === String(game.id) ? '下载中…' : isInstalled(game) ? '已加入' : '加入库' }} />}
+    </ListView>
   </section>
 }
 
@@ -1294,6 +1263,7 @@ export default function App() {
           ? { type: 'admin' }
           : routeForLibrary(tab)
   const [nativeBackSignal, requestBack] = useNativeBackRequest()
+  const mainRef = useRef(null)
   const libraryScroll = useRef(null)
   const playing = route.type === 'play'
   const keyboardTest = route.type === 'keyboard-test'
@@ -1318,12 +1288,13 @@ export default function App() {
   const playedGame = location.state?.xiaochaoGameEntry ? game : null
   useEffect(() => (playedGame ? trackPlay(playedGame) : undefined), [playedGame])
 
+  // Every lobby page starts at its top; the list a game was started from comes back where it was.
+  const lobbyPage = playing ? null : keyboardSystem || adminPage ? route.type : tab
   useLayoutEffect(() => {
-    if (!playing && libraryScroll.current !== null) {
-      window.scrollTo(0, libraryScroll.current)
-      libraryScroll.current = null
-    }
-  }, [playing])
+    if (!lobbyPage) return
+    mainRef.current.scrollTop = libraryScroll.current ?? 0
+    libraryScroll.current = null
+  }, [lobbyPage])
 
   useEffect(() => {
     window.__XIAOCHAO_NATIVE_BACK_REQUEST__ = requestBack
@@ -1373,7 +1344,7 @@ export default function App() {
   }
 
   function startGame(game) {
-    libraryScroll.current = window.scrollY
+    libraryScroll.current = mainRef.current.scrollTop
     const next = routeForGame(game, tab)
     navigate(routePath(next), { state: { xiaochaoGameEntry: true, originTab: tab } })
   }
@@ -1405,27 +1376,33 @@ export default function App() {
   return <>
     <div className="appShell" hidden={playing || keyboardTest}>
       <header className="header">
-        <div className="brand"><AppstoreOutline aria-hidden="true" /><h1>小潮霸王</h1></div>
-        <Button className="headerAction" fill="none" onClick={keyboardSystem ? closeKeyboard : openKeyboard} aria-pressed={keyboardSystem} aria-label="键盘：屏幕键盘、实体键盘与手柄设置">
-          <KeyboardIcon /><span>键盘</span>
-        </Button>
-        <InstallShortcutButton />
+        <div className="headerBar">
+          <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
+          <div className="headerActions" role="group" aria-label="快捷操作">
+            <Button className="headerAction" fill="none" onClick={keyboardSystem ? closeKeyboard : openKeyboard} aria-pressed={keyboardSystem} aria-label="键盘：屏幕键盘、实体键盘与手柄设置">
+              <KeyboardIcon /><span>键盘</span>
+            </Button>
+            <InstallShortcutButton />
+            <ThemeMenu />
+          </div>
+        </div>
         <PrimaryNavigation items={TABS} activeId={keyboardSystem || adminPage ? null : tab} onSelect={switchTab} />
       </header>
-      <DesktopSiteNotice />
-      {/* Not on the admin page; returning to the lobby mounts it again and fetches what was just published. */}
-      {!adminPage && <UpdateNotices popups={!playing && !keyboardTest} />}
-      <main className="main">
-        {keyboardSystem && <Suspense fallback={<div className="status" role="status"><DotLoading /> 加载中</div>}><KeyboardSystemPage onBack={closeKeyboard} /></Suspense>}
-        {adminPage && <Suspense fallback={<div className="status" role="status"><DotLoading /> 加载中</div>}><AdminPage /></Suspense>}
+      <main ref={mainRef} className="main">
+        <DesktopSiteNotice />
+        {/* Not on the admin page; returning to the lobby mounts it again and fetches what was just published. */}
+        {!adminPage && <UpdateNotices popups={!playing && !keyboardTest} />}
+        {keyboardSystem && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><KeyboardSystemPage onBack={closeKeyboard} /></Suspense>}
+        {adminPage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><AdminPage /></Suspense>}
         {!keyboardSystem && !adminPage && TABS.map((t) => (
           <div key={t.id} className="pane">
-            {tab === t.id && (t.id === 'store' ? <Store key={t.id} onRefreshLibrary={() => setLibraryTick((value) => value + 1)} /> : t.id === 'flash-store' ? <FlashStore key={t.id} onRefreshLibrary={() => setLibraryTick((value) => value + 1)} /> : <Library key={t.id + libraryTick} kind={t.id} onPlay={startGame} />)}
+            {tab === t.id && (t.id === 'store' ? <Store key={t.id} onRefreshLibrary={() => setLibraryTick((value) => value + 1)} /> : t.id === 'flash-store' ? <FlashStore key={t.id} onRefreshLibrary={() => setLibraryTick((value) => value + 1)} /> : <Library key={t.id + libraryTick} kind={t.id} onPlay={startGame} onOpenStore={() => switchTab('store')} />)}
           </div>
         ))}
       </main>
+      <div id={SHELL_ACTIONS_ID} className="appShellActions" />
     </div>
-    {keyboardTest && <Suspense fallback={null}><KeyboardTestPage /></Suspense>}
+    {keyboardTest && <div className="scrollPage"><Suspense fallback={null}><KeyboardTestPage /></Suspense></div>}
     {playing && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}

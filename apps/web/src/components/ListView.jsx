@@ -1,0 +1,102 @@
+import { Button, DotLoading, SearchBar } from 'antd-mobile'
+import { ExclamationTriangleOutline, GlobalOutline, LeftOutline, RightOutline } from 'antd-mobile-icons'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { BrandMark } from '../brand/Brand.jsx'
+import { clampPage, listStatus, PAGE_SIZE, pageCount, pageNumbers } from '../list.js'
+import './list-view.css'
+
+/** Title row of a list page: what it is, how many games it has and the page's own actions. */
+export function ListHeading({ title, text, count, children }) {
+  return <div className="sectionHeading">
+    <div><h2>{title}</h2>{text && <p className="listHeadingText">{text}</p>}</div>
+    <div className="listHeadingSide">{count && <span className="count" role="status">{count}</span>}{children}</div>
+  </div>
+}
+
+export function SearchField(props) {
+  return <SearchBar className="search" {...props} />
+}
+
+/** One line above or instead of a list: what went wrong, what succeeded, what is still loading. */
+export function StatusBanner({ tone, onRetry, children }) {
+  return <div className={`listBanner listBanner-${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
+    <span>{tone === 'loading' && <DotLoading />} {children}</span>
+    {onRetry && <Button size="small" fill="outline" onClick={onRetry}>重试</Button>}
+  </div>
+}
+
+const STATE_ICONS = { error: ExclamationTriangleOutline, offline: GlobalOutline, empty: BrandMark }
+
+function ListState({ kind, title, hint, action }) {
+  const Icon = STATE_ICONS[kind]
+  return <div className={`listState listState-${kind}`} role={kind === 'error' ? 'alert' : 'status'}>
+    <span className="listStateIcon" aria-hidden="true"><Icon /></span>
+    <strong>{title}</strong>
+    {hint && <p>{hint}</p>}
+    {action && <Button size="small" fill="outline" onClick={action.onClick}>{action.label}</Button>}
+  </div>
+}
+
+function ListSkeleton({ grid }) {
+  return <div className={grid} role="status" aria-label="正在加载">
+    {Array.from({ length: 12 }, (_, index) => <div key={index} className="skeletonCard" aria-hidden="true"><i /><span><i /><i /></span></div>)}
+  </div>
+}
+
+function Pagination({ page, pages, total, onChange }) {
+  const button = (target, label, content, props) => <Button key={label} fill="none" aria-label={label} onClick={() => onChange(target)} {...props}>{content}</Button>
+  return <nav className="pagination" aria-label="分页">
+    <span role="status">第 {page} / {pages} 页 · 共 {total.toLocaleString()} 款</span>
+    {pages > 1 && <div className="paginationPages">
+      {button(page - 1, '上一页', <LeftOutline />, { disabled: page <= 1 })}
+      {pageNumbers(page, pages).map((value, index) => (value
+        ? button(value, `第 ${value} 页`, value, {
+          className: value !== page && value !== 1 && value !== pages ? 'paginationNear' : undefined,
+          'aria-current': value === page ? 'page' : undefined,
+        })
+        : <span key={`gap${index}`} aria-hidden="true">…</span>))}
+      {button(page + 1, '下一页', <RightOutline />, { disabled: page >= pages })}
+    </div>}
+  </nav>
+}
+
+/** Client-side paging. A new `resetKey` (the search) starts at page 1; the page stays in range when the list shrinks. */
+export function usePaging(items, resetKey = '') {
+  const [state, setState] = useState({ resetKey, page: 1 })
+  if (state.resetKey !== resetKey) setState({ resetKey, page: 1 })
+  const pages = pageCount(items.length)
+  const page = clampPage(state.resetKey === resetKey ? state.page : 1, pages)
+  return {
+    items: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    pager: { page, pages, total: items.length, resetKey, onChange: (value) => setState({ resetKey, page: value }) },
+  }
+}
+
+/**
+ * The list every game page uses. `items` is the current page and `total` the number of games loaded before searching;
+ * `pager` also tells when the list was paged or searched, which brings its top back into view. Games already loaded stay
+ * on screen when part of the list failed, with the error above them.
+ */
+export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, items, total = items.length, empty, pager, children }) {
+  const root = useRef(null)
+  const position = `${pager.resetKey}|${pager.page}`
+  const shownPosition = useRef(position)
+  useLayoutEffect(() => {
+    if (shownPosition.current === position) return
+    shownPosition.current = position
+    const node = root.current
+    const top = node.getBoundingClientRect().top - node.closest('.main').getBoundingClientRect().top
+    if (top < parseFloat(getComputedStyle(node).scrollMarginTop)) node.scrollIntoView({ block: 'start' })
+  }, [position])
+
+  const status = listStatus({ offline, loading, error, shown: items.length, total })
+  return <div ref={root} className="listView" aria-busy={loading || undefined}>
+    {error && status !== 'error' && <StatusBanner tone="error" onRetry={onRetry}>{error}</StatusBanner>}
+    {status === 'loading' && <ListSkeleton grid={grid} />}
+    {status === 'error' && <ListState kind="error" title="加载失败" hint={error} action={{ label: '重试', onClick: onRetry }} />}
+    {status === 'offline' && <ListState kind="offline" title="当前环境无法访问在线商城" hint="请更新到最新安装包后重试。" />}
+    {status === 'empty' && <ListState kind="empty" {...empty} />}
+    {status === 'ready' && <div className={grid}>{items.map(children)}</div>}
+    {(status === 'ready' || pager.page > 1) && <Pagination {...pager} />}
+  </div>
+}
