@@ -514,7 +514,8 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   place-items: center;
   padding: 0;
   font-size: 16px;
-  min-width: 36px;
+  min-width: 40px;
+  min-height: var(--ui-control-size);
 }
 
 /* Runtime player layout, every runtime (J2ME, MRP, Flash). The toolbar's room follows the screen itself: a row
@@ -525,6 +526,7 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   --runtime-toolbar-row: calc(max(8px, var(--safe-area-top, 0px)) + 58px);
   --runtime-toolbar-strip: calc(56px + var(--safe-area-left, 0px));
 }
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) { padding-block: 2px; }
 .player .runtimeToolbarToggle { display: grid; }
 body:not(.viewport-landscape) .player .playerStage {
   inset: var(--runtime-toolbar-row) 0 0 0;

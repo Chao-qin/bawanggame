@@ -41,7 +41,7 @@ let id = 0
 const pending = new Map()
 const jsErrors = []
 const networkWarnings = []
-const optionalShellAssets = /(?:^|\/)(?:manifest\.webmanifest|icon-(?:180|192)\.png)(?:$|\?)/
+const optionalShellAssets = /(?:^|\/)(?:manifest\.webmanifest|icon-(?:180|192)\.png|apple-touch-icon\.png|icon\.svg)(?:$|\?)/
 function isOptionalShellAsset(url = '') {
   return optionalShellAssets.test(url) || (!MRP_FILE && /\/maopao\/hall\/manifest\.json(?:\?|$)/.test(url))
 }
@@ -833,9 +833,9 @@ try {
     await sleep(400)
     await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '键盘').click(); true`)
     await sleep(400)
-    const sheetBox = await evaluate(`(() => { const sheet = [...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0); const r = sheet.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, overflow: sheet.scrollHeight - sheet.clientHeight, touchAction: getComputedStyle(sheet).touchAction } })()`)
+    const sheetBox = await evaluate(`(() => { const sheet = [...document.querySelectorAll('.runtimeSettingsTabs > .adm-tabs-content')].find((node) => node.getBoundingClientRect().height > 0); const r = sheet.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, overflow: sheet.scrollHeight - sheet.clientHeight, touchAction: getComputedStyle(sheet).touchAction } })()`)
     const frameBox = inRuntimeFrame ? await (async () => { inRuntimeFrame = false; const box = await evaluate(`(() => { const r = document.querySelector('.runtimeFrame').getBoundingClientRect(); return { x: r.left, y: r.top } })()`); inRuntimeFrame = true; return box })() : { x: 0, y: 0 }
-    const scrolledBefore = await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
+    const scrolledBefore = await evaluate(`[...document.querySelectorAll('.runtimeSettingsTabs > .adm-tabs-content')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
     const startY = frameBox.y + sheetBox.bottom - 30
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: frameBox.x + sheetBox.x, y: startY }] })
     for (let step = 1; step <= 8; step++) {
@@ -844,7 +844,7 @@ try {
     }
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await sleep(400)
-    const scrolled = await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
+    const scrolled = await evaluate(`[...document.querySelectorAll('.runtimeSettingsTabs > .adm-tabs-content')].find((node) => node.getBoundingClientRect().height > 0).scrollTop`)
     console.log('Landscape keypad sheet:', JSON.stringify({ ...sheetBox, scrolledBefore, scrolled }))
     requireCheck(sheetBox.overflow > 0 && sheetBox.touchAction === 'pan-y' && scrolled > scrolledBefore, 'landscape keypad sheet does not scroll by touch')
     await evaluate(`[...document.querySelectorAll('.runtimeSheet')].find((node) => node.getBoundingClientRect().height > 0).querySelector('.runtimeSheetHeader button').click(); true`)
