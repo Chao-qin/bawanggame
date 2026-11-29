@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppState, BackHandler, Linking, NativeModules, Platform, Pressable, StatusBar, Text, View, Vibration } from 'react-native'
+import { AppState, BackHandler, Image, Linking, NativeModules, Platform, Pressable, StatusBar, Text, View, Vibration } from 'react-native'
 import { WebView } from 'react-native-webview'
 import type { WebViewErrorEvent, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes'
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -177,8 +177,9 @@ function AppContent() {
             </View>
           ) : (
             <View style={styles.center}>
-              <Text style={styles.title}>正在启动小潮霸王</Text>
-              <Text style={styles.message}>正在准备内置模拟器资源…</Text>
+              <Image style={styles.mark} source={require('./assets/brand-mark.png')} accessible={false} />
+              <Text style={styles.title}>小潮霸王</Text>
+              <Text style={styles.message}>老游戏，正当潮 · 正在启动…</Text>
             </View>
           )}
           {outdatedWebView !== null && (
