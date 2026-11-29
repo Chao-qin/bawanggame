@@ -11,7 +11,6 @@
   /* Heavy sans, next to the drawn wordmark; every platform has one of these, and CJK never falls back to Latin. */
   --ui-display-font: "PingFang SC", "HarmonyOS Sans SC", MiSans, "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --ui-header-row: 60px;
-  --ui-header-height: calc(var(--ui-header-row) + var(--safe-area-top, 0px));
   /* The game's surroundings stay dark in every theme. */
   --ui-stage: #05070a;
   --ui-stage-text: #b9bdc4;
@@ -81,7 +80,7 @@ body {
 /* 应用界面不是文档：长按不选字、不弹系统菜单；输入控件保留选择和粘贴。JS 兜底见 selection-guard.js。 */
 html,
 body {
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -93,6 +92,14 @@ textarea,
   -webkit-user-select: text;
   user-select: text;
   -webkit-touch-callout: default;
+}
+/* The document never scrolls: Android 12+ answers a scrolling page's overscroll by stretching the whole WebView, the
+   fixed elements with it. Pages scroll in their own container (.main, .scrollPage). */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
 }
 body, :root:root {
   --adm-color-primary: var(--ui-accent);
@@ -111,18 +118,42 @@ body, :root:root {
   --adm-font-family: system-ui, sans-serif;
 }
 
+/* The lobby: header, the one scroll container, and on phones the tab bar, in a column as high as the viewport. */
 .appShell {
   /* The header spans the screen; its content and the page's share one centred column. */
   --ui-gutter: 16px;
   --ui-column-left: max(var(--ui-gutter), var(--safe-area-left, 0px), calc((100% - var(--ui-content-width)) / 2));
   --ui-column-right: max(var(--ui-gutter), var(--safe-area-right, 0px), calc((100% - var(--ui-content-width)) / 2));
+  --ui-scrollbar: 0px;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding-bottom: 32px;
-  overflow-x: clip;
+  height: var(--viewport-height, 100dvh);
+  overflow: hidden;
 }
-.appShell > * { padding-inline: var(--ui-column-left) var(--ui-column-right); }
+.appShell[hidden] { display: none; }
+body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
+.main {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0 calc(var(--ui-column-right) - var(--ui-scrollbar)) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+/* A mouse shows a real scrollbar at the screen's edge; its known width keeps the column under the header's. */
+@media (pointer: fine) {
+  .appShell { --ui-scrollbar: 10px; }
+  .main { overflow-y: scroll; }
+  .main::-webkit-scrollbar { width: var(--ui-scrollbar); }
+  .main::-webkit-scrollbar-thumb { border: 2px solid var(--ui-background); border-radius: 5px; background: var(--ui-border); }
+}
+/* A page outside the lobby that may be taller than the screen. */
+.scrollPage {
+  height: var(--viewport-height, 100dvh);
+  overflow: hidden auto;
+  overscroll-behavior: none;
+}
 .runtimeFrame {
   position: fixed;
   inset: 0;
@@ -131,25 +162,25 @@ body, :root:root {
   border: 0;
   background: var(--ui-stage);
 }
-/* Sticky and opaque: nothing scrolls through it or through the status bar above it. No filter or transform here: the
-   phone's bottom tab bar is a fixed child. */
-.header {
-  position: sticky;
+/* On desktop .headerBar dissolves into the header, around the tabs; on phones the header dissolves instead, so its
+   bar and the tabs become the column's first and last rows. No filter or transform on either: the theme sheet inside
+   is fixed. */
+.header,
+.headerBar {
+  position: relative;
   z-index: 20;
-  top: 0;
   display: flex;
+  flex: none;
   align-items: center;
-  align-content: flex-start;
   justify-content: space-between;
   gap: 0 16px;
-  min-width: 0;
-  height: var(--ui-header-height);
-  padding-top: var(--safe-area-top, 0px);
+  padding: var(--safe-area-top, 0px) var(--ui-column-right) 0 var(--ui-column-left);
   border-bottom: 1px solid var(--ui-border);
   background: var(--ui-background);
 }
+.headerBar { display: contents; }
 /* The faceplate's trim. */
-.header::after {
+.headerBar::after {
   position: absolute;
   bottom: -1px;
   left: var(--ui-column-left);
@@ -178,7 +209,7 @@ body, :root:root {
   flex: none;
   align-items: center;
   gap: 10px;
-  height: var(--ui-header-row);
+  min-height: var(--ui-header-row);
   white-space: nowrap;
 }
 .brand .brandMark { width: 36px; height: 36px; }
@@ -190,6 +221,7 @@ body, :root:root {
 .tabs {
   display: grid;
   flex: 1 1 auto;
+  order: 1;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--ui-space-1);
   max-width: 620px;
@@ -339,11 +371,8 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   background: var(--ui-accent);
   color: var(--ui-accent-ink);
 }
-.librarySelecting { padding-bottom: 76px; }
+/* The batch-select bar takes its own row below the list. */
 .selectBar {
-  position: fixed;
-  z-index: 9;
-  inset: auto 0 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -351,12 +380,6 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
   padding: 8px max(12px, var(--safe-area-right, 0px)) max(8px, var(--safe-area-bottom, 0px)) max(12px, var(--safe-area-left, 0px));
   border-top: 1px solid var(--ui-border);
   background: var(--ui-surface);
-}
-@media (max-width: 767px) and (min-height: 481px), (pointer: coarse) and (min-height: 481px) and (max-height: 599px) {
-  .selectBar {
-    bottom: var(--library-nav-height);
-    padding-bottom: 8px;
-  }
 }
 .gameArtwork, .optionIcon {
   display: grid;
@@ -709,26 +732,26 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] .flashKeypadActions { right: 0; }
 /* Phones: narrower than 768px, or a touch screen less than 600px high (a phone in landscape). */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
-  .appShell {
-    --library-nav-height: calc(66px + max(6px, var(--safe-area-bottom, 0px)));
-    padding-bottom: calc(var(--library-nav-height) + 24px);
-  }
+  .header { display: contents; }
+  .headerBar { display: flex; }
+  .appShellActions { order: 1; }
   .tabs {
-    position: fixed;
-    z-index: 10;
-    inset: auto 0 0;
+    order: 2;
+    flex: none;
     max-width: none;
-    height: var(--library-nav-height);
     padding: 6px max(5px, var(--safe-area-right, 0px)) max(6px, var(--safe-area-bottom, 0px)) max(5px, var(--safe-area-left, 0px));
     border-top: 1px solid var(--ui-border);
     background: var(--ui-background);
-    overscroll-behavior: none;
     touch-action: manipulation;
   }
+  /* The tab bar is below: the bottom inset is its business. */
+  .main { padding-bottom: 24px; }
+  .selectBar { padding-bottom: 8px; }
+  /* With the soft keyboard up, the content gets the room. */
+  body.keyboard-open .tabs { display: none; }
   .tabs .tab {
     width: 100%;
-    height: 100%;
-    min-height: 0;
+    min-height: 60px;
     padding: 4px 2px;
     font-size: 10px;
   }
@@ -744,11 +767,8 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 }
 
 @media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px), (min-width: 768px) and (max-width: 1023px) and (pointer: fine), (min-width: 768px) and (max-width: 1023px) and (pointer: none) {
-  :root { --ui-header-height: calc(var(--ui-header-row) + 56px + var(--safe-area-top, 0px)); }
-  .header { flex-wrap: wrap; }
-  .header .tabs { flex: 1 1 100%; order: 1; max-width: none; }
-}
-  .header .tabs { flex: 1 1 100%; }
+  .header { flex-wrap: wrap; padding-bottom: 8px; }
+  .header .tabs { flex: 1 1 100%; order: 3; max-width: none; }
 }
 
 @media (max-width: 420px) {
@@ -767,6 +787,12 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   .storeGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
 }
 
+/* A phone this short has the soft keyboard up in a WebView that resizes the page (no body.keyboard-open then): the bars
+   would leave less than half of it. */
+@media (max-width: 767px) and (max-height: 264px), (pointer: coarse) and (max-height: 264px) {
+  .tabs { display: none; }
+}
+
 /* A wide phone in landscape keeps the phone layout; two columns use the width. */
 @media (pointer: coarse) and (min-width: 768px) and (max-height: 599px) {
   .gameGrid, .storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -777,6 +803,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   position: relative;
   display: flex;
   flex: none;
+  order: 2;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-md);
   background: var(--ui-raised);
@@ -806,7 +833,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   .headerAction > span { flex-direction: column; gap: 3px; font-size: 10px; }
 }
 @media (max-width: 359px) {
-  .header { gap: 0 8px; }
+  .headerBar { gap: 0 8px; }
   .brand { gap: 8px; }
   .brand h1 .brandWordmark { height: 20px; }
   .headerActions .headerAction.headerAction { min-width: var(--ui-control-size); padding: 0 4px; }

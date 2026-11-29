@@ -63,6 +63,7 @@ function Pagination({ page, pages, total, onChange }) {
 /** Client-side paging. A new `resetKey` (the search) starts at page 1; the page stays in range when the list shrinks. */
 export function usePaging(items, resetKey = '') {
   const [state, setState] = useState({ resetKey, page: 1 })
+  if (state.resetKey !== resetKey) setState({ resetKey, page: 1 })
   const pages = pageCount(items.length)
   const page = clampPage(state.resetKey === resetKey ? state.page : 1, pages)
   return {
@@ -84,7 +85,8 @@ export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, 
     if (shownPosition.current === position) return
     shownPosition.current = position
     const node = root.current
-    if (node.getBoundingClientRect().top < parseFloat(getComputedStyle(node).scrollMarginTop)) node.scrollIntoView({ block: 'start' })
+    const top = node.getBoundingClientRect().top - node.closest('.main').getBoundingClientRect().top
+    if (top < parseFloat(getComputedStyle(node).scrollMarginTop)) node.scrollIntoView({ block: 'start' })
   }, [position])
 
   const status = listStatus({ offline, loading, error, shown: items.length, total })

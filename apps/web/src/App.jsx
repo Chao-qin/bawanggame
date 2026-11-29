@@ -1,6 +1,7 @@
 import { Button, Input, Popup, TextArea } from 'antd-mobile'
 import { AppstoreOutline, ArrowsAltOutline, CloseOutline, CompassOutline, LeftOutline, MoreOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { recordPlay, fetchRecent, fetchPopular } from './cloud.js'
 import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
@@ -348,6 +349,7 @@ function duplicateMessage(name) {
 }
 
 const HISTORY_ROW_SIZE = 12
+const SHELL_ACTIONS_ID = 'app-shell-actions'
 
 function GameRow({ title, items, onOpen }) {
   if (!items || items.length === 0) return null
@@ -564,7 +566,7 @@ function Library({ kind, onPlay, onOpenStore }) {
   }
 
   return (
-    <section className={selectMode ? "library librarySelecting" : "library"}>
+    <section className="library">
       <ListHeading title={`${TABS.find((tab) => tab.id === kind)?.label}游戏库`}
         count={loading ? '加载中' : failed.length && !all.length ? '加载失败' : `${searching ? `找到 ${games.length} 款 · ` : ''}共 ${all.length} 款`} />
       <div className={kind === 'j2me' ? 'toolbar javaLibraryToolbar' : 'toolbar'}>
@@ -602,14 +604,14 @@ function Library({ kind, onPlay, onOpenStore }) {
           />
         )}
       </ListView>
-      {selectMode && <div className="selectBar" aria-label="已选游戏操作">
+      {selectMode && createPortal(<div className="selectBar" aria-label="已选游戏操作">
         <span role="status">已选 {selectedGames.length} 个</span>
         <Button color="danger" size="small" disabled={busy || removing || !selectedGames.length}
           onClick={() => removeGames(selectedGames, `卸载所选 ${selectedGames.length} 款游戏？这会删除本机副本及其存档。`)}>
           {removing ? '卸载中…' : kind === 'j2me' ? '批量卸载' : '卸载'}
         </Button>
         <Button size="small" disabled={removing} onClick={exitSelection}>取消</Button>
-      </div>}
+      </div>, document.getElementById(SHELL_ACTIONS_ID))}
       <GameMenu
         game={menuGame}
         onStart={handlePlay}
@@ -1236,6 +1238,7 @@ export default function App() {
           ? { type: 'admin' }
           : routeForLibrary(tab)
   const [nativeBackSignal, requestBack] = useNativeBackRequest()
+  const mainRef = useRef(null)
   const libraryScroll = useRef(null)
   const playing = route.type === 'play'
   const keyboardTest = route.type === 'keyboard-test'
@@ -1260,12 +1263,13 @@ export default function App() {
   const playedGame = location.state?.xiaochaoGameEntry ? game : null
   useEffect(() => (playedGame ? trackPlay(playedGame) : undefined), [playedGame])
 
+  // Every lobby page starts at its top; the list a game was started from comes back where it was.
+  const lobbyPage = playing ? null : keyboardSystem || adminPage ? route.type : tab
   useLayoutEffect(() => {
-    if (!playing && libraryScroll.current !== null) {
-      window.scrollTo(0, libraryScroll.current)
-      libraryScroll.current = null
-    }
-  }, [playing])
+    if (!lobbyPage) return
+    mainRef.current.scrollTop = libraryScroll.current ?? 0
+    libraryScroll.current = null
+  }, [lobbyPage])
 
   useEffect(() => {
     window.__XIAOCHAO_NATIVE_BACK_REQUEST__ = requestBack
@@ -1315,7 +1319,7 @@ export default function App() {
   }
 
   function startGame(game) {
-    libraryScroll.current = window.scrollY
+    libraryScroll.current = mainRef.current.scrollTop
     const next = routeForGame(game, tab)
     navigate(routePath(next), { state: { xiaochaoGameEntry: true, originTab: tab } })
   }
@@ -1347,20 +1351,22 @@ export default function App() {
   return <>
     <div className="appShell" hidden={playing || keyboardTest}>
       <header className="header">
-        <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
-        <PrimaryNavigation items={TABS} activeId={keyboardSystem || adminPage ? null : tab} onSelect={switchTab} />
-        <div className="headerActions" role="group" aria-label="快捷操作">
-          <Button className="headerAction" fill="none" onClick={keyboardSystem ? closeKeyboard : openKeyboard} aria-pressed={keyboardSystem} aria-label="键盘：屏幕键盘、实体键盘与手柄设置">
-            <KeyboardIcon /><span>键盘</span>
-          </Button>
-          <InstallShortcutButton />
-          <ThemeMenu />
+        <div className="headerBar">
+          <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
+          <div className="headerActions" role="group" aria-label="快捷操作">
+            <Button className="headerAction" fill="none" onClick={keyboardSystem ? closeKeyboard : openKeyboard} aria-pressed={keyboardSystem} aria-label="键盘：屏幕键盘、实体键盘与手柄设置">
+              <KeyboardIcon /><span>键盘</span>
+            </Button>
+            <InstallShortcutButton />
+            <ThemeMenu />
+          </div>
         </div>
+        <PrimaryNavigation items={TABS} activeId={keyboardSystem || adminPage ? null : tab} onSelect={switchTab} />
       </header>
-      <DesktopSiteNotice />
-      {/* Not on the admin page; returning to the lobby mounts it again and fetches what was just published. */}
-      {!adminPage && <UpdateNotices popups={!playing && !keyboardTest} />}
-      <main className="main">
+      <main ref={mainRef} className="main">
+        <DesktopSiteNotice />
+        {/* Not on the admin page; returning to the lobby mounts it again and fetches what was just published. */}
+        {!adminPage && <UpdateNotices popups={!playing && !keyboardTest} />}
         {keyboardSystem && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><KeyboardSystemPage onBack={closeKeyboard} /></Suspense>}
         {adminPage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><AdminPage /></Suspense>}
         {!keyboardSystem && !adminPage && TABS.map((t) => (
@@ -1369,8 +1375,9 @@ export default function App() {
           </div>
         ))}
       </main>
+      <div id={SHELL_ACTIONS_ID} className="appShellActions" />
     </div>
-    {keyboardTest && <Suspense fallback={null}><KeyboardTestPage /></Suspense>}
+    {keyboardTest && <div className="scrollPage"><Suspense fallback={null}><KeyboardTestPage /></Suspense></div>}
     {playing && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}

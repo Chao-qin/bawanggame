@@ -5,18 +5,18 @@
 .toolbar {
   position: sticky;
   z-index: 5;
-  top: var(--ui-header-height);
+  top: 0;
   margin: 0 0 10px;
   padding-block: 8px;
   background: var(--ui-background);
   /* Cards reach 2px past the column (focus and selection outlines). */
   box-shadow: -4px 0 0 var(--ui-background), 4px 0 0 var(--ui-background);
 }
-.listView { scroll-margin-top: calc(var(--ui-header-height) + 64px); }
+.listView { scroll-margin-top: 64px; }
 /* A phone in landscape has no height to spare. */
 @media (max-height: 480px) {
   .toolbar { position: static; }
-  .listView { scroll-margin-top: calc(var(--ui-header-height) + 8px); }
+  .listView { scroll-margin-top: 8px; }
 }
 
 .listBanner {

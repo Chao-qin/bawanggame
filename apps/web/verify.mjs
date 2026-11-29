@@ -171,6 +171,33 @@ async function inspectUiViewport(label, width, height) {
   }
 }
 
+// The lobby's header and tab bar are outside the scroll flow: only .main scrolls, the document never does (Android
+// stretches a scrolling document as a whole, fixed elements included).
+async function checkFixedShell(width, height) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 })
+  await sleep(200)
+  const edges = () => evaluate(`(() => {
+    document.documentElement.scrollTop = document.body.scrollTop = 1e6
+    const main = document.querySelector('.main')
+    return {
+      headerTop: document.querySelector('.brand').getBoundingClientRect().top,
+      tabsBottom: document.querySelector('.tabs').getBoundingClientRect().bottom,
+      document: document.scrollingElement.scrollTop,
+      toEnd: main.scrollHeight - main.clientHeight - main.scrollTop, main: main.scrollTop,
+    }
+  })()`)
+  await evaluate(`(() => { const filler = document.createElement('div'); filler.id = 'verify-filler'; filler.style.height = '3000px'; document.querySelector('.main').append(filler); return true })()`)
+  const before = await edges()
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: width / 2, y: height / 2, deltaX: 0, deltaY: 100000 })
+  await sleep(500)
+  const after = await edges()
+  await evaluate("document.querySelector('#verify-filler').remove(); true")
+  await send('Emulation.clearDeviceMetricsOverride')
+  console.log(`Fixed shell ${width}x${height}:`, JSON.stringify({ before, after }))
+  requireCheck(after.main > 1000 && Math.abs(after.toEnd) <= 1, `only .main should scroll at ${width}x${height}`)
+  requireCheck(after.headerTop === before.headerTop && after.tabsBottom === before.tabsBottom && after.document === 0, `header, tab bar or document moved while scrolling at ${width}x${height}`)
+}
+
 async function clickPlayerBack() {
   // Viewport changes and runtime startup can reapply the collapsed layout.
   await sleep(250)
@@ -290,6 +317,8 @@ try {
   console.log('Library:', JSON.stringify(library))
   requireCheck(JSON.stringify(library.tabs) === JSON.stringify(['J2ME', '冒泡社区', 'Flash', 'Flash 商城', '52java 商城']), 'library tabs missing')
   requireCheck(library.hasUpload, 'JAR import missing')
+  for (const [width, height] of [[390, 844], [1280, 800]]) await checkFixedShell(width, height)
+  await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false })
 
   await navigate('#/test/keyboard')
   await waitFor("document.querySelector('.keyboardCanvas[data-layout-id=\"full-size\"]')", 'keyboard test route')
