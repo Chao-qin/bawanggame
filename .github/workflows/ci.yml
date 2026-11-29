@@ -35,6 +35,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check release version metadata
+        run: pnpm release:check
+
       # Server tests serve public/, which only the web build produces.
       - name: Build web
         run: pnpm build
