@@ -9,6 +9,8 @@ export type HostMessage = {
 
 export type HapticPayload = {
   duration: number
+  /** A vibration of the game: long ones are allowed, and duration 0 stops it. Without it, a key's short pulse. */
+  game?: boolean
 }
 
 export function parseHostMessage(raw: string): HostMessage | null {
