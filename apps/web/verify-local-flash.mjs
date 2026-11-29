@@ -143,7 +143,7 @@ try {
   const swfUrl = new URL('/smoke-test.swf', BASE_URL).href
   await addByLink('Smoke URL', swfUrl)
   await waitFor(banner('已加入「Smoke URL」'), 'Adding by link failed')
-  await sleep(500)
+  await waitFor(`!document.querySelector('.sheetFields')`, 'Direct link sheet did not close')
   await addByLink('Smoke URL', swfUrl)
   await waitFor(`document.querySelector('.optionSheet .listBanner-error')?.textContent.includes('已安装过「Smoke URL」')`, 'Duplicate link prompt missing')
   check(await evaluate(`smokeFetches === 1 && document.querySelector('.sheetFields input[type=url]').value === ${JSON.stringify(swfUrl)}`), 'Duplicate link downloaded again or cleared the form')
