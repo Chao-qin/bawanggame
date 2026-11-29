@@ -148,6 +148,22 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   .main::-webkit-scrollbar { width: var(--ui-scrollbar); }
   .main::-webkit-scrollbar-thumb { border: 2px solid var(--ui-background); border-radius: 5px; background: var(--ui-border); }
 }
+/* What is left of the app when a page fails to load (router.jsx). */
+.routeFailure {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  justify-items: center;
+  height: var(--viewport-height, 100dvh);
+  padding: 24px max(16px, var(--safe-area-right, 0px)) 24px max(16px, var(--safe-area-left, 0px));
+  color: var(--ui-text);
+  text-align: center;
+}
+.routeFailure svg { width: 64px; height: 64px; }
+.routeFailure strong { font-size: 18px; }
+.routeFailure p { margin: 0; color: var(--ui-muted); }
+.routeFailure > div { display: flex; gap: 12px; }
+.routeFailure .adm-button { min-height: 44px; }
 /* A page outside the lobby that may be taller than the screen. */
 .scrollPage {
   height: var(--viewport-height, 100dvh);
@@ -555,10 +571,15 @@ body.fullscreen-active.runtime-active .player .runtime-stage { padding: 0; }
 body.fullscreen-active.runtime-active[data-keypad-style="classic"]:not([data-orientation="landscape"]) .player #keypad {
   padding-bottom: calc(var(--u) * 0.3 + var(--safe-area-bottom, 0px)) !important;
 }
-/* The grid is as wide as the stage; its outer columns, and the keys in them, start inside the safe area. The halves
-   (either one may be on the left) need no room of their own for it, here or beside a stage that already keeps clear. */
-body.fullscreen-active.runtime-active[data-keypad-style="classic"][data-orientation="landscape"] .player #keypad {
+/* The grid is as wide as the stage; its outer columns, and the keys in them, start inside the safe area at their full
+   size. The halves (either one may be on the left) need no room of their own for it, here or beside a stage that already
+   keeps clear. */
+body.fullscreen-active.runtime-active[data-orientation="landscape"] .player #keypad {
   padding-inline: var(--safe-area-left, 0px) var(--safe-area-right, 0px);
+}
+body.fullscreen-active.runtime-active[data-orientation="landscape"]:not([data-keypad-visible="false"], [data-keypad-wide="true"], [data-keypad-placement="floating"]) .player #display-container {
+  left: calc(var(--landscape-side) + var(--landscape-gap) + var(--safe-area-left, 0px));
+  right: calc(var(--landscape-side) + var(--landscape-gap) + var(--safe-area-right, 0px));
 }
 body.runtime-active[data-keypad-style="classic"][data-orientation="landscape"] .player #keypad > :is(#nav, #numpad) { padding-inline: 4px; }
 
@@ -631,13 +652,14 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 }
 .runtimeSheet.runtimeSheet .panel-box { color: var(--ui-text); }
 .runtimeSheet.runtimeSheet .panel-box :is(section, .pb-foot) { border-color: var(--ui-border); }
-.runtimeSheet.runtimeSheet .panel-box :is(h3, .sub, .cand small, .pb-title span, .opt-name small, .muted, .fm-meta, .fm-sep, .fm-empty) { color: var(--ui-muted); }
+.runtimeSheet.runtimeSheet .panel-box :is(h3, .sub, .scr-src, .cand small, .pb-title span, .opt-name small, .muted, .fm-meta, .fm-sep, .fm-empty) { color: var(--ui-muted); }
 .runtimeSheet.runtimeSheet .panel-box :is(.opt-name, .opt-name > span, .seg button, .fm-act, .fm-label, .fm-crumb, .cand) { color: var(--ui-text); }
 .runtimeSheet.runtimeSheet .panel-box :is(input, select, .seg) { border-color: var(--ui-border); background-color: var(--ui-raised); color: var(--ui-text); }
 .runtimeSheet.runtimeSheet .panel-box :is(button.ghost, .fm-btn.ghost, .chip, .pb-close, .cand, .pb-foot button) { border-color: var(--ui-border); background: var(--ui-raised); color: var(--ui-text); }
 .runtimeSheet.runtimeSheet .panel-box :is(.seg button.on, .chip.on, .fm-open:not(.ghost), .fm-btn:not(.ghost), form button[type="submit"], .profiles button.on) { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--ui-accent-ink); }
 .runtimeSheet.runtimeSheet .panel-box :is(.own, .restart) { background: var(--ui-accent-soft); color: var(--ui-text); }
-.runtimeSheet.runtimeSheet .panel-box button.confirm { border-color: var(--ui-danger); color: var(--ui-danger); }
+.runtimeSheet.runtimeSheet .panel-box :is(.fm-row:hover, .fm-act:hover) { background: var(--ui-raised); }
+.runtimeSheet.runtimeSheet.runtimeSheet .panel-box :is(button.confirm, .pb-foot button.confirm, .fm-act.confirm) { border-color: var(--ui-danger); background: transparent; color: var(--ui-danger); }
 /* The sheet header already closes the sheet. */
 .runtimeSheet .pb-head > .pb-close:last-child { display: none; }
 .runtimeSheet .adm-selector,
@@ -732,8 +754,12 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   height: min(86%, 230px);
   padding: 6px;
 }
-.flashRuntimeView[data-orientation="landscape"] .flashKeypadNav { order: -1; padding-left: max(6px, var(--safe-area-left, 0px)); }
-.flashRuntimeView[data-orientation="landscape"] .flashKeypadActions { padding-right: max(6px, var(--safe-area-right, 0px)); }
+.flashRuntimeView[data-orientation="landscape"] .flashKeypadNav { order: -1; }
+/* Only in fullscreen does the stage reach under a cutout at the sides. */
+body.fullscreen-active .flashRuntimeView[data-orientation="landscape"] { padding-inline: var(--safe-area-left, 0px) var(--safe-area-right, 0px); }
+body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] { padding-inline: 0; }
+body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] .flashKeypadNav { padding-left: max(6px, var(--safe-area-left, 0px)); }
+body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] .flashKeypadActions { padding-right: max(6px, var(--safe-area-right, 0px)); }
 .flashRuntimeView[data-placement="floating"] .flashKeypad { position: absolute; z-index: 6; opacity: 0.6; }
 .flashRuntimeView[data-placement="floating"][data-orientation="portrait"] .flashKeypadFull { right: 0; bottom: 0; left: 0; max-height: min(30vh, 260px); }
 .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] :is(.flashKeypadNav, .flashKeypadActions) { top: 50%; transform: translateY(-50%); }
@@ -894,7 +920,10 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   .themeMenu {
     --theme-menu-from: 24px;
     position: fixed;
-    inset: auto 0 0;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
     width: auto;
     max-width: 520px;
     margin-inline: auto;

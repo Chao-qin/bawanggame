@@ -1,6 +1,6 @@
 import { Button, DotLoading, SearchBar } from 'antd-mobile'
 import { ExclamationTriangleOutline, GlobalOutline, LeftOutline, RightOutline } from 'antd-mobile-icons'
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { BrandMark } from '../brand/Brand.jsx'
 import { useRemembered } from '../remembered.js'
 import { clampPage, listStatus, PAGE_SIZE, pageCount, pageNumbers } from '../list.js'
@@ -47,8 +47,9 @@ function ListSkeleton({ grid }) {
 /** The arrows at either end stay focusable: a disabled button drops the focus of whoever just pressed it. */
 function Pagination({ page, pages, total, onChange }) {
   const button = (target, label, content, props) => <Button key={label} fill="none" aria-label={label} onClick={() => { if (target !== page && target >= 1 && target <= pages) onChange(target) }} {...props}>{content}</Button>
+  page = Math.min(page, pages)
   return <nav className="pagination" aria-label="分页">
-    <span role="status">第 {page} / {pages} 页 · 共 {total.toLocaleString()} 款</span>
+    <span role="status">第 {page} / {pages} 页{total != null && ` · 共 ${total.toLocaleString()} 款`}</span>
     {pages > 1 && <div className="paginationPages">
       {button(page - 1, '上一页', <LeftOutline />, { 'aria-disabled': page <= 1 || undefined })}
       {pageNumbers(page, pages).map((value, index) => (value
@@ -90,6 +91,11 @@ export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, 
     const top = node.getBoundingClientRect().top - node.closest('.main').getBoundingClientRect().top
     if (top < parseFloat(getComputedStyle(node).scrollMarginTop)) node.scrollIntoView({ block: 'start' })
   }, [position])
+
+  // A remembered page the list no longer has.
+  useEffect(() => {
+    if (!loading && !error && !items.length && pager.page > pager.pages) pager.onChange(pager.pages)
+  }, [loading, error, items.length, pager.page, pager.pages])
 
   const status = listStatus({ offline, loading, error, shown: items.length, total })
   return <div ref={root} className="listView" aria-busy={loading || undefined}>

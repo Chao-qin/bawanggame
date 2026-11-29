@@ -1,6 +1,7 @@
 import { AddCircleOutline } from 'antd-mobile-icons'
 import { Button, Popup } from 'antd-mobile'
 import { useEffect, useState } from 'react'
+import { useNativeBack } from '../native-back.js'
 import { isEmbeddedHost } from '../online.js'
 
 function isStandalone() {
@@ -39,6 +40,7 @@ export function InstallShortcutButton() {
     setMessageVisible(true)
   }
 
+  useNativeBack(messageVisible, () => setMessageVisible(false))
   if (standalone) return null
 
   const message = isEmbeddedHost()

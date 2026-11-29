@@ -817,3 +817,22 @@ test('a key bound by character and in a chord by code is one key: alone it press
   assert.deepEqual(edges.slice(4), ['P:ok'])
   input.destroy()
 })
+
+test('a chord recorded with * or # in any place fires when it is played', () => {
+  for (const presses of [[['KeyQ', 'q'], ['NumpadMultiply', '*']], [['NumpadMultiply', '*'], ['KeyQ', 'q']], [['ShiftLeft', 'Shift'], ['Digit8', '*']]]) {
+    const { window, document } = createEnvironment()
+    window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { choice: [['KeyQ']] } }
+    const { input, edges } = record(window, { gameId: 'symbols' })
+    const type = () => {
+      for (const key of presses) document.dispatch('keydown', keyEvent(...key))
+      for (const key of presses) document.dispatch('keyup', keyEvent(...key))
+    }
+    let chord = null
+    input.captureChord((controls) => { chord = controls })
+    type()
+    input.setTriggers({ choice: [['KeyQ']], ok: [chord] })
+    type()
+    assert.ok(edges.includes('P:ok'), `${JSON.stringify(chord)} gave ${edges}`)
+    input.destroy()
+  }
+})

@@ -6,7 +6,7 @@ import vm from 'node:vm'
 const read = (name) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8')
 
 /** keymap.js with the real input engine, a clock the test moves, and a game that may or may not draw frames. */
-function createRuntime() {
+function createRuntime({ tapFrames = 1 } = {}) {
   let now = 0
   const frames = []
   const edges = []
@@ -19,13 +19,36 @@ function createRuntime() {
     Touchpad: { bind: () => ({ destroy() {} }) },
   }
   const MIDP = { frames: 0, sendKeyPress: (code) => edges.push(`P${code}`), sendKeyRelease: (code) => edges.push(`R${code}`), sendKeyRepeat() {} }
-  const context = { window, document: window.document, performance: { now: () => now }, MIDP, config: { gameId: 'g', keys: {} }, vmSetTimeout() {}, TouchLayout: { mapButtons: (buttons) => buttons }, Touchpad: window.Touchpad }
+  const context = { window, document: window.document, performance: { now: () => now }, MIDP, config: { gameId: 'g', keys: {}, tapFrames }, vmSetTimeout() {}, TouchLayout: { mapButtons: (buttons) => buttons }, Touchpad: window.Touchpad }
   vm.runInNewContext(read('input-mapping.js'), context)
   vm.runInNewContext(read('keymap.js'), context)
   return {
     edges,
     input: window.__XIAOCHAO_INPUT_CONTROLLER__,
     draw: () => { MIDP.frames += 1 },
+    // The game draws a frame every `every` ms for `total` ms and sees only what is down when it draws; the player acts at
+    // the given times ([ms, action]). How often the game saw the key go down.
+    play({ every, total, phase, acts }) {
+      const until = now + total
+      const from = now
+      let nextFrame = now + phase
+      let nextPaint = now
+      let seen = 0
+      let was = false
+      const down = () => edges.filter((edge) => edge[0] === 'P').length > edges.filter((edge) => edge[0] === 'R').length
+      for (; now < until; now += 1) {
+        while (acts.length && now - from >= acts[0][0]) acts.shift()[1]()
+        if (now >= nextPaint) { nextPaint += 16; frames.splice(0).forEach((callback) => callback(now)) }
+        if (now >= nextFrame) {
+          nextFrame += every
+          // A game loop reads the keys, then draws.
+          if (down() && !was) seen += 1
+          was = down()
+          MIDP.frames += 1
+        }
+      }
+      return seen
+    },
     // The browser keeps painting while the game draws nothing.
     wait: (ms) => { for (let end = now + ms; now < end;) { now += 16; frames.splice(0).forEach((callback) => callback(now)) } },
   }
@@ -52,4 +75,17 @@ test('while the game draws, press and release land in different frames', () => {
   assert.deepEqual(edges, ['P53', 'R53'])
   draw()
   assert.deepEqual(edges, ['P53', 'R53', 'P53'])
+})
+
+test('no quick tap is lost, whatever the frame rate and wherever in a frame it falls', () => {
+  for (const [every, tapFrames, taps, hold, gap] of [[16, 1, 4, 30, 30], [34, 2, 2, 30, 30], [34, 3, 2, 30, 30], [50, 1, 4, 25, 35], [100, 1, 4, 25, 35], [125, 1, 2, 30, 30], [150, 1, 2, 30, 30]]) {
+    for (let phase = 0; phase < every; phase += 7) {
+      const { input, play } = createRuntime({ tapFrames })
+      play({ every, total: every * 12, phase, acts: [] })
+      const acts = Array.from({ length: taps }, (_, index) => [
+        [index * (hold + gap), () => input.press('k', 'num5')], [index * (hold + gap) + hold, () => input.release('k', 'num5')],
+      ]).flat()
+      assert.equal(play({ every, total: every * (taps * 2 * tapFrames + 6), phase: 0, acts }), taps, `${every}ms frames, tapFrames ${tapFrames}, phase ${phase}`)
+    }
+  }
 })

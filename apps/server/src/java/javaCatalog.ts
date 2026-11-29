@@ -2,7 +2,8 @@
 // same pages natively. Pure functions: no I/O, no Node-only APIs.
 
 export type StoreGame = { id: string; name: string; plays: number }
-export type StoreCatalog = { games: StoreGame[]; page: number; pages: number; total: number }
+export type StoreCatalog = { games: StoreGame[]; page: number; pages: number; /** null: upstream does not say. */
+  total: number | null }
 export type StoreCatalogQuery = { page: number; query: string; category: string; force: boolean }
 
 export const JAVA_DEFAULT_BASE = 'https://java.52emu.cn'
@@ -47,9 +48,12 @@ export function parseStoreCatalog(html: string, page: number): StoreCatalog {
   for (const match of results.matchAll(/<a\s+[^>]*href=["']game\.php\?id=(\d+)["'][^>]*>([\s\S]*?)<\/a>\s*\((\d+)\)/gi)) {
     games.push({ id: match[1], name: htmlText(match[2]), plays: Number(match[3]) })
   }
-  const pages = Number(results.match(/共\s*(\d+)\s*页/)?.[1] ?? 1)
-  const total = Number(results.match(/共\s*\d+\s*页\s*(\d+)\s*条/)?.[1] ?? games.length)
-  return { games, page, pages: Math.max(1, pages), total }
+  const counted = results.match(/共\s*(\d+)\s*页\s*(\d+)\s*条/)
+  if (counted) return { games, page, pages: Math.max(1, Number(counted[1])), total: Number(counted[2]) }
+  // A search says nothing about its size; its 末页 link (on the last page, the links before it) tells the pages.
+  const linked = [...results.matchAll(/[?&;]p=(\d+)/g)].map((match) => Number(match[1]))
+  const pages = Math.max(1, games.length ? page : 1, ...linked)
+  return { games, page, pages, total: pages > 1 ? null : games.length }
 }
 
 export function validStoreId(id: string | null): id is string {

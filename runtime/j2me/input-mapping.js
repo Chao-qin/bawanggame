@@ -464,7 +464,7 @@
     }
     // The name keyControl will give this key once it is bound.
     function capturedKeyControl(event) {
-      return isSymbol(event.key) && !capture.controls.length ? event.key : event.code || event.key;
+      return isSymbol(event.key) && !capture.controls.some(isShift) ? event.key : event.code || event.key;
     }
 
     function swallow(event) {

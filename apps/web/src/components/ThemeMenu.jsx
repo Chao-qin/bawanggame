@@ -36,7 +36,7 @@ export function ThemeMenu() {
     const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[event.key]
     if (next === undefined) return
     event.preventDefault()
-    options.at(next % options.length).focus()
+    options[(next + options.length) % options.length].focus()
   }
   return <>
     <Button ref={button} className="headerAction" fill="none" aria-haspopup="menu" aria-expanded={open} aria-label="主题" onClick={() => setOpen(!open)}>

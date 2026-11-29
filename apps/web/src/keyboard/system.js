@@ -221,7 +221,7 @@ export function captureChord({ family = 'phone', onDone, onChange, win = globalT
     event.stopImmediatePropagation()
     const source = event.code || event.key
     // A phone reads * and # by character, whichever key types them.
-    const symbol = family === 'phone' && (event.key === '*' || event.key === '#') && !chord.length
+    const symbol = family === 'phone' && (event.key === '*' || event.key === '#') && !chord.some((control) => /^Shift(Left|Right)$/.test(control))
     if (event.type === 'keyup') release(source)
     else if (!event.repeat) press(source, symbol ? event.key : source)
   }

@@ -14,6 +14,7 @@ import {
   addChord, builtinId, createScheme, duplicateScheme, isBuiltin, isDefaultScheme, listSchemes, removeScheme, removeTrigger,
   resetScheme, runtimeLabel, RUNTIMES, saveScheme, schemeGame, setDefaultScheme, templates,
 } from './schemes.js'
+import { useNativeBack } from '../native-back.js'
 import { Field, NameField, OrientationField } from './SchemeFields.jsx'
 import { captureChord, familyForRuntime, KEYBOARD_FAMILIES, previewAction } from './system.js'
 import { CaptureHud, SchemeScope, TemplateTiles, TriggerEditor } from './TriggerEditor.jsx'
@@ -26,18 +27,20 @@ function useOwnGames(runtime) {
   const [games, setGames] = useState([])
   useEffect(() => {
     let alive = true
-    const none = () => []
     const sources = [
       fetchRecent(100).then((recent) => recent.filter((game) => game.kind === runtime && game.file)),
       runtime === 'j2me' ? Promise.resolve(window.LocalJars?.list?.()).then((jars) => (jars || []).map((jar) => ({ file: jar.file, name: jar.name, local: true }))) : [],
       runtime === 'flash' ? listLocalFlash().then(({ records }) => records.map((record) => ({ file: record.id, name: record.name, local: true }))) : [],
       runtime === 'flash' ? FLASH_GAMES : fetchServerGames(runtime),
     ]
+    // Each as it arrives: a list that hangs or fails does not hold back the others.
+    const lists = sources.map(() => [])
     setGames([])
-    Promise.all(sources.map((source) => Promise.resolve(source).catch(none))).then((lists) => {
+    sources.forEach((source, index) => Promise.resolve(source).then((list) => {
       if (!alive) return
+      lists[index] = list
       setGames([...new Map(lists.flat().map((game) => [schemeGame(game), { id: schemeGame(game), name: game.name || game.file }])).values()])
-    })
+    }).catch(() => {}))
     return () => { alive = false }
   }, [runtime])
   return games
@@ -123,8 +126,16 @@ function SchemeDetail({ scheme, defaults, keep, onBack, onOpen }) {
     else start(action)
   }
   const previewUp = (unit) => running.current?.release(`screen:${previewAction(family.id, unit)}`)
+  const [asking, setAsking] = useState(false)
+  useNativeBack(asking, () => {
+    setAsking(false)
+    Dialog.clear()
+  })
   const remove = async () => {
-    if (!await Dialog.confirm({ content: `删除方案「${scheme.name}」？`, confirmText: '删除', cancelText: '取消' })) return
+    setAsking(true)
+    const confirmed = await Dialog.confirm({ content: `删除方案「${scheme.name}」？`, confirmText: '删除', cancelText: '取消' })
+    setAsking(false)
+    if (!confirmed) return
     if (keep(removeScheme(scheme.id))) onBack()
   }
   return <section className="schemeDetail" aria-label={`方案：${scheme.name}`}>

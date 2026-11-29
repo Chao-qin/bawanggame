@@ -1,4 +1,4 @@
-import { Button, Input, Popup, TextArea } from 'antd-mobile'
+import { Button, Dialog, Input, Popup, TextArea } from 'antd-mobile'
 import { AppstoreOutline, ArrowsAltOutline, CloseOutline, CompassOutline, LeftOutline, MoreOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -8,7 +8,7 @@ import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
 import { MrpPlayer } from './runtime/MrpPlayer.jsx'
 import { LocalRevivalPlayer } from './runtime/LocalRevivalPlayer.jsx'
 import { FlashPlayer } from './runtime/FlashPlayer.jsx'
-import { RuntimeLoading } from './runtime/RuntimeStatus.jsx'
+import { RuntimeFailure, RuntimeLoading } from './runtime/RuntimeStatus.jsx'
 import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
 import { RuntimeCapture, SchemeIcon, SchemeNotice, SchemePanel } from './runtime/SchemePanel.jsx'
 import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
@@ -55,6 +55,7 @@ const RUNTIME_READY_MESSAGE = 'xiaochao:runtime-ready'
 // The runtime frame owns the exit confirmation. When the user keeps playing, the parent must release the
 // navigation it blocked, or every later back gesture is swallowed by a blocker that never resets.
 const RUNTIME_CANCEL_EXIT_MESSAGE = 'xiaochao:runtime-cancel-exit'
+const FRAME_TIMEOUT_MS = 30_000
 const noopCleanup = () => {}
 function routeForLibrary(tab) {
   return { type: 'library', tab: TAB_IDS.has(tab) ? tab : 'j2me' }
@@ -523,7 +524,7 @@ function Library({ kind, onPlay, onOpenStore }) {
   )
   const games = useMemo(() => filterGames(all, query), [all, query])
   const searching = query.trim()
-  const paging = usePaging(games, searching)
+  const paging = usePaging(games, searching, kind)
 
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
@@ -854,7 +855,7 @@ function Store({ onRefreshLibrary }) {
   const filtered = appliedQuery || category
   return <section className="storePage">
     <ListHeading title="52java 游戏商城" text="从经典 Java 游戏目录直接加入本机库。"
-      count={store.offline ? '' : store.loading ? '加载中' : store.error && !store.games.length ? '加载失败' : `共 ${total.toLocaleString()} 款`}>
+      count={store.offline ? '' : store.loading ? '加载中' : store.error && !store.games.length ? '加载失败' : total != null ? `共 ${total.toLocaleString()} 款` : `共 ${pages} 页`}>
       {!store.offline && <div className="storeActions"><Button size="small" fill="outline" onClick={store.refresh} disabled={store.loading}>刷新目录</Button><a className="ghostButton" href={siteUrl} target="_blank" rel="noreferrer">打开原站 ↗</a></div>}
     </ListHeading>
     {!store.offline && <form className="toolbar storeFilters" onSubmit={(event) => { event.preventDefault(); search(query) }}>
@@ -1010,13 +1011,23 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   useEffect(() => {
     if (nativeBackSignal === lastNativeBackSignal.current) return
     lastNativeBackSignal.current = nativeBackSignal
-    setConfirming(true)
+    if (closeOverlay()) onCancelBack?.()
+    else setConfirming(true)
   }, [nativeBackSignal])
   useEffect(() => () => {
     runtimeCleanupRef.current()
     if (fullscreenElement()) exitFullscreen().catch(() => {})
     cleanupRuntimeArtifacts()
   }, [])
+  // What is open over the game closes before the game is left: the question to leave it would be under it.
+  const closeOverlay = () => {
+    if (playerRef.current?.querySelector('.adm-dialog')) Dialog.clear()
+    else if (schemes?.capture) schemes.cancelCapture()
+    else if (schemesOpen) closeSchemes()
+    else if (sheetTab) closeSheet()
+    else return false
+    return true
+  }
   const requestBack = useCallback(() => {
     if (!exitStartedRef.current) setConfirming(true)
   }, [])
@@ -1044,7 +1055,6 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const focusGame = useCallback(() => {
     if (game.kind === 'flash') playerRef.current?.querySelector('ruffle-player')?.focus({ preventScroll: true })
   }, [game.kind])
-  useEffect(() => { if (!overlayOpen) focusGame() }, [overlayOpen, focusGame])
   const exit = async () => {
     if (exitStartedRef.current) return
     exitStartedRef.current = true
@@ -1088,7 +1098,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         </div>}
       </div>
       <div ref={stageRef} className="playerStage">
-        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onReady={() => setRuntimeReadyFor(game.file)} />}
+        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} covered={overlayOpen} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onReady={() => setRuntimeReadyFor(game.file)} />}
       </div>
       <div className="runtime-overlay-root" />
       {/* While closed it keeps the last tab, so the content does not blank out during the closing slide. */}
@@ -1166,6 +1176,8 @@ function RuntimeFrame({ route, nativeBackSignal, onBack, onCancelBack }) {
   const pendingBack = useRef(false)
   // The frame loads the whole app before its own loading screen can render; cover that time here.
   const [frameReady, setFrameReady] = useState(false)
+  const [stalled, setStalled] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const url = new URL(window.location.href)
   url.searchParams.set('runtime-frame', '1')
   url.hash = routePath(route)
@@ -1203,14 +1215,29 @@ function RuntimeFrame({ route, nativeBackSignal, onBack, onCancelBack }) {
   useEffect(() => {
     if (lastBackSignal.current === nativeBackSignal) return
     lastBackSignal.current = nativeBackSignal
-    const requestBack = frame.current?.contentWindow?.__XIAOCHAO_NATIVE_BACK_REQUEST__
+    let requestBack = null
+    // A frame that failed to load is the browser's error page, which cannot be looked into.
+    try { requestBack = frame.current?.contentWindow?.__XIAOCHAO_NATIVE_BACK_REQUEST__ } catch {}
     if (requestBack) requestBack()
+    else if (stalled) onBack()
     else pendingBack.current = true
   }, [nativeBackSignal])
 
+  useEffect(() => {
+    if (frameReady) return undefined
+    const timer = setTimeout(() => setStalled(true), FRAME_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [frameReady, attempt])
+  const retry = () => {
+    setStalled(false)
+    setAttempt((value) => value + 1)
+  }
+
   return <>
-    <iframe ref={frame} className="runtimeFrame" title={route.game.name} src={url.href} allow="autoplay; fullscreen" />
-    {!frameReady && <div className="runtimeFrameBoot"><RuntimeLoading /></div>}
+    <iframe key={attempt} ref={frame} className="runtimeFrame" title={route.game.name} src={url.href} allow="autoplay; fullscreen" />
+    {!frameReady && <div className="runtimeFrameBoot">
+      {stalled ? <RuntimeFailure message="模拟器没有响应，可能是网络断开了。" onAction={retry} onLeave={onBack} /> : <RuntimeLoading />}
+    </div>}
   </>
 }
 

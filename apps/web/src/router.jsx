@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { createHashRouter, Navigate, useLocation, useParams, useRouteError } from 'react-router-dom'
+import { Button } from 'antd-mobile'
+import { BrandMark } from './brand/Brand.jsx'
 import { reportError } from './error-reporting.js'
 import App, { RuntimeFramePage } from './App.jsx'
 import { readText } from './storage.js'
@@ -9,7 +11,20 @@ const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'flash-store', 'store'])
 function RouteFailure() {
   const error = useRouteError()
   useEffect(() => { reportError(error, { kind: 'react', context: 'route' }) }, [error])
-  return <div role="alert">页面加载失败，请刷新后重试。</div>
+  // A full load: what failed may be a part of an older version that the server no longer has.
+  const open = (hash) => {
+    window.location.hash = hash
+    window.location.reload()
+  }
+  return <div className="routeFailure" role="alert">
+    <BrandMark />
+    <strong>页面加载失败</strong>
+    <p>可能是网络断开了，或应用刚刚更新过。</p>
+    <div>
+      <Button fill="outline" onClick={() => open(window.location.hash)}>重新加载</Button>
+      <Button color="primary" onClick={() => open('#/library')}>返回大厅</Button>
+    </div>
+  </div>
 }
 
 function UnknownRoute() {

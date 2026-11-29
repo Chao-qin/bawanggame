@@ -33,7 +33,8 @@ function codeForAction(keys, action) {
   return directionCodes(keys)[action] || null
 }
 
-export function FlashPlayer({ game, onCleanupReady, onExit }) {
+/** `covered`: a sheet or question is open over the game and has the keyboard. */
+export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
   const hostRef = useRef(null)
   const [playerElement, setPlayerElement] = useState(null)
   const [error, setError] = useState('')
@@ -197,9 +198,20 @@ export function FlashPlayer({ game, onCleanupReady, onExit }) {
     }
   }, [game.file, game.local, onCleanupReady])
 
-  // Once the loading screen is gone. Focused any earlier, the player could lose it again to what was still closing (the
-  // lobby that had the focus, the loading screen).
-  useEffect(() => { if (!loading) playerElement?.focus({ preventScroll: true }) }, [loading, playerElement])
+  // Ruffle reads the keyboard only while it has the focus. It takes none until its own splash is gone, some time after the
+  // movie has loaded: asked until it does, unless something else on the page has it.
+  useEffect(() => {
+    if (loading || covered || !playerElement) return undefined
+    let frame = 0
+    const ask = () => {
+      const active = document.activeElement
+      if (active && active !== document.body && active !== playerElement && !active.closest('[hidden], .adm-popup')) return
+      playerElement.focus({ preventScroll: true })
+      if (document.activeElement !== playerElement) frame = requestAnimationFrame(ask)
+    }
+    ask()
+    return () => cancelAnimationFrame(frame)
+  }, [loading, covered, playerElement])
 
   // The same stage contract as the phone runtimes: docked keys take their own space (under the screen in portrait, the
   // side columns in landscape) and the screen fits the rest; floating keys sit over a full-stage screen.

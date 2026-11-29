@@ -141,8 +141,9 @@
     lastFrameAt = t;
     if (!hasPending()) { cancelWatchdog(); return; }
     try { flush(false); } catch (e) {}
-    if (hasPending()) scheduleWatchdog();
-    else cancelWatchdog();
+    // 游戏还在出帧，期限从这一帧重新算：到期只说明画面停了，不能抢在下一帧之前。
+    cancelWatchdog();
+    scheduleWatchdog();
   }
 
   var TRACE_MAX = 64;
@@ -176,7 +177,7 @@
   function doubleTapMs() { return Math.max(120, Math.min(600, num(config.doubleTap, 320))); }
   function watchdogMs() {
     var frameMs = frameGaps.length >= 2 ? median(frameGaps) : 34;
-    return Math.max(32, Math.min(120, Math.round(frameMs * 2)));
+    return Math.max(32, Math.min(300, Math.round(frameMs * 2)));
   }
 
   // 每次「用户想让这个键变成 pressed / released」都入队一个边沿。

@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react'
 const layers = []
 
 function sync() {
-  if (layers.length) window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__ = () => { layers.at(-1)(); return true }
+  if (layers.length) window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__ = () => { layers[layers.length - 1](); return true }
   else delete window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__
 }
 

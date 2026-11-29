@@ -178,6 +178,10 @@ export function saveScheme(value, options) {
   if (index < 0 && store.schemes.length >= MAX_SCHEMES) return refused('方案数量已达上限，请先删除不用的方案。')
   if (index < 0) store.schemes.push(scheme)
   else store.schemes[index] = scheme
+  if (clearDefault(store, scheme.id) && !scheme.game) {
+    // A default one stays it in the orientations it has now, without taking one over from another scheme.
+    for (const slot of slotsFor(scheme, { runtime: scheme.runtime })) store.active[slot] ||= scheme.id
+  }
   return writeStore(store, env, scheme)
 }
 
@@ -264,10 +268,19 @@ export function selectScheme(context, id, options) {
   return writeStore(store, env, scheme)
 }
 
-/** Whether the games of its type that have neither a pick nor a scheme of their own use this scheme. */
+const isDefaultSlot = (slot) => slot.split('|')[1] === ''
+
+function clearDefault(store, id) {
+  const slots = Object.keys(store.active).filter((slot) => isDefaultSlot(slot) && store.active[slot] === id)
+  for (const slot of slots) delete store.active[slot]
+  return slots.length > 0
+}
+
+/** Whether games of its type that have neither a pick nor a scheme of their own use this scheme, in either orientation
+ *  (another default one may have the other). */
 export function isDefaultScheme(scheme, options) {
   const { active } = readStore(environment(options).storage)
-  return slotsFor(scheme, { runtime: scheme.runtime }).every((slot) => active[slot] === scheme.id)
+  return Object.keys(active).some((slot) => isDefaultSlot(slot) && active[slot] === scheme.id)
 }
 
 /** Makes a scheme for every game of its type the default one (in its orientation), or stops it being that. */
@@ -276,10 +289,8 @@ export function setDefaultScheme(id, on, options) {
   const store = readStore(env.storage)
   const scheme = store.schemes.find((item) => item.id === id)
   if (!scheme || scheme.game) return refused('只有适用于所有游戏的方案可以设为默认。')
-  for (const slot of slotsFor(scheme, { runtime: scheme.runtime })) {
-    if (on) store.active[slot] = id
-    else if (store.active[slot] === id) delete store.active[slot]
-  }
+  clearDefault(store, id)
+  if (on) for (const slot of slotsFor(scheme, { runtime: scheme.runtime })) store.active[slot] = id
   return writeStore(store, env, scheme)
 }
 

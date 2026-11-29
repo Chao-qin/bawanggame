@@ -1,5 +1,6 @@
 import { Modal, NoticeBar } from 'antd-mobile'
 import { useCallback, useEffect, useState } from 'react'
+import { useNativeBack } from '../native-back.js'
 import { isEmbeddedHost } from '../online.js'
 import { cachedNotices, CHECK_INTERVAL_MS, hostDismissed, mergeDismissed, refreshNotices, rememberDismissed, resolveNoticesUrl, saveHostDismissed, selectNotices } from '../updates.js'
 import { browserStorage } from '../storage.js'
@@ -68,6 +69,7 @@ export function UpdateNotices({ popups: popupsAllowed = true }) {
 
   const { popups, banners } = selectNotices(feed, { embedded: isEmbeddedHost(), appVersion: APP_VERSION, dismissed })
   const popup = popupsAllowed ? popups[0] : null
+  useNativeBack(Boolean(popup), () => dismiss(popup.id))
 
   return <>
     {banners.length > 0 && (

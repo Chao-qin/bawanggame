@@ -25,6 +25,11 @@
 /* On-screen keyboards are dark on every theme, so they are drawn on their own dark console. */
 .keyboardSystem .keyboardSystemPreview, .keyboardSystemKeypad { box-sizing: content-box; padding: 10px; border-radius: 22px; background: #0b1018; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 24px rgb(0 0 0 / 0.28); }
 .keyboardSystem .keyboardSystemPreview { width: min(100% - 20px, 340px); }
+/* A low screen: the drawn keyboard fits it whole, beside the capture panel. */
+@media (max-height: 480px) {
+  .keyboardSystem .keyboardSystemPreview { width: max(150px, (var(--visual-viewport-height, 100vh) - 170px) * 0.93); margin-left: 0; }
+  .keyboardSystem .keyboardSystemPreview-flash { width: min(100% - 34vw, 340px); }
+}
 .keyboardSystemViews { margin-top: var(--ui-space-2); }
 
 .schemeManager { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-4); align-items: start; }

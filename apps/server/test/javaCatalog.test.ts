@@ -12,6 +12,14 @@ describe('52emu catalog parsing', () => {
     })
   })
 
+  it('a search, which upstream does not count, has the pages its links lead to', () => {
+    const search = (links: string) => `<div id="results"><a href="game.php?id=12">三国</a>(3)<br>${links}</div>\n<script></script>`
+    const link = (page: number, text: string) => `<a href="index.php?qiqi=1&amp;nkey=x&amp;p=${page}#results">${text}</a>`
+    expect(parseStoreCatalog(search(link(1, '首页') + link(3, '下页') + link(15, '末页')), 2)).toMatchObject({ page: 2, pages: 15, total: null })
+    expect(parseStoreCatalog(search(link(1, '首页') + link(14, '上页')), 15)).toMatchObject({ page: 15, pages: 15, total: null })
+    expect(parseStoreCatalog(search(''), 1)).toMatchObject({ pages: 1, total: 1 })
+  })
+
   it('rejects a page without the results block instead of reporting an empty catalog', () => {
     expect(() => parseStoreCatalog('<html>maintenance</html>', 1)).toThrow(/not recognized/)
   })
