@@ -1,0 +1,6 @@
+/* brand/Brand.jsx. Colours come from the theme, so the mark follows 夜潮 / 晴滩 / 复古掌机. */
+.brandMark { display: block; width: 32px; height: 32px; flex: none; }
+.brandMarkCrown { fill: var(--ui-accent); }
+.brandMarkButton { fill: var(--brand-coral, #ff5a3c); }
+.brandWordmark { display: block; height: 22px; width: auto; flex: none; fill: currentColor; stroke: currentColor; stroke-linejoin: round; }
+.brandWordmarkTide { fill: var(--ui-accent); stroke: var(--ui-accent); }
