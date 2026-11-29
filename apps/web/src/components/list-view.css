@@ -1,0 +1,117 @@
+/* The one list of the game pages (ListView.jsx): heading, search row, cards, their states and paging. */
+.listHeadingText { color: var(--ui-muted); font-size: 14px; }
+.listHeadingSide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* The search stays at hand while a long list scrolls; opaque to its own edges so cards pass behind it. */
+.toolbar {
+  position: sticky;
+  z-index: 5;
+  top: var(--ui-header-height);
+  margin: 0 0 10px;
+  padding-block: 8px;
+  background: var(--ui-background);
+  /* Cards reach 2px past the column (focus and selection outlines). */
+  box-shadow: -4px 0 0 var(--ui-background), 4px 0 0 var(--ui-background);
+}
+.listView { scroll-margin-top: calc(var(--ui-header-height) + 64px); }
+/* A phone in landscape has no height to spare. */
+@media (max-height: 480px) {
+  .toolbar { position: static; }
+  .listView { scroll-margin-top: calc(var(--ui-header-height) + 8px); }
+}
+
+.listBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-border);
+  border-left: 4px solid var(--listBanner-tone, var(--ui-muted));
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--listBanner-tone, var(--ui-muted));
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.listBanner-error { --listBanner-tone: var(--ui-danger); }
+.listBanner-success { --listBanner-tone: var(--ui-success); }
+.listBanner .adm-button { flex: none; }
+.main > .listBanner { margin-top: 16px; }
+
+.listState {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 36px 16px 32px;
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.listState strong { font-size: 17px; }
+.listState p { color: var(--ui-muted); font-size: 14px; }
+.listState .adm-button { margin-top: 10px; }
+/* A handheld's screen, lit by the state's icon. */
+.listStateScreen {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 60px;
+  margin-bottom: 8px;
+  border: 6px solid var(--ui-raised);
+  border-radius: 12px 12px 22px 12px;
+  background: var(--ui-artwork);
+  color: var(--ui-artwork-ink);
+  font-size: 26px;
+}
+.listState-error .listStateScreen { border-color: var(--ui-danger); }
+
+.skeletonCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 86px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.skeletonCard > span { display: grid; flex: 1; gap: 10px; }
+.skeletonCard i { display: block; border-radius: 4px; background: var(--ui-raised); }
+.skeletonCard > i { flex: none; width: 60px; height: 60px; border-radius: var(--ui-radius-sm); }
+.skeletonCard span i { width: 70%; height: 13px; }
+.skeletonCard span i + i { width: 45%; height: 10px; }
+.skeletonCard:nth-child(3n + 2) { animation-delay: 120ms; }
+.skeletonCard:nth-child(3n) { animation-delay: 240ms; }
+@keyframes skeleton-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeletonCard { animation: none; }
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 18px;
+  color: var(--ui-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.paginationPages { display: flex; align-items: center; gap: 4px; }
+.pagination .adm-button {
+  --text-color: var(--ui-text);
+  display: grid;
+  place-items: center;
+  min-width: var(--ui-control-size);
+  padding: 0 8px;
+  font-size: 15px;
+}
+.pagination .adm-button[aria-current="page"] { --text-color: var(--ui-accent); background: var(--ui-accent-soft); font-weight: 700; }
+@media (max-width: 479px) {
+  .pagination { justify-content: center; }
+  .paginationNear { display: none !important; }
+}

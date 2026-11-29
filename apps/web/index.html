@@ -6,7 +6,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
-    <meta name="theme-color" content="#12151b" />
+    <meta name="theme-color" content="#141c27" />
+    <!-- 首次绘制前定下主题，避免先闪出另一种配色；规则和颜色与 src/theme.js、mobile-ui.css 的 --ui-header 一致（theme.test.js 校验）。 -->
+    <script>
+      (function () {
+        var colors = { dark: '#141c27', light: '#ffffff', retro: '#dcd7c6' }
+        var theme
+        try { theme = window.parent.__XIAOCHAO_THEME__ } catch (_) {}
+        try { theme = theme || window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
+        if (!Object.prototype.hasOwnProperty.call(colors, theme)) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        }
+        document.documentElement.dataset.appTheme = theme
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', colors[theme])
+      })()
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

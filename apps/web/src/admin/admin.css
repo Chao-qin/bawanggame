@@ -11,11 +11,10 @@
   background: var(--ui-surface);
   color: var(--ui-text);
 }
-/* antd-mobile's light selector colours are unreadable on the dark theme. */
 .adminForm .adm-selector {
   --color: var(--ui-raised);
   --text-color: var(--ui-text);
-  --checked-color: rgba(124, 232, 206, 0.18);
+  --checked-color: var(--ui-accent-soft);
   --checked-text-color: var(--ui-accent);
 }
 .adminActions { display: flex; flex-wrap: wrap; gap: var(--ui-space-2); }

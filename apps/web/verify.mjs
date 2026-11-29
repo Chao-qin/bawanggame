@@ -429,8 +429,8 @@ try {
       await waitFor("document.querySelector('.flashCover img')", 'Flash catalog fixture')
       requireCheck(await evaluate(`(() => {
         const section = document.querySelector('.flashArchiveSection')
-        const form = section.querySelector('.flashImportFields')
-        const grid = section.querySelector('.archiveGrid')
+        const form = section.querySelector('.toolbar')
+        const grid = section.querySelector('.storeGrid')
         return grid.getBoundingClientRect().top > form.getBoundingClientRect().bottom &&
           getComputedStyle(grid.querySelector('img')).objectFit === 'contain'
       })()`), 'Flash results touch search or crop the thumbnail')

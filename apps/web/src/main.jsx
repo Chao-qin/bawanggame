@@ -12,7 +12,9 @@ import { installSelectionGuard } from './selection-guard.js'
 import { installOrientationController } from './orientation.js'
 import { installAnalytics } from './analytics.js'
 import { installErrorReporting } from './error-reporting.js'
+import { installTheme } from './theme.js'
 
+installTheme()
 installSelectionGuard()
 const runtimeFrame = isRuntimeFrame()
 // VITE_ANALYTICS_URL: a full URL reports there; 'off' turns reporting off. Unset or empty (a CI variable that was never
