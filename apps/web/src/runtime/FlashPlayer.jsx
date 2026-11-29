@@ -181,7 +181,6 @@ export function FlashPlayer({ game, onCleanupReady, onExit }) {
           window.__XIAOCHAO_INPUT_CONTROLLER__ = input
           window.__XIAOCHAO_INPUT_RESET__ = resetInput
         }
-        player.focus({ preventScroll: true })
         setLoading(false)
       } catch (cause) {
         if (alive && session.active) {
@@ -197,6 +196,10 @@ export function FlashPlayer({ game, onCleanupReady, onExit }) {
       cleanup()
     }
   }, [game.file, game.local, onCleanupReady])
+
+  // Once the loading screen is gone. Focused any earlier, the player could lose it again to what was still closing (the
+  // lobby that had the focus, the loading screen).
+  useEffect(() => { if (!loading) playerElement?.focus({ preventScroll: true }) }, [loading, playerElement])
 
   // The same stage contract as the phone runtimes: docked keys take their own space (under the screen in portrait, the
   // side columns in landscape) and the screen fits the rest; floating keys sit over a full-stage screen.
