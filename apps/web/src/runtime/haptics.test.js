@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createKeyHaptic, hapticDuration, nativeHost, pulse } from './haptics.js'
+import { createKeyHaptic, hapticDuration, nativeHost, pulse, vibratePhone } from './haptics.js'
 
 test('pulse length follows the vibrate setting: 24ms when unset, clamped, off at 0', () => {
   assert.equal(hapticDuration(undefined), 24)
@@ -71,4 +71,15 @@ test("the app window's bridge wins over a runtime frame's copy taken at start", 
   const frame = { parent: top, __XIAOCHAO_RN_HOST__: { haptic: (ms) => { calls.push(['stale copy', ms]); return true } } }
   pulse(24, { win: frame, nav: { vibrate: () => true } })
   assert.deepEqual(calls, [['app', 24]])
+})
+
+test('a key pulse does not cut a vibration of the game short', () => {
+  const calls = []
+  const win = { navigator: { vibrate: (ms) => { calls.push(ms); return true } } }
+  win.parent = win
+  vibratePhone(1000, { win })
+  assert.equal(pulse(24, { win }), false)
+  vibratePhone(0, { win })
+  assert.equal(pulse(24, { win }), true)
+  assert.deepEqual(calls, [1000, 0, 24])
 })

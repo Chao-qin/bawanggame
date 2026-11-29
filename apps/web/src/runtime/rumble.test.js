@@ -163,6 +163,13 @@ test('leaving or hiding the page stops the vibration', (t) => {
   win.document.hidden = true
   win.document.dispatchEvent({ type: 'visibilitychange' })
   assert.deepEqual(taken(), [['pad', 'reset']])
+  win.document.hidden = false
+  win.__XIAOCHAO_RUMBLE__.start(60_000)
+  taken()
+  win.dispatchEvent({ type: 'xiaochao:hostactive', detail: true })
+  assert.deepEqual(taken(), [])
+  win.dispatchEvent({ type: 'xiaochao:hostactive', detail: false })
+  assert.deepEqual(taken(), [['pad', 'reset']])
 })
 
 test('a gamepad that refuses, rejects or throws is no error', async (t) => {

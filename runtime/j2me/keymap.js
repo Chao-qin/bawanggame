@@ -60,7 +60,7 @@
   //   2) 每键只维护 want（用户想要）/ seen（游戏已经看到）两个状态，任一方变化时
   //      尝试立即结算 —— 所以**第一次按下是 0 延迟**的；
   //   3) 唯一的延迟发生在「同一帧内需要先松后按」时，等 1 帧（不满足条件才等 2 帧）；
-  //   4) 只有 release 在帧计数停滞时才使用受限 watchdog，正常按下路径没有定时器等待。
+  //   4) 帧计数停滞（画面不刷新）时，排队的边沿由受限 watchdog 逐个交付；第一次按下没有定时器等待。
   //
   // 手势识别（命中测试/滑动切向/滞回/中心确认/反馈动画/连发调度/防卡键）已抽到
   // touchpad.js 作为双运行时 SSOT；本文件只保留 j2me 平台层：帧同步交付、
@@ -139,10 +139,10 @@
       }
     }
     lastFrameAt = t;
-    if (!hasPending()) { cancelReleaseWatchdog(); return; }
+    if (!hasPending()) { cancelWatchdog(); return; }
     try { flush(false); } catch (e) {}
-    if (hasPendingRelease()) scheduleReleaseWatchdog();
-    else cancelReleaseWatchdog();
+    if (hasPending()) scheduleWatchdog();
+    else cancelWatchdog();
   }
 
   var TRACE_MAX = 64;
@@ -174,7 +174,7 @@
 
   function minFrames() { return Math.max(1, Math.min(3, Math.round(num(config.tapFrames, 1)))); }
   function doubleTapMs() { return Math.max(120, Math.min(600, num(config.doubleTap, 320))); }
-  function releaseWatchdogMs() {
+  function watchdogMs() {
     var frameMs = frameGaps.length >= 2 ? median(frameGaps) : 34;
     return Math.max(32, Math.min(120, Math.round(frameMs * 2)));
   }
@@ -227,34 +227,28 @@
   }
 
   var fbTimer = 0;
-  function cancelReleaseWatchdog() {
+  function cancelWatchdog() {
     if (fbTimer) { inputClear(fbTimer); fbTimer = 0; }
   }
-  function hasPendingRelease() {
-    for (var k in S) {
-      if (S[k].q.length && !S[k].q[0].value) return true;
-    }
-    return false;
-  }
-  function scheduleReleaseWatchdog() {
-    if (fbTimer || !hasPendingRelease()) return;
+  function scheduleWatchdog() {
+    if (fbTimer || !hasPending()) return;
     fbTimer = inputSet(function () {
       fbTimer = 0;
       try { flush(true); } catch (e) {}
-      if (hasPendingRelease()) scheduleReleaseWatchdog();
-    }, releaseWatchdogMs());
+      if (hasPending()) scheduleWatchdog();
+    }, watchdogMs());
   }
 
   // 用户操作后立刻尝试结算；只有「本帧已经变过一次」才会落到帧边界上
   function kick() {
     installFrameHook();
     flush(false);
-    if (hasPendingRelease()) scheduleReleaseWatchdog();
-    else cancelReleaseWatchdog();
+    if (hasPending()) scheduleWatchdog();
+    else cancelWatchdog();
   }
 
   function releaseAll() {
-    cancelReleaseWatchdog();
+    cancelWatchdog();
     for (var k in S) {
       S[k].q.length = 0;
       if (S[k].seen) S[k].q.push({ value: false, meta: null });

@@ -111,9 +111,16 @@ function keyRumble() {
   connectedPads().filter(canRumble).forEach((pad) => playPad(pad, KEY_MS, prefs.strength))
 }
 
-/** Gives `win` the channel its emulator and input engine use, and stops vibrating when its page goes or hides. */
+/** Gives `win` the channel its emulator and input engine use, and stops vibrating when its page goes or hides, or the
+ *  app goes to the background (its WebView may keep the page visible; the app window gets the host's message). */
 export function installRumble(win) {
   win.__XIAOCHAO_RUMBLE__ = { start: (ms, level) => startRumble(ms, { level }), stop: stopRumble, key: keyRumble }
-  win.addEventListener('pagehide', stopRumble)
+  const onHost = (event) => { if (event.detail === false) stopRumble() }
+  const windows = windowChain(win)
+  for (const current of windows) current.addEventListener('xiaochao:hostactive', onHost)
+  win.addEventListener('pagehide', () => {
+    stopRumble()
+    for (const current of windows) if (current !== win) current.removeEventListener('xiaochao:hostactive', onHost)
+  })
   win.document.addEventListener('visibilitychange', () => { if (win.document.hidden) stopRumble() })
 }

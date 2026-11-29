@@ -1,6 +1,6 @@
 (function () {
   var id = config.gameId;
-  var gear = el("button", "", { id: "gear", title: tr("Настройки игры", "Game settings") });
+  var gear = el("button", "", { id: "gear", title: tr("Настройки игры", "Game settings", "游戏设置") });
   var panel = el("div", "", { id: "panel", hidden: true });
   var box = el("div", "panel-box", { tabIndex: -1 });
   panel.appendChild(box);
@@ -25,7 +25,7 @@
   }
 
   function pretty(s) {
-    return s ? s.replace("x", " × ") : tr("окно", "window");
+    return s ? s.replace("x", " × ") : tr("окно", "window", "窗口");
   }
 
   function canvasSize() {
@@ -122,14 +122,14 @@
     var r = ScreenSetup.result();
     var h = el("div", "pb-head");
     if (withBack) {
-      var b = el("button", "pb-close", { title: tr("Назад", "Back"), textContent: "‹" });
+      var b = el("button", "pb-close", { title: tr("Назад", "Back", "返回"), textContent: "‹" });
       b.addEventListener("click", back);
       h.appendChild(b);
     }
     var t = el("div", "pb-title");
     t.append(txt("b", "", title || r && r.name || config.jars.replace(/^.*[\/:]/, "").replace(/\.jar$/i, "")),
       txt("span", "", sub || tr("Настройки сохраняются для этой игры", "Settings are saved for this game", "设置按游戏单独保存")));
-    var x = el("button", "pb-close", { title: tr("Закрыть", "Close"), textContent: "✕" });
+    var x = el("button", "pb-close", { title: tr("Закрыть", "Close", "关闭"), textContent: "✕" });
     x.addEventListener("click", function () { toggle(false); });
     h.append(t, x);
     return h;
@@ -160,7 +160,7 @@
     var name = el("span", "opt-name");
     name.append(txt("span", "prop-key", key));
     if (key in own) {
-      var reset = el("button", "own", { type: "button", textContent: tr("своё ✕", "custom ✕"), title: tr("Вернуть значение по умолчанию", "Restore default") });
+      var reset = el("button", "own", { type: "button", textContent: tr("своё ✕", "custom ✕", "已自定义 ✕"), title: tr("Вернуть значение по умолчанию", "Restore default", "恢复默认") });
       reset.addEventListener("click", function (e) {
         e.preventDefault();
         Settings.setProp(id, key, null);
@@ -169,7 +169,7 @@
       name.append(reset);
     }
     var def = propDefault(key);
-    var input = el("input", "", { value: key in own ? own[key] : "", placeholder: def || tr("не задано", "not set"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
+    var input = el("input", "", { value: key in own ? own[key] : "", placeholder: def || tr("не задано", "not set", "未设置"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
     input.addEventListener("change", function () {
       Settings.setProp(id, key, input.value === "" ? null : input.value);
       render();
@@ -185,18 +185,18 @@
     var sec = el("section");
     if (propsChanged()) {
       var bar = el("div", "restart");
-      var rb = txt("button", "", tr("Перезапустить", "Restart"));
+      var rb = txt("button", "", tr("Перезапустить", "Restart", "重新启动"));
       rb.addEventListener("click", function () { location.reload(); });
-      bar.append(txt("span", "", tr("Свойства применятся после перезапуска игры.", "Properties apply after the game restarts.")), rb);
+      bar.append(txt("span", "", tr("Свойства применятся после перезапуска игры.", "Properties apply after the game restarts.", "重新启动游戏后生效。")), rb);
       sec.appendChild(bar);
     }
     var list = el("div", "props");
     keys.forEach(function (k) { list.appendChild(propRow(k, own)); });
     sec.appendChild(list);
     var add = el("form", "prop-add");
-    var k = el("input", "", { placeholder: tr("Свойство", "Property"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
-    var v = el("input", "", { placeholder: tr("Значение", "Value"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
-    var ok = el("button", "", { type: "submit", textContent: tr("Добавить", "Add") });
+    var k = el("input", "", { placeholder: tr("Свойство", "Property", "属性"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
+    var v = el("input", "", { placeholder: tr("Значение", "Value", "值"), spellcheck: false, autocomplete: "off", autocapitalize: "none" });
+    var ok = el("button", "", { type: "submit", textContent: tr("Добавить", "Add", "添加") });
     add.addEventListener("submit", function (e) {
       e.preventDefault();
       var key = k.value.trim();
@@ -205,15 +205,15 @@
       render();
     });
     add.append(k, v, ok);
-    sec.append(txt("h3", "", tr("Своё свойство", "Custom property")), add);
-    box.append(head(tr("Системные свойства", "System properties"), tr("System.getProperty для этой игры", "System.getProperty for this game"), true), sec);
+    sec.append(txt("h3", "", tr("Своё свойство", "Custom property", "自定义属性")), add);
+    box.append(head(tr("Системные свойства", "System properties", "系统属性"), tr("System.getProperty для этой игры", "System.getProperty for this game", "本游戏读取到的系统属性"), true), sec);
     if (Object.keys(own).length) {
       var f = el("div", "pb-foot");
-      var reset = txt("button", "ghost", tr("Сбросить все свойства", "Reset all properties"));
+      var reset = txt("button", "ghost", tr("Сбросить все свойства", "Reset all properties", "恢复全部属性"));
       reset.addEventListener("click", function () {
         if (!reset.classList.contains("confirm")) {
           reset.classList.add("confirm");
-          reset.textContent = tr("Точно сбросить?", "Reset?");
+          reset.textContent = tr("Точно сбросить?", "Reset?", "确定恢复？");
           return;
         }
         Settings.resetProps(id);
@@ -325,7 +325,7 @@
 
   function segment() {
     var seg = el("div", "seg");
-    [["auto", tr("Авто", "Auto")], ["manual", tr("Свой размер", "Custom")], ["fit", tr("По окну", "Fit window")]].forEach(function (o) {
+    [["auto", tr("Авто", "Auto", "自动")], ["manual", tr("Свой размер", "Custom", "自定义")], ["fit", tr("По окну", "Fit window", "适应窗口")]].forEach(function (o) {
       var b = txt("button", config.screenMode === o[0] ? "on" : "", o[1]);
       b.addEventListener("click", function () {
         if (o[0] === "manual") setScreen("manual", config.screenMode === "manual" ? config.screen : ScreenSetup.current() || canvasSize());
@@ -343,11 +343,11 @@
     var wrap = el("div", "scr-now");
     var big = txt("div", "scr-size", pretty(size));
     var src = "";
-    if (config.urlLocked.screen) src = tr("Задано в адресе страницы", "Set in page URL");
-    else if (config.screenMode === "manual") src = tr("Выбрано вручную", "Chosen manually");
-    else if (config.screenMode === "fit") src = tr("Подстраивается под окно браузера", "Fits the browser window");
-    else if (!r) src = tr("Определяется…", "Detecting…");
-    else src = tr("Подобран автоматически", "Detected automatically");
+    if (config.urlLocked.screen) src = tr("Задано в адресе страницы", "Set in page URL", "由网址参数指定");
+    else if (config.screenMode === "manual") src = tr("Выбрано вручную", "Chosen manually", "手动选择");
+    else if (config.screenMode === "fit") src = tr("Подстраивается под окно браузера", "Fits the browser window", "适应窗口大小");
+    else if (!r) src = tr("Определяется…", "Detecting…", "正在识别…");
+    else src = tr("Подобран автоматически", "Detected automatically", "自动识别");
     wrap.append(big, txt("div", "scr-src", src));
     return wrap;
   }
@@ -362,7 +362,7 @@
     }
     var others = list.filter(function (c) { return c.size !== ScreenSetup.current(); });
     if (others.length) {
-      box.appendChild(txt("div", "sub", tr("Если картинка не та, попробуйте", "If the picture looks wrong, try")));
+      box.appendChild(txt("div", "sub", tr("Если картинка не та, попробуйте", "If the picture looks wrong, try", "画面不对时可以试试")));
       var chips = el("div", "chips");
       others.forEach(function (c) {
         var b = txt("button", "chip", pretty(c.size));
@@ -373,13 +373,13 @@
     }
     if (r.touch && config.keypad && !config.urlLocked.keypad) {
       var tip = el("div", "tip");
-      var hide = txt("button", "ghost", tr("Скрыть", "Hide"));
+      var hide = txt("button", "ghost", tr("Скрыть", "Hide", "隐藏"));
       hide.addEventListener("click", function () {
         save("keypad", "0");
         apply.keypad("0");
         render();
       });
-      tip.append(txt("span", "muted", tr("Игра сенсорная — экранная клавиатура ей не нужна.", "Touch game — the on-screen keypad is not needed.")), hide);
+      tip.append(txt("span", "muted", tr("Игра сенсорная — экранная клавиатура ей не нужна.", "Touch game — the on-screen keypad is not needed.", "这是触屏游戏，不需要屏幕键盘。")), hide);
       box.appendChild(tip);
     }
     return box;
@@ -399,10 +399,10 @@
     });
     var cur = Settings.parse(config.screen) || [240, 320];
     var row = el("form", "custom");
-    var w = el("input", "", { type: "number", min: 64, max: 2048, value: cur[0], inputMode: "numeric", title: tr("Ширина", "Width") });
-    var h = el("input", "", { type: "number", min: 64, max: 2048, value: cur[1], inputMode: "numeric", title: tr("Высота", "Height") });
-    var swap = el("button", "ghost", { type: "button", textContent: "⇄", title: tr("Поменять местами", "Swap") });
-    var ok = el("button", "", { type: "submit", textContent: tr("Применить", "Apply") });
+    var w = el("input", "", { type: "number", min: 64, max: 2048, value: cur[0], inputMode: "numeric", title: tr("Ширина", "Width", "宽") });
+    var h = el("input", "", { type: "number", min: 64, max: 2048, value: cur[1], inputMode: "numeric", title: tr("Высота", "Height", "高") });
+    var swap = el("button", "ghost", { type: "button", textContent: "⇄", title: tr("Поменять местами", "Swap", "互换") });
+    var ok = el("button", "", { type: "submit", textContent: tr("Применить", "Apply", "应用") });
     swap.addEventListener("click", function () {
       setScreen("manual", cur[1] + "x" + cur[0]);
     });
@@ -411,7 +411,7 @@
       var a = Math.max(64, Math.min(2048, w.value | 0)), b = Math.max(64, Math.min(2048, h.value | 0));
       setScreen("manual", a + "x" + b);
     });
-    row.append(txt("span", "sub", tr("Свой", "Custom")), w, txt("span", "", "×"), h, swap, ok);
+    row.append(txt("span", "sub", tr("Свой", "Custom", "自定义")), w, txt("span", "", "×"), h, swap, ok);
     wrap.appendChild(row);
     return wrap;
   }
@@ -419,7 +419,7 @@
   function restart() {
     if (!startSize || startSize === canvasSize()) return null;
     var bar = el("div", "restart");
-    var b = txt("button", "", tr("Перезапустить", "Restart"));
+    var b = txt("button", "", tr("Перезапустить", "Restart", "重新启动"));
     b.addEventListener("click", function () { location.reload(); });
     bar.append(txt("span", "", tr("Игра запущена в " + pretty(startSize) + ". Новый размер точно заработает после перезапуска.", "The game started at " + pretty(startSize) + ". The new size will apply after a restart.")), b);
     return bar;
@@ -565,7 +565,7 @@
       var name = el("span", "opt-name");
       name.append(txt("span", "", opt.label));
       if (state.own[key]) {
-        var reset = el("button", "own", { type: "button", textContent: tr("своё ✕", "custom ✕"), title: tr("Вернуть значение по умолчанию", "Restore default") });
+        var reset = el("button", "own", { type: "button", textContent: tr("своё ✕", "custom ✕", "已自定义 ✕"), title: tr("Вернуть значение по умолчанию", "Restore default", "恢复默认") });
         reset.addEventListener("click", function (e) {
           e.preventDefault();
           save(key, null);
@@ -598,8 +598,8 @@
   }
 
   function linkText(st) {
-    var link = !st.peers ? tr("нет связи с сервером", "no server connection") : st.via === "P2P" ? tr("напрямую (P2P)", "direct (P2P)") : st.via === "TURN" ? tr("через TURN", "via TURN") : tr("через сервер", "via server");
-    return tr("Игроков: ", "Players: ") + st.peers + " · " + link + (st.via && st.rtt ? " · " + st.rtt + tr(" мс", " ms") : "");
+    var link = !st.peers ? tr("нет связи с сервером", "no server connection", "未连接服务器") : st.via === "P2P" ? tr("напрямую (P2P)", "direct (P2P)", "直连") : st.via === "TURN" ? tr("через TURN", "via TURN", "经 TURN 中转") : tr("через сервер", "via server", "经服务器中转");
+    return tr("Игроков: ", "Players: ", "玩家：") + st.peers + " · " + link + (st.via && st.rtt ? " · " + st.rtt + tr(" мс", " ms", " 毫秒") : "");
   }
 
   function roomKey(st) {
@@ -614,9 +614,9 @@
     var sec = el("section");
     var info = el("div", "bt-info");
     if (st.room.mode === "near") {
-      info.appendChild(txt("b", "", tr("Рядом", "Nearby")));
+      info.appendChild(txt("b", "", tr("Рядом", "Nearby", "附近")));
     } else {
-      [[tr("Комната", "Room"), st.room.room], [tr("Пароль", "Password"), st.room.pass]].forEach(function (p) {
+      [[tr("Комната", "Room", "房间"), st.room.room], [tr("Пароль", "Password", "密码"), st.room.pass]].forEach(function (p) {
         var line = el("div", "bt-line");
         line.append(txt("span", "muted", p[0]), txt("b", "bt-sel", p[1]));
         info.appendChild(line);
@@ -625,28 +625,28 @@
     btStatus = txt("span", "muted", linkText(st));
     info.appendChild(btStatus);
     var row = el("div", "bt-actions");
-    var change = txt("button", "ghost", tr("Сменить комнату", "Change room"));
+    var change = txt("button", "ghost", tr("Сменить комнату", "Change room", "换房间"));
     change.addEventListener("click", function () {
       toggle(false);
       BtRoom.change();
     });
     row.appendChild(change);
     if (st.room.mode !== "near") {
-      var cp = txt("button", "ghost", tr("Скопировать", "Copy"));
+      var cp = txt("button", "ghost", tr("Скопировать", "Copy", "复制"));
       cp.addEventListener("click", function () { BtRoom.copy(cp); });
       row.appendChild(cp);
     }
-    sec.append(txt("h3", "", tr("Сетевая игра", "Multiplayer")), info, row);
+    sec.append(txt("h3", "", tr("Сетевая игра", "Multiplayer", "联机")), info, row);
     return sec;
   }
 
   function footer() {
     var f = el("div", "pb-foot");
-    var reset = txt("button", "ghost", tr("Сбросить для этой игры", "Reset for this game"));
+    var reset = txt("button", "ghost", tr("Сбросить для этой игры", "Reset for this game", "恢复本游戏的默认设置"));
     reset.addEventListener("click", function () {
       if (!reset.classList.contains("confirm")) {
         reset.classList.add("confirm");
-        reset.textContent = tr("Точно сбросить?", "Reset?");
+        reset.textContent = tr("Точно сбросить?", "Reset?", "确定恢复？");
         return;
       }
       var hadJit = state.own.jit || state.own.platform || Object.keys(Settings.props(id)).length;
@@ -699,7 +699,7 @@
     var device = el("section");
     device.append(txt("h3", "", tr("Устройство и отладка", "Device and debug", "设备与调试")), deviceOpts);
     var files = el("section");
-    var fm = txt("button", "fm-open", tr("Открыть файлы телефона", "Open phone files"));
+    var fm = txt("button", "fm-open", tr("Открыть файлы телефона", "Open phone files", "打开手机文件"));
     fm.addEventListener("click", function () {
       toggle(false);
       Files.open();

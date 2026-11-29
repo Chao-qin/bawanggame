@@ -73,6 +73,7 @@
   var TAP_MS = 34;
 
   function isPadControl(control) { return /^(button:\d+|axis:\d+:[+-])$/.test(control); }
+  function isShift(control) { return control === "ShiftLeft" || control === "ShiftRight"; }
   function isScreenControl(control) { return control.indexOf("screen:") === 0; }
 
   function normalizeTriggers(family, value) {
@@ -175,6 +176,7 @@
     // The physical inputs that are down (source -> control). Only a new press is input: whatever is down when the
     // triggers change or a capture begins or ends must be released before it counts again.
     var keyDown = Object.create(null);
+    var passedOn = Object.create(null); // keyboard sources the game got itself (see passesOn)
     var padDown = Object.create(null);
     var axisState = Object.create(null);
 
@@ -183,6 +185,8 @@
     var triggers = [];
     var bound = Object.create(null); // control -> is it part of some trigger
     var inChord = Object.create(null); // control -> is it part of a chord
+    var singles = Object.create(null); // control -> does it press something by itself
+    var withShift = Object.create(null); // control -> is it in a chord with a Shift key
     var screenRouted = false; // some trigger uses a screen key
     var sources = Object.create(null); // source -> the control it holds
     var held = Object.create(null); // control -> { source: true }
@@ -236,27 +240,31 @@
 
     // ---- Triggers ----
 
+    function addTrigger(action, controls) {
+      var shift = controls.some(isShift);
+      triggers.push({
+        action: action, controls: controls, active: false, blocked: false, tapTimer: 0,
+        source: "trigger:" + action + ":" + controls.join(" "), pad: controls.some(isPadControl)
+      });
+      controls.forEach(function (control) {
+        bound[control] = true;
+        if (controls.length > 1) inChord[control] = true;
+        else singles[control] = true;
+        if (shift && !isShift(control)) withShift[control] = true;
+      });
+    }
+
     function compile(next) {
       table = next;
       triggers = [];
       bound = Object.create(null);
       inChord = Object.create(null);
-      var singles = Object.create(null);
-      function add(action, controls) {
-        triggers.push({
-          action: action, controls: controls, active: false, blocked: false, tapTimer: 0,
-          source: "trigger:" + action + ":" + controls.join(" "), pad: controls.some(isPadControl)
-        });
-        controls.forEach(function (control) {
-          bound[control] = true;
-          if (controls.length > 1) inChord[control] = true;
-          else singles[control] = true;
-        });
-      }
+      singles = Object.create(null);
+      withShift = Object.create(null);
       // A control that means its action by itself, unless the table gives it another meaning.
-      function addDefault(action, control) { if (!singles[control]) add(action, [control]); }
+      function addDefault(action, control) { if (!singles[control]) addTrigger(action, [control]); }
       Object.keys(table).forEach(function (action) {
-        table[action].forEach(function (controls) { add(action, controls); });
+        table[action].forEach(function (controls) { addTrigger(action, controls); });
       });
       screenRouted = Object.keys(bound).some(isScreenControl);
       if (screenRouted) ACTIONS.forEach(function (action) { addDefault(action, "screen:" + action); });
@@ -374,6 +382,7 @@
     function releaseAll() {
       releaseActions();
       keyDown = Object.create(null);
+      passedOn = Object.create(null);
       padDown = Object.create(null);
       axisState = Object.create(null);
       if (capture) {
@@ -435,10 +444,23 @@
     function isSymbol(key) { return family === "phone" && (key === "*" || key === "#"); }
 
     // The one control a key press counts as, null when no trigger uses the key. Shift+8 is the star key, unless the
-    // key itself belongs to a chord (Shift+8 captured as ShiftLeft + Digit8).
+    // key belongs to a chord with Shift (Shift+8 captured as ShiftLeft + Digit8).
     function keyControl(event) {
-      if (isSymbol(event.key) && !inChord[event.code]) return event.key;
-      return bound[event.code] ? event.code : bound[event.key] ? event.key : null;
+      if (isSymbol(event.key) && !withShift[event.code]) return event.key;
+      if (!bound[event.code]) return bound[event.key] ? event.key : null;
+      // A chord knows the key by its code, its own trigger by the character it types: one key, so one control.
+      if (!singles[event.code] && singles[event.key]) {
+        triggers.filter(function (trigger) { return trigger.controls.length === 1 && trigger.controls[0] === event.key; })
+          .forEach(function (trigger) { addTrigger(trigger.action, [event.code]); });
+      }
+      return event.code;
+    }
+    // A Flash game reads the keyboard itself: a key that only belongs to chords stays its own key, except the press
+    // that completes one.
+    function passesOn(control) {
+      return family === "flash" && !singles[control] && !triggers.some(function (trigger) {
+        return trigger.active && trigger.controls.indexOf(control) >= 0;
+      });
     }
     // The name keyControl will give this key once it is bound.
     function capturedKeyControl(event) {
@@ -466,21 +488,24 @@
       var target = event.target;
       if (target && target.closest && target.closest("input, textarea, select, [contenteditable=true], #panel, #btroom, #files, #mrp-dialog, .runtimeSheet, .exitConfirm")) return;
       if (keyDown[source]) {
-        swallow(event);
+        if (!passedOn[source]) swallow(event);
         return;
       }
       var control = keyControl(event);
       if (!control) return;
-      swallow(event);
       keyDown[source] = control;
       inputDown(source, control);
+      if (passesOn(control)) passedOn[source] = true;
+      else swallow(event);
     }
 
     function onKeyUp(event) {
       if (options.trustedOnly && !event.isTrusted) return;
       var source = "keyboard:" + (event.code || event.key);
       if (!keyDown[source]) return;
-      swallow(event);
+      // The game that got the press gets the release.
+      if (!passedOn[source]) swallow(event);
+      delete passedOn[source];
       delete keyDown[source];
       inputUp(source);
     }

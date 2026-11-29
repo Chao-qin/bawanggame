@@ -765,3 +765,55 @@ test('the page hears of a controller after its runtime published or dropped it',
   await Promise.resolve().then(() => {})
   assert.deepEqual(seen, [true, false])
 })
+
+function record(window, options) {
+  const edges = []
+  const input = window.InputMapping.create({
+    keyboard: true, repeat: false, ...options,
+    sink: { press: (action) => edges.push(`P:${action}`), release: (action) => edges.push(`R:${action}`) },
+  })
+  return { input, edges }
+}
+
+test('a Flash key that only belongs to chords still reaches the game; the press completing a chord does not', () => {
+  const { window, document } = createEnvironment()
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { a: [['ArrowLeft', 'KeyX']], b: [['KeyZ']] } }
+  const { input, edges } = record(window, { gameId: 'flash-chord', family: 'flash' })
+  const send = (type, code) => { const event = keyEvent(code); document.dispatch(type, event); return Boolean(event.prevented) }
+  assert.deepEqual([send('keydown', 'ArrowLeft'), send('keydown', 'ArrowLeft'), send('keyup', 'ArrowLeft')], [false, false, false])
+  assert.deepEqual(edges, [])
+  assert.deepEqual([send('keydown', 'ArrowLeft'), send('keydown', 'KeyX')], [false, true])
+  assert.deepEqual(edges, ['P:a'])
+  assert.deepEqual([send('keyup', 'KeyX'), send('keyup', 'ArrowLeft')], [true, false])
+  assert.deepEqual(edges, ['P:a', 'R:a'])
+  assert.equal(send('keydown', 'KeyZ'), true, 'a key with its own action is taken over')
+  input.destroy()
+})
+
+test('Shift+8 stays the star key unless a chord has the key together with Shift', () => {
+  for (const [chord, expected] of [[['Digit8', 'KeyA'], 'P:star'], [['Digit8', 'ShiftLeft'], 'P:ok']]) {
+    const { window, document } = createEnvironment()
+    window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { num8: [['Digit8']], ok: [chord] } }
+    const { input, edges } = record(window, { gameId: 'shift-8' })
+    document.dispatch('keydown', keyEvent('ShiftLeft', 'Shift'))
+    document.dispatch('keydown', keyEvent('Digit8', '*'))
+    assert.deepEqual(edges, [expected])
+    input.destroy()
+  }
+})
+
+test('a key bound by character and in a chord by code is one key: alone it presses its own action', async () => {
+  const { window, document } = createEnvironment()
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { num5: [['5']], left: [['z']], ok: [['Digit5', 'KeyA'], ['KeyZ', 'KeyA']] } }
+  const { input, edges } = record(window, { gameId: 'spelling' })
+  for (const [code, key] of [['Digit5', '5'], ['KeyZ', 'z']]) {
+    document.dispatch('keydown', keyEvent(code, key))
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    document.dispatch('keyup', keyEvent(code, key))
+  }
+  assert.deepEqual(edges, ['P:num5', 'R:num5', 'P:left', 'R:left'])
+  document.dispatch('keydown', keyEvent('Digit5', '5'))
+  document.dispatch('keydown', keyEvent('KeyA', 'a'))
+  assert.deepEqual(edges.slice(4), ['P:ok'])
+  input.destroy()
+})
