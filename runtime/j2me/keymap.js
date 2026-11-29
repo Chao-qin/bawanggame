@@ -127,10 +127,21 @@
     }
   }
 
+  // 画面是不是自己在连续出帧。按键引出来的那一帧不算：只在按键时才重绘的画面（菜单、回合制），
+  // 两帧的间隔是玩家按键的间隔，拿它当帧长，期限会越拖越长。
+  var IDLE_WATCHDOG_MS = 68;
+  var drawing = true;
+  var quietFrames = 0;
+  var edgeSinceFrame = false;
+
   function onFrame() {
     frameSeq++;
     var t = now();
-    if (lastFrameAt) {
+    var quiet = !edgeSinceFrame;
+    edgeSinceFrame = false;
+    quietFrames = quiet ? quietFrames + 1 : 0;
+    if (quietFrames >= 3) drawing = true;
+    if (lastFrameAt && quiet) {
       var g = t - lastFrameAt;
       if (g > 4 && g < 400) {
         frameGaps.push(g);
@@ -176,6 +187,7 @@
   function minFrames() { return Math.max(1, Math.min(3, Math.round(num(config.tapFrames, 1)))); }
   function doubleTapMs() { return Math.max(120, Math.min(600, num(config.doubleTap, 320))); }
   function watchdogMs() {
+    if (!drawing) return IDLE_WATCHDOG_MS;
     var frameMs = frameGaps.length >= 2 ? median(frameGaps) : 34;
     return Math.max(32, Math.min(300, Math.round(frameMs * 2)));
   }
@@ -206,6 +218,7 @@
       next = s.q.shift();
       s.seen = next.value;
       s.changeSeq = frameSeq;
+      edgeSinceFrame = true;
       if (next.value) {
         var gap = s.releasedAt ? now() - s.releasedAt : 0;
         MIDP.sendKeyPress(+k);
@@ -235,6 +248,7 @@
     if (fbTimer || !hasPending()) return;
     fbTimer = inputSet(function () {
       fbTimer = 0;
+      drawing = false;
       try { flush(true); } catch (e) {}
       if (hasPending()) scheduleWatchdog();
     }, watchdogMs());
@@ -358,6 +372,9 @@
     frameGaps.length = 0;
     lastFrameAt = 0;
     frameSeq = 0;
+    drawing = true;
+    quietFrames = 0;
+    edgeSinceFrame = false;
   }
   window.__XIAOCHAO_KEYMAP_BOOT__ = boot;
   window.__XIAOCHAO_KEYMAP_RESET__ = reset;

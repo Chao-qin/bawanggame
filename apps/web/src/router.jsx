@@ -3,7 +3,7 @@ import { createHashRouter, Navigate, useLocation, useParams, useRouteError } fro
 import { Button } from 'antd-mobile'
 import { BrandMark } from './brand/Brand.jsx'
 import { reportError } from './error-reporting.js'
-import App, { RuntimeFramePage } from './App.jsx'
+import App, { isRuntimeFrame, RUNTIME_EXIT_MESSAGE, RuntimeFramePage } from './App.jsx'
 import { readText } from './storage.js'
 
 const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'flash-store', 'store'])
@@ -16,13 +16,15 @@ function RouteFailure() {
     window.location.hash = hash
     window.location.reload()
   }
+  // A game's frame is not the app: the app takes it away.
+  const leave = () => (isRuntimeFrame() ? window.parent.postMessage(RUNTIME_EXIT_MESSAGE, window.location.origin) : open('#/library'))
   return <div className="routeFailure" role="alert">
     <BrandMark />
     <strong>页面加载失败</strong>
     <p>可能是网络断开了，或应用刚刚更新过。</p>
     <div>
       <Button fill="outline" onClick={() => open(window.location.hash)}>重新加载</Button>
-      <Button color="primary" onClick={() => open('#/library')}>返回大厅</Button>
+      <Button color="primary" onClick={leave}>返回大厅</Button>
     </div>
   </div>
 }

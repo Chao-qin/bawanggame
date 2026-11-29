@@ -70,6 +70,21 @@ test('the default switch says what is used: with two defaults, and when the scop
   assert.deepEqual([used(), on('wide')], [[builtin, builtin], false])
 })
 
+test('editing a default scheme does not change what games use, and it is not the default of another game type', () => {
+  const env = environment()
+  const used = (runtime) => ['portrait', 'landscape'].map((orientation) => resolveScheme({ runtime, game: 'a.jar', orientation }, env).id)
+  make(env, { name: 'both' })
+  make(env, { name: 'wide', orientation: 'landscape' })
+  setDefaultScheme('both', true, env)
+  setDefaultScheme('wide', true, env)
+  setDefaultScheme('wide', false, env)
+  assert.deepEqual(used('j2me'), ['both', builtinId('j2me')])
+  saveScheme({ ...getScheme('both', env), triggers: { up: [['KeyW']] }, keypad: { visible: false } }, env)
+  assert.deepEqual(used('j2me'), ['both', builtinId('j2me')])
+  saveScheme({ ...getScheme('both', env), runtime: 'maopao' }, env)
+  assert.deepEqual([used('j2me'), used('maopao')], [Array(2).fill(builtinId('j2me')), Array(2).fill(builtinId('maopao'))])
+})
+
 test('a pick holds for its game in the orientations of its scheme, and ends when it no longer matches or is deleted', () => {
   const env = environment()
   make(env, { name: 'game', game: 'a.jar' })

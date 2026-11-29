@@ -574,7 +574,7 @@ body.fullscreen-active.runtime-active[data-keypad-style="classic"]:not([data-ori
 /* The grid is as wide as the stage; its outer columns, and the keys in them, start inside the safe area at their full
    size. The halves (either one may be on the left) need no room of their own for it, here or beside a stage that already
    keeps clear. */
-body.fullscreen-active.runtime-active[data-orientation="landscape"] .player #keypad {
+body.fullscreen-active.runtime-active[data-orientation="landscape"]:not([data-keypad-placement="floating"]) .player #keypad {
   padding-inline: var(--safe-area-left, 0px) var(--safe-area-right, 0px);
 }
 body.fullscreen-active.runtime-active[data-orientation="landscape"]:not([data-keypad-visible="false"], [data-keypad-wide="true"], [data-keypad-placement="floating"]) .player #display-container {
@@ -756,8 +756,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 }
 .flashRuntimeView[data-orientation="landscape"] .flashKeypadNav { order: -1; }
 /* Only in fullscreen does the stage reach under a cutout at the sides. */
-body.fullscreen-active .flashRuntimeView[data-orientation="landscape"] { padding-inline: var(--safe-area-left, 0px) var(--safe-area-right, 0px); }
-body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] { padding-inline: 0; }
+body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halves="true"] { padding-inline: var(--safe-area-left, 0px) var(--safe-area-right, 0px); }
 body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] .flashKeypadNav { padding-left: max(6px, var(--safe-area-left, 0px)); }
 body.fullscreen-active .flashRuntimeView[data-placement="floating"][data-orientation="landscape"] .flashKeypadActions { padding-right: max(6px, var(--safe-area-right, 0px)); }
 .flashRuntimeView[data-placement="floating"] .flashKeypad { position: absolute; z-index: 6; opacity: 0.6; }

@@ -50,7 +50,7 @@ const TABS = [
 const TAB_IDS = new Set(TABS.map((item) => item.id))
 const GAME_KINDS = new Set(['j2me', 'maopao', 'local-revival', 'flash'])
 const FRAME_RUNTIME_KINDS = new Set(['j2me', 'maopao'])
-const RUNTIME_EXIT_MESSAGE = 'xiaochao:runtime-exit'
+export const RUNTIME_EXIT_MESSAGE = 'xiaochao:runtime-exit'
 const RUNTIME_READY_MESSAGE = 'xiaochao:runtime-ready'
 // The runtime frame owns the exit confirmation. When the user keeps playing, the parent must release the
 // navigation it blocked, or every later back gesture is swallowed by a blocker that never resets.
@@ -1228,6 +1228,10 @@ function RuntimeFrame({ route, nativeBackSignal, onBack, onCancelBack }) {
     const timer = setTimeout(() => setStalled(true), FRAME_TIMEOUT_MS)
     return () => clearTimeout(timer)
   }, [frameReady, attempt])
+  // Asked to leave while it was still loading: there is nobody in there to ask back.
+  useEffect(() => {
+    if (stalled && pendingBack.current) onBack()
+  }, [stalled])
   const retry = () => {
     setStalled(false)
     setAttempt((value) => value + 1)

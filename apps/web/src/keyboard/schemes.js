@@ -176,10 +176,13 @@ export function saveScheme(value, options) {
   const scheme = normalizeScheme({ ...value, updatedAt: Math.max(Date.now(), latest + 1) })
   if (!scheme) return refused('方案内容不完整，没有保存。')
   if (index < 0 && store.schemes.length >= MAX_SCHEMES) return refused('方案数量已达上限，请先删除不用的方案。')
+  const previous = store.schemes[index]
   if (index < 0) store.schemes.push(scheme)
   else store.schemes[index] = scheme
-  if (clearDefault(store, scheme.id) && !scheme.game) {
-    // A default one stays it in the orientations it has now, without taking one over from another scheme.
+  // A default scheme stays it in the orientations it is given, without taking one over from another scheme; it is not one
+  // of another game type or of a single game. Any other edit leaves what is used alone.
+  if (previous && (scheme.game || scheme.runtime !== previous.runtime)) clearDefault(store, scheme.id)
+  else if (previous && scheme.orientation !== previous.orientation && clearDefault(store, scheme.id)) {
     for (const slot of slotsFor(scheme, { runtime: scheme.runtime })) store.active[slot] ||= scheme.id
   }
   return writeStore(store, env, scheme)

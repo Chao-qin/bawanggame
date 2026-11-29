@@ -8,7 +8,7 @@ import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashPlayerBox } from './flash-player-box.js'
 import { directionCodes, keyOfCode } from './flash-keys.js'
-import { INPUT_ENGINE_URL } from '../keyboard/system.js'
+import { INPUT_ENGINE_URL, screenKeypad } from '../keyboard/system.js'
 
 // Ruffle tears a movie down when its element leaves the document. An exit while the movie is still loading removes
 // the element before Ruffle has created the movie, which then starts — and plays its sound — in the detached element.
@@ -200,12 +200,17 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
 
   // Ruffle reads the keyboard only while it has the focus. It takes none until its own splash is gone, some time after the
   // movie has loaded: asked until it does, unless something else on the page has it.
+  // A sheet that has just closed leaves it on the toolbar button that opened it, which hands it on as well.
+  const wasCovered = useRef(false)
   useEffect(() => {
+    const closed = wasCovered.current && !covered
+    wasCovered.current = covered
     if (loading || covered || !playerElement) return undefined
     let frame = 0
     const ask = () => {
       const active = document.activeElement
-      if (active && active !== document.body && active !== playerElement && !active.closest('[hidden], .adm-popup')) return
+      if (active && active !== document.body && active !== playerElement && !active.closest('[hidden], .adm-popup')
+        && !(closed && active.closest('.runtimeToolbar [aria-haspopup]'))) return
       playerElement.focus({ preventScroll: true })
       if (document.activeElement !== playerElement) frame = requestAnimationFrame(ask)
     }
@@ -215,7 +220,9 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
 
   // The same stage contract as the phone runtimes: docked keys take their own space (under the screen in portrait, the
   // side columns in landscape) and the screen fits the rest; floating keys sit over a full-stage screen.
-  return <div className="runtime-view flashRuntimeView" data-orientation={layout} data-placement={effectivePlacement(keypadPrefs, 'flash')}>
+  const placement = effectivePlacement(keypadPrefs, 'flash')
+  const halves = keypadPrefs.visible && placement === 'docked' && screenKeypad(keypadPrefs.style)?.split === true
+  return <div className="runtime-view flashRuntimeView" data-orientation={layout} data-placement={placement} data-halves={halves}>
     {loading && !error ? <RuntimeLoading label="正在启动 Flash 播放器…" /> : null}
     {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? '返回 Flash 库' : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
