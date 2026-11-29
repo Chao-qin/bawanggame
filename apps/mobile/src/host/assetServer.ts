@@ -1,6 +1,7 @@
 import { Platform } from 'react-native'
 import * as RNFS from 'react-native-fs'
 import StaticServer from 'react-native-static-server'
+import { startOnFixedPort, type PortServer } from './fixedPort'
 import { DOWNLOADS_PATH, type OnlineFiles } from './onlineProxy'
 
 let activeServer: StaticServer | null = null
@@ -17,14 +18,40 @@ export async function startAssetServer(): Promise<string> {
   const root = await resolveWebRoot()
   // Downloads only live until the page has copied them into its own storage.
   if (Platform.OS === 'android') await removeDirectory(`${root}${DOWNLOADS_PATH}`).catch(() => {})
-  activeServer = new StaticServer(0, root, { localOnly: true, keepAlive: true })
   activeRoot = root
   try {
-    return await activeServer.start()
+    return await startOnFixedPort(portServer(root), RNFS, `${RNFS.DocumentDirectoryPath}/server-port`, {
+      write: Platform.OS === 'android' ? (name, text) => RNFS.writeFile(`${root}/${name}`, text, 'utf8') : null,
+      remove: (name) => RNFS.unlink(`${root}/${name}`),
+      read: async (url) => withTimeout(fetch(url).then((response) => response.text()), PORT_CHECK_MS),
+    })
   } catch (error) {
     activeServer = null
     activeRoot = null
     throw error
+  }
+}
+
+// How long the app's own server may take to answer; whoever else holds its port may never do.
+const PORT_CHECK_MS = 3000
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms)
+    work.then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
+
+function portServer(root: string): PortServer {
+  return {
+    start(port) {
+      activeServer = new StaticServer(port, root, { localOnly: true, keepAlive: true })
+      return activeServer.start()
+    },
+    async stop() {
+      await activeServer?.stop()
+      activeServer = null
+    },
   }
 }
 

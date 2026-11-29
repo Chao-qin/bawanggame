@@ -1,6 +1,6 @@
 // IDs of the new-version popups and announcements the user closed, kept in the app's own files. The page cannot keep
-// them itself: its browser storage is per loopback port, which changes each launch (deviceId.ts), so every closed
-// popup would come back on the next launch. The page announces its full list (web updates.js) and gets it back
+// them itself: its browser storage is per loopback port, which can change (fixedPort.ts), and every closed popup
+// would come back with it. The page announces its full list (web updates.js) and gets it back
 // through the injected bridge.
 import type { DeviceIdFiles } from './deviceId'
 

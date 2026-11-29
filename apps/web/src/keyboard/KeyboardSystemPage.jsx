@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, DotLoading, Segmented, Tabs } from 'antd-mobile'
 import { KeyboardCanvas } from './KeyboardCanvas.jsx'
 import { GamepadPanel } from './GamepadPanel.jsx'
 import { SchemeManager } from './SchemeManager.jsx'
 import { INPUT_ENGINE_URL, KEYBOARD_FAMILIES, keypadPieces, screenKeypad } from './system.js'
+import { useNativeBack } from '../native-back.js'
 import { loadClassic } from '../runtime/loadScript.js'
 import { KeypadSettingsFields } from '../runtime/KeypadSettingsFields.jsx'
 import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
@@ -54,15 +55,11 @@ export function KeyboardSystemPage({ onBack }) {
   const engine = useEngineDefaults()
   const [view, setView] = useState('schemes')
   const [openScheme, setOpenScheme] = useState(null)
-  const back = useCallback(() => {
+  // The app host's back key closes the open scheme, then returns to the lobby instead of leaving the app.
+  useNativeBack(true, () => {
     if (view === 'schemes' && openScheme) setOpenScheme(null)
     else onBack()
-  }, [view, openScheme, onBack])
-  useEffect(() => {
-    // The app host's back key closes the open scheme, then returns to the lobby instead of leaving the app.
-    window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__ = () => { back(); return true }
-    return () => { delete window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__ }
-  }, [back])
+  })
   return <section className="keyboardSystem">
     <div className="sectionHeading">
       <div><h2>键盘</h2><p className="keyboardSystemNote">为不同的游戏、屏幕方向和玩法准备多套按键，游戏里随时切换。</p></div>

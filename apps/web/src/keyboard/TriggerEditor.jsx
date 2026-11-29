@@ -47,13 +47,14 @@ export function TriggerEditor({ runtime, triggers, names, capturing = '', disabl
   </ul>
 }
 
-/** What a running capture has collected so far, at the top of the screen, clear of the keys on it. */
-export function CaptureHud({ runtime, action, controls, names, onCancel, container = document.body }) {
+/** What a running capture has collected so far, at the top of the screen, clear of the keys on it. `screenKeys`: whether
+ *  there are any; `page`: on the 「键盘」 page, whose drawn keys are in the middle. */
+export function CaptureHud({ runtime, action, controls, names, onCancel, screenKeys = true, page = false, container = document.body }) {
   const family = familyForRuntime(runtime)
-  return createPortal(<div className="captureHud" role="status">
+  return createPortal(<div className="captureHud" data-page={page || undefined} role="status">
     <p><strong>「{actionLabel(family.id, action)}」</strong>按住要组合的键，松开即完成</p>
     <div className="captureEcho">
-      {controls.length ? <Chord chord={controls} names={names} /> : <span>键盘、手柄或屏幕按键都可以</span>}
+      {controls.length ? <Chord chord={controls} names={names} /> : <span>{screenKeys ? '键盘、手柄或屏幕按键都可以' : '键盘或手柄按键都可以；要用屏幕按键，先显示屏幕键盘'}</span>}
     </div>
     <Button size="small" fill="outline" onClick={onCancel}>取消</Button>
   </div>, container)

@@ -5,6 +5,7 @@
 //   keypad    { visible, style }: pins the on-screen keypad while the scheme is active; null follows the 「键盘」 page
 import { actionLabel, controlName, familyForRuntime, MAX_CHORD } from './system.js'
 import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
+import { browserStorage } from '../storage.js'
 
 export const SCHEMES_KEY = 'xiaochao.input.schemes.v1'
 export const SCHEMES_EVENT = 'xiaochao:schemes'
@@ -155,7 +156,7 @@ function writeStore(store, { storage, target }, scheme = null) {
   return { ok: true, error: '', scheme }
 }
 
-const environment = ({ storage = globalThis.localStorage, target = globalThis } = {}) => ({ storage, target })
+const environment = ({ storage = browserStorage(), target = globalThis } = {}) => ({ storage, target })
 const refused = (error) => ({ ok: false, error, scheme: null })
 
 /** Every scheme: the built-in one of each game type first, then the most recently changed. */
@@ -170,7 +171,7 @@ export function saveScheme(value, options) {
   const env = environment(options)
   const store = readStore(env.storage)
   const index = store.schemes.findIndex((item) => item.id === value?.id)
-  // Two changes within a millisecond still have an order.
+  // Two changes within a millisecond still have an order in the list.
   const latest = Math.max(0, ...store.schemes.map((item) => item.updatedAt))
   const scheme = normalizeScheme({ ...value, updatedAt: Math.max(Date.now(), latest + 1) })
   if (!scheme) return refused('方案内容不完整，没有保存。')
@@ -192,10 +193,30 @@ export function removeScheme(id, options) {
 
 export const newSchemeId = () => `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
+/** `base`, or the first of 「base 2」, 「base 3」… that no scheme has yet. */
+export function freeName(base, options) {
+  const taken = new Set(listSchemes(options).map((scheme) => scheme.name))
+  const named = (suffix) => `${base.slice(0, MAX_NAME - suffix.length).trim()}${suffix}`
+  let name = named('')
+  for (let index = 2; taken.has(name); index += 1) name = named(` ${index}`)
+  return name
+}
+
 export function duplicateScheme(id, options) {
   const source = getScheme(id, options)
   if (!source) return refused('方案已不存在。')
-  return saveScheme({ ...source, id: newSchemeId(), name: `${source.name.slice(0, MAX_NAME - 3)} 副本` }, options)
+  return saveScheme({ ...source, id: newSchemeId(), name: freeName(`${source.name.slice(0, MAX_NAME - 5)} 副本`, options) }, options)
+}
+
+/** Adds a captured chord to the scheme it was captured for, as that scheme is now (`defaults`: the engine's). */
+export function addChord(id, action, chord, defaults, options) {
+  const scheme = getScheme(id, options)
+  if (!scheme) return refused('方案已不存在。')
+  const triggers = scheme.triggers || defaults?.triggers || {}
+  const next = addTrigger(triggers, action, chord)
+  if (next === triggers) return { ok: true, error: '', scheme }
+  if (next[action].length > MAX_CHORDS) return refused(`一个键最多有 ${MAX_CHORDS} 种按法，请先移除不用的。`)
+  return saveScheme({ ...scheme, triggers: next }, options)
 }
 
 /** Back to the default keys; the built-in scheme also stops pinning the on-screen keypad. */
@@ -211,25 +232,54 @@ const matches = (scheme, { runtime, game = null, orientation = null }) => scheme
 const specificity = (scheme) => (isBuiltin(scheme) ? -1 : (scheme.game ? 2 : 0) + (scheme.orientation ? 1 : 0))
 const slotOf = ({ runtime, game = null, orientation = null }) => `${runtime}|${game || ''}|${orientation || ''}`
 
-/** The schemes a game can use in an orientation, most specific first (then most recently changed); built-in last. */
-export function matchingSchemes(context, options) {
-  return listSchemes(options).filter((scheme) => matches(scheme, context))
-    .sort((a, b) => specificity(b) - specificity(a) || b.updatedAt - a.updatedAt)
+// Oldest first among equals, so editing a scheme or adding another one never changes what a game uses.
+function matching(store, context) {
+  return store.schemes.filter((scheme) => matches(scheme, context)).sort((a, b) => specificity(b) - specificity(a))
 }
 
-/** The scheme in use: the player's own pick while it still matches, else the most specific one, else the built-in. */
-export function resolveScheme(context, options) {
-  const candidates = matchingSchemes(context, options)
-  const picked = readStore(environment(options).storage).active[slotOf(context)]
-  return candidates.find((scheme) => scheme.id === picked) || candidates[0] || null
+/** The schemes a game can use in an orientation, most specific first (then in the order they were made); built-in last. */
+export function matchingSchemes(context, options) {
+  return matching(readStore(environment(options).storage), context)
 }
+
+/** The scheme in use: the player's pick for this game while it still matches, else a scheme made for this game, else the
+ *  game type's default (setDefaultScheme), else the built-in one. */
+export function resolveScheme(context, options) {
+  const store = readStore(environment(options).storage)
+  const candidates = matching(store, context)
+  const at = (slot) => candidates.find((scheme) => scheme.id === store.active[slot])
+  return at(slotOf(context)) || candidates.find((scheme) => scheme.game) || at(slotOf({ ...context, game: null }))
+    || candidates.find(isBuiltin) || null
+}
+
+// A pick of a scheme for both orientations holds in both.
+const slotsFor = (scheme, context) => (scheme.orientation ? [scheme.orientation] : ORIENTATIONS).map((orientation) => slotOf({ ...context, orientation }))
 
 export function selectScheme(context, id, options) {
   const env = environment(options)
   const store = readStore(env.storage)
   const scheme = store.schemes.find((item) => item.id === id)
   if (!scheme || !matches(scheme, context)) return refused('这个方案不适用于当前游戏。')
-  store.active[slotOf(context)] = id
+  for (const slot of slotsFor(scheme, context)) store.active[slot] = id
+  return writeStore(store, env, scheme)
+}
+
+/** Whether the games of its type that have neither a pick nor a scheme of their own use this scheme. */
+export function isDefaultScheme(scheme, options) {
+  const { active } = readStore(environment(options).storage)
+  return slotsFor(scheme, { runtime: scheme.runtime }).every((slot) => active[slot] === scheme.id)
+}
+
+/** Makes a scheme for every game of its type the default one (in its orientation), or stops it being that. */
+export function setDefaultScheme(id, on, options) {
+  const env = environment(options)
+  const store = readStore(env.storage)
+  const scheme = store.schemes.find((item) => item.id === id)
+  if (!scheme || scheme.game) return refused('只有适用于所有游戏的方案可以设为默认。')
+  for (const slot of slotsFor(scheme, { runtime: scheme.runtime })) {
+    if (on) store.active[slot] = id
+    else if (store.active[slot] === id) delete store.active[slot]
+  }
   return writeStore(store, env, scheme)
 }
 
@@ -240,13 +290,15 @@ const isKeyboard = (chord) => chord.every((control) => !/^(button|axis|screen):/
 export function templates(runtime, defaults) {
   const only = (keep) => Object.fromEntries(Object.entries(defaults?.triggers || {})
     .map(([action, chords]) => [action, chords.filter(keep)]).filter(([, chords]) => chords.length))
+  // A Flash game reads the keyboard itself, whatever the scheme says.
+  const flash = runtime === 'flash'
   return [
     { id: 'default', name: '默认', description: '键盘、手柄和屏幕按键都能用', triggers: null, keypad: { visible: null, style: null } },
-    { id: 'gamepad', name: '手柄', description: '只响应手柄，隐藏屏幕键盘', triggers: only(isGamepad), keypad: { visible: false, style: null } },
-    { id: 'touch', name: '触屏', description: '只用屏幕键盘', triggers: {}, keypad: { visible: true, style: null } },
+    { id: 'gamepad', name: '手柄', description: flash ? '手柄操作，隐藏屏幕键盘；键盘按键直接输入游戏' : '只响应手柄，隐藏屏幕键盘', triggers: only(isGamepad), keypad: { visible: false, style: null } },
+    { id: 'touch', name: '触屏', description: flash ? '屏幕键盘操作；键盘按键直接输入游戏' : '只用屏幕键盘', triggers: {}, keypad: { visible: true, style: null } },
     {
       id: 'keyboard', name: '键盘', triggers: only(isKeyboard), keypad: { visible: false, style: null },
-      description: runtime === 'flash' ? '按键直接输入游戏，隐藏屏幕键盘' : '只响应实体键盘，隐藏屏幕键盘',
+      description: flash ? '按键直接输入游戏，隐藏屏幕键盘' : '只响应实体键盘，隐藏屏幕键盘',
     },
   ]
 }
@@ -254,10 +306,7 @@ export function templates(runtime, defaults) {
 /** A new scheme from a template, saved. `scope`: { runtime, game, gameName, orientation }. */
 export function createScheme(scope, templateId, defaults, options) {
   const template = templates(scope.runtime, defaults).find((item) => item.id === templateId)
-  const taken = new Set(listSchemes(options).map((scheme) => scheme.name))
-  const base = `${scope.gameName ? `${scope.gameName.slice(0, MAX_NAME - 8)} ` : ''}${template.name}方案`
-  let name = base
-  for (let index = 2; taken.has(name); index += 1) name = `${base} ${index}`
+  const name = freeName(`${scope.gameName ? `${scope.gameName.slice(0, MAX_NAME - 8)} ` : ''}${template.name}方案`, options)
   return saveScheme({ ...scope, id: newSchemeId(), name, triggers: template.triggers, keypad: template.keypad }, options)
 }
 

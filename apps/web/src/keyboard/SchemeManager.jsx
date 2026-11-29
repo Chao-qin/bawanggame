@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Dialog, Segmented } from 'antd-mobile'
+import { Button, Dialog, Segmented, Switch } from 'antd-mobile'
 import { LeftOutline } from 'antd-mobile-icons'
 import { fetchRecent } from '../cloud.js'
+import { fetchServerGames, FLASH_GAMES } from '../games.js'
+import { list as listLocalFlash } from '../localFlash.js'
 import { FlashKeysFields, keypadOf } from '../runtime/KeypadSettingsFields.jsx'
 import { FLASH_KEYS_DEFAULT_GAME } from '../runtime/flash-keys.js'
 import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
@@ -9,45 +11,42 @@ import { KeyboardCanvas } from './KeyboardCanvas.jsx'
 import { getLayout } from './layouts.js'
 import { useControlNames, useSchemesVersion } from './scheme-hooks.js'
 import {
-  addTrigger, builtinId, createScheme, duplicateScheme, isBuiltin, listSchemes, removeScheme, removeTrigger, resetScheme,
-  runtimeLabel, RUNTIMES, saveScheme, schemeGame, templates,
+  addChord, builtinId, createScheme, duplicateScheme, isBuiltin, isDefaultScheme, listSchemes, removeScheme, removeTrigger,
+  resetScheme, runtimeLabel, RUNTIMES, saveScheme, schemeGame, setDefaultScheme, templates,
 } from './schemes.js'
+import { Field, NameField, OrientationField } from './SchemeFields.jsx'
 import { captureChord, familyForRuntime, KEYBOARD_FAMILIES, previewAction } from './system.js'
 import { CaptureHud, SchemeScope, TemplateTiles, TriggerEditor } from './TriggerEditor.jsx'
 
 const RUNTIME_OPTIONS = RUNTIMES.map(([value, label]) => ({ value, label }))
-const ORIENTATION_OPTIONS = [{ label: '不限', value: 'any' }, { label: '竖屏', value: 'portrait' }, { label: '横屏', value: 'landscape' }]
 const VISIBLE_OPTIONS = [{ label: '跟随设置', value: 'auto' }, { label: '显示', value: 'show' }, { label: '隐藏', value: 'hide' }]
 
-/** The games of a type this player has played or installed here: { id, name }, as schemes name them. */
+/** The games of a type a scheme can be for: played or installed here, and the ones the site offers. */
 function useOwnGames(runtime) {
   const [games, setGames] = useState([])
   useEffect(() => {
     let alive = true
-    const installed = runtime === 'j2me' ? Promise.resolve(window.LocalJars?.list?.()).catch(() => []) : []
-    Promise.all([fetchRecent(100), installed]).then(([recent, jars]) => {
+    const none = () => []
+    const sources = [
+      fetchRecent(100).then((recent) => recent.filter((game) => game.kind === runtime && game.file)),
+      runtime === 'j2me' ? Promise.resolve(window.LocalJars?.list?.()).then((jars) => (jars || []).map((jar) => ({ file: jar.file, name: jar.name, local: true }))) : [],
+      runtime === 'flash' ? listLocalFlash().then(({ records }) => records.map((record) => ({ file: record.id, name: record.name, local: true }))) : [],
+      runtime === 'flash' ? FLASH_GAMES : fetchServerGames(runtime),
+    ]
+    setGames([])
+    Promise.all(sources.map((source) => Promise.resolve(source).catch(none))).then((lists) => {
       if (!alive) return
-      const all = [
-        ...recent.filter((game) => game.kind === runtime && game.file),
-        ...(jars || []).map((jar) => ({ file: jar.file, name: jar.name, local: true })),
-      ]
-      setGames([...new Map(all.map((game) => [schemeGame(game), { id: schemeGame(game), name: game.name || game.file }])).values()])
+      setGames([...new Map(lists.flat().map((game) => [schemeGame(game), { id: schemeGame(game), name: game.name || game.file }])).values()])
     })
     return () => { alive = false }
   }, [runtime])
   return games
 }
 
-function Field({ label, hint, children }) {
-  return <div className="schemeField"><span>{label}</span>{children}{hint && <small>{hint}</small>}</div>
-}
-
 /** Which games and screens a scheme is for, and what it does with the on-screen keypad. */
-function ScopeForm({ scheme, update }) {
+function ScopeForm({ scheme, update, keep }) {
   const games = useOwnGames(scheme.runtime)
   const builtin = isBuiltin(scheme)
-  const [name, setName] = useState(scheme.name)
-  useEffect(() => setName(scheme.name), [scheme.id, scheme.name])
   const styles = KEYPAD_FAMILIES[familyForRuntime(scheme.runtime).id].styles
   const options = !scheme.game || games.some((game) => game.id === scheme.game) ? games : [{ id: scheme.game, name: scheme.gameName }, ...games]
   const changeRuntime = (runtime) => update({
@@ -57,26 +56,20 @@ function ScopeForm({ scheme, update }) {
   })
   return <div className="schemeForm">
     {!builtin && <>
-      <Field label="名称">
-        <input className="schemeInput" aria-label="方案名称" value={name} maxLength={30} onChange={(event) => setName(event.target.value)}
-          onBlur={() => { if (name.trim() && name !== scheme.name) update({ name }); else setName(scheme.name) }}
-          onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
-      </Field>
+      <NameField scheme={scheme} keep={keep} />
       <Field label="游戏类型">
         <select className="schemeInput" aria-label="游戏类型" value={scheme.runtime} onChange={(event) => changeRuntime(event.target.value)}>
           {RUNTIMES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </Field>
-      <Field label="游戏" hint={options.length ? '' : '还没有玩过的游戏。要为某个游戏单独设置，进入游戏后点顶栏的「按键方案」，在游戏中创建。'}>
+      <Field label="游戏" hint={options.length ? '' : '还没有可选的游戏。要为某个游戏单独设置，进入游戏后点顶栏的「按键方案」，在游戏中创建。'}>
         <select className="schemeInput" aria-label="游戏" value={scheme.game || ''} disabled={!options.length}
           onChange={(event) => update({ game: event.target.value || null, gameName: options.find((game) => game.id === event.target.value)?.name || '' })}>
           <option value="">所有 {runtimeLabel(scheme.runtime)} 游戏</option>
           {options.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}
         </select>
       </Field>
-      <Field label="横竖屏">
-        <Segmented block options={ORIENTATION_OPTIONS} value={scheme.orientation || 'any'} onChange={(value) => update({ orientation: value === 'any' ? null : value })} />
-      </Field>
+      <OrientationField scheme={scheme} onChange={(orientation) => update({ orientation })} />
     </>}
     <Field label="屏幕键盘">
       <Segmented block options={VISIBLE_OPTIONS} value={scheme.keypad.visible == null ? 'auto' : scheme.keypad.visible ? 'show' : 'hide'}
@@ -100,9 +93,7 @@ function SchemeDetail({ scheme, defaults, keep, onBack, onOpen }) {
   const triggers = scheme.triggers || defaults[family.id].triggers
   const builtin = isBuiltin(scheme)
   const update = (patch) => keep(saveScheme({ ...scheme, ...patch }))
-  // A finished capture adds to the scheme as it is then, not as it was when the capture began.
-  const latest = useRef(null)
-  latest.current = { triggers, update }
+  const preview = useRef(null)
 
   const cancel = () => {
     running.current?.cancel()
@@ -119,9 +110,11 @@ function SchemeDetail({ scheme, defaults, keep, onBack, onOpen }) {
       onDone: (chord) => {
         running.current = null
         setCapture(null)
-        latest.current.update({ triggers: addTrigger(latest.current.triggers, action, chord) })
+        keep(addChord(scheme.id, action, chord, defaults[family.id]))
       },
     })
+    // A row further down would leave the drawn keys, which can be captured too, off the screen.
+    preview.current.scrollIntoView({ block: 'center' })
   }
   const previewDown = (unit) => {
     const action = previewAction(family.id, unit)
@@ -142,7 +135,7 @@ function SchemeDetail({ scheme, defaults, keep, onBack, onOpen }) {
     <div className="keyboardSystemSection">
       <h3>按键</h3>
       <p className="keyboardSystemNote">每个键可以有多个按法，每个按法可以是最多三个键的组合。点键盘上的键或「+」开始，再按下实体键盘、手柄或下面屏幕键盘上的键。</p>
-      <div className={`keyboardSystemPreview keyboardSystemPreview-${family.id}`}>
+      <div ref={preview} className={`keyboardSystemPreview keyboardSystemPreview-${family.id}`}>
         <KeyboardCanvas layout={getLayout(KEYBOARD_FAMILIES[family.id].preview)} accessibleLabel={`${family.name}：点按一个键为它添加按键`}
           onKeyDown={previewDown} onKeyUp={previewUp} />
       </div>
@@ -153,8 +146,11 @@ function SchemeDetail({ scheme, defaults, keep, onBack, onOpen }) {
     <div className="keyboardSystemSection">
       <h3>{builtin ? '屏幕键盘' : '适用范围'}</h3>
       {builtin && <p className="keyboardSystemNote">没有其他方案可用时，{runtimeLabel(scheme.runtime)} 游戏使用内置默认。</p>}
-      <ScopeForm scheme={scheme} update={update} />
-      {!builtin && !scheme.game && <p className="keyboardSystemNote">没有指定游戏：这个类型的游戏会自动使用它，指定了游戏的方案优先。进入游戏后可以随时切换。</p>}
+      <ScopeForm scheme={scheme} update={update} keep={keep} />
+      {!builtin && !scheme.game && <div className="runtimeSheetSwitch">
+        <span>设为 {runtimeLabel(scheme.runtime)} 的默认方案<small>没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。</small></span>
+        <Switch checked={isDefaultScheme(scheme)} onChange={(on) => keep(setDefaultScheme(scheme.id, on))} aria-label="设为默认方案" />
+      </div>}
       <footer className="schemeActions">
         <Button size="small" fill="outline" onClick={() => { const result = duplicateScheme(scheme.id); if (keep(result)) onOpen(result.scheme.id) }}>复制</Button>
         <Button size="small" fill="outline" onClick={() => keep(resetScheme(scheme.id))}>{builtin ? '恢复内置默认' : '恢复默认按键'}</Button>
@@ -165,7 +161,7 @@ function SchemeDetail({ scheme, defaults, keep, onBack, onOpen }) {
       <h3>动作发送给游戏的按键</h3>
       <FlashKeysFields game={scheme.game ? scheme.game.replace(/^local:/, '') : FLASH_KEYS_DEFAULT_GAME} />
     </div>}
-    {capture && <CaptureHud runtime={scheme.runtime} action={capture.action} controls={capture.controls} names={names} onCancel={cancel} />}
+    {capture && <CaptureHud runtime={scheme.runtime} action={capture.action} controls={capture.controls} names={names} onCancel={cancel} page />}
   </section>
 }
 

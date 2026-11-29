@@ -139,6 +139,7 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   padding: 0 calc(var(--ui-column-right) - var(--ui-scrollbar)) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
   overflow: hidden auto;
   overscroll-behavior: none;
+  outline: none;
 }
 /* A mouse shows a real scrollbar at the screen's edge; its known width keeps the column under the header's. */
 @media (pointer: fine) {
@@ -439,14 +440,6 @@ a.ghostButton:hover { border-color: var(--ui-accent); }
 }
 .storeInfoDesc { display: block; }
 .storeCard .downloadButton { flex-shrink: 0; }
-.flashImportPanel {
-  margin-block: 16px;
-  padding: 16px;
-  border: 1px solid var(--ui-border);
-  border-radius: 16px;
-  background: var(--ui-surface);
-}
-.flashImportPanel h3 { font-size: 17px; font-weight: 700; }
 .flashImportFields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -559,6 +552,15 @@ body.fullscreen-active {
 }
 body.fullscreen-active .player.player .playerStage { inset: 0; }
 body.fullscreen-active.runtime-active .player .runtime-stage { padding: 0; }
+body.fullscreen-active.runtime-active[data-keypad-style="classic"]:not([data-orientation="landscape"]) .player #keypad {
+  padding-bottom: calc(var(--u) * 0.3 + var(--safe-area-bottom, 0px)) !important;
+}
+/* The grid is as wide as the stage; its outer columns, and the keys in them, start inside the safe area. The halves
+   (either one may be on the left) need no room of their own for it, here or beside a stage that already keeps clear. */
+body.fullscreen-active.runtime-active[data-keypad-style="classic"][data-orientation="landscape"] .player #keypad {
+  padding-inline: var(--safe-area-left, 0px) var(--safe-area-right, 0px);
+}
+body.runtime-active[data-keypad-style="classic"][data-orientation="landscape"] .player #keypad > :is(#nav, #numpad) { padding-inline: 4px; }
 
 body.viewport-landscape .player .runtimeToolbarContent {
   min-height: 42px;
@@ -615,20 +617,27 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .runtimeSheetPanel { display: flex; flex-direction: column; min-height: 0; }
 .runtimeSheetHeader, .inputMappingFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .runtimeSheetHeader strong { font-size: 16px; }
-/* J2ME game settings: panel.js renders into the sheet; its own drawer chrome is not needed there. Its
-   controls are drawn for a dark panel, so it keeps one on every theme. */
+/* J2ME game settings: panel.js renders into the sheet; its own drawer chrome is not needed there, and its colours follow
+   the theme (runtime/j2me/style/main.css draws it for a dark drawer, and loads later). */
 .runtimeSheet .panel-box {
   width: 100%;
   height: auto;
   max-height: none;
   overflow: visible;
-  border-radius: var(--ui-radius-md);
-  color-scheme: dark;
-  background: #1c2029;
+  background: transparent;
   box-shadow: none;
   animation: none;
   padding-bottom: 0;
 }
+.runtimeSheet.runtimeSheet .panel-box { color: var(--ui-text); }
+.runtimeSheet.runtimeSheet .panel-box :is(section, .pb-foot) { border-color: var(--ui-border); }
+.runtimeSheet.runtimeSheet .panel-box :is(h3, .sub, .cand small, .pb-title span, .opt-name small, .muted, .fm-meta, .fm-sep, .fm-empty) { color: var(--ui-muted); }
+.runtimeSheet.runtimeSheet .panel-box :is(.opt-name, .opt-name > span, .seg button, .fm-act, .fm-label, .fm-crumb, .cand) { color: var(--ui-text); }
+.runtimeSheet.runtimeSheet .panel-box :is(input, select, .seg) { border-color: var(--ui-border); background-color: var(--ui-raised); color: var(--ui-text); }
+.runtimeSheet.runtimeSheet .panel-box :is(button.ghost, .fm-btn.ghost, .chip, .pb-close, .cand, .pb-foot button) { border-color: var(--ui-border); background: var(--ui-raised); color: var(--ui-text); }
+.runtimeSheet.runtimeSheet .panel-box :is(.seg button.on, .chip.on, .fm-open:not(.ghost), .fm-btn:not(.ghost), form button[type="submit"], .profiles button.on) { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--ui-accent-ink); }
+.runtimeSheet.runtimeSheet .panel-box :is(.own, .restart) { background: var(--ui-accent-soft); color: var(--ui-text); }
+.runtimeSheet.runtimeSheet .panel-box button.confirm { border-color: var(--ui-danger); color: var(--ui-danger); }
 /* The sheet header already closes the sheet. */
 .runtimeSheet .pb-head > .pb-close:last-child { display: none; }
 .runtimeSheet .adm-selector,

@@ -17,10 +17,12 @@ function useRumble() {
       window.removeEventListener('storage', sync)
     }
   }, [])
+  const [failed, setFailed] = useState(false)
   return [rumble, (patch) => {
-    writeRumble(patch)
-    setRumble(readRumble())
-  }]
+    const saved = writeRumble(patch)
+    setFailed(Object.keys(patch).some((name) => saved[name] !== patch[name]))
+    setRumble(saved)
+  }, failed]
 }
 
 /** The gamepad controls held down now; re-renders only when they change. */
@@ -54,7 +56,7 @@ export function GamepadPanel() {
   const pads = useConnectedPads()
   const names = useControlNames('phone')
   const held = useHeldControls(pads.length > 0)
-  const [rumble, update] = useRumble()
+  const [rumble, update, failed] = useRumble()
   const support = rumbleSupport()
   return <>
     <section className="keyboardSystemSection" aria-label="已连接的手柄">
@@ -68,6 +70,7 @@ export function GamepadPanel() {
     </section>
     <section className="keyboardSystemSection" aria-label="震动">
       <h3>震动</h3>
+      {failed && <p className="schemeError" role="alert">没有保存成功：设备存储空间不足，或浏览器禁止了本站保存数据。</p>}
       <SwitchRow label="游戏震动" hint="游戏震动时，手柄跟着震" checked={rumble.enabled} onChange={(value) => update({ enabled: value })} />
       <div className="runtimeSheetField">
         <div className="inputMappingStatus">震动强度</div>

@@ -38,7 +38,7 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
         </section>}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="mapping" title="按键映射">
-        {session && <InputMappingPanel runtime={runtime} game={game} />}
+        {session && <InputMappingPanel runtime={runtime} game={game} container={getContainer} />}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="display" title="画面">
         <DisplaySettingsFields family={family} runtime={runtime} />

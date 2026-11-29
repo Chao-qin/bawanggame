@@ -52,6 +52,25 @@ export function parseFlashArchiveGames(html: string): FlashArchiveGame[] {
   return games
 }
 
+/** The requested search and page of a catalogue request. */
+export function flashCatalogQuery(params: URLSearchParams) {
+  const page = Number(params.get('page'))
+  return { query: (params.get('query') || '').trim().slice(0, 120), page: Number.isInteger(page) && page > 0 ? page : 1 }
+}
+
+export function flashCatalogPath({ query, page }: { query: string; page: number }) {
+  const params = [query && `q=${encodeURIComponent(query)}`, page > 1 && `page=${page}`].filter(Boolean)
+  return `/flash${params.length ? `?${params.join('&')}` : ''}`
+}
+
+/** The games of one upstream page and where it is: 「244,612 个作品 · 第 1 / 15,289 页」. */
+export function parseFlashArchiveCatalog(html: string) {
+  const games = parseFlashArchiveGames(html)
+  const [, total, page, pages] = html.match(/([\d,]+)\s*个作品\s*·\s*第\s*([\d,]+)\s*\/\s*([\d,]+)\s*页/) ?? []
+  const number = (text: string | undefined, fallback: number) => (text ? Number(text.replace(/,/g, '')) : fallback)
+  return { games, page: number(page, 1), pages: number(pages, 1), total: number(total, games.length) }
+}
+
 export function parseFlashArchiveDetail(html: string, code: string): FlashArchiveGame {
   const props = html.match(/component-url=["'][^"']*PlayerStage[^>]*props=["']([^"']+)["']/i)?.[1] ?? ''
   const decoded = props.replace(/&quot;/g, '"').replace(/&amp;/g, '&')

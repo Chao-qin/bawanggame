@@ -1,7 +1,8 @@
 import { Button, DotLoading, SearchBar } from 'antd-mobile'
 import { ExclamationTriangleOutline, GlobalOutline, LeftOutline, RightOutline } from 'antd-mobile-icons'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { BrandMark } from '../brand/Brand.jsx'
+import { useRemembered } from '../remembered.js'
 import { clampPage, listStatus, PAGE_SIZE, pageCount, pageNumbers } from '../list.js'
 import './list-view.css'
 
@@ -43,29 +44,30 @@ function ListSkeleton({ grid }) {
   </div>
 }
 
+/** The arrows at either end stay focusable: a disabled button drops the focus of whoever just pressed it. */
 function Pagination({ page, pages, total, onChange }) {
-  const button = (target, label, content, props) => <Button key={label} fill="none" aria-label={label} onClick={() => onChange(target)} {...props}>{content}</Button>
+  const button = (target, label, content, props) => <Button key={label} fill="none" aria-label={label} onClick={() => { if (target !== page && target >= 1 && target <= pages) onChange(target) }} {...props}>{content}</Button>
   return <nav className="pagination" aria-label="分页">
     <span role="status">第 {page} / {pages} 页 · 共 {total.toLocaleString()} 款</span>
     {pages > 1 && <div className="paginationPages">
-      {button(page - 1, '上一页', <LeftOutline />, { disabled: page <= 1 })}
+      {button(page - 1, '上一页', <LeftOutline />, { 'aria-disabled': page <= 1 || undefined })}
       {pageNumbers(page, pages).map((value, index) => (value
         ? button(value, `第 ${value} 页`, value, {
           className: value !== page && value !== 1 && value !== pages ? 'paginationNear' : undefined,
           'aria-current': value === page ? 'page' : undefined,
         })
         : <span key={`gap${index}`} aria-hidden="true">…</span>))}
-      {button(page + 1, '下一页', <RightOutline />, { disabled: page >= pages })}
+      {button(page + 1, '下一页', <RightOutline />, { 'aria-disabled': page >= pages || undefined })}
     </div>}
   </nav>
 }
 
-/** Client-side paging. A new `resetKey` (the search) starts at page 1; the page stays in range when the list shrinks. */
-export function usePaging(items, resetKey = '') {
-  const [state, setState] = useState({ resetKey, page: 1 })
-  if (state.resetKey !== resetKey) setState({ resetKey, page: 1 })
+/** Client-side paging. A new `resetKey` (the search) starts at page 1; the page stays in range when the list shrinks.
+ *  `name`: the list, whose page is remembered. */
+export function usePaging(items, resetKey, name) {
+  const [state, setState] = useRemembered(`${name}.page`, { resetKey, page: 1 })
   const pages = pageCount(items.length)
-  const page = clampPage(state.resetKey === resetKey ? state.page : 1, pages)
+  const page = clampPage(state?.resetKey === resetKey ? Number(state.page) || 1 : 1, pages)
   return {
     items: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     pager: { page, pages, total: items.length, resetKey, onChange: (value) => setState({ resetKey, page: value }) },

@@ -45,23 +45,6 @@
   .schemeBack.adm-button { display: none !important; }
 }
 .schemeForm { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--ui-space-3); }
-.schemeField { display: grid; align-content: start; gap: 6px; min-width: 0; }
-.schemeField > span { color: var(--ui-muted); font-size: 12px; font-weight: 600; }
-.schemeField > small { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
-.schemeInput {
-  width: 100%;
-  min-width: 0;
-  height: 52px;
-  padding: 0 12px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-raised);
-  color: var(--ui-text);
-  font: inherit;
-  font-size: 16px;
-}
-.schemeInput:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
-.schemeInput:disabled { opacity: 0.55; }
 .schemeActions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Sized to the keys' own aspect ratio and capped at 220px tall, so wide keyboards stay full-width and the T9 keypad

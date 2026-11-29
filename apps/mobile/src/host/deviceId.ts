@@ -1,6 +1,6 @@
 // The app's anonymous device id for usage statistics: a random UUID kept in the app's own files, so it stays the
-// same across launches until the app's data is cleared or it is uninstalled. The page cannot keep it itself: the
-// bundled site is served on a new loopback port each launch, and its browser storage is per port.
+// same across launches until the app's data is cleared or it is uninstalled. The page cannot keep it itself: its
+// browser storage is per loopback port, which can change (fixedPort.ts).
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 export type DeviceIdFiles = {

@@ -67,11 +67,16 @@ body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-o
 }
 body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-orientation="landscape"] .t9KeypadNav {
   grid-column: 1;
-  padding-left: max(6px, var(--safe-area-left, env(safe-area-inset-left, 0px)));
 }
 body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-orientation="landscape"] .t9KeypadNumpad {
   grid-column: 3;
-  padding-right: max(6px, var(--safe-area-right, env(safe-area-inset-right, 0px)));
+}
+/* Only in fullscreen does the stage reach under a cutout (mobile-ui.css). */
+body.fullscreen-active.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-orientation="landscape"] .t9KeypadNav {
+  padding-left: max(6px, var(--safe-area-left, 0px));
+}
+body.fullscreen-active.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-orientation="landscape"] .t9KeypadNumpad {
+  padding-right: max(6px, var(--safe-area-right, 0px));
 }
 
 /* ---- Floating: the game screen gets the whole stage, the keypad floats over it. ---- */

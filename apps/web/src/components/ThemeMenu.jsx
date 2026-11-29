@@ -1,5 +1,6 @@
 import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
+import { useNativeBack } from '../native-back.js'
 import { THEMES, useTheme } from '../theme.js'
 
 function ThemeIcon() {
@@ -22,6 +23,7 @@ export function ThemeMenu() {
     setOpen(false)
     button.current?.nativeElement?.focus({ preventScroll: true })
   }
+  useNativeBack(open, close)
   const move = (event) => {
     if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault()

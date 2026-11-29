@@ -7,7 +7,7 @@ import { CaptureHud, SchemeScope, TemplateTiles } from '../keyboard/TriggerEdito
 import { useKeypadPrefs } from './RuntimeKeypad.jsx'
 import { RuntimeSheet } from './RuntimeSheet.jsx'
 import { SchemeContext } from './scheme-session.js'
-import { rumbleSupport, testRumble } from './rumble.js'
+import { readRumble, rumbleSupport, testRumble } from './rumble.js'
 
 const NOTICE_MS = 1800
 
@@ -26,6 +26,7 @@ export function SchemePanel({ visible, onClose, getContainer, game, onEdit }) {
   const [prefs, update] = useKeypadPrefs(session.family)
   const pads = useConnectedPads()
   const support = rumbleSupport()
+  const rumbleOn = readRumble().enabled
   const { scheme, ready } = session
   return <RuntimeSheet visible={visible} onClose={onClose} title="按键方案" getContainer={getContainer}>
     <div className="runtimeSheetScroll schemePanel">
@@ -46,7 +47,7 @@ export function SchemePanel({ visible, onClose, getContainer, game, onEdit }) {
       </div>
       <div className="schemePanelRow">
         <span>手柄<small>{pads.length ? pads.map((pad) => padName(pad.id)).join('、') : '未检测到。连接后按一下手柄上的任意键'}</small></span>
-        <Button size="small" fill="outline" disabled={!support.rumble} onClick={() => testRumble()}>{pads.length && !support.rumble ? '不支持震动' : '试一下震动'}</Button>
+        <Button size="small" fill="outline" disabled={!support.rumble || !rumbleOn} onClick={() => testRumble()}>{pads.length && !support.rumble ? '不支持震动' : pads.length && !rumbleOn ? '震动已关闭' : '试一下震动'}</Button>
       </div>
       <Button className="schemePanelEdit" block color="primary" disabled={!ready} onClick={onEdit}>编辑按键</Button>
       <section className="runtimeSheetSection">
@@ -61,16 +62,21 @@ export function SchemePanel({ visible, onClose, getContainer, game, onEdit }) {
 /** Names the scheme for a moment when it changes while playing (a switch, or another one taking over on rotation);
  *  says what could not be saved, as the toolbar can fail with no panel open. */
 export function SchemeNotice() {
-  const { scheme, error } = useContext(SchemeContext)
+  const { scheme, error, failures } = useContext(SchemeContext)
   const [notice, setNotice] = useState(null)
   const shown = useRef(scheme.id)
   useEffect(() => {
-    if (shown.current === scheme.id && !error) return undefined
+    const switched = shown.current !== scheme.id
     shown.current = scheme.id
+    // An error that no longer holds goes at once.
+    if (!switched && !error) {
+      setNotice(null)
+      return undefined
+    }
     setNotice(error ? { text: error, failed: true } : { text: scheme.name, failed: false })
     const timer = setTimeout(() => setNotice(null), error ? NOTICE_MS * 2 : NOTICE_MS)
     return () => clearTimeout(timer)
-  }, [scheme.id, error])
+  }, [scheme.id, error, failures])
   return <div className="schemeNotice" role="status">
     {notice && <span key={notice.text} data-failed={notice.failed || undefined}><i className="schemeLamp" aria-hidden="true" />{notice.text}</span>}
   </div>
@@ -80,6 +86,7 @@ export function SchemeNotice() {
 export function RuntimeCapture({ container }) {
   const session = useContext(SchemeContext)
   const names = useControlNames(session.family)
+  const [prefs] = useKeypadPrefs(session.family)
   return session.capture && <CaptureHud runtime={session.scheme.runtime} action={session.capture.action} controls={session.capture.controls}
-    names={names} onCancel={session.cancelCapture} container={container()} />
+    names={names} onCancel={session.cancelCapture} screenKeys={prefs.visible} container={container()} />
 }

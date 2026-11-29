@@ -27,10 +27,13 @@ import { cleanupRuntimeArtifacts } from './runtime/cleanup.js'
 import { installResponsiveContract } from './responsive.js'
 import { addBundled, addFromFile, addFromUrl, fillArtwork, list as listLocalFlash, remove as removeLocalFlash } from './localFlash.js'
 import { isEmbeddedHost, onlineAvailable, onlineFetch, onlineMode, onlineSourceUrl } from './online.js'
-import { MRP_CATALOG_URL, normalizeMrpEntry } from './maopao.js'
+import { FLASH_GAMES, fetchServerGames, SERVER_LISTS } from './games.js'
+import { useNativeBack } from './native-back.js'
+import { useRemembered } from './remembered.js'
 import { requestOrientation } from './orientation.js'
 import { RUNTIME_SHEET_EVENT } from './runtime/KeypadPiece.jsx'
 import { trackPlay } from './analytics.js'
+import { readText, writeText } from './storage.js'
 
 const KeyboardTestPage = lazy(() => import('./keyboard/KeyboardTestPage.jsx').then((module) => ({ default: module.KeyboardTestPage })))
 const KeyboardSystemPage = lazy(() => import('./keyboard/KeyboardSystemPage.jsx').then((module) => ({ default: module.KeyboardSystemPage })))
@@ -53,11 +56,6 @@ const RUNTIME_READY_MESSAGE = 'xiaochao:runtime-ready'
 // navigation it blocked, or every later back gesture is swallowed by a blocker that never resets.
 const RUNTIME_CANCEL_EXIT_MESSAGE = 'xiaochao:runtime-cancel-exit'
 const noopCleanup = () => {}
-const FLASH_GAMES = [
-  { kind: 'flash', file: 'fruit-madness.swf', name: 'Fruit Madness', vendor: 'Vladimir Belyaev · MIT', desc: '躲避水果并收集松饼', size: 2236139, iconUrl: null, local: false, catalogId: 'fruit-madness' },
-  { kind: 'flash', file: 'sample-game.swf', name: 'Star Catcher', vendor: '内置输入测试', desc: '点击星星得分', size: 1767, iconUrl: null, local: false, catalogId: 'sample-game' },
-]
-
 function routeForLibrary(tab) {
   return { type: 'library', tab: TAB_IDS.has(tab) ? tab : 'j2me' }
 }
@@ -102,28 +100,6 @@ function hasLocalJars() {
   return typeof window !== 'undefined' && window.LocalJars && typeof window.LocalJars.list === 'function'
 }
 
-function normalizeServerJar(game) {
-  return {
-    kind: 'j2me',
-    file: game.file,
-    name: game.name || game.file,
-    vendor: game.vendor || '',
-    suiteName: game.suiteName,
-    version: game.version,
-    desc: '',
-    size: 0,
-    iconUrl: typeof game.iconUrl === 'string' ? game.iconUrl : game.icon ? '/__icon?jar=' + encodeURIComponent(game.file) : null,
-    local: false,
-  }
-}
-
-const SERVER_LISTS = {
-  // The RN package serves a static manifest from APK assets; desktop keeps
-  // the Node endpoint so its live catalog and icon extraction still work.
-  j2me: { url: () => (isEmbeddedHost() ? '/jar-manifest.json' : '/__jars'), timeout: 8000, normalize: normalizeServerJar },
-  maopao: { url: () => MRP_CATALOG_URL, timeout: 30000, normalize: normalizeMrpEntry },
-}
-
 /** The server's games of one library tab; the Flash tab has none. */
 function useServerGames(kind) {
   const source = SERVER_LISTS[kind]
@@ -135,13 +111,9 @@ function useServerGames(kind) {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), source.timeout)
     setState((current) => ({ ...current, loading: true, error: null }))
-    fetch(source.url(), { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) throw new Error('HTTP ' + r.status)
-        return r.json()
-      })
-      .then((data) => {
-        if (alive) setState({ loading: false, error: null, games: data.map(source.normalize) })
+    fetchServerGames(kind, controller.signal)
+      .then((games) => {
+        if (alive) setState({ loading: false, error: null, games })
       })
       .catch((e) => {
         const reason = controller.signal.aborted ? '连接超时' : e.message || e
@@ -153,7 +125,7 @@ function useServerGames(kind) {
       clearTimeout(timeout)
       controller.abort()
     }
-  }, [source, tick])
+  }, [source, kind, tick])
   return { ...state, refresh: () => setTick((value) => value + 1) }
 }
 
@@ -369,6 +341,7 @@ function GameRow({ title, items, onOpen }) {
 
 function GameMenu({ game, onStart, onSelect, onRemove, onClose }) {
   const sheet = useRef(null)
+  useNativeBack(Boolean(game), onClose)
   return (
     <Popup visible={!!game} onClose={onClose} closeOnMaskClick destroyOnClose
       afterShow={() => sheet.current?.focus()}
@@ -403,7 +376,7 @@ function Library({ kind, onPlay, onOpenStore }) {
   const server = useServerGames(kind)
   const localFlash = useLocalFlash(kind === 'flash')
   const local = useLocalJars(kind === 'j2me')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useRemembered(`${kind}.query`, '')
   const [busy, setBusy] = useState(false)
   const [recent, setRecent] = useState([])
   const [popular, setPopular] = useState([])
@@ -645,15 +618,17 @@ function FlashStore({ onRefreshLibrary }) {
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [query, setQuery] = useState('')
-  const [appliedQuery, setAppliedQuery] = useState('')
-  const archive = useOnlineCatalog(`/__flash/catalog?query=${encodeURIComponent(appliedQuery)}`)
-  const paging = usePaging(archive.games, appliedQuery)
+  const [appliedQuery, setAppliedQuery] = useRemembered('flash-store.query', '')
+  const [query, setQuery] = useState(appliedQuery)
+  const [page, setPage] = useRemembered('flash-store.page', 1)
+  const archive = useOnlineCatalog(`/__flash/catalog?${new URLSearchParams({ query: appliedQuery, page: String(page) })}`)
+  const { pages = 1, total = 0 } = archive.data
   const added = useMemo(() => new Set(local.games.map((game) => game.dedupeKey)), [local.games])
 
   function search(value) {
     const next = value.trim()
     if (next === appliedQuery && archive.error) archive.refresh()
+    setPage(1)
     setQuery(value)
     setAppliedQuery(next)
   }
@@ -753,7 +728,7 @@ function FlashStore({ onRefreshLibrary }) {
 
   return <section className="storePage">
     <ListHeading title="Flash 游戏商城" text="从 Flash 保存计划查找游戏并加入本机库。"
-      count={archive.offline ? '' : archive.loading ? '加载中' : archive.error && !archive.games.length ? '加载失败' : `共 ${archive.games.length} 款`}>
+      count={archive.offline ? '' : archive.loading ? '加载中' : archive.error && !archive.games.length ? '加载失败' : `共 ${total.toLocaleString()} 款`}>
       <Button size="small" fill="outline" onClick={archive.refresh} disabled={archive.offline || archive.loading}>刷新目录</Button>
     </ListHeading>
     {local.error && <StatusBanner tone="error" onRetry={local.refresh}>{local.error}</StatusBanner>}
@@ -761,11 +736,11 @@ function FlashStore({ onRefreshLibrary }) {
     {message && <StatusBanner tone="success">{message}</StatusBanner>}
     <section className="flashArchiveSection">
       {!archive.offline && <form className="toolbar" onSubmit={(event) => { event.preventDefault(); search(query) }}>
-        <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onClear={() => search('')} />
+        <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onSearch={search} onClear={() => search('')} />
         <Button size="small" fill="outline" type="submit">搜索</Button>
       </form>}
       <ListView grid="storeGrid" loading={archive.loading} error={archive.error} offline={archive.offline} onRetry={archive.refresh}
-        items={paging.items} pager={paging.pager}
+        items={archive.games} pager={{ page, pages, total, resetKey: appliedQuery, onChange: setPage }}
         empty={appliedQuery
           ? { title: `没有找到「${appliedQuery}」`, hint: '换个关键词再试。', action: { label: '清除搜索', onClick: () => search('') } }
           : { title: '目录暂时没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新目录', onClick: archive.refresh } }}>
@@ -801,10 +776,10 @@ function FlashStore({ onRefreshLibrary }) {
 }
 
 function Store({ onRefreshLibrary }) {
-  const [query, setQuery] = useState('')
-  const [appliedQuery, setAppliedQuery] = useState('')
-  const [category, setCategory] = useState('')
-  const [page, setPage] = useState(1)
+  const [appliedQuery, setAppliedQuery] = useRemembered('store.query', '')
+  const [query, setQuery] = useState(appliedQuery)
+  const [category, setCategory] = useRemembered('store.category', '')
+  const [page, setPage] = useRemembered('store.page', 1)
   const params = new URLSearchParams({ page: String(page) })
   if (appliedQuery) params.set('query', appliedQuery)
   if (category) params.set('category', category)
@@ -883,7 +858,7 @@ function Store({ onRefreshLibrary }) {
       {!store.offline && <div className="storeActions"><Button size="small" fill="outline" onClick={store.refresh} disabled={store.loading}>刷新目录</Button><a className="ghostButton" href={siteUrl} target="_blank" rel="noreferrer">打开原站 ↗</a></div>}
     </ListHeading>
     {!store.offline && <form className="toolbar storeFilters" onSubmit={(event) => { event.preventDefault(); search(query) }}>
-      <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onClear={() => search('')} />
+      <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onSearch={search} onClear={() => search('')} />
       <Button size="small" fill="outline" type="submit">搜索</Button>
       <select className="categorySelect" value={category} onChange={(event) => chooseCategory(event.target.value)} aria-label="游戏分类">
         <option value="">全部分类</option><option value="1">角色</option><option value="2">动作</option><option value="3">益智</option><option value="4">策略</option><option value="5">射击</option><option value="7">冒险</option><option value="8">赛车</option><option value="9">棋牌</option><option value="10">养成</option><option value="11">经营</option><option value="12">飞行</option><option value="13">格斗</option><option value="14">体育</option>
@@ -1063,6 +1038,13 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       }
     } catch (_) {}
   }
+  // Ruffle only reads the keyboard while it has the focus, and gives none to keys sent to it: whatever took the focus on
+  // the way (a toolbar button, a sheet) hands it back.
+  const overlayOpen = Boolean(sheetTab) || schemesOpen || confirming
+  const focusGame = useCallback(() => {
+    if (game.kind === 'flash') playerRef.current?.querySelector('ruffle-player')?.focus({ preventScroll: true })
+  }, [game.kind])
+  useEffect(() => { if (!overlayOpen) focusGame() }, [overlayOpen, focusGame])
   const exit = async () => {
     if (exitStartedRef.current) return
     exitStartedRef.current = true
@@ -1089,7 +1071,11 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       className={`player${toolbarCollapsed ? ' runtimePlayerToolbarCollapsed' : ''}`}
       data-runtime-orientation={runtimeOrientation}
     >
-      <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制" onClick={(event) => event.stopPropagation()}>
+      <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制" onClick={(event) => {
+        event.stopPropagation()
+        // Not for a button pressed with the keyboard, which keeps its place in the toolbar.
+        if (event.detail > 0 && !event.target.closest('[aria-haspopup]')) focusGame()
+      }}>
         <Button className="runtimeToolbarToggle" onClick={() => setToolbarChoice({ room: toolbarRoom, collapsed: !toolbarCollapsed })} aria-expanded={!toolbarCollapsed} aria-label={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'} title={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'}><MoreOutline aria-hidden="true" /></Button>
           {!toolbarCollapsed && <div className="runtimeToolbarContent">
           <Button className="runtimeToolbarButton runtimeToolbarBack" onClick={requestBack} aria-label="返回大厅" title="返回大厅"><LeftOutline aria-hidden="true" /></Button>
@@ -1097,7 +1083,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
           <span className="runtimeToolbarSpacer" />
           {keypadFamily && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => updateKeypadPrefs({ visible: !keypadPrefs.visible })} aria-pressed={keypadPrefs.visible} aria-label={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'} title={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'}><KeyboardIcon off={!keypadPrefs.visible} /></Button>}
           {schemes && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleSchemes} aria-expanded={schemesOpen} aria-haspopup="dialog" aria-label={`按键方案：${schemes.scheme.name}`} title={`按键方案：${schemes.scheme.name}`}><SchemeIcon /></Button>}
-          {hasSettings && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleSheet} aria-expanded={Boolean(sheetTab)} aria-label="设置" title="设置"><SetOutline aria-hidden="true" /></Button>}
+          {hasSettings && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleSheet} aria-expanded={Boolean(sheetTab)} aria-haspopup="dialog" aria-label="设置" title="设置"><SetOutline aria-hidden="true" /></Button>}
           <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleFullscreen} aria-label={isFullscreen ? '退出全屏' : '进入全屏'} title={isFullscreen ? '退出全屏' : '进入全屏'}>{isFullscreen ? <ShrinkOutline aria-hidden="true" /> : <ArrowsAltOutline aria-hidden="true" />}</Button>
         </div>}
       </div>
@@ -1243,7 +1229,7 @@ export default function App() {
     : location.pathname.startsWith('/play/')
       ? 'play'
       : 'library'
-  const tabParam = params.tab || query.get('tab') || localStorage.getItem('xiaochao-tab') || 'j2me'
+  const tabParam = params.tab || query.get('tab') || readText('xiaochao-tab') || 'j2me'
   const tab = TAB_IDS.has(tabParam) ? tabParam : 'j2me'
   const gameFile = params['*'] || ''
   const gameName = query.get('name') || gameFile.split('/').pop() || gameFile
@@ -1291,9 +1277,15 @@ export default function App() {
   // Every lobby page starts at its top; the list a game was started from comes back where it was.
   const lobbyPage = playing ? null : keyboardSystem || adminPage ? route.type : tab
   useLayoutEffect(() => {
-    if (!lobbyPage) return
+    if (!lobbyPage) {
+      // The hidden lobby lets go of the focus now, not in the middle of the game's player taking it.
+      mainRef.current.blur()
+      return
+    }
     mainRef.current.scrollTop = libraryScroll.current ?? 0
     libraryScroll.current = null
+    // The page scrolls in here, not in the body: without the focus, page and arrow keys would scroll nothing.
+    if (!document.activeElement || document.activeElement === document.body) mainRef.current.focus({ preventScroll: true })
   }, [lobbyPage])
 
   useEffect(() => {
@@ -1304,7 +1296,7 @@ export default function App() {
   }, [requestBack])
 
   useEffect(() => {
-    if (route.type === 'library') localStorage.setItem('xiaochao-tab', route.tab)
+    if (route.type === 'library') writeText('xiaochao-tab', route.tab)
   }, [route.type, route.tab])
 
   useEffect(() => {
@@ -1340,7 +1332,7 @@ export default function App() {
   function switchTab(id) {
     const next = routeForLibrary(id)
     navigate(routePath(next), { replace: true })
-    localStorage.setItem('xiaochao-tab', id)
+    writeText('xiaochao-tab', id)
   }
 
   function startGame(game) {
@@ -1354,7 +1346,7 @@ export default function App() {
     if (exitingRef.current) return
     const originTab = TAB_IDS.has(location.state?.originTab) ? location.state.originTab : tab
     const next = routeForLibrary(originTab)
-    localStorage.setItem('xiaochao-tab', next.tab)
+    writeText('xiaochao-tab', next.tab)
     // The user's own back navigation is waiting at the blocker: let it through.
     if (blocker.state === 'blocked') return blocker.proceed()
     exitingRef.current = true
@@ -1388,7 +1380,7 @@ export default function App() {
         </div>
         <PrimaryNavigation items={TABS} activeId={keyboardSystem || adminPage ? null : tab} onSelect={switchTab} />
       </header>
-      <main ref={mainRef} className="main">
+      <main ref={mainRef} className="main" tabIndex={-1}>
         <DesktopSiteNotice />
         {/* Not on the admin page; returning to the lobby mounts it again and fetches what was just published. */}
         {!adminPage && <UpdateNotices popups={!playing && !keyboardTest} />}

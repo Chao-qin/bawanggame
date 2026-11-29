@@ -1,13 +1,13 @@
 import { All, Controller, Inject, Injectable, Module, Param, Req, Res } from '@nestjs/common'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { requestUrl, sendJson } from '../common/http-response.js'
-import { parseFlashArchiveDetail, parseFlashArchiveGames, type FlashArchiveGame } from './flashCatalog.js'
+import { flashCatalogPath, flashCatalogQuery, parseFlashArchiveCatalog, parseFlashArchiveDetail } from './flashCatalog.js'
 
 @Injectable()
 export class FlashService {
   readonly base = (process.env.FLASH_HOMES_BASE_URL ?? 'https://flash.homes').replace(/\/$/, '')
   private readonly maxBytes = Number(process.env.FLASH_MAX_BYTES ?? 128 * 1024 * 1024)
-  private readonly cache = new Map<string, { expires: number; value: FlashArchiveGame[] }>()
+  private readonly cache = new Map<string, { expires: number; value: ReturnType<typeof parseFlashArchiveCatalog> }>()
 
   private async page(path: string) {
     const response = await fetch(new URL(path, this.base), { signal: AbortSignal.timeout(15_000) })
@@ -15,14 +15,15 @@ export class FlashService {
     return response.text()
   }
 
-  async catalog(query: string) {
-    const key = query.trim()
-    const cached = this.cache.get(key)
-    if (cached && cached.expires > Date.now()) return cached.value
-    const html = await this.page(`/flash${key ? `?q=${encodeURIComponent(key)}` : ''}`)
-    const games = parseFlashArchiveGames(html)
-    this.cache.set(key, { expires: Date.now() + 60_000, value: games })
-    return games
+  async catalog(query: { query: string; page: number }, refresh: boolean) {
+    const path = flashCatalogPath(query)
+    const now = Date.now()
+    for (const [key, { expires }] of this.cache) if (expires <= now) this.cache.delete(key)
+    const cached = this.cache.get(path)
+    if (cached && !refresh) return cached.value
+    const value = parseFlashArchiveCatalog(await this.page(path))
+    this.cache.set(path, { expires: Date.now() + 60_000, value })
+    return value
   }
 
   async detail(code: string) {
@@ -69,8 +70,8 @@ class FlashController {
   @All('catalog')
   async catalog(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
     try {
-      const query = (requestUrl(req).searchParams.get('query') || '').trim().slice(0, 120)
-      sendJson(res, 200, { source: this.flash.base, games: await this.flash.catalog(query) })
+      const params = requestUrl(req).searchParams
+      sendJson(res, 200, { source: this.flash.base, ...await this.flash.catalog(flashCatalogQuery(params), params.get('refresh') === '1') })
     } catch (error) {
       sendJson(res, 502, { error: 'flash_catalog_unavailable' }, error)
     }

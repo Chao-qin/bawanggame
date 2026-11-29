@@ -45,6 +45,7 @@ window 事件 'xiaochao:inputcontroller'  // create 与 destroy 之后派发，�
 - 组合触发后，被它严格包含的单键和更短的组合都不再触发，直到它们自己的某个控制松开重按；按住 A 反复点 B 可反复触发 A+B。
 - 屏幕键默认等价于 `screen:X → X`；表里若有 `screen:X` 的单键触发则以表为准。没有任何含 `screen:X` 的触发时走原来的直通路径（零延迟、不进解析器）。
 - 失焦、隐藏、断开手柄、换表、销毁都要释放全部动作并清计时器。
+- Flash 里只属于组合的键盘键照常进游戏，只有完成组合的那一下不进。Shift+8 / Shift+3 是 * / #，除非组合里带 Shift。
 
 ## 契约二：震动（`apps/web/src/runtime/rumble.js`）
 
@@ -69,8 +70,10 @@ scheme = { id, name, runtime: 'j2me'|'maopao'|'flash', game: string|null, gameNa
            triggers, keypad: { visible: boolean|null, style: string|null } }   // null = 跟随「键盘」页全局选择
 store  = { version: 1, schemes: [], active: { [slot]: schemeId } }             // slot = `${runtime}|${game}|${orientation}`
 listSchemes / saveScheme / removeScheme / duplicateScheme / matchingSchemes({ runtime, game, orientation })
-resolveScheme({ runtime, game, orientation })   // 手动选过且仍匹配的 → 否则最具体的（游戏 2 分 + 方向 1 分，同分取最近修改）→ 否则内置默认
-selectScheme(context, id)
+resolveScheme({ runtime, game, orientation })   // 本游戏手动选过且仍匹配的 → 本游戏自己的方案（指定方向的优先，同级取最早创建）→ 该类型的默认方案 → 内置默认
+selectScheme(context, id)                       // 不限方向的方案，选一次两个方向都生效
+setDefaultScheme(id, on) / isDefaultScheme(scheme)  // 通用方案显式设为该类型的默认；新建、编辑方案都不会改变正在用的方案
+addChord(id, action, chord, defaults)           // 录制结果写回录制开始时的方案；超过 12 种按法返回失败
 templates(runtime)   // 内置：默认（键盘+手柄+触屏）、手柄（隐藏屏幕键盘）、触屏（只用屏幕键盘）、键盘（隐藏屏幕键盘）
 ```
 
@@ -85,6 +88,10 @@ React 侧 `useActiveScheme({ runtime, game, orientation })` 解析方案、设 `
 `html[data-app-theme="dark|light|retro"]`（不要用 body 的 `data-theme`，J2ME 在用）。`apps/web/src/theme.js`：`readTheme() / writeTheme(id) / applyTheme() / installTheme() / useTheme()`，`localStorage 'xiaochao.theme.v1'` = `system|dark|light|retro`，同步 `<meta name="theme-color">`，其他文档靠 `storage` 事件同步。
 
 令牌：保留现有 `--ui-*`，新增 `--ui-accent-ink`（强调色上的文字）、`--ui-accent-soft`（选中底色）、`--ui-success`、`--ui-overlay`、`--ui-shadow`、`--ui-display-font`。所有组件只用令牌，不写死颜色；游戏画面舞台与屏幕键盘保持深色，顶栏与面板跟随主题。
+
+## App 固定端口（`apps/mobile/src/host/fixedPort.ts`）
+
+网页存储按源（含端口）隔离，App 首次启动在 20000–29999 选一个端口存到 App 文件，以后一直用它；Android 的静态服务器在端口被别的进程占用时也报告成功，所以每次启动用一次性文件核对。端口这次拿不到就临时换一个，不改存下的端口。App 内不注册 service worker，首页每次启动重新取。
 
 ## 可写范围
 

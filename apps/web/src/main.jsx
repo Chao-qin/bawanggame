@@ -11,6 +11,7 @@ import { createApplicationRouter } from './router.jsx'
 import { installSelectionGuard } from './selection-guard.js'
 import { installOrientationController } from './orientation.js'
 import { installAnalytics } from './analytics.js'
+import { isEmbeddedHost } from './online.js'
 import { installErrorReporting } from './error-reporting.js'
 import { installRumble } from './runtime/rumble.js'
 import { installTheme } from './theme.js'
@@ -54,7 +55,8 @@ document.head.appendChild(localJars)
 // 清理旧版本缓存，避免旧的 /app 页面或过期运行时继续被浏览器提供。
 if (!runtimeFrame && 'serviceWorker' in navigator && location.port !== '5173') {
   clearLegacyBrowserState().catch(() => {})
-  window.addEventListener('load', () => {
+  // The app's resources are on the device already; kept across its updates, a copy would only be an old one.
+  if (!isEmbeddedHost()) window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {})
   })
 }

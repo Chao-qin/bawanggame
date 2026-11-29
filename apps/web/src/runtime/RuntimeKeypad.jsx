@@ -159,10 +159,9 @@ export function RuntimeKeypad({ prefs }) {
   // The action each finger pressed, so it releases the same one even if the bindings change meanwhile.
   const held = useRef(new Map())
   const keyDown = useCallback((unit, pointerId, event) => {
-    let bindings = window.__XIAOCHAO_INPUT_CONTROLLER__?.keyboardBindings?.()
-    // A scheme without a physical keyboard still lets a drawn letter key press what it does by default.
-    if (bindings && !Object.keys(bindings).length) bindings = window.InputMapping.family('phone').defaults.keyboard
-    const action = phoneActionOf(unit, bindings)
+    const bindings = window.__XIAOCHAO_INPUT_CONTROLLER__?.keyboardBindings?.()
+    // A drawn key the scheme's physical keyboard does not use still does what it does by default.
+    const action = phoneActionOf(unit, bindings) || phoneActionOf(unit, window.InputMapping?.family('phone').defaults.keyboard)
     if (!action) return
     keyHaptic(event, window.config?.vibrate)
     held.current.set(`${pointerId}:${unit.id}`, action)

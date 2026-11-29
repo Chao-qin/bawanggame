@@ -42,7 +42,9 @@ function AppContent() {
     try {
       const [nextOrigin, deviceId, dismissed] = await Promise.all([startAssetServer(), deviceIdReady, closedNotices.load()])
       setBridgeScript(injectedBridge(hostCapabilities, { deviceId, platform: Platform.OS }, { dismissedNotices: dismissed }))
-      setOrigin(`${nextOrigin}/?host=rn`)
+      // The origin stays the same across launches (fixedPort.ts): the page itself must come from this version of the app,
+      // not from the WebView's cache.
+      setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}`)
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : String(startError))
     }

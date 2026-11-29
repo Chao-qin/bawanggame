@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  addTrigger, builtinId, chordName, chordsOf, conflictsOf, createScheme, duplicateScheme, getScheme, listSchemes, matchingSchemes,
-  migrateLegacyBindings, removeScheme, removeTrigger, resetScheme, resolveScheme, saveScheme, schemeGame, SCHEMES_KEY, selectScheme,
-  templates, usesScreenKeys,
+  addChord, addTrigger, builtinId, chordName, chordsOf, conflictsOf, createScheme, duplicateScheme, getScheme, isDefaultScheme, listSchemes,
+  matchingSchemes, migrateLegacyBindings, removeScheme, removeTrigger, resetScheme, resolveScheme, saveScheme, schemeGame, SCHEMES_KEY,
+  selectScheme, setDefaultScheme, templates, usesScreenKeys,
 } from './schemes.js'
 
 function environment(initial = {}) {
@@ -24,41 +24,64 @@ function environment(initial = {}) {
 const DEFAULTS = { triggers: { up: [['ArrowUp'], ['button:12']], ok: [['Enter'], ['button:0']], num5: [['Digit5'], ['5'], ['Numpad5']] } }
 const make = (env, patch) => saveScheme({ id: patch.name, runtime: 'j2me', triggers: {}, ...patch }, env).scheme
 
-test('the most specific scheme wins; the newer one breaks a tie; the built-in one is last', () => {
+test('a game uses its own scheme, then the type\'s default, then the built-in one; making or editing schemes changes nothing', () => {
   const env = environment()
   const portrait = { runtime: 'j2me', game: 'a.jar', orientation: 'portrait' }
-  assert.equal(resolveScheme(portrait, env).id, builtinId('j2me'))
+  const landscape = { ...portrait, orientation: 'landscape' }
   make(env, { name: 'general' })
-  assert.equal(resolveScheme(portrait, env).id, 'general')
   make(env, { name: 'upright', orientation: 'portrait' })
-  make(env, { name: 'game', game: 'a.jar' })
   make(env, { name: 'other-game', game: 'b.jar', orientation: 'portrait' })
   make(env, { name: 'flash', runtime: 'flash', game: 'a.jar' })
-  assert.deepEqual(matchingSchemes(portrait, env).map((scheme) => scheme.id), ['game', 'upright', 'general', builtinId('j2me')])
-  assert.equal(resolveScheme({ ...portrait, orientation: 'landscape' }, env).id, 'game')
-  make(env, { name: 'game-2', game: 'a.jar' })
-  assert.equal(resolveScheme(portrait, env).id, 'game-2')
+  assert.equal(resolveScheme(portrait, env).id, builtinId('j2me'))
+  assert.equal(setDefaultScheme('general', true, env).ok, true)
+  assert.deepEqual([portrait, landscape].map((context) => resolveScheme(context, env).id), ['general', 'general'])
+  setDefaultScheme('upright', true, env)
+  assert.deepEqual([portrait, landscape].map((context) => resolveScheme(context, env).id), ['upright', 'general'])
+  assert.deepEqual(['upright', 'general'].map((id) => isDefaultScheme(getScheme(id, env), env)), [true, false])
+  setDefaultScheme('upright', false, env)
+  assert.equal(resolveScheme(portrait, env).id, builtinId('j2me'))
   make(env, { name: 'game', game: 'a.jar' })
-  assert.equal(resolveScheme(portrait, env).id, 'game', 'changing a scheme makes it the newer one')
+  make(env, { name: 'game-2', game: 'a.jar' })
+  assert.deepEqual(matchingSchemes(portrait, env).map((scheme) => scheme.id), ['game', 'game-2', 'upright', 'general', builtinId('j2me')])
+  make(env, { name: 'game-2', game: 'a.jar' })
+  assert.equal(resolveScheme(portrait, env).id, 'game', 'editing the other one does not switch to it')
+  assert.equal(setDefaultScheme('game', true, env).ok, false)
 })
 
-test('a pick holds for its game and orientation only, and ends when it no longer matches or is deleted', () => {
+test('a pick holds for its game in the orientations of its scheme, and ends when it no longer matches or is deleted', () => {
   const env = environment()
   make(env, { name: 'game', game: 'a.jar' })
   make(env, { name: 'general' })
+  make(env, { name: 'wide', orientation: 'landscape' })
   const portrait = { runtime: 'j2me', game: 'a.jar', orientation: 'portrait' }
+  const landscape = { ...portrait, orientation: 'landscape' }
+  const used = () => [portrait, landscape].map((context) => resolveScheme(context, env).id)
   assert.equal(selectScheme(portrait, 'general', env).ok, true)
-  assert.equal(resolveScheme(portrait, env).id, 'general')
-  assert.equal(resolveScheme({ ...portrait, orientation: 'landscape' }, env).id, 'game')
+  assert.deepEqual(used(), ['general', 'general'], 'turning the screen keeps the pick')
+  assert.equal(resolveScheme({ ...portrait, game: 'b.jar' }, env).id, builtinId('j2me'))
+  selectScheme(landscape, 'wide', env)
+  assert.deepEqual(used(), ['general', 'wide'])
   make(env, { name: 'general', orientation: 'landscape' })
-  assert.equal(resolveScheme(portrait, env).id, 'game')
+  assert.deepEqual(used(), ['game', 'wide'])
   selectScheme(portrait, builtinId('j2me'), env)
-  assert.equal(resolveScheme(portrait, env).id, builtinId('j2me'))
+  assert.deepEqual(used(), [builtinId('j2me'), builtinId('j2me')])
   selectScheme(portrait, 'game', env)
   assert.equal(removeScheme('game', env).ok, true)
-  assert.equal(resolveScheme(portrait, env).id, builtinId('j2me'))
+  assert.deepEqual(used(), [builtinId('j2me'), builtinId('j2me')])
   make(env, { name: 'game', game: 'a.jar', orientation: 'landscape' })
   assert.equal(selectScheme(portrait, 'game', env).ok, false)
+})
+
+test('a captured chord goes to the scheme it was captured for; one too many is refused', () => {
+  const env = environment()
+  make(env, { name: 'fresh', triggers: null })
+  assert.deepEqual(addChord('fresh', 'up', ['KeyW'], DEFAULTS, env).scheme.triggers, { ...DEFAULTS.triggers, up: [['ArrowUp'], ['button:12'], ['KeyW']] })
+  make(env, { name: 'full', triggers: { up: Array.from({ length: 12 }, (_, index) => [`F${index + 1}`]) } })
+  const refused = addChord('full', 'up', ['KeyW'], DEFAULTS, env)
+  assert.equal(refused.ok, false)
+  assert.match(refused.error, /最多/)
+  assert.equal(addChord('full', 'up', ['F1'], DEFAULTS, env).ok, true, 'one it already has is no change')
+  assert.equal(addChord('gone', 'up', ['KeyW'], DEFAULTS, env).ok, false)
 })
 
 test('hostile stored data is dropped piece by piece', () => {

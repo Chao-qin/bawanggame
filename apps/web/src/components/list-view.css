@@ -114,3 +114,4 @@
   .pagination { justify-content: center; }
   .paginationNear { display: none !important; }
 }
+.pagination .adm-button[aria-disabled] { opacity: 0.4; cursor: default; }

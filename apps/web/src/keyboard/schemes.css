@@ -104,7 +104,31 @@
 .captureHud .adm-button { grid-column: 2; grid-row: 1 / 3; min-width: 56px; min-height: 44px; }
 .captureEcho { display: flex; align-items: center; min-height: 34px; color: var(--ui-muted); font-size: 13px; }
 .captureEcho .keyCap { --cap: var(--ui-accent); color: var(--ui-accent-ink, #04221d); }
+/* A low screen: beside the drawn keys of the 「键盘」 page, not over them. */
+@media (max-height: 480px) {
+  .captureHud[data-page] { left: auto; right: max(12px, var(--safe-area-right, 0px)); width: min(240px, 32vw); grid-template-columns: minmax(0, 1fr); translate: none; }
+  .captureHud[data-page] .adm-button { grid-column: 1; grid-row: auto; }
+}
 @keyframes capture-in { from { opacity: 0; transform: translateY(-8px); } }
+
+/* ---- Scheme fields ---- */
+.schemeField { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.schemeField > span { color: var(--ui-muted); font-size: 12px; font-weight: 600; }
+.schemeField > small { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.schemeInput {
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 16px;
+}
+.schemeInput:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.schemeInput:disabled { opacity: 0.55; }
 
 /* ---- Scheme cards and template tiles ---- */
 .schemeCard {

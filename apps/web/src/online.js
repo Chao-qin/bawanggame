@@ -45,7 +45,7 @@ export async function onlineFetch(path) {
   return new Response(JSON.stringify(result?.body ?? null), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-/** A stable address that identifies an online game across launches (the app's local port changes every start). */
+/** A stable address that identifies an online game across launches (the app's local port can change). */
 export function onlineSourceUrl(path) {
   if (onlineMode() === 'host') return new URL(path, 'https://app.xiaochao.invalid').href
   return new URL(serverUrl(path), window.location.href).href

@@ -164,6 +164,8 @@ export function FlashPlayer({ game, onCleanupReady, onExit }) {
         const target = player
         const send = (action, type) => {
           const code = codeForAction(keysRef.current, action)
+          // Ruffle drops keys while it has no focus; one that something else on the page holds is left alone.
+          if (code && document.activeElement === document.body) target.focus({ preventScroll: true })
           if (code) target.dispatchEvent(new KeyboardEvent(type, { key: keyOfCode(code), code, bubbles: true, cancelable: true }))
         }
         input = window.InputMapping?.create({
