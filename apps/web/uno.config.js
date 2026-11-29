@@ -35,7 +35,6 @@ export default defineConfig({
     runtimeGame: 'max-w-[35vw] overflow-hidden text-ellipsis whitespace-nowrap text-dim',
     runtimeBoot: 'absolute inset-0 z-[140] grid place-content-center place-items-center gap-3 bg-stage text-sm text-stage-text',
     runtimeFrameBoot: 'fixed inset-0 z-[1]',
-    runtimeBootSpinner: 'h-5 w-5 animate-spin rounded-full border-2 border-stage-text border-t-transparent',
     runtimeFailure: 'absolute inset-5 z-[150] grid max-w-md place-self-center gap-3 rounded-lg border border-danger bg-app p-5 text-center text-sm text-text shadow-2xl',
     runtimeFailureButton: 'mt-1 min-h-10 rounded-lg border border-danger bg-card px-4 text-sm font-semibold text-danger focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2',
   },
