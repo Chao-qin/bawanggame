@@ -125,7 +125,7 @@ export function useKeypadStage(prefs, { mrp = false } = {}) {
   }, [prefs.style, prefs.visible, placement, opacity, prefs.layout, prefs.fit, mrp])
 }
 
-const PHONE_KEYPAD_CLASSES = { base: 't9Keypad', full: 't9KeypadFull', left: 't9KeypadNav', right: 't9KeypadNumpad', wide: 't9KeypadWide' }
+const PHONE_KEYPAD_CLASSES = { base: 't9Keypad', full: 't9KeypadFull', left: 't9KeypadNav', right: 't9KeypadNumpad' }
 
 /** The running game's touch layout (runtime/j2me/touch-layout.js), or null before the runtime has one. */
 export function useTouchLayout() {

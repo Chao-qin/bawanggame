@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { clampScale, DEFAULT_PLACE, effectiveOpacity, SCALE_RANGE } from './keypad-prefs.js'
-import { clampMove, handlePlace, scaledBox } from './keypad-place.js'
+import { useNativeBack } from '../native-back.js'
+import { clampMove, HANDLE, handlePlace, ownPlace, scaledBox } from './keypad-place.js'
 
 // Asks the player to open its 设置 sheet on a tab ('keypad' 键盘, 'mapping' 按键映射); Player in App.jsx listens.
 export const RUNTIME_SHEET_EVENT = 'xiaochao:runtimesheet'
@@ -15,6 +16,16 @@ function viewportSize() {
     width: parseFloat(style.getPropertyValue('--viewport-width')) || window.innerWidth,
     height: parseFloat(style.getPropertyValue('--viewport-height')) || window.innerHeight,
   }
+}
+
+// A menu's own keys: the arrows move in it, Tab leaves it.
+function menuKeys(event, onClose) {
+  const items = [...event.currentTarget.querySelectorAll('button:not(:disabled)')]
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+  if (event.key === 'Tab') onClose()
+  else if (step) items[(items.indexOf(document.activeElement) + step + items.length) % items.length]?.focus()
+  else return
+  event.preventDefault()
 }
 
 function KeypadMenu({ anchor, prefs, family, update, onClose }) {
@@ -43,14 +54,20 @@ function KeypadMenu({ anchor, prefs, family, update, onClose }) {
       if (menuRef.current?.contains(event.target) || anchor?.contains(event.target)) return
       onClose()
     }
-    const onKey = (event) => { if (event.key === 'Escape') onClose() }
     document.addEventListener('pointerdown', onDown, true)
-    document.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('pointerdown', onDown, true)
-      document.removeEventListener('keydown', onKey, true)
-    }
+    return () => document.removeEventListener('pointerdown', onDown, true)
   }, [anchor, onClose])
+  useNativeBack(true, onClose, { escape: true })
+  // Once it has its place: it cannot take the focus before it is shown.
+  useEffect(() => { if (position) menuRef.current.focus({ preventScroll: true }) }, [position])
+  useEffect(() => {
+    // Back to what it was opened from, or to the game, which reads keys only while it has the focus.
+    return () => {
+      const active = document.activeElement
+      if (active && active !== document.body && !active.closest('.keypadMenu')) return
+      (document.querySelector('.player ruffle-player') || anchor)?.focus({ preventScroll: true })
+    }
+  }, [anchor])
 
   const opacity = effectiveOpacity(prefs, family)
   const stepOpacity = (direction) => {
@@ -63,7 +80,7 @@ function KeypadMenu({ anchor, prefs, family, update, onClose }) {
     window.dispatchEvent(new CustomEvent(RUNTIME_SHEET_EVENT, { detail: { name } }))
   }
   const container = anchor?.closest('.player')?.querySelector('.runtime-overlay-root') || document.body
-  return createPortal(<div ref={menuRef} className="keypadMenu" role="menu" aria-label="键盘菜单"
+  return createPortal(<div ref={menuRef} className="keypadMenu" role="menu" aria-label="键盘菜单" tabIndex={-1} onKeyDown={(event) => menuKeys(event, onClose)}
     style={position ? { left: position.left, top: position.top } : { visibility: 'hidden' }}
     onPointerDown={(event) => event.stopPropagation()}>
     <p className="keypadMenuHint">按住键盘上方的拖动键，可移到屏幕任何位置</p>
@@ -99,48 +116,76 @@ export function KeypadPiece({ floating, ...props }) {
   return <div className={`${classes.base} ${classes[part]}`} style={opacity == null ? undefined : { opacity }} data-runtime-control={control}>{children}</div>
 }
 
-function FloatingPiece({ family, piece, part, ratio, prefs, update, classes, origin, opacity, control, children }) {
-  const ref = useRef(null)
-  const handleRef = useRef(null)
-  const drag = useRef(null)
-  const dragged = useRef(false)
-  const [layer, setLayer] = useState(null)
-  const [geometry, setGeometry] = useState(null)
-  const [dragMove, setDragMove] = useState(null)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const closeMenu = useCallback(() => setMenuOpen(false), [])
+const EMPTY = Object.freeze([])
+// The handles on screen: one piece's must not cover another's.
+const handles = new Map()
 
-  useLayoutEffect(() => setLayer(document.querySelector('.player > .keypadLayer')), [])
+function useLayerGeometry(layer) {
+  const [geometry, setGeometry] = useState(null)
   useLayoutEffect(() => {
-    const node = ref.current
-    const stage = layer?.parentElement.querySelector('.playerStage')
-    if (!node || !stage) return undefined
+    if (!layer) return undefined
+    const player = layer.parentElement
+    const stage = player.querySelector('.playerStage')
+    const toolbar = player.querySelector('.runtimeToolbar')
     const sync = () => {
       const bounds = layer.getBoundingClientRect()
-      const rect = stage.getBoundingClientRect()
+      const boxOf = (node) => {
+        const rect = node.getBoundingClientRect()
+        return { left: rect.left - bounds.left, top: rect.top - bounds.top, width: rect.width, height: rect.height }
+      }
+      // The layer's padding keeps clear of the safe areas (runtime-keypad.css).
+      const style = getComputedStyle(layer)
+      const inset = Object.fromEntries(['left', 'right', 'top', 'bottom'].map((side) => [side, parseFloat(style.getPropertyValue(`padding-${side}`)) || 0]))
+      const area = boxOf(stage)
+      const left = Math.max(area.left, inset.left)
+      const top = Math.max(area.top, inset.top)
       setGeometry({
-        area: { left: rect.left - bounds.left, top: rect.top - bounds.top, width: rect.width, height: rect.height },
-        box: { left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight },
+        layer: { width: bounds.width, height: bounds.height }, inset, area,
+        clear: { left, top, width: Math.min(area.left + area.width, bounds.width - inset.right) - left, height: Math.min(area.top + area.height, bounds.height - inset.bottom) - top },
+        blocked: [...toolbar.classList].includes('runtimeToolbarCollapsed') ? [boxOf(toolbar.querySelector('.runtimeToolbarToggle'))] : [boxOf(toolbar)],
       })
     }
     sync()
     const observer = new ResizeObserver(sync)
-    for (const item of [layer, stage, node]) observer.observe(item)
-    return () => observer.disconnect()
-  }, [layer, part, ratio])
-  if (!layer) return null
+    for (const node of [layer, stage, toolbar]) observer.observe(node)
+    // A turned screen can move the safe areas without resizing anything.
+    const events = ['xiaochao:viewportchange', 'resize', 'fullscreenchange']
+    for (const type of events) window.addEventListener(type, sync)
+    return () => {
+      observer.disconnect()
+      for (const type of events) window.removeEventListener(type, sync)
+    }
+  }, [layer])
+  return geometry
+}
+
+function FloatingPiece({ family, piece, part, ratio, keys = EMPTY, prefs, update, classes, opacity, control, children }) {
+  const handleRef = useRef(null)
+  const drag = useRef(null)
+  const dragged = useRef(-Infinity)
+  const [layer, setLayer] = useState(null)
+  const [dragMove, setDragMove] = useState(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
+  const geometry = useLayerGeometry(layer)
+
+  useLayoutEffect(() => setLayer(document.querySelector('.player > .keypadLayer')), [])
+  useEffect(() => () => { handles.delete(piece) }, [piece])
+  if (!layer || !geometry) return null
 
   const saved = prefs.offsets[piece] || [0, 0]
-  const area = geometry?.area
-  const box = geometry && scaledBox(geometry.box, prefs.scale, origin)
-  const move = box ? clampMove(dragMove || [saved[0] * area.width, saved[1] * area.height], box, area) : [0, 0]
-  const handle = box ? handlePlace(move, box, area) : { left: 0, top: 0 }
+  const { area } = geometry
+  const own = ownPlace(part, ratio, geometry.layer, geometry.inset)
+  const box = scaledBox(own, prefs.scale, part)
+  const move = clampMove(dragMove || [saved[0] * area.width, saved[1] * area.height], box, area, keys)
+  const others = [...handles].filter(([id]) => id !== piece).map(([, rect]) => rect)
+  const handle = handlePlace(move, box, geometry.clear, [...geometry.blocked, ...others])
+  handles.set(piece, { ...handle, width: HANDLE.width, height: HANDLE.height })
 
   const onPointerDown = (event) => {
-    if (drag.current || !box) return
+    if (drag.current) return
     event.preventDefault()
     event.stopPropagation()
-    dragged.current = false
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: move, moved: false }
     try { handleRef.current.setPointerCapture(event.pointerId) } catch {}
   }
@@ -159,15 +204,16 @@ function FloatingPiece({ family, piece, part, ratio, prefs, update, classes, ori
     if (!state || state.id !== event.pointerId) return
     drag.current = null
     if (!state.moved) return
-    dragged.current = true
+    dragged.current = event.timeStamp
     setMenuOpen(false)
     setDragMove(null)
     update({ offsets: { ...prefs.offsets, [piece]: [state.last[0] / area.width, state.last[1] / area.height] } })
   }
-  // On the click, not on the way up: the click of that tap would land on the menu that has just opened.
-  const onClick = () => {
-    if (!dragged.current) setMenuOpen((open) => !open)
-    dragged.current = false
+  // On the click, not on the way up: the click of that tap would land on the menu that has just opened. A mouse also
+  // clicks at the end of a drag.
+  const onClick = (event) => {
+    if (event.detail && event.timeStamp - dragged.current < 100) return
+    setMenuOpen((open) => !open)
   }
   const onPointerCancel = () => {
     drag.current = null
@@ -175,14 +221,14 @@ function FloatingPiece({ family, piece, part, ratio, prefs, update, classes, ori
   }
 
   return createPortal(<>
-  <div ref={ref} className={`${classes.base} keypadFloat`} data-part={part} data-keypad-piece={piece} data-dragging={Boolean(dragMove) || undefined} data-runtime-control={control}
-    style={{ '--keypad-ratio': ratio, translate: `${move[0]}px ${move[1]}px`, scale: String(prefs.scale), transformOrigin: origin, visibility: box ? undefined : 'hidden' }}>
+  <div className={`${classes.base} keypadFloat`} data-part={part} data-keypad-piece={piece} data-dragging={Boolean(dragMove) || undefined} data-runtime-control={control}
+    style={{ left: box.left, top: box.top, width: own.width, height: own.height, translate: `${move[0]}px ${move[1]}px`, scale: String(prefs.scale) }}>
     {/* The keys are translucent, the handle is not. */}
     <div className="keypadFloatKeys" style={opacity == null ? undefined : { opacity }}>{children}</div>
   </div>
   {/* Beside the piece, above every piece: another one dragged over it must not cover its handle. */}
   <button ref={handleRef} type="button" className="keypadPieceHandle" aria-label="键盘菜单（按住拖动）" aria-haspopup="menu" aria-expanded={menuOpen}
-    data-keypad-piece={piece} style={{ left: handle.left, top: handle.top, visibility: box ? undefined : 'hidden' }}
+    data-keypad-piece={piece} style={handle}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onClick={onClick}>
     <span aria-hidden="true" />
   </button>

@@ -8,7 +8,7 @@
 import { byNativeOrder } from './native-keys.js'
 import { codeTriggers, oldFlashKeys, oldGameId, OLD_SCHEMES_KEY, readOld, upgradeFlash } from './scheme-upgrade.js'
 import { controlName, familyForRuntime, isTarget, keypadUnitIds, MAX_CHORD, targetLabel } from './system.js'
-import { RUNTIME_NAMES } from '../names.js'
+import { before, RUNTIME_NAMES } from '../names.js'
 import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
 import { browserStorage } from '../storage.js'
 
@@ -63,7 +63,7 @@ export function normalizeTriggers(runtime, value) {
   for (const target of Object.keys(value)) {
     if (!isTarget(familyId(runtime), target) || !Array.isArray(value[target])) continue
     const chords = value[target].map(normalizeChord).filter(Boolean)
-    const unique = [...new Map(chords.map((chord) => [chord.join(' '), chord])).values()].slice(0, MAX_CHORDS)
+    const unique = [...new Map(chords.map((chord) => [chord.join(' '), chord])).values()]
     if (unique.length) triggers[target] = unique
   }
   return triggers
@@ -163,6 +163,14 @@ function oldTriggers(family, storage) {
   return isMap(legacy?.keyboard) && isMap(legacy?.gamepad) ? bindingTriggers(legacy.keyboard, legacy.gamepad) : null
 }
 
+/** Whether a Flash game has a mapping of its own from before schemes (the engine's legacyBindings). */
+function hasOldMapping(storage, file) {
+  try {
+    const own = readJson(storage, `xiaochao.input.v1.${encodeURIComponent(`flash:${file}`)}`)
+    return isMap(own?.keyboard) || isMap(own?.gamepad)
+  } catch { return false } // a name that cannot be one
+}
+
 /** The Flash built-in scheme as an older version stored it. */
 const oldBuiltin = (storage) => {
   const stored = readOld(storage, OLD_SCHEMES_KEY)?.schemes
@@ -177,7 +185,7 @@ function firstBuiltin(runtime, storage) {
 
 function parseStore(saved, storage) {
   const schemes = new Map()
-  for (const value of Array.isArray(saved?.schemes) ? saved.schemes.slice(0, MAX_SCHEMES) : []) {
+  for (const value of Array.isArray(saved?.schemes) ? saved.schemes : []) {
     const scheme = normalizeScheme(value)
     if (scheme) schemes.set(scheme.id, scheme)
   }
@@ -199,7 +207,7 @@ function upgradedStore(storage) {
   for (const file of flashKeys.games) {
     const codes = flashKeys.of(file)
     // One with a mapping from before schemes gets it as its scheme when it starts (migrateLegacyBindings).
-    if (JSON.stringify(codes) === shared || readJson(storage, `xiaochao.input.v1.${encodeURIComponent(`flash:${file}`)}`)) continue
+    if (JSON.stringify(codes) === shared || hasOldMapping(storage, file)) continue
     const game = oldGameId(file)
     const used = ORIENTATIONS.map((orientation) => ({ runtime: 'flash', game, orientation })).map((context) => [context, resolveIn(store, context)])
     for (const [context, scheme] of used) {
@@ -265,6 +273,9 @@ export function saveScheme(value, options) {
   }
   return writeStore(store, env, scheme)
 }
+
+/** What is asked before a scheme is deleted. */
+export const removeQuestion = (scheme) => `删除方案「${scheme.name}」？${scheme.game ? '' : `${before('其他', runtimeLabel(scheme.runtime))}也不能再用它。`}`
 
 export function removeScheme(id, options) {
   const env = environment(options)
@@ -421,9 +432,13 @@ export function migrateLegacyBindings({ runtime, game, gameName }, legacy, defau
   const existing = getScheme(id, options)
   if (existing) return { ok: true, error: '', scheme: existing }
   const { storage } = environment(options)
-  const codes = runtime === 'flash' ? oldFlashKeys(storage).of(game) : null
-  // For Flash, the shared mapping as it was, with the keys this game's actions sent.
-  const base = (codes ? upgradeFlash(oldBuiltin(storage), codes) : getScheme(builtinId(runtime), options)).triggers || defaults?.triggers || {}
+  const codesOf = oldFlashKeys(storage).of
+  const codes = runtime === 'flash' ? codesOf(game) : null
+  const current = getScheme(builtinId(runtime), options)
+  // A Flash built-in scheme that is as it was stored has the keys this game's actions sent, not every game's.
+  const asStored = (game) => normalizeTriggers('flash', upgradeFlash(oldBuiltin(storage), codesOf(game)).triggers)
+  const unchanged = codes && JSON.stringify(current.triggers) === JSON.stringify(asStored(null))
+  const base = (unchanged ? asStored(game) : current.triggers) || defaults?.triggers || {}
   const named = (map) => (codes ? codeTriggers(bindingTriggers(map), codes) : bindingTriggers(map))
   const half = (map, keep) => (isMap(map) ? named(map)
     : Object.fromEntries(Object.entries(base).map(([action, chords]) => [action, chords.filter(keep)])))

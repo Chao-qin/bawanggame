@@ -176,8 +176,8 @@ textarea,
 body.runtime-active:is([data-theme="glass"], [data-theme="pixel"], [data-theme="amoled"]) #display-container {
   background: var(--phone-bg);
 }
-body.runtime-active:is([data-theme="pixel"], [data-theme="amoled"]) .player { background: var(--phone-bg); }
-body.runtime-active:is([data-theme="pixel"], [data-theme="amoled"]) .player::before { display: none; }
+body.runtime-active:is([data-theme="glass"], [data-theme="pixel"], [data-theme="amoled"]) .player { background: #05070a; }
+body.runtime-active:is([data-theme="glass"], [data-theme="pixel"], [data-theme="amoled"]) .player::before { display: none; }
 
 body.fixed-screen #display-container {
   box-sizing: border-box;

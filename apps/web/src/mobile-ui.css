@@ -962,23 +962,31 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   background: var(--ui-surface);
 }
 .keyboardSystemSection > h3 { margin: 0; font-size: 16px; }
-/* A floating keypad piece's handle (runtime/KeypadPiece.jsx) drags it and opens the keypad menu. It is in the
-   keypad layer, above every piece. */
+/* A floating keypad piece's handle (runtime/KeypadPiece.jsx) drags it and opens the keypad menu. It is in the keypad
+   layer, above every piece: 44px to press, a 44x32 pill to see. */
 .keypadPieceHandle {
   position: absolute;
   z-index: 2;
-  pointer-events: auto;
   display: grid;
   place-items: center;
   width: 44px;
-  height: 32px;
+  height: 44px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--ui-accent) 55%, var(--ui-border));
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--ui-surface) 88%, transparent);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.28);
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
   touch-action: none;
   cursor: grab;
+}
+.keypadPieceHandle::before {
+  position: absolute;
+  z-index: -1;
+  inset: 6px 0;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 55%, var(--ui-border));
+  border-radius: 16px;
+  background: var(--ui-surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.28);
+  content: "";
 }
 /* Six grip dots. */
 .keypadPieceHandle > span {
@@ -1016,6 +1024,7 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
 }
 .keypadMenuRow button:disabled { opacity: 0.4; }
 .keypadMenuItem { padding: 0 10px; text-align: left; }
+.keypadMenu:focus { outline: none; }
 .keypadMenu button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
 
 /* orientation.js: a game asked for the orientation the device is not held in and neither the app host nor the

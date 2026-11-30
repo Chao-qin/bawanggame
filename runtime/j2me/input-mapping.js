@@ -2,7 +2,7 @@
 //   phone  J2ME and MRP: the T9 keypad's 21 actions;
 //   flash  a Flash game reads a keyboard, so an action is the code of the key the game gets (ArrowUp, Numpad0, ...).
 // Every input is a control: a key (event.code or event.key), a gamepad button:N or axis:N:+/-, or a key of the on-screen
-// keyboard (screen:<action>). Triggers say which controls, held together, press an action. They come from the scheme
+// keyboard (screen:<action>; for Flash screen:<key>, as several of its keys may send one code). Triggers say which controls, held together, press an action. They come from the scheme
 // the page chose (window.__XIAOCHAO_INPUT_PROFILE__), else from the older single-key bindings: this game's
 // (xiaochao.input.v1.<gameId>), the family's global ones (xiaochao.input.v1.global.<family>), or the defaults below.
 (function (root) {
@@ -187,6 +187,7 @@
     var inChord = Object.create(null); // control -> is it part of a chord
     var singles = Object.create(null); // control -> does it press something by itself
     var withShift = Object.create(null); // control -> is it in a chord with a Shift key
+    var screenDefaults = Object.create(null); // screen control -> the trigger it was given for its own action
     var sources = Object.create(null); // source -> the control it holds
     var held = Object.create(null); // control -> { source: true }
     var waiting = Object.create(null); // controls whose own trigger waits for a chord: their timer
@@ -260,17 +261,30 @@
       inChord = Object.create(null);
       singles = Object.create(null);
       withShift = Object.create(null);
+      screenDefaults = Object.create(null);
       // A control that means its action by itself, unless the table gives it another meaning.
       function addDefault(action, control) { if (!singles[control]) addTrigger(action, [control]); }
       Object.keys(table).forEach(function (action) {
         table[action].forEach(function (controls) { addTrigger(action, controls); });
       });
-      // A screen key that a chord uses still presses its own action alone.
-      Object.keys(bound).filter(isScreenControl).forEach(function (control) { addDefault(control.slice(7), control); });
       if (family === "phone") {
         addDefault("star", "*");
         addDefault("pound", "#");
       }
+    }
+
+    // A screen key that a chord uses still presses its own action alone.
+    function addScreenDefault(action, control) {
+      var own = screenDefaults[control];
+      if (own && own.action !== action) {
+        if (own.active) return;
+        endTap(own);
+        own.action = action;
+        own.source = "trigger:" + action + ":" + control;
+      }
+      if (own || singles[control]) return;
+      addTrigger(action, [control]);
+      screenDefaults[control] = triggers[triggers.length - 1];
     }
 
     function isSuperset(bigger, smaller) {
@@ -485,7 +499,7 @@
         return;
       }
       var target = event.target;
-      if (target && target.closest && target.closest("input, textarea, select, [contenteditable=true], #panel, #btroom, #files, #mrp-dialog, .runtimeSheet, .exitConfirm")) return;
+      if (target && target.closest && target.closest("input, textarea, select, [contenteditable=true], #panel, #btroom, #files, #mrp-dialog, .runtimeSheet, .exitConfirm, .keyPickerPopup, .keypadMenu, .adm-dialog")) return;
       if (keyDown[source]) {
         if (!passedOn[source]) swallow(event);
         return;
@@ -603,11 +617,14 @@
 
     return {
       // A screen key presses its action directly, unless some trigger uses that key: then it is a control.
-      press: function (source, action) {
+      press: function (source, action, key) {
         if (destroyed || !validAction(action)) return;
-        if (capture) captureDown(source, "screen:" + action);
-        else if (bound["screen:" + action]) hold(source, "screen:" + action);
-        else emit(action, true, source);
+        var control = "screen:" + (key || action);
+        if (capture) captureDown(source, control);
+        else if (bound[control]) {
+          addScreenDefault(action, control);
+          hold(source, control);
+        } else emit(action, true, source);
       },
       release: function (source, action) {
         if (!validAction(action)) return;

@@ -198,6 +198,8 @@
     reset.type = "button";
     reset.addEventListener("click", function () {
       refresh(adapter.reset());
+      // A floating keypad goes back to its own place too (apps/web/src/runtime/keypad-prefs.js KEYPAD_RESET_EVENT).
+      window.dispatchEvent(new CustomEvent("xiaochao:keypadreset"));
     });
     sec.appendChild(reset);
     return sec;

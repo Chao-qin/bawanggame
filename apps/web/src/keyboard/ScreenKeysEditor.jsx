@@ -6,7 +6,7 @@ import { KeyboardCanvas } from './KeyboardCanvas.jsx'
 import { layoutSize } from './layouts.js'
 import { TargetPicker } from './KeyPicker.jsx'
 import { keyboardBindings, withKeys } from './schemes.js'
-import { CLASSIC_KEYPAD, familyLayout, KEYBOARD_FAMILIES, keypadPieces, screenKeypad, screenTargetOf, targetLabel, withKeyTargets } from './system.js'
+import { CLASSIC_KEYPAD, familyLayout, KEYBOARD_FAMILIES, keypadPieces, screenKeyOf, screenKeypad, screenTargetOf, targetLabel, withKeyTargets } from './system.js'
 
 const PARTS = { up: '轮盘上', down: '轮盘下', left: '轮盘左', right: '轮盘右', center: '轮盘中心' }
 // The whole wheel at once.
@@ -33,17 +33,20 @@ export function ScreenKeysEditor({ family, keypad, keys, triggers, defaults, cap
   const size = layoutSize(layout)
   const pressed = useRef(null)
   const [open, setOpen] = useState(null)
+  const [named, setNamed] = useState('')
 
+  const controlOf = (unit) => (targetOf(unit) ? `screen:${screenKeyOf(family, unit, targetOf(unit))}` : null)
   const down = (unit) => {
-    pressed.current = unit
-    if (capture?.active && targetOf(unit)) capture.press(`screen:${targetOf(unit)}`)
+    // A captured key is not one to set: the capture is over by the time of the click.
+    if (!capture?.active) pressed.current = unit
+    else if (controlOf(unit)) capture.press(controlOf(unit))
   }
-  const up = (unit) => { if (capture?.active && targetOf(unit)) capture.release(`screen:${targetOf(unit)}`) }
+  const up = (unit) => { if (capture?.active && controlOf(unit)) capture.release(controlOf(unit)) }
   // A click, so that a finger that scrolls the keyboard opens nothing.
   const click = () => {
     const unit = pressed.current
     pressed.current = null
-    if (unit && editable && !disabled && !capture?.active) setOpen(own.get(unit.id))
+    if (unit && editable && !disabled) setOpen(own.get(unit.id))
   }
   // A key set to what it presses anyway is not a changed key.
   const set = (patch) => {
@@ -55,20 +58,22 @@ export function ScreenKeysEditor({ family, keypad, keys, triggers, defaults, cap
   const changed = Object.entries(targets || {}).filter(([id]) => own.has(id))
   const current = open ? targets?.[open.id] || targetOf(open) : null
   return <div className="screenKeys">
-    <div className="screenKeysConsole" data-wide={size.width > 12 || undefined}>
+    <div className="screenKeysConsole" data-wide={size.width > 12 || undefined} data-capturing={capture?.active || undefined} onPointerDownCapture={() => { pressed.current = null }}>
       <div className="screenKeysBoard" style={{ '--keypad-ratio': size.width / size.height, '--keypad-units': size.width }} onClick={click}>
         <KeyboardCanvas layout={layout} accessibleLabel={`${screenKeypad(drawn).name}：点一个键，设置它发送什么`} onKeyDown={down} onKeyUp={up} />
       </div>
     </div>
     {!editable && <p className="keyboardSystemNote">{CLASSIC_KEYPAD.name}的键位在游戏的「设置 → 键盘」里调整；换成其他样式，就可以在这里逐个设置。</p>}
-    {editable && <label className="screenKeysSelect"><span>按名称选一个键</span>
-      <select className="schemeInput" value="" disabled={disabled} aria-label="按名称选一个键来设置" onChange={(event) => setOpen(own.get(event.target.value) || null)}>
-        <option value="">选择…</option>
+    {editable && <div className="screenKeysSelect">
+      <select className="schemeInput" value={named} disabled={disabled} aria-label="按名称选一个键" onChange={(event) => setNamed(event.target.value)}>
+        <option value="">按名称选一个键…</option>
         {[...own.values()].map((unit) => {
           const target = targets?.[unit.id] || targetOf(unit)
           return <option key={unit.id} value={unit.id}>{unitName(unit)}{target ? ` → ${targetLabel(family, target)}` : '（没有作用）'}</option>
         })}
-      </select></label>}
+      </select>
+      <Button size="small" fill="outline" disabled={disabled || !own.has(named)} onClick={() => setOpen(own.get(named))}>设置</Button>
+    </div>}
     {changed.length > 0 && <ul className="screenKeysChanged" aria-label="改过的键">
       {changed.map(([id, target]) => <li key={id}>
         <button type="button" disabled={disabled} onClick={() => setOpen(own.get(id))} aria-label={`${unitName(own.get(id))} 发送 ${targetLabel(family, target)}，点按修改`}>

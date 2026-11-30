@@ -13,7 +13,7 @@ test('controls read as what is printed on the key or the controller', () => {
   assert.deepEqual(['KeyJ', 'Digit3', 'Numpad5', 'ArrowUp', 'button:0', 'button:4', 'button:12', 'axis:1:-', 'screen:choice', 'F13'].map((control) => controlName(control)),
     ['J', '3', '小键盘 5', '↑', 'A', 'LB', '十字键上', '左摇杆上', '屏幕 左软键', 'F13'])
   assert.deepEqual(['button:0', 'axis:1:-'].map((control) => controlName(control, { standard: false })), ['手柄按钮 1', '摇杆轴 2 负向'])
-  assert.equal(controlName('screen:Numpad0', { family: 'flash' }), '屏幕 小键盘 0')
+  assert.equal(['screen:a', 'screen:up', 'screen:num5', 'screen:key-w', 'screen:gone'].map((control) => controlName(control, { family: 'flash' })).join(), '屏幕 A 键,屏幕 上,屏幕 5,屏幕 W,屏幕 gone')
 })
 
 test('held gamepad controls are named as the engine names them', () => {
@@ -92,19 +92,19 @@ test('a screen key means the same thing in every runtime family', async () => {
 
 test('「横屏左右互换」 trades the T9 halves; the default and portrait stay as they were', async () => {
   const { keypadPieces } = await import('./system.js')
-  const sides = (pieces) => pieces.map(({ piece, part, origin }) => ({ piece, part, origin }))
+  const sides = (pieces) => pieces.map(({ piece, part }) => ({ piece, part }))
   const swapped = keypadPieces('t9', 'landscape', { swap: true })
   assert.deepEqual(sides(swapped), [
-    { piece: 'landscape:nav', part: 'right', origin: 'right center' },
-    { piece: 'landscape:actions', part: 'left', origin: 'left center' },
+    { piece: 'landscape:nav', part: 'right' },
+    { piece: 'landscape:actions', part: 'left' },
   ])
   assert.ok(swapped[0].layout.keys.some((item) => item.shape === 'wheel'), 'the nav half keeps the wheel')
   assert.ok(swapped[1].layout.keys.some((item) => item.value === 'num5'), 'the other half keeps the digits')
   assert.deepEqual(sides(keypadPieces('t9', 'landscape')), [
-    { piece: 'landscape:nav', part: 'left', origin: 'left center' },
-    { piece: 'landscape:actions', part: 'right', origin: 'right center' },
+    { piece: 'landscape:nav', part: 'left' },
+    { piece: 'landscape:actions', part: 'right' },
   ])
-  assert.deepEqual(sides(keypadPieces('t9', 'portrait', { swap: true })), [{ piece: 'portrait:full', part: 'full', origin: 'center bottom' }])
+  assert.deepEqual(sides(keypadPieces('t9', 'portrait', { swap: true })), [{ piece: 'portrait:full', part: 'full' }])
 })
 
 test('a game\'s touch layout reorders the digits, reassigns keys and turns the wheel of the T9 keypad', async () => {

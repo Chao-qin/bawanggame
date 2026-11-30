@@ -1,7 +1,8 @@
 import { useContext } from 'react'
 import { Button } from 'antd-mobile'
+import { useConfirm } from '../components/use-confirm.js'
 import { engineDefaults, useControlNames } from '../keyboard/scheme-hooks.js'
-import { isBuiltin, removeTrigger, RESET_NOTE, runtimeLabel } from '../keyboard/schemes.js'
+import { isBuiltin, removeQuestion, removeTrigger, RESET_NOTE, runtimeLabel } from '../keyboard/schemes.js'
 import { NameField, OrientationField } from '../keyboard/SchemeFields.jsx'
 import { ScreenKeysEditor } from '../keyboard/ScreenKeysEditor.jsx'
 import { SchemeScope, TriggerEditor } from '../keyboard/TriggerEditor.jsx'
@@ -9,7 +10,6 @@ import { before } from '../names.js'
 import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
 import { DEFAULT_PLACE } from './keypad-prefs.js'
 import { SchemeContext } from './scheme-session.js'
-import { runtimeConfirm } from './RuntimeSheet.jsx'
 
 /** The 设置 sheet's 按键映射 tab: what each key of the on-screen keyboard sends, and the keys of devices, in the scheme in use. */
 export function InputMappingPanel({ runtime, container }) {
@@ -17,11 +17,13 @@ export function InputMappingPanel({ runtime, container }) {
   const names = useControlNames(session.family)
   const [prefs, updatePrefs] = useKeypadPrefs(session.family)
   const touch = useTouchLayout()
+  const confirm = useConfirm(true, container)
   const { scheme, triggers, ready } = session
   const builtin = isBuiltin(scheme)
-  const remove = async () => { if (await runtimeConfirm(`删除方案「${scheme.name}」？`, '删除', container)) session.remove(scheme.id) }
-  const reset = async () => { if (await runtimeConfirm(`「${scheme.name}」恢复成默认？${RESET_NOTE}`, '恢复', container) && session.reset()) updatePrefs(DEFAULT_PLACE) }
+  const remove = async () => { if (await confirm(removeQuestion(scheme), '删除')) session.remove(scheme.id) }
+  const reset = async () => { if (await confirm(`「${scheme.name}」恢复成默认？${RESET_NOTE}`, '恢复') && session.reset()) updatePrefs(DEFAULT_PLACE) }
   return <>
+    {session.error && <p className="schemeError" role="alert">{session.error}</p>}
     <section className="runtimeSheetSection schemeEditorHead">
       <div className="schemeCardBody">
         <strong>{scheme.name}</strong>
@@ -35,7 +37,6 @@ export function InputMappingPanel({ runtime, container }) {
         <NameField key={scheme.id} scheme={scheme} keep={session.keep} />
         <OrientationField scheme={scheme} onChange={(orientation) => session.update({ orientation })} />
       </>}
-      {session.error && <p className="schemeError" role="alert">{session.error}</p>}
       {!ready && <p className="inputMappingStatus">游戏启动后可以设置按键。</p>}
     </section>
     {ready && <section className="runtimeSheetSection">

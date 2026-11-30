@@ -197,19 +197,56 @@ test('the flash family presses any key of a keyboard and leaves unbound keys to 
   input.destroy()
 })
 
-test('a Flash screen key a chord uses is a control; the others press their key at once', () => {
+test('a Flash screen key is a control by itself, whatever it sends', () => {
   const { window } = createEnvironment()
-  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { KeyC: [['screen:KeyX', 'screen:Space']] } }
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { KeyC: [['screen:a', 'screen:b']], ArrowRight: [['screen:up']] } }
   const { input, edges } = record(window, { gameId: 'flash-screen', family: 'flash' })
-  input.press('t9:1', 'ArrowUp')
-  assert.deepEqual(edges, ['P:ArrowUp'])
-  input.press('t9:2', 'Space')
-  input.press('t9:3', 'KeyX')
-  assert.deepEqual(edges, ['P:ArrowUp', 'P:KeyC'])
-  input.release('t9:3', 'KeyX')
-  input.release('t9:2', 'Space')
+  const taken = () => edges.splice(0)
+  input.press('t9:1', 'ArrowUp', 'arrow-up')
   input.release('t9:1', 'ArrowUp')
-  assert.deepEqual(edges, ['P:ArrowUp', 'P:KeyC', 'R:KeyC', 'R:ArrowUp'])
+  assert.deepEqual(taken(), ['P:ArrowUp', 'R:ArrowUp'], 'another key that sends the same code')
+  input.press('t9:1', 'ArrowUp', 'up')
+  input.release('t9:1', 'ArrowUp')
+  assert.deepEqual(taken(), ['P:ArrowRight', 'R:ArrowRight'])
+  input.press('t9:2', 'Enter', 'a')
+  input.press('t9:3', 'Enter', 'b')
+  assert.deepEqual(taken(), ['P:KeyC'], 'two keys that send one code are still two keys')
+  input.release('t9:3', 'Enter')
+  input.release('t9:2', 'Enter')
+  taken()
+  // Alone each presses its own key, and the one it was set to meanwhile.
+  for (const code of ['Enter', 'Numpad0']) {
+    input.press('t9:4', code, 'a')
+    input.release('t9:4', code)
+    assert.deepEqual(taken()[0], `P:${code}`)
+    input.setTriggers(code === 'Enter' ? { KeyC: [['screen:a', 'screen:b']] } : {})
+    taken()
+  }
+  input.destroy()
+})
+
+test('a Flash screen key set to another code while the triggers stay presses the new one', () => {
+  const { window } = createEnvironment()
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { KeyC: [['screen:a', 'screen:b']] } }
+  const { input, edges } = record(window, { gameId: 'flash-screen-set', family: 'flash' })
+  for (const code of ['Space', 'Numpad0']) {
+    input.press('t9:1', code, 'a')
+    input.release('t9:1', code)
+    input.pollGamepads()
+  }
+  assert.deepEqual(edges.filter((edge) => edge.startsWith('P')), ['P:Space', 'P:Numpad0'])
+  input.destroy()
+})
+
+test('keys pressed in a layer over the game are not the game\'s', () => {
+  const { window, document } = createEnvironment()
+  const { input, edges } = record(window, { gameId: 'layers', family: 'phone' })
+  for (const layer of ['.runtimeSheet', '.keyPickerPopup', '.keypadMenu', '.adm-dialog']) {
+    const event = { ...keyEvent('Enter'), target: { closest: (selector) => selector.split(', ').includes(layer) } }
+    document.dispatch('keydown', event)
+    assert.equal(event.prevented, undefined, layer)
+  }
+  assert.deepEqual(edges, [])
   input.destroy()
 })
 

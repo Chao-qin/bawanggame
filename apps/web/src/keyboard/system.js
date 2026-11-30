@@ -42,13 +42,13 @@ export function keypadPieces(id, orientation, { swap = false } = {}) {
   if (!keypad) return []
   const landscape = orientation === 'landscape'
   const layout = getLayout(landscape ? keypad.landscape : keypad.portrait)
-  if (!landscape) return [{ piece: 'portrait:full', part: 'full', layout, origin: 'center bottom' }]
-  if (!keypad.split) return [{ piece: 'landscape:full', part: 'wide', layout, origin: 'center bottom' }]
+  if (!landscape) return [{ piece: 'portrait:full', part: 'full', layout }]
+  if (!keypad.split) return [{ piece: 'landscape:full', part: 'wide', layout }]
   const [left, right] = halves(layout)
   const [navSide, actionSide] = swap ? ['right', 'left'] : ['left', 'right']
   return [
-    { piece: 'landscape:nav', part: navSide, layout: left, origin: `${navSide} center` },
-    { piece: 'landscape:actions', part: actionSide, layout: right, origin: `${actionSide} center` },
+    { piece: 'landscape:nav', part: navSide, layout: left },
+    { piece: 'landscape:actions', part: actionSide, layout: right },
   ]
 }
 
@@ -136,7 +136,7 @@ const GAMEPAD_AXES = [['左摇杆左', '左摇杆右'], ['左摇杆上', '左摇
 /** A readable name for a control: a keyboard code or key, a gamepad button or axis direction, or a screen key.
  *  `standard: false` for a controller whose buttons the browser could not identify. */
 export function controlName(control, { family = 'phone', standard = true } = {}) {
-  if (control.startsWith('screen:')) return `屏幕 ${targetLabel(family, control.slice(7))}`
+  if (control.startsWith('screen:')) return `屏幕 ${family === 'flash' ? flashKeyLabel(control.slice(7)) : targetLabel(family, control.slice(7))}`
   if (control.startsWith('button:')) {
     const index = Number(control.slice(7))
     return (standard && GAMEPAD_BUTTONS[index]) || `手柄按钮 ${index + 1}`
@@ -272,6 +272,25 @@ export function flashCodeOf({ value }) {
   return Object.hasOwn(FLASH_CODES, value) ? FLASH_CODES[value] : value || null
 }
 
+// Drawn keys that are one control, whichever keyboard they are on: the gamepad's, and the phone keypad's in their place.
+export const FLASH_ROLES = Object.freeze({
+  'flash-dpad:up': 'up', 'flash-dpad:down': 'down', 'flash-dpad:left': 'left', 'flash-dpad:right': 'right', 'flash-dpad:center': 'ok', 'flash-a': 'a', 'flash-b': 'b',
+  'dpad:up': 'up', 'dpad:down': 'down', 'dpad:left': 'left', 'dpad:right': 'right', 'dpad:center': 'ok', choice: 'a', back: 'b',
+})
+const ROLE_LABELS = { up: '上', down: '下', left: '左', right: '右', ok: 'OK', a: 'A 键', b: 'B 键' }
+
+/** The name a screen key has as a control, whatever it presses: a phone's action, or for Flash the key itself. */
+export const screenKeyOf = (family, unit, target) => (family === 'flash' ? FLASH_ROLES[unit.id] || unit.id : target)
+
+function flashKeyLabel(key) {
+  if (Object.hasOwn(ROLE_LABELS, key)) return ROLE_LABELS[key]
+  for (const { portrait } of SCREEN_KEYPADS) {
+    const unit = getLayout(portrait).keys.flatMap(keyUnits).find(({ id }) => id === key)
+    if (unit) return unit.label
+  }
+  return key
+}
+
 /** What a screen key presses; `bindings`: the scheme's physical keyboard, which a phone's drawn letter keys follow. */
 export const screenTargetOf = (family, unit, bindings) => (family === 'flash' ? flashCodeOf(unit) : phoneActionOf(unit, bindings))
 
@@ -288,7 +307,7 @@ export function keypadUnitIds(id) {
 }
 
 // The gamepad's A / B legends name the keys a Flash game gets; on a phone they are OK and the right soft key.
-const PHONE_GAMEPAD_LEGENDS = { 'flash-a': '确认', 'flash-b': '返回' }
+const PHONE_GAMEPAD_LEGENDS = { 'flash-a': '确认', 'flash-b': '右软键' }
 
 /** An on-screen keyboard's layout as a family's games show it, before what a scheme changes. `touch`: the game's touch
  *  layout, with TouchLayout.visualDpad. */

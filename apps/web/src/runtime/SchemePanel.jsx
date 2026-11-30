@@ -2,13 +2,13 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { Button, Switch } from 'antd-mobile'
 import { DeleteOutline } from 'antd-mobile-icons'
 import { engineDefaults, useConnectedPads, useControlNames } from '../keyboard/scheme-hooks.js'
-import { isBuiltin, runtimeLabel, schemeGame, templates } from '../keyboard/schemes.js'
+import { isBuiltin, removeQuestion, runtimeLabel, schemeGame, templates } from '../keyboard/schemes.js'
 import { ControlPicker } from '../keyboard/KeyPicker.jsx'
-import { before } from '../names.js'
+import { useConfirm } from '../components/use-confirm.js'
 import { padName, targetLabel } from '../keyboard/system.js'
 import { CaptureHud, SchemeScope, TemplateTiles } from '../keyboard/TriggerEditor.jsx'
 import { useKeypadPrefs } from './RuntimeKeypad.jsx'
-import { runtimeConfirm, RuntimeSheet } from './RuntimeSheet.jsx'
+import { RuntimeSheet } from './RuntimeSheet.jsx'
 import { SchemeContext } from './scheme-session.js'
 import { readRumble, rumbleSupport, testRumble } from './rumble.js'
 
@@ -31,9 +31,9 @@ export function SchemePanel({ visible, onClose, getContainer, game, onEdit }) {
   const support = rumbleSupport()
   const rumbleOn = readRumble().enabled
   const { scheme, ready } = session
+  const confirm = useConfirm(true, getContainer)
   const remove = async (item) => {
-    const shared = item.game ? '' : `${before('其他', runtimeLabel(item.runtime))}也不能再用它。`
-    if (await runtimeConfirm(`删除方案「${item.name}」？${shared}`, '删除', getContainer)) session.remove(item.id)
+    if (await confirm(removeQuestion(item), '删除')) session.remove(item.id)
   }
   return <RuntimeSheet visible={visible} onClose={onClose} title="按键方案" getContainer={getContainer}>
     <div className="runtimeSheetScroll schemePanel">

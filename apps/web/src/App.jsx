@@ -9,6 +9,7 @@ import { FlashPlayer } from './runtime/FlashPlayer.jsx'
 import { RuntimeFailure, RuntimeLoading } from './runtime/RuntimeStatus.jsx'
 import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
 import { RuntimeCapture, SchemeIcon, SchemeNotice, SchemePanel } from './runtime/SchemePanel.jsx'
+import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
 import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
@@ -217,6 +218,12 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     window.addEventListener(RUNTIME_SHEET_EVENT, open)
     return () => window.removeEventListener(RUNTIME_SHEET_EVENT, open)
   }, [openSheet])
+  // The simulator's own 「恢复默认」 (touch-layout.js, panel.js) bring the floating keypad back too.
+  useEffect(() => {
+    const reset = () => updateKeypadPrefs(DEFAULT_PLACE)
+    window.addEventListener(KEYPAD_RESET_EVENT, reset)
+    return () => window.removeEventListener(KEYPAD_RESET_EVENT, reset)
+  }, [updateKeypadPrefs])
   useEffect(() => {
     if (nativeBackSignal === lastNativeBackSignal.current) return
     lastNativeBackSignal.current = nativeBackSignal
@@ -230,10 +237,10 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   }, [])
   // What is open over the game closes before the game is left: the question to leave it would be under it.
   const closeOverlay = () => {
-    // A sheet over a sheet (KeyPicker.jsx) is the newest layer.
-    if (playerRef.current?.querySelector('.adm-dialog')) Dialog.clear()
-    else if (playerRef.current?.querySelector('.keyPicker')) window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__?.()
-    else if (schemes?.capture) schemes.cancelCapture()
+    // Sheets, questions and menus are layers (native-back.js), the newest on top.
+    if (schemes?.capture) schemes.cancelCapture()
+    else if (window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__) return window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__()
+    else if (playerRef.current?.querySelector('.adm-dialog')) Dialog.clear()
     else if (schemesOpen) closeSchemes()
     else if (sheetTab) closeSheet()
     else return false

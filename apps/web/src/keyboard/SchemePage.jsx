@@ -9,7 +9,7 @@ import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { ControlPicker } from './KeyPicker.jsx'
 import { useControlNames } from './scheme-hooks.js'
 import {
-  addChord, duplicateScheme, isBuiltin, isDefaultScheme, removeScheme, removeTrigger, RESET_NOTE, resetScheme, runtimeLabel, saveScheme,
+  addChord, duplicateScheme, isBuiltin, isDefaultScheme, removeQuestion, removeScheme, removeTrigger, RESET_NOTE, resetScheme, runtimeLabel, saveScheme,
   setDefaultScheme,
 } from './schemes.js'
 import { useNativeBack } from '../native-back.js'
@@ -98,7 +98,7 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
   const remove = async () => {
     // The keys answer the question, not the capture.
     cancel()
-    if (!await confirm(`删除方案「${scheme.name}」？`, '删除')) return
+    if (!await confirm(removeQuestion(scheme), '删除')) return
     onRemove()
     if (keep(removeScheme(scheme.id))) onBack()
   }

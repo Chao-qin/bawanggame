@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  addChord, addTrigger, builtinId, chordName, chordsOf, conflictsOf, createScheme, defaultScope, duplicateScheme, getScheme, isDefaultScheme, listSchemes,
+  addChord, addTrigger, builtinId, keyboardBindings, chordName, chordsOf, conflictsOf, createScheme, defaultScope, duplicateScheme, getScheme, isDefaultScheme, listSchemes,
   matchingSchemes, migrateLegacyBindings, removeScheme, removeTrigger, resetScheme, resolveScheme, saveScheme, schemeGame, SCHEMES_KEY,
   selectScheme, setDefaultScheme, templates, triggerTargets, withKeys,
 } from './schemes.js'
@@ -257,7 +257,7 @@ test('stored schemes are taken over: phone ones as they are, Flash ones with the
   })
   assert.deepEqual([getScheme('phone', env).triggers, getScheme('phone', env).keypad], [{ ok: [['KeyJ']] }, { visible: false, style: 'gamepad' }])
   const web = getScheme('web', env)
-  assert.deepEqual([web.triggers, web.keys], [{ Space: [['button:0'], ['button:4', 'screen:KeyX']], KeyX: [['KeyK']], ArrowUp: [['button:12']] }, {}])
+  assert.deepEqual([web.triggers, web.keys], [{ Space: [['button:0'], ['button:4', 'screen:b']], KeyX: [['KeyK']], ArrowUp: [['button:12']] }, {}])
   assert.deepEqual(inFlash(env, 'x.swf').map(({ id }) => id), ['web', builtinId('flash')])
   assert.equal(getScheme(builtinId('flash'), env).triggers, null)
   saveScheme({ ...web, keys: withKeys(web.keys, 'gamepad', { 'flash-a': 'Numpad0' }) }, env)
@@ -307,6 +307,81 @@ test('a web game\'s mapping from before schemes names the keys its actions sent'
   assert.equal(inFlash(env, 'a.swf')[0].id, builtinId('flash'), 'no copy: its own scheme is about to be made')
   const { scheme } = migrateLegacyBindings({ runtime: 'flash', game: 'a.swf', gameName: 'A' }, { keyboard: { KeyJ: 'a' } }, { triggers: { Space: [['button:0']] } }, env)
   assert.deepEqual([scheme.triggers, scheme.keys.gamepad], [{ KeyC: [['KeyJ'], ['button:0'], ['button:2']], KeyX: [['button:1'], ['button:3']], Enter: [['button:9']], ArrowUp: [['button:12'], ['axis:1:-']], ArrowDown: [['button:13'], ['axis:1:+']], ArrowLeft: [['button:14'], ['axis:0:-']], ArrowRight: [['button:15'], ['axis:0:+']] }, { 'flash-a': 'KeyC' }])
+})
+
+test('damaged old storage loses only what is damaged', () => {
+  const bad = environment({
+    [OLD]: { schemes: [...[7, {}, true].map((game, index) => ({ id: `x${index}`, runtime: 'flash', game })), { id: 'good', runtime: 'j2me', name: 'g' }] },
+    [FLASH_KEYS]: { '\ud800': { a: 'KeyC' }, __proto__x: 7, 'a.swf': { a: 'KeyC' } },
+  })
+  assert.ok(getScheme('good', bad))
+  assert.equal(getScheme('x0', bad).game, null)
+  assert.equal(inFlash(bad, 'a.swf')[0].keys.gamepad['flash-a'], 'KeyC')
+  assert.equal(saveScheme({ ...getScheme('good', bad), name: 'h' }, bad).ok, true)
+})
+
+test('a mapping that was dropped leaves nothing that counts as one', () => {
+  for (const left of ['{}', '[]', '7', '{"keyboard":null}']) {
+    const env = environment({ [FLASH_KEYS]: { 'a.swf': { a: 'KeyC' } }, 'xiaochao.input.v1.flash%3Aa.swf': left })
+    assert.equal(inFlash(env, 'a.swf')[0].keys.gamepad['flash-a'], 'KeyC', left)
+  }
+})
+
+test('actions that sent one key keep all their triggers, and screen controls stay apart', () => {
+  const many = (prefix) => Array.from({ length: 9 }, (_, index) => [`${prefix}${index}`])
+  const env = environment({
+    [OLD]: { schemes: [{ id: 'x', runtime: 'flash', triggers: { a: many('Digit'), ok: many('Numpad'), b: [['screen:a', 'screen:ok']] } }] },
+    [FLASH_KEYS]: { '*': { a: 'Enter' } },
+  })
+  const { triggers } = getScheme('x', env)
+  assert.equal(triggers.Enter.length, 18)
+  assert.deepEqual(triggers.KeyX, [['screen:a', 'screen:ok']])
+})
+
+test('an upgrade past the limit on new schemes keeps every scheme', () => {
+  const env = environment({
+    [OLD]: { schemes: Array.from({ length: 195 }, (_, index) => ({ id: `s${index}`, runtime: 'j2me' })) },
+    [FLASH_KEYS]: Object.fromEntries(Array.from({ length: 60 }, (_, index) => [`g${index}.swf`, { a: 'KeyC' }])),
+  })
+  const before = listSchemes(env).length
+  assert.equal(before, 195 + 3 + 60)
+  assert.equal(saveScheme({ ...getScheme('s0', env), name: 'n' }, env).ok, true)
+  assert.equal(listSchemes(env).length, before)
+  assert.equal(inFlash(env, 'g59.swf')[0].keys.gamepad['flash-a'], 'KeyC')
+  assert.match(saveScheme({ id: 'new', runtime: 'j2me' }, env).error, /上限/)
+})
+
+test('a copy for a game has everything its scheme had, also when the game had picked it or is installed here', () => {
+  const local = 'b1e2c3d4-0000-4000-8000-000000000000'
+  const env = environment({
+    [OLD]: {
+      schemes: [
+        { id: 'pad', runtime: 'flash', triggers: { a: [['KeyJ']] }, keypad: { visible: false, style: 't9' }, updatedAt: 1 },
+        { id: 'own', runtime: 'flash', game: `local:${local}`, triggers: { a: [['KeyJ']] }, updatedAt: 2 },
+        { id: 'first', runtime: 'flash', game: 'a.swf', triggers: {}, updatedAt: 3 },
+      ],
+      active: { 'flash|a.swf|portrait': 'pad', 'flash|a.swf|landscape': 'pad' },
+    },
+    [FLASH_KEYS]: { 'a.swf': { a: 'KeyC' }, [local]: { a: 'KeyD' } },
+    'xiaochao.input.v1.global.flash': { keyboard: { KeyQ: 'a' }, gamepad: {} },
+  })
+  const [picked, landscape] = inFlash(env, 'a.swf')
+  assert.deepEqual([picked.triggers, picked.keypad, landscape.id], [{ KeyC: [['KeyJ']] }, { visible: false, style: 't9' }, picked.id], 'the pick of a shared scheme, not the game\'s own one')
+  assert.deepEqual(inFlash(env, `local:${local}`)[0].triggers, { KeyD: [['KeyJ']] })
+  assert.deepEqual(getScheme(builtinId('flash'), env).triggers, { Space: [['KeyQ']] })
+  const other = environment({ [FLASH_KEYS]: { 'b.swf': { a: 'KeyC' } }, 'xiaochao.input.v1.global.flash': { keyboard: { KeyQ: 'a' }, gamepad: {} } })
+  assert.deepEqual(inFlash(other, 'b.swf')[0].triggers, { KeyC: [['KeyQ']] })
+})
+
+test('the half a web game\'s old mapping lacks comes from the built-in scheme as it is now', () => {
+  const env = environment({ [FLASH_KEYS]: { 'a.swf': { a: 'KeyC' } } })
+  saveScheme({ ...getScheme(builtinId('flash'), env), triggers: { Enter: [['button:6']] } }, env)
+  const { scheme } = migrateLegacyBindings({ runtime: 'flash', game: 'a.swf', gameName: 'A' }, { keyboard: { KeyJ: 'a' } }, DEFAULTS, env)
+  assert.deepEqual(scheme.triggers, { KeyC: [['KeyJ']], Enter: [['button:6']] })
+})
+
+test('only a key by itself says what a drawn letter key is on a phone', () => {
+  assert.deepEqual(keyboardBindings({ up: [['KeyW', 'KeyQ'], ['KeyW'], ['button:0']], ok: [['KeyW'], ['screen:ok']] }), { KeyW: 'up' })
 })
 
 test('「恢复默认」 gives every key back, drawn and physical', () => {

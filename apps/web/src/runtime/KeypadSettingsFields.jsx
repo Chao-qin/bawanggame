@@ -59,6 +59,8 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
   const floatable = KEYPAD_FAMILIES[family].floating.includes(prefs.style)
   const floating = effectivePlacement(prefs, family) === 'floating'
   const split = Boolean(screenKeypad(prefs.style)?.split)
+  // A wide keyboard floats in landscape wherever it is put.
+  const floats = floating || screenKeypad(prefs.style)?.split === false
   const opacity = Math.round(effectiveOpacity(prefs, family) * 100)
   const scale = Math.round(prefs.scale * 100)
   const scheme = useContext(SchemeContext)?.scheme
@@ -72,7 +74,7 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
       <Selector columns={2} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value === 'floating' }))}
         value={[effectivePlacement(prefs, family)]} onChange={pick(update, 'placement')} />
     </Field>
-    {floating && <Field label={`浮空键盘大小 · ${scale}%`}>
+    {floats && <Field label={`浮空键盘大小 · ${scale}%`}>
       <Slider min={SCALE_RANGE.min * 100} max={SCALE_RANGE.max * 100} step={SCALE_RANGE.step * 100} value={scale}
         onChange={(value) => update({ scale: clampScale(value / 100) })} aria-label="浮空键盘大小" />
       <Button size="small" fill="outline" onClick={() => update(DEFAULT_PLACE)}>恢复默认位置和大小</Button>

@@ -265,6 +265,14 @@ export function layoutSize({ keys }) {
   return { width: Math.max(...keys.map((item) => item.x + item.width)) - left, height: Math.max(...keys.map((item) => item.y + item.height)) - top }
 }
 
+/** The boxes of a layout's keys as fractions of the box around them all, and that box's width / height. */
+export function keyBoxes(layout) {
+  const { width, height } = layoutSize(layout)
+  const left = Math.min(...layout.keys.map((item) => item.x))
+  const top = Math.min(...layout.keys.map((item) => item.y))
+  return { ratio: width / height, keys: layout.keys.map((item) => ({ left: (item.x - left) / width, top: (item.y - top) / height, width: item.width / width, height: item.height / height })) }
+}
+
 /** One half of a layout (the keys of `group`), as a layout of its own. */
 export const layoutGroup = (layout, group) => ({ ...layout, id: `${layout.id}:${group}`, keys: layout.keys.filter((item) => item.group === group) })
 

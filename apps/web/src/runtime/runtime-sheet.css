@@ -17,6 +17,9 @@
 .runtimeSettingsTabs > .adm-tabs-header { flex: none; padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px)); }
 .runtimeSettingsTabs .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
 .runtimeSettingsTabs > .adm-tabs-content > * + * { margin-top: 12px; }
+/* What could not be saved is said wherever the sheet is scrolled to. */
+:is(.runtimeSettingsTabs > .adm-tabs-content, .schemePanel) > .schemeError { position: sticky; z-index: 3; top: 0; background: var(--ui-surface); }
+.runtimeSheetPanel:focus { outline: none; }
 /* A question asked from a sheet is above it. */
 .runtime-overlay-root .adm-center-popup { --z-index: 1010; }
 /* The simulator panel's own header scrolls with its content: pinned, it would leave the tab's padding above it open. */

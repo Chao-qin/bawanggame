@@ -1,39 +1,75 @@
 // Where a floating keypad piece may be. Boxes are { left, top, width, height } in the keypad layer (the whole screen):
-//   box    the piece as it is laid out, before its scale and its move
-//   area   the game's stage, which the piece may leave for the most part but not entirely
-export const HANDLE = Object.freeze({ width: 44, height: 32 })
+//   area   the game's stage, which a piece may leave for the most part but not entirely
+//   clear  the part of the stage where a handle can be pressed: inside the safe areas, with the toolbar's boxes taken out
+export const HANDLE = Object.freeze({ width: 44, height: 44, gap: 2 })
 const KEEP = 72
+const KEY_KEEP = 40
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max))
 
-/** The piece at its own place, at its scale. `origin` as in CSS: '<left|center|right> <center|bottom>'. */
-export function scaledBox(box, scale, origin) {
-  const [x, y] = origin.split(' ')
-  const width = box.width * scale
-  const height = box.height * scale
+/** A piece's own place, before its scale and its move: at the bottom, or at the side a half belongs to, as large as it can
+ *  be. `inset`: { left, right, bottom } kept free; `ratio`: width / height of its keys. */
+export function ownPlace(part, ratio, layer, inset) {
+  const room = layer.width - inset.left - inset.right
+  const half = part === 'left' || part === 'right'
+  const width = half
+    ? Math.min(layer.width * 0.28, 280, 280 * ratio, layer.height * 0.8 * ratio)
+    : Math.min(room, layer.height * 0.46 * ratio, 960)
+  const height = width / ratio
   return {
-    left: box.left + (box.width - width) * { left: 0, center: 0.5, right: 1 }[x],
-    top: box.top + (box.height - height) * { center: 0.5, bottom: 1 }[y],
+    left: part === 'left' ? inset.left : part === 'right' ? layer.width - inset.right - width : inset.left + (room - width) / 2,
+    top: half ? (layer.height - height) / 2 : layer.height - inset.bottom - height,
     width,
     height,
   }
 }
 
-/** The nearest move to `move` ([x, y]) that keeps a piece within reach: a good part of it stays on the stage. */
-export function clampMove(move, piece, area) {
-  const axis = (value, start, length, areaStart, areaLength) => {
-    const keep = Math.min(length, areaLength, Math.max(KEEP, length * 0.4))
-    return clamp(value, areaStart + keep - (start + length), areaStart + areaLength - keep - start)
+/** The piece at its own place, at its scale. It grows from the bottom or the side it stands at. */
+export function scaledBox(box, scale, part) {
+  const width = box.width * scale
+  const height = box.height * scale
+  const half = part === 'left' || part === 'right'
+  return {
+    left: box.left + (box.width - width) * (part === 'left' ? 0 : part === 'right' ? 1 : 0.5),
+    top: box.top + (box.height - height) * (half ? 0.5 : 1),
+    width,
+    height,
   }
-  return [axis(move[0], piece.left, piece.width, area.left, area.width), axis(move[1], piece.top, piece.height, area.top, area.height)]
 }
 
-/** Where the handle goes in the layer: above the moved piece's right end, and on the stage wherever the piece is. */
-export function handlePlace(move, piece, area) {
-  const left = piece.left + move[0]
-  const top = piece.top + move[1]
-  return {
-    left: clamp(left + piece.width - HANDLE.width, area.left, area.left + area.width - HANDLE.width),
-    top: clamp(top - HANDLE.height - 4, area.top, area.top + area.height - HANDLE.height),
-  }
+// The nearest value to `value` that leaves `keep` of a stretch inside an area.
+const reach = (value, start, length, areaStart, areaLength, keep) => clamp(value, areaStart + keep - (start + length), areaStart + areaLength - keep - start)
+
+function reachBox([x, y], box, area, share) {
+  const axis = (value, start, length, areaStart, areaLength) => reach(value, start, length, areaStart, areaLength, Math.min(length, areaLength, share(length)))
+  return [axis(x, box.left, box.width, area.left, area.width), axis(y, box.top, box.height, area.top, area.height)]
+}
+
+/** The nearest move to `move` ([x, y]) that keeps a piece within reach: a good part of it stays on the stage, and at least
+ *  one key with it (the box of a piece can have corners without any). `keys`: the keys' boxes as fractions of the piece. */
+export function clampMove(move, piece, area, keys = []) {
+  const part = reachBox(move, piece, area, (length) => Math.max(KEEP, length * 0.4))
+  const moves = keys.map((key) => reachBox(part, {
+    left: piece.left + key.left * piece.width, top: piece.top + key.top * piece.height, width: key.width * piece.width, height: key.height * piece.height,
+  }, area, () => KEY_KEEP))
+  const far = ([x, y]) => Math.hypot(x - part[0], y - part[1])
+  return moves.reduce((best, item) => (far(item) < far(best) ? item : best), moves[0] || part)
+}
+
+const overlap = (a, b) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
+
+/** Where a piece's handle goes in the layer: above the right end of what is seen of it, clear of `blocked` boxes (the
+ *  toolbar, the other piece's handle), else the nearest place that is. */
+export function handlePlace(move, piece, clear, blocked = []) {
+  const left = clamp(piece.left + move[0] + piece.width - HANDLE.width, clear.left, clear.left + clear.width - HANDLE.width)
+  const top = clamp(piece.top + move[1] - HANDLE.height - HANDLE.gap, clear.top, clear.top + clear.height - HANDLE.height)
+  const box = (x, y) => ({ left: x, top: y, width: HANDLE.width, height: HANDLE.height })
+  const free = ({ left: x, top: y }) => x >= clear.left && x + HANDLE.width <= clear.left + clear.width && y >= clear.top && y + HANDLE.height <= clear.top + clear.height
+    && !blocked.some((other) => overlap(box(x, y), other))
+  if (free({ left, top })) return { left, top }
+  const xs = [left, ...blocked.flatMap((other) => [other.left - HANDLE.width, other.left + other.width])]
+  const ys = [top, ...blocked.flatMap((other) => [other.top - HANDLE.height, other.top + other.height])]
+  const places = xs.flatMap((x) => ys.map((y) => ({ left: x, top: y }))).filter(free)
+  const far = (place) => Math.hypot(place.left - left, place.top - top)
+  return places.sort((a, b) => far(a) - far(b))[0] || { left, top }
 }

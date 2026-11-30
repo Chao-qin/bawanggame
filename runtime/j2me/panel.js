@@ -652,6 +652,7 @@
       }
       var hadJit = state.own.jit || state.own.platform || Object.keys(Settings.props(id)).length;
       Settings.resetGame(id);
+      window.dispatchEvent(new CustomEvent("xiaochao:keypadreset"));
       if (hadJit) {
         location.reload();
         return;

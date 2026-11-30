@@ -5,7 +5,7 @@ import { Sheet } from '../components/Sheet.jsx'
 import { useConfirm } from '../components/use-confirm.js'
 import { DEFAULT_PLACE, writeKeypadPrefs } from '../runtime/keypad-prefs.js'
 import { familyForRuntime } from './system.js'
-import { createScheme, defaultScope, duplicateScheme, isBuiltin, listSchemes, removeScheme, RESET_NOTE, resetScheme, runtimeLabel, RUNTIMES, setDefaultScheme, templates } from './schemes.js'
+import { createScheme, defaultScope, duplicateScheme, isBuiltin, listSchemes, removeQuestion, removeScheme, RESET_NOTE, resetScheme, runtimeLabel, RUNTIMES, setDefaultScheme, templates } from './schemes.js'
 import { Field, GameField, OrientationField, RuntimeField } from './SchemeFields.jsx'
 import { useSchemesVersion } from './scheme-hooks.js'
 import { SchemeScope, TemplateTiles } from './TriggerEditor.jsx'
@@ -79,7 +79,7 @@ export function SchemeManager({ active, filter, onFilter, error, keep, onOpen, o
     if (result.ok) Toast.show({ content: `已复制为「${result.scheme.name}」` })
   }
   const remove = async (scheme) => {
-    if (await confirm(`删除方案「${scheme.name}」？`, '删除')) said(removeScheme(scheme.id), '已删除')
+    if (await confirm(removeQuestion(scheme), '删除')) said(removeScheme(scheme.id), '已删除')
   }
   const reset = async (scheme) => {
     if (await confirm(`${runtimeLabel(scheme.runtime)}的内置方案恢复成默认？${RESET_NOTE}`, '恢复')) {

@@ -88,39 +88,26 @@ body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-k
   right: 0;
 }
 
-/* The layer is the whole screen; a piece is as large as its keys, at its own place until it is dragged away. */
+/* The layer is the whole screen; a piece is as large as its keys, at its own place until it is dragged away
+   (keypad-place.js reads the padding: what keys and handles keep clear of). Above the stage's own content, below the
+   simulator's panels and dialogs (z-index 18 and up). */
 .keypadLayer {
-  --float-left: max(8px, var(--safe-area-left, 0px));
-  --float-right: max(8px, var(--safe-area-right, 0px));
-  --float-bottom: calc(8px + var(--safe-area-bottom, 0px));
   position: absolute;
-  z-index: 60;
+  z-index: 10;
   inset: 0;
+  box-sizing: border-box;
+  padding: var(--safe-area-top, 0px) max(8px, var(--safe-area-right, 0px)) calc(8px + var(--safe-area-bottom, 0px)) max(8px, var(--safe-area-left, 0px));
   overflow: hidden;
   pointer-events: none;
-  container-type: size;
 }
-body.viewport-landscape .keypadLayer { --float-left: calc(8px + max(var(--runtime-toolbar-strip), var(--safe-area-left, 0px))); }
+body.viewport-landscape .keypadLayer { padding-left: calc(8px + max(var(--runtime-toolbar-strip), var(--safe-area-left, 0px))); }
 .keypadFloat {
   position: absolute;
-  box-sizing: border-box;
-  width: var(--width);
-  height: calc(var(--width) / var(--keypad-ratio));
   pointer-events: auto;
   touch-action: none;
+  transform-origin: 0 0;
   will-change: translate;
 }
-.keypadFloat:is([data-part="full"], [data-part="wide"]) {
-  --width: min(100cqw - var(--float-left) - var(--float-right), 46cqh * var(--keypad-ratio), 960px);
-  left: calc(var(--float-left) + (100cqw - var(--float-left) - var(--float-right) - var(--width)) / 2);
-  bottom: var(--float-bottom);
-}
-.keypadFloat:is([data-part="left"], [data-part="right"]) {
-  --width: min(28cqw, 280px, 280px * var(--keypad-ratio), 80cqh * var(--keypad-ratio));
-  top: calc(50cqh - var(--width) / var(--keypad-ratio) / 2);
-}
-.keypadFloat[data-part="left"] { left: var(--float-left); }
-.keypadFloat[data-part="right"] { right: var(--float-right); }
 .keypadFloatKeys, .keypadFloatKeys .keyboardCanvas { width: 100%; height: 100%; touch-action: none; }
 .keypadFloat[data-dragging] .keypadFloatKeys { outline: 2px dashed color-mix(in srgb, var(--ui-accent) 80%, transparent); outline-offset: 4px; border-radius: 14px; }
 

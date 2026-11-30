@@ -1,10 +1,10 @@
 import { useCallback, useContext, useEffect, useRef } from 'react'
-import { flashCodeOf, withKeyTargets } from '../keyboard/system.js'
+import { flashCodeOf, screenKeyOf, withKeyTargets } from '../keyboard/system.js'
 import { keyHaptic } from './haptics.js'
 import { SchemeContext } from './scheme-session.js'
 import { ScreenKeypad } from './ScreenKeypad.jsx'
 
-const FLASH_KEYPAD_CLASSES = { base: 'flashKeypad', full: 'flashKeypadFull', left: 'flashKeypadNav', right: 'flashKeypadActions', wide: 'flashKeypadWide' }
+const FLASH_KEYPAD_CLASSES = { base: 'flashKeypad', full: 'flashKeypadFull', left: 'flashKeypadNav', right: 'flashKeypadActions' }
 
 /**
  * The Flash on-screen keyboard: any keyboard of the catalog (keyboard/system.js), the gamepad by default. A key presses
@@ -14,7 +14,11 @@ const FLASH_KEYPAD_CLASSES = { base: 'flashKeypad', full: 'flashKeypadFull', lef
 export function FlashKeypad({ target, visible, layout, opacity, prefs, update }) {
   // The controller source each finger's key pressed, so it releases the same one even if the scheme changes meanwhile.
   const held = useRef(new Map())
-  const keys = useContext(SchemeContext)?.scheme.keys[prefs.style]
+  const session = useContext(SchemeContext)
+  const keys = session?.scheme.keys[prefs.style]
+  // A captured key is not the game's, and the sheet that comes back needs the focus.
+  const capturing = useRef(false)
+  capturing.current = Boolean(session?.capture)
 
   useEffect(() => {
     const releaseAll = () => {
@@ -36,10 +40,10 @@ export function FlashKeypad({ target, visible, layout, opacity, prefs, update })
     const code = flashCodeOf(unit)
     if (!target || !controller || !code) return
     keyHaptic(event)
-    target.focus({ preventScroll: true })
+    if (!capturing.current) target.focus({ preventScroll: true })
     const id = `${pointerId}:${unit.id}`
     held.current.set(id, [`t9:${id}`, code])
-    controller.press(`t9:${id}`, code)
+    controller.press(`t9:${id}`, code, screenKeyOf('flash', unit, code))
   }, [target])
   const keyUp = useCallback((unit, pointerId) => {
     const id = `${pointerId}:${unit.id}`

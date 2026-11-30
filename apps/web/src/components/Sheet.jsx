@@ -12,8 +12,11 @@ export const question = { open: false }
  *  still scroll it. */
 export function focusPage(preferred) {
   if (question.open) return
-  const opener = preferred?.isConnected && !preferred.closest('[hidden], .adm-popup, .adm-center-popup') ? preferred : null
-  const target = opener || document.querySelector('.subPage:not([hidden]) .subPageBody, .appShell:not([hidden]) .main')
+  // In a game the opener can be in a sheet that is still open, and the sheet is what is below.
+  const sheet = [...document.querySelectorAll('.runtimeSheetPanel')].find((panel) => panel.dataset.open === 'true')
+  const usable = preferred?.isConnected && preferred !== document.body && !preferred.closest('[hidden], .adm-center-popup')
+  const opener = usable && (!preferred.closest('.adm-popup') || sheet?.contains(preferred)) ? preferred : null
+  const target = opener || sheet || document.querySelector('.subPage:not([hidden]) .subPageBody, .appShell:not([hidden]) .main')
   target?.focus({ preventScroll: true })
 }
 
