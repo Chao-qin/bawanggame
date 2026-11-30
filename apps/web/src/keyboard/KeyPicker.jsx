@@ -52,7 +52,7 @@ function KeyPicker({ open, title, hint, groups, family, names, current = null, v
 export function TargetPicker({ family, bindings, hint, ...rest }) {
   const valueOf = (key) => (family === 'flash' || /^[a-z]/.test(key) ? key : bindings[key] || null)
   return <KeyPicker {...rest} family={family} groups={targetGroups(family)} valueOf={valueOf}
-    hint={hint || (family === 'phone' ? '手机游戏只认九宫格上的键；其他键盘的键会换成对应的那一个，灰色的键它收不到。' : '')} />
+    hint={hint || (family === 'phone' ? 'Java 游戏和冒泡游戏只认九宫格上的键；其他键盘的键会换成对应的那一个，灰色的键它收不到。' : '')} />
 }
 
 /** Picks a key or button of a device that is not at hand. */

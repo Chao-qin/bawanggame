@@ -5,6 +5,7 @@ import { isBuiltin, removeTrigger, RESET_NOTE, runtimeLabel } from '../keyboard/
 import { NameField, OrientationField } from '../keyboard/SchemeFields.jsx'
 import { ScreenKeysEditor } from '../keyboard/ScreenKeysEditor.jsx'
 import { SchemeScope, TriggerEditor } from '../keyboard/TriggerEditor.jsx'
+import { before } from '../names.js'
 import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
 import { DEFAULT_PLACE } from './keypad-prefs.js'
 import { SchemeContext } from './scheme-session.js'
@@ -27,7 +28,7 @@ export function InputMappingPanel({ runtime, container }) {
         <SchemeScope scheme={scheme} game={scheme.game} runtimeName={runtimeLabel(runtime)} />
       </div>
       {!scheme.game && <>
-        <p className="inputMappingStatus">{builtin ? `没有单独方案的${runtimeLabel(runtime)}都用它` : '这个方案不只用于本游戏'}，修改会一起生效。</p>
+        <p className="inputMappingStatus">{builtin ? `${before('没有单独方案的', runtimeLabel(runtime))}都用它` : '这个方案不只用于本游戏'}，修改会一起生效。</p>
         <Button size="small" fill="outline" disabled={!ready} onClick={session.fork}>复制一份，只给本游戏用</Button>
       </>}
       {scheme.game && <>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Segmented } from 'antd-mobile'
 import { fetchRecent } from '../cloud.js'
 import { fetchServerGames, FLASH_GAMES } from '../games.js'
+import { before } from '../names.js'
 import { list as listLocalFlash } from '../localFlash.js'
 import { getScheme, runtimeLabel, RUNTIMES, saveScheme, schemeGame } from './schemes.js'
 import './schemes.css'
@@ -73,7 +74,7 @@ export function GameField({ runtime, game, gameName, onChange }) {
   return <Field label="游戏" hint={options.length ? '' : '还没有可选的游戏。要为某个游戏单独设置，也可以进入游戏后点顶栏的「按键方案」，在游戏中创建。'}>
     <select className="schemeInput" aria-label="游戏" value={game || ''} disabled={!options.length}
       onChange={(event) => onChange({ game: event.target.value || null, gameName: options.find((item) => item.id === event.target.value)?.name || '' })}>
-      <option value="">所有{runtimeLabel(runtime)}</option>
+      <option value="">{before('所有', runtimeLabel(runtime))}</option>
       {options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
     </select>
   </Field>

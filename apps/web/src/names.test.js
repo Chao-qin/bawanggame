@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url'
 import { parseAst, transformWithEsbuild } from 'vite'
 import { RUNTIMES, runtimeLabel } from './keyboard/schemes.js'
 import { KEYBOARD_FAMILIES, SCREEN_KEYPADS } from './keyboard/system.js'
-import { TAB_NAMES } from './names.js'
+import { before, TAB_NAMES } from './names.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.join(root, '../../..')
-const OUTSIDE = /52java|52emu|7k7k|4399|j2me|冒泡|斯凯|flash|ruffle|adobe|\bjava\b|\bmrp\b|vmrp|\bT9\b|nokia|诺基亚|三星|西门子|摩托罗拉|konva|github|safari|chrome|android|iphone|\bMIDlet\b|\bMIDP\b|\bCLDC\b|\bRMS\b|\bMIDI\b|\bJIT\b|\bWASM\b/i
+const OUTSIDE = /52java|52emu|7k7k|4399|j2me|冒泡社区|斯凯|flash\s*保存计划|flashpoint|ruffle|adobe|\bmrp\b|vmrp|\bT9\b|nokia|诺基亚|三星|西门子|摩托罗拉|konva|github|safari|chrome|android|iphone|\bMIDlet\b|\bMIDP\b|\bCLDC\b|\bRMS\b|\bMIDI\b|\bJIT\b|\bWASM\b/i
 
 // Text a player reads without Han characters is told by where it stands: what an element contains or is labelled with, and
 // what an error says.
@@ -68,10 +68,10 @@ test('no text on screen names an outside brand, technology or source site', asyn
 
 test('the check itself finds names wherever text can stand', async () => {
   for (const source of [
-    'const a = <p>Flash</p>', 'const a = <p title={b ? "Ruffle" : ""} />', 'const a = `共 ${b ? "及 Flash 存档" : ""}`', 'const a = `x ${b ? `正在用 T9 键盘` : ""}`',
-    'throw new Error("Ruffle player not ready")', 'throw new Error(`加载失败: /ruffle/${b}`)', 'const a = { label: "J2ME" }', 'const items = [["nokia", "Nokia"]]', 'const a = tr("a", "b", "诺基亚")', 'const a = "共 " + n + " 款 Flash"', 'const a = <p>flash</p>', 'const a = tr("a", "b", "机型 ") + "诺基亚手机"',
+    'const a = <p>J2ME</p>', 'const a = <p title={b ? "Ruffle" : ""} />', 'const a = `共 ${b ? "及 52java 存档" : ""}`', 'const a = `x ${b ? `正在用 T9 键盘` : ""}`',
+    'throw new Error("Ruffle player not ready")', 'throw new Error(`加载失败: /ruffle/${b}`)', 'const a = { label: "J2ME" }', 'const items = [["nokia", "Nokia"]]', 'const a = tr("a", "b", "诺基亚")', 'const a = "来自 " + n + " Flash 保存计划"', 'const a = <p>冒泡社区</p>', 'const a = tr("a", "b", "机型 ") + "诺基亚手机"',
   ]) assert.equal((await outsideNames('probe.jsx', source)).length, 1, source)
-  for (const source of ['const kind = "flash"', 'fetch("/__52java/catalog")', '// Ruffle 菜单\nconst a = <p>菜单</p>']) assert.deepEqual(await outsideNames('probe.jsx', source), [], source)
+  for (const source of ['const a = <p>Java 游戏、冒泡游戏和 Flash 游戏</p>', 'const kind = "flash"', 'fetch("/__52java/catalog")', '// Ruffle 菜单\nconst a = <p>菜单</p>']) assert.deepEqual(await outsideNames('probe.jsx', source), [], source)
 })
 
 test('the page description and the installed app name none either', () => {
@@ -82,7 +82,11 @@ test('the page description and the installed app name none either', () => {
 })
 
 test('one set of names everywhere', () => {
-  assert.deepEqual(RUNTIMES.map(([id]) => runtimeLabel(id)), ['手机游戏', '社区游戏', '网页游戏'])
+  assert.deepEqual(RUNTIMES.map(([id]) => runtimeLabel(id)), ['Java 游戏', '冒泡游戏', 'Flash 游戏'])
   for (const [id, label] of RUNTIMES) assert.equal(TAB_NAMES[id], label)
   for (const { name, runtimeLabel: label = '' } of [...Object.values(KEYBOARD_FAMILIES), ...SCREEN_KEYPADS]) assert.doesNotMatch(name + label, OUTSIDE)
+})
+
+test('a Latin name is set off from the Chinese text before it', () => {
+  assert.deepEqual(['Java 游戏', '冒泡游戏'].map((name) => before('所有', name)), ['所有 Java 游戏', '所有冒泡游戏'])
 })

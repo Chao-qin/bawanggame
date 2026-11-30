@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef } from 'react'
 import { Button, Selector, Slider, Switch } from 'antd-mobile'
 import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
 import { clampScale, DEFAULT_PLACE, effectiveOpacity, effectivePlacement, KEYPAD_FAMILIES, SCALE_RANGE } from './keypad-prefs.js'
+import { before } from '../names.js'
 import { SchemeContext } from './scheme-session.js'
 import { CLASSIC_KEYPAD, KEYBOARD_FAMILIES, screenKeypad, TOUCH_LAYOUT_STYLES } from '../keyboard/system.js'
 
@@ -96,7 +97,7 @@ export function DisplaySettingsFields({ family = 'phone', runtime }) {
     <Field label="画面缩放">
       <Selector columns={3} options={FIT_OPTIONS} value={[prefs.fit]} onChange={pick(update, 'fit')} />
     </Field>
-    <p className="inputMappingStatus">所有{KEYBOARD_FAMILIES[family].runtimeLabel}共用这些设置。</p>
+    <p className="inputMappingStatus">{before('所有', KEYBOARD_FAMILIES[family].runtimeLabel)}共用这些设置。</p>
   </div>
 }
 

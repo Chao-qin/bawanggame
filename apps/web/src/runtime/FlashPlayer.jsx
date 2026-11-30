@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
-import { RUNTIME_NAMES } from '../names.js'
+import { before, RUNTIME_NAMES } from '../names.js'
 import { readable } from '../readable.js'
 import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
@@ -246,7 +246,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
   const halves = keypadPrefs.visible && placement === 'docked' && screenKeypad(keypadPrefs.style)?.split === true
   return <div className="runtime-view flashRuntimeView" data-orientation={layout} data-placement={placement} data-halves={halves}>
     {loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}
-    {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? `返回${RUNTIME_NAMES.flash}` : undefined} /> : null}
+    {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? before('返回', RUNTIME_NAMES.flash) : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
     <FlashKeypad target={playerElement} visible={keypadPrefs.visible} layout={layout}
       opacity={effectiveOpacity(keypadPrefs, 'flash')} prefs={keypadPrefs} update={updateKeypadPrefs} />

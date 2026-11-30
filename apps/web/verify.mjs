@@ -317,7 +317,7 @@ try {
     hasUpload: !!document.querySelector('.upload'),
   }))()`)
   console.log('Library:', JSON.stringify(library))
-  requireCheck(JSON.stringify(library.tabs) === JSON.stringify(['手机游戏', '社区游戏', '网页游戏', '网页商城', '手机商城']), 'library tabs missing')
+  requireCheck(JSON.stringify(library.tabs) === JSON.stringify(['Java 游戏', '冒泡游戏', 'Flash 游戏', 'Flash 商城', 'Java 商城']), 'library tabs missing')
   requireCheck(library.hasUpload, 'JAR import missing')
   for (const [width, height] of [[390, 844], [1280, 800]]) await checkFixedShell(width, height)
   await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false })
@@ -412,7 +412,7 @@ try {
   await send('Emulation.clearDeviceMetricsOverride')
 
   await evaluate("window.location.hash = '#/library/j2me'; true")
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('手机游戏')", 'library after keyboard test')
+  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('Java 游戏')", 'library after keyboard test')
   await evaluate('history.back(); true')
   await waitFor("document.querySelector('.keyboardCanvas[data-layout-id=\"full-size\"]')", 'browser back to keyboard test')
   await evaluate("window.location.hash = '#/unknown'; true")
@@ -421,7 +421,7 @@ try {
   requireCheck(await evaluate("!!document.querySelector('.tab[aria-current=page]')"), 'unknown hash did not render the library fallback')
   await navigate('#/library/flash', 500)
   await send('Page.reload')
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('网页游戏')", 'fresh Flash library route')
+  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('Flash 游戏')", 'fresh Flash library route')
   await sleep(250)
   await waitFor("document.querySelector('.card .cardName')", 'Flash library card')
   const openedFlashOptions = await evaluate(`(() => {
@@ -448,7 +448,7 @@ try {
   await waitFor("!!document.querySelector('.playerStage')", 'direct sample Flash play route')
   requireCheck(await evaluate("location.hash.includes('/play/flash/sample-game.swf')"), 'direct play route was not preserved')
   await navigate('#/library/flash', 500)
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('网页游戏') && !document.querySelector('.playerStage')", 'library after direct play route')
+  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('Flash 游戏') && !document.querySelector('.playerStage')", 'library after direct play route')
   await navigate('#/library/not-a-tab', 500)
   await waitFor("location.hash === '#/library/j2me'", 'invalid library tab normalization')
 
@@ -487,11 +487,11 @@ try {
     const nav = document.querySelector('.tabs')
     return { bottom: nav.getBoundingClientRect().bottom, height: innerHeight, active: nav.querySelector('[aria-current="page"]')?.innerText, overflow: document.documentElement.scrollWidth > innerWidth }
   })()`)
-  requireCheck(!mobileNav.overflow && Math.abs(mobileNav.bottom - mobileNav.height) < 2 && mobileNav.active === '手机游戏', 'mobile navigation overflows or lost its active state')
+  requireCheck(!mobileNav.overflow && Math.abs(mobileNav.bottom - mobileNav.height) < 2 && mobileNav.active === 'Java 游戏', 'mobile navigation overflows or lost its active state')
   // Tabs replace the history entry (App.jsx switchTab): a back gesture leaves the lobby instead of walking back through
   // every tab visited.
   const historyBeforeTab = await evaluate("({ length: history.length, idx: history.state?.idx })")
-  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent === '网页游戏').click()`)
+  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent === 'Flash 游戏').click()`)
   requireCheck(await evaluate("location.hash === '#/library/flash'"), 'mobile tab did not update route')
   requireCheck(await evaluate(`history.length === ${historyBeforeTab.length} && history.state?.idx === ${JSON.stringify(historyBeforeTab.idx ?? null)}`), 'switching tabs added a history entry')
   await send('Emulation.clearDeviceMetricsOverride')
@@ -608,7 +608,7 @@ try {
   await sleep(500)
   const flashExit = await evaluate(`(() => ({ hash: window.location.hash, tab: document.querySelector('.tabActive')?.textContent.trim() || '', reloads: window.__XIAOCHAO_RUNTIME_RELOAD_COUNT__ || 0, player: !!document.querySelector('.player') }))()`)
   console.log('Flash exit:', JSON.stringify(flashExit))
-  requireCheck(flashExit.hash === '#/library/flash' && flashExit.tab === '网页游戏' && flashExit.reloads === 0 && !flashExit.player, 'Flash exit reloaded or lost the active library tab')
+  requireCheck(flashExit.hash === '#/library/flash' && flashExit.tab === 'Flash 游戏' && flashExit.reloads === 0 && !flashExit.player, 'Flash exit reloaded or lost the active library tab')
 
   await navigate('#/play/j2me/layout-probe.jar?tab=j2me&name=Layout%20Probe', 800)
   await waitFor("document.querySelector('.runtimeFrame')?.contentDocument?.querySelector('#phone')", 'J2ME runtime markup')
@@ -675,7 +675,7 @@ try {
   await waitFor("!!document.querySelector('.exitConfirm')", 'Flash re-entry exit confirmation')
   await evaluate(`document.querySelector('.exitConfirm .optionDanger')?.click(); true`)
   await waitFor("!document.querySelector('.playerStage')", 'Flash re-entry exit')
-  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent.includes('网页商城'))?.click()`)
+  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent.includes('Flash 商城'))?.click()`)
   await sleep(3000)
   const flashStore = await evaluate(`(() => ({ images: [...document.querySelectorAll('.flashCover img')].filter((image) => !!image.getAttribute('src')).length, failedImages: [...document.querySelectorAll('.flashCover img')].filter((image) => image.hidden).length }))()`)
   console.log('Flash store:', JSON.stringify(flashStore))

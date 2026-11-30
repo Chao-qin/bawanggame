@@ -4,6 +4,7 @@ import { DeleteOutline } from 'antd-mobile-icons'
 import { engineDefaults, useConnectedPads, useControlNames } from '../keyboard/scheme-hooks.js'
 import { isBuiltin, runtimeLabel, schemeGame, templates } from '../keyboard/schemes.js'
 import { ControlPicker } from '../keyboard/KeyPicker.jsx'
+import { before } from '../names.js'
 import { padName, targetLabel } from '../keyboard/system.js'
 import { CaptureHud, SchemeScope, TemplateTiles } from '../keyboard/TriggerEditor.jsx'
 import { useKeypadPrefs } from './RuntimeKeypad.jsx'
@@ -31,7 +32,7 @@ export function SchemePanel({ visible, onClose, getContainer, game, onEdit }) {
   const rumbleOn = readRumble().enabled
   const { scheme, ready } = session
   const remove = async (item) => {
-    const shared = item.game ? '' : `其他${runtimeLabel(item.runtime)}也不能再用它。`
+    const shared = item.game ? '' : `${before('其他', runtimeLabel(item.runtime))}也不能再用它。`
     if (await runtimeConfirm(`删除方案「${item.name}」？${shared}`, '删除', getContainer)) session.remove(item.id)
   }
   return <RuntimeSheet visible={visible} onClose={onClose} title="按键方案" getContainer={getContainer}>

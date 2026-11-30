@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Segmented, Switch } from 'antd-mobile'
+import { before } from '../names.js'
 import { SubPage } from '../components/SubPage.jsx'
 import { useConfirm } from '../components/use-confirm.js'
 import { keypadOf } from '../runtime/KeypadSettingsFields.jsx'
@@ -34,7 +35,7 @@ function BasicFields({ scheme, update, keep }) {
       <OrientationField scheme={scheme} onChange={(orientation) => update({ orientation })} />
     </div>
     {!scheme.game && <div className="runtimeSheetSwitch">
-      <span>设为{runtimeLabel(scheme.runtime)}的默认方案<small>没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。</small></span>
+      <span>{before('设为', runtimeLabel(scheme.runtime))}的默认方案<small>没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。</small></span>
       <Switch checked={isDefaultScheme(scheme)} onChange={(on) => keep(setDefaultScheme(scheme.id, on))} aria-label="设为默认方案" />
     </div>}
   </>

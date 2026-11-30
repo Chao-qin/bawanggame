@@ -4,7 +4,7 @@ import { fetchArtwork, validArtwork } from '../artwork.js'
 import { readBlob, withIdleWatch } from '../idle.js'
 import { duplicateMessage, hasLocalJars, localJarName, useLocalFlash, useOnlineCatalog } from '../lobby-data.js'
 import { addFromUrl, fillArtwork, list as listLocalFlash } from '../localFlash.js'
-import { TAB_NAMES } from '../names.js'
+import { before, TAB_NAMES } from '../names.js'
 import { onlineFetch, onlineMode, onlineSourceUrl } from '../online.js'
 import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
@@ -103,7 +103,7 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
   }
   return <Sheet open={visible} label="直链添加" onClose={onClose}>
       <header className="sheetHead"><strong>直链添加</strong><Button size="small" fill="none" onClick={onClose}>关闭</Button></header>
-      <p className="sheetNote">地址要指向 .swf 文件，并且对方网站允许跨域下载。手机里的文件在{TAB_NAMES.flash}页点「添加」导入。</p>
+      <p className="sheetNote">地址要指向 .swf 文件，并且对方网站允许跨域下载。{before('手机里的文件在', TAB_NAMES.flash)}页点「添加」导入。</p>
       {error && <StatusBanner tone="error">{error}</StatusBanner>}
       <form ref={form} className="sheetFields" onSubmit={submit}><fieldset disabled={busy}>
         <label>游戏名称<Input className="field" placeholder="输入游戏名称" disabled={busy} value={fields.name} onChange={set('name')} aria-required="true" /></label>
@@ -153,7 +153,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
         return readBlob(response, watch)
       }, HOST_DOWNLOAD_MS) : undefined
       await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(detail.coverUrl || game.coverUrl) }, fetchBlob)
-      setMessage({ text: `已加入「${detail.name}」，可以在${TAB_NAMES.flash}页启动。` })
+      setMessage({ text: `已加入「${detail.name}」，${before('可以在', TAB_NAMES.flash)}页启动。` })
       onLocalChange()
     } catch (cause) {
       if (cause.code === 'already_exists') setMessage({ text: duplicateMessage(game.name) })
@@ -164,16 +164,16 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
   }
 
   return <>
-    <StorePage id="flash-store" text="从在线目录挑选网页小游戏，加入本机库。" refresher={refresher} store={store}
+    <StorePage id="flash-store" text="从在线目录挑选 Flash 小游戏，加入本机库。" refresher={refresher} store={store}
       message={message} installed={local}
       actions={<Button size="small" fill="outline" onClick={() => setLinking(true)}>直链添加</Button>}>
       {(game) => <StoreGameEntry key={game.code}
-        cover={{ src: game.coverUrl, fallback: game.name }} title={game.name} metadata="网页小游戏"
+        cover={{ src: game.coverUrl, fallback: game.name }} title={game.name} metadata="Flash 小游戏"
         action={{ onClick: () => download(game), disabled: busy !== '' || local.loading, label: addLabel(busy === game.code, isAdded(game)) }} />}
     </StorePage>
     <DirectLinkSheet visible={linking && active} onClose={() => setLinking(false)} onFailed={(text) => setMessage({ text, failed: true })} onAdded={(name) => {
       setLinking(false)
-      setMessage({ text: `已加入「${name}」，可以在${TAB_NAMES.flash}页启动。` })
+      setMessage({ text: `已加入「${name}」，${before('可以在', TAB_NAMES.flash)}页启动。` })
       onLocalChange()
     }} />
   </>
@@ -244,7 +244,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
       const file = new File([blob], localJarName(game.name, id), { type: 'application/java-archive' })
       const record = await window.LocalJars.add(file, { sourceId: id, icon: await fetchArtwork(game.iconUrl) })
       setInstalled([...records, record])
-      setMessage({ text: `已加入「${game.name}」，可以在${TAB_NAMES.j2me}页启动。` })
+      setMessage({ text: `已加入「${game.name}」，${before('可以在', TAB_NAMES.j2me)}页启动。` })
       onLocalChange()
     } catch (error) {
       if (error.code === 'already_installed') setMessage({ text: duplicateMessage(game.name) })
@@ -254,7 +254,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
     }
   }
 
-  return <StorePage id="store" text="从在线目录挑选经典手机游戏，加入本机库。" refresher={refresher} store={store} installed={{ error: installedError, refresh: readInstalled }} message={message}
+  return <StorePage id="store" text="从在线目录挑选经典 Java 游戏，加入本机库。" refresher={refresher} store={store} installed={{ error: installedError, refresh: readInstalled }} message={message}
     filterKey={category} onClearFilters={() => chooseCategory('')}
     filters={<select className="categorySelect" value={category} onChange={(event) => chooseCategory(event.target.value)} aria-label="游戏分类">
       <option value="">全部分类</option>

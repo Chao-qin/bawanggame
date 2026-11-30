@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Button, Toast } from 'antd-mobile'
+import { before } from '../names.js'
 import { Sheet } from '../components/Sheet.jsx'
 import { useConfirm } from '../components/use-confirm.js'
 import { DEFAULT_PLACE, writeKeypadPrefs } from '../runtime/keypad-prefs.js'
@@ -96,7 +97,7 @@ export function SchemeManager({ active, filter, onFilter, error, keep, onOpen, o
       ))}
     </div>
     {RUNTIMES.filter(([id]) => filter === 'all' || filter === id).map(([id, label]) => <section className="schemeGroup" key={id} aria-label={`${label}的方案`}>
-      <header><h2>{label}</h2><span className="count">{of(id).length} 套方案</span><Button size="small" fill="outline" onClick={() => onNew(id)} aria-label={`新建${label}方案`}>＋ 新建</Button></header>
+      <header><h2>{label}</h2><span className="count">{of(id).length} 套方案</span><Button size="small" fill="outline" onClick={() => onNew(id)} aria-label={`${before('新建', label)}方案`}>＋ 新建</Button></header>
       <ul>
         {of(id).map((scheme) => <SchemeRow key={scheme.id} scheme={scheme} isNew={scheme.id === copied} onEdit={() => onOpen(scheme.id)} onDuplicate={() => duplicate(scheme)}
           onDefault={() => said(setDefaultScheme(scheme.id, true), `${label}默认使用「${scheme.name}」`)} onRemove={() => remove(scheme)} onReset={() => reset(scheme)} />)}
