@@ -173,3 +173,14 @@ test('every key of every on-screen keyboard sends a native key', async () => {
     }
   }
 })
+
+test('a Flash screen key is one control wherever it is drawn and whatever it sends; a phone\'s is the action', async () => {
+  const { screenKeyOf } = await import('./system.js')
+  const { keyUnits } = await import('./hit-test.js')
+  const names = (id) => getLayout(id).keys.flatMap(keyUnits).map((unit) => screenKeyOf('flash', unit, 'Numpad0'))
+  assert.deepEqual(names('flash-portrait'), ['up', 'down', 'left', 'right', 'ok', 'b', 'a'])
+  assert.deepEqual(names('flash-landscape'), names('flash-portrait'))
+  assert.deepEqual(names('t9-portrait').slice(0, 9), ['up', 'down', 'left', 'right', 'ok', 'a', 'b', 'ret', 'clear'])
+  assert.deepEqual(names('dpad-abxy'), ['dpad-up', 'dpad-left', 'dpad-down', 'dpad-right', 'button-x', 'button-y', 'button-b', 'button-a'])
+  assert.equal(screenKeyOf('phone', { id: 'flash-a' }, 'num0'), 'num0')
+})

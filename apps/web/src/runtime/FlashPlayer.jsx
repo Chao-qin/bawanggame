@@ -244,7 +244,9 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
   // side columns in landscape) and the screen fits the rest; floating keys sit over a full-stage screen.
   const placement = effectivePlacement(keypadPrefs, 'flash')
   const halves = keypadPrefs.visible && placement === 'docked' && screenKeypad(keypadPrefs.style)?.split === true
-  return <div className="runtime-view flashRuntimeView" data-orientation={layout} data-halves={halves}>
+  return <div className="runtime-view flashRuntimeView" data-orientation={layout} data-halves={halves}
+    // A press beside the picture takes the focus from the game. Not one in what is only rendered here (the keypad's menu).
+    onClick={(event) => { if (event.currentTarget.contains(event.target)) playerElement?.focus({ preventScroll: true }) }}>
     {loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}
     {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? before('返回', RUNTIME_NAMES.flash) : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />

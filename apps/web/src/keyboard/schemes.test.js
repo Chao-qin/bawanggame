@@ -320,6 +320,18 @@ test('damaged old storage loses only what is damaged', () => {
   assert.equal(saveScheme({ ...getScheme('good', bad), name: 'h' }, bad).ok, true)
 })
 
+test('a game without keys of its own, also as an empty entry, sends every game\'s', () => {
+  const env = environment({ [FLASH_KEYS]: { '*': { a: 'KeyC' }, 'h.swf': null } })
+  assert.equal(inFlash(env, 'h.swf')[0].id, builtinId('flash'))
+  assert.deepEqual(listSchemes(env).map(({ id }) => id).sort(), ['j2me', 'maopao', 'flash'].map(builtinId).sort())
+})
+
+test('the copies of several games can be told apart', () => {
+  const ids = [1, 2, 3].map((digit) => `b1e2c3d4-0000-4000-8000-00000000000${digit}`)
+  const env = environment({ [FLASH_KEYS]: Object.fromEntries(ids.map((id) => [id, { a: 'KeyC' }])) })
+  assert.deepEqual(listSchemes(env).filter(({ game }) => game).map(({ name }) => name).sort(), ['本机游戏（原按键）', '本机游戏（原按键） 2', '本机游戏（原按键） 3'])
+})
+
 test('a mapping that was dropped leaves nothing that counts as one', () => {
   for (const left of ['{}', '[]', '7', '{"keyboard":null}']) {
     const env = environment({ [FLASH_KEYS]: { 'a.swf': { a: 'KeyC' } }, 'xiaochao.input.v1.flash%3Aa.swf': left })

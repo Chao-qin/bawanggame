@@ -216,7 +216,7 @@ function upgradedStore(storage) {
       if (!store.schemes.some((item) => item.id === id)) {
         const gameName = file === game ? file.replace(/\.swf$/i, '') : '本机游戏'
         const source = stored.find((item) => item?.id === scheme.id) || oldBuiltin(storage)
-        const copy = { ...source, id, runtime: 'flash', name: `${gameName.slice(0, MAX_NAME - 6)}（原按键）`, game, gameName, orientation: scheme.orientation, updatedAt: scheme.updatedAt }
+        const copy = { ...source, id, runtime: 'flash', name: unusedName(`${gameName.slice(0, MAX_NAME - 10)}（原按键）`, store.schemes), game, gameName, orientation: scheme.orientation, updatedAt: scheme.updatedAt }
         store.schemes.push(normalizeScheme(upgradeFlash(copy, codes)))
       }
       store.active[slotOf(context)] = id
@@ -293,8 +293,10 @@ export const RESET_NOTE = '改过的按键会丢失；浮空键盘回到默认�
 export const newSchemeId = () => `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 /** `base`, or the first of 「base 2」, 「base 3」… that no scheme has yet. */
-export function freeName(base, options) {
-  const taken = new Set(listSchemes(options).map((scheme) => scheme.name))
+export const freeName = (base, options) => unusedName(base, listSchemes(options))
+
+function unusedName(base, schemes) {
+  const taken = new Set(schemes.map((scheme) => scheme.name))
   const named = (suffix) => `${base.slice(0, MAX_NAME - suffix.length).trim()}${suffix}`
   let name = named('')
   for (let index = 2; taken.has(name); index += 1) name = named(` ${index}`)

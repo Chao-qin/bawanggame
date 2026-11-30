@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from 'antd-mobile'
 import { Sheet } from '../components/Sheet.jsx'
 import { CONTROL_GROUPS, placeKeys, targetGroups } from './native-keys.js'
@@ -34,11 +34,14 @@ function KeyPicker({ open, title, hint, groups, family, names, current = null, v
     setTab((holding || groups[0]).id)
   }, [open, current])
   const group = groups.find(({ id }) => id === tab) || groups[0]
+  // What it asked stays on it while it slides away.
+  const asked = useRef({})
+  if (open) asked.current = { title, children }
   return <Sheet open={open} label={title} onClose={onClose} className="keyPickerPopup" getContainer={getContainer}>
     <div className="keyPicker">
-      <header className="sheetHead"><strong>{title}</strong><Button size="small" fill="none" onClick={onClose}>关闭</Button></header>
+      <header className="sheetHead"><strong>{asked.current.title}</strong><Button size="small" fill="none" onClick={onClose}>关闭</Button></header>
       {hint && <p className="sheetNote">{hint}</p>}
-      {children}
+      {asked.current.children}
       <div className="keyPickerTabs" role="group" aria-label="选择键盘">
         {groups.map(({ id, label }) => <button type="button" key={id} aria-pressed={id === group.id} onClick={() => setTab(id)}>{label}</button>)}
       </div>

@@ -21,7 +21,7 @@
 .keyboardSystem .adm-button-small { font-size: 14px; }
 .keyboardSystem .keyboardSystemSection > h3 { font-size: 15px; font-weight: 700; }
 .schemeManager { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-4); }
-.schemeFilter { display: flex; gap: 6px; margin-inline: -2px; padding: 2px; overflow-x: auto; }
+.schemeFilter { display: flex; flex-wrap: wrap; gap: 6px; margin-inline: -2px; padding: 2px; }
 .schemeFilter > button {
   display: inline-flex;
   flex: none;

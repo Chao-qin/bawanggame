@@ -1011,11 +1011,11 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   box-shadow: var(--ui-shadow);
 }
 .keypadMenuHint { margin: 0 0 4px; color: var(--ui-muted); font-size: 12px; }
-.keypadMenuRow { display: grid; grid-template-columns: 1fr 34px 48px 34px; align-items: center; gap: 4px; }
+.keypadMenuRow { display: grid; grid-template-columns: 1fr 44px 48px 44px; align-items: center; gap: 4px; }
 .keypadMenuRow output { text-align: center; font-variant-numeric: tabular-nums; }
 .keypadMenuRow button,
 .keypadMenuItem {
-  min-height: 34px;
+  min-height: 44px;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-sm);
   background: var(--ui-raised);

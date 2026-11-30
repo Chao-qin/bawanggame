@@ -1,4 +1,4 @@
-import { Button, Dialog } from 'antd-mobile'
+import { Button } from 'antd-mobile'
 import { AppstoreOutline, ArrowsAltOutline, CompassOutline, LeftOutline, MoreOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -22,6 +22,8 @@ import { Library, SHELL_ACTIONS_ID } from './components/Library.jsx'
 import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
 import { Disclaimer } from './components/Disclaimer.jsx'
+import { useNativeBack } from './native-back.js'
+import { keepTab } from './components/Sheet.jsx'
 import { RefreshablePane } from './components/RefreshablePane.jsx'
 import { SubPage } from './components/SubPage.jsx'
 import { TAB_NAMES } from './names.js'
@@ -240,13 +242,24 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const closeOverlay = () => {
     // Sheets, questions and menus are layers (native-back.js), the newest on top.
     if (schemes?.capture) schemes.cancelCapture()
-    else if (window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__) return window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__()
-    else if (playerRef.current?.querySelector('.adm-dialog')) Dialog.clear()
-    else if (schemesOpen) closeSchemes()
-    else if (sheetTab) closeSheet()
+    else if (window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__) window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__()
     else return false
     return true
   }
+  // The question to leave is a layer like the others: it has the focus, and the back key and Escape answer no.
+  const exitBox = useRef(null)
+  const stay = () => {
+    setConfirming(false)
+    onCancelBack?.()
+  }
+  useNativeBack(confirming, stay, { escape: true })
+  useEffect(() => {
+    if (!confirming) return undefined
+    exitBox.current?.querySelector('button')?.focus({ preventScroll: true })
+    const tab = (event) => keepTab(event, exitBox.current)
+    window.addEventListener('keydown', tab)
+    return () => window.removeEventListener('keydown', tab)
+  }, [confirming])
   const requestBack = useCallback(() => {
     if (!exitStartedRef.current) setConfirming(true)
   }, [])
@@ -330,12 +343,12 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         <RuntimeCapture container={popupContainer} />
       </>}
       {confirming && (
-        <div className="exitConfirm" role="dialog" aria-modal="true" aria-label="退出当前游戏？">
+        <div ref={exitBox} className="exitConfirm" role="dialog" aria-modal="true" aria-label="退出当前游戏？">
           <div className="exitBox">
             <strong>退出当前游戏？</strong>
             <span>当前游戏进度可能尚未保存。</span>
             <div>
-              <Button className="optionButton" onClick={() => { setConfirming(false); onCancelBack?.() }}>继续游戏</Button>
+              <Button className="optionButton" onClick={stay}>继续游戏</Button>
               <Button className="optionButton optionDanger" color="danger" fill="outline" onClick={exit}>退出游戏</Button>
             </div>
           </div>
@@ -561,7 +574,8 @@ export default function App() {
   useEffect(() => {
     if (blocker.state !== 'blocked') return
     requestBack()
-  }, [blocker.state, requestBack])
+  // The blocker itself, not its state: a second back press while the question is open is another one.
+  }, [blocker, requestBack])
 
   // A game opened by direct link gets a library entry beneath it, so back and exit land in the lobby. The
   // pending game lives in a ref, not in that entry's history state: state survives, and returning to the

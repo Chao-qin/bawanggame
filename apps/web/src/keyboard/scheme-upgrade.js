@@ -30,7 +30,7 @@ export function oldFlashKeys(storage) {
   const saved = readOld(storage, OLD_FLASH_KEYS)
   const all = isMap(saved) ? saved : {}
   const codes = (game) => {
-    const own = Object.hasOwn(all, game) ? all[game] : all[EVERY_GAME]
+    const own = (Object.hasOwn(all, game) ? all[game] : null) ?? all[EVERY_GAME]
     const keys = isMap(own) ? own : {}
     const action = (name) => (ACTION_KEYS.includes(keys[name]) ? keys[name] : DEFAULTS[name])
     return { ...DIRECTIONS[Object.hasOwn(DIRECTIONS, keys.directions) ? keys.directions : DEFAULTS.directions], ok: action('ok'), a: action('a'), b: action('b') }
