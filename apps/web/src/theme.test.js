@@ -110,7 +110,7 @@ test('text meets AA contrast in every palette', () => {
   const grounds = ['background', 'surface', 'raised', 'accent-soft']
   const pairs = [
     ...['text', 'muted', 'accent', 'danger', 'success'].flatMap((ink) => grounds.map((ground) => [ink, ground])),
-    ['accent-ink', 'accent'], ['accent-ink', 'danger'],
+    ['accent-ink', 'accent'], ['accent-ink', 'danger'], ['stage-text', 'stage'],
   ]
   for (const id of PALETTES) {
     const colors = palette(id)

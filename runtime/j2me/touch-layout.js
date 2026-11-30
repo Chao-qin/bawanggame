@@ -198,8 +198,11 @@
     reset.type = "button";
     reset.addEventListener("click", function () {
       refresh(adapter.reset());
+      // A floating keypad goes back to its own place too (apps/web/src/runtime/keypad-prefs.js KEYPAD_RESET_EVENT).
+      window.dispatchEvent(new CustomEvent("xiaochao:keypadreset"));
     });
     sec.appendChild(reset);
+    sec.appendChild(txt("p", "layout-note", tr("浮空键盘的位置和大小同类游戏共用，一并回到默认。", "The floating keypad's place and size are shared and go back to default too.", "浮空键盘的位置和大小同类游戏共用，一并回到默认。")));
     return sec;
   }
 

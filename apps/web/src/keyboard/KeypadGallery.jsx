@@ -3,23 +3,16 @@ import { KeypadSettingsFields, keypadOf, styleHint } from '../runtime/KeypadSett
 import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
 import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { KeyboardCanvas } from './KeyboardCanvas.jsx'
+import { layoutSize } from './layouts.js'
 import { CLASSIC_KEYPAD, KEYBOARD_FAMILIES, keypadPieces } from './system.js'
-
-/** Width / height of a layout's key bounds, so the preview box fits the keys without letterboxing. */
-function layoutRatio(keys) {
-  const left = Math.min(...keys.map((item) => item.x))
-  const top = Math.min(...keys.map((item) => item.y))
-  const right = Math.max(...keys.map((item) => item.x + item.width))
-  const bottom = Math.max(...keys.map((item) => item.y + item.height))
-  return (right - left) / (bottom - top)
-}
 
 /** A keyboard, drawn for display only (portrait, as a game shows it below the picture). */
 function KeypadPreview({ id }) {
   const layout = keypadPieces(id, 'portrait')[0]?.layout
+  const size = layout && layoutSize(layout)
   return <div className="keypadCardPreview">
     {layout
-      ? <div className="keyboardSystemKeypad" style={{ '--keypad-ratio': layoutRatio(layout.keys) }}><KeyboardCanvas layout={layout} accessibleLabel={`${keypadOf(id).name}预览`} /></div>
+      ? <div className="keyboardSystemKeypad" style={{ '--keypad-ratio': size.width / size.height }}><KeyboardCanvas layout={layout} accessibleLabel={`${keypadOf(id).name}预览`} /></div>
       : <span>{CLASSIC_KEYPAD.name}只在游戏中显示</span>}
   </div>
 }

@@ -6,8 +6,9 @@ import { focusPage, keepTab, question } from './Sheet.jsx'
 const box = () => document.querySelector('.confirmDialog')
 
 /** Asks before something that cannot be undone: resolves to whether the player agreed. One question at a time, with the
- *  focus and Tab kept in it; Escape, the app host's back key and leaving the page (`active`) answer no. */
-export function useConfirm(active = true) {
+ *  focus and Tab kept in it; Escape, the app host's back key and leaving the page (`active`) answer no. `getContainer`:
+ *  where it is put, for one asked in a game. */
+export function useConfirm(active = true, getContainer = undefined) {
   const [asking, setAsking] = useState(false)
   const pending = useRef(null)
   const refuse = () => pending.current?.(false)
@@ -38,7 +39,7 @@ export function useConfirm(active = true) {
       // What had the focus would answer Enter once more until the dialog has it.
       opener?.blur?.()
       const handler = Dialog.show({
-        content, bodyClassName: 'confirmDialog', closeOnAction: false,
+        content, getContainer, bodyClassName: 'confirmDialog', closeOnAction: false,
         // The button that asked may be gone with what was asked about.
         afterClose: () => {
           const at = document.activeElement

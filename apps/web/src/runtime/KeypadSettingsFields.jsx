@@ -1,9 +1,8 @@
 import { useContext, useEffect, useRef } from 'react'
-import { Selector, Slider, Switch } from 'antd-mobile'
+import { Button, Selector, Slider, Switch } from 'antd-mobile'
 import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
-import { clampScale, effectiveOpacity, effectivePlacement, KEYPAD_FAMILIES, SCALE_RANGE } from './keypad-prefs.js'
-import { FLASH_ACTION_KEYS, FLASH_DIRECTION_KEYS, FLASH_KEYS_DEFAULT_GAME } from './flash-keys.js'
-import { useFlashKeys } from './FlashKeypad.jsx'
+import { clampScale, DEFAULT_PLACE, effectiveOpacity, effectivePlacement, KEYPAD_FAMILIES, SCALE_RANGE } from './keypad-prefs.js'
+import { before } from '../names.js'
 import { SchemeContext } from './scheme-session.js'
 import { CLASSIC_KEYPAD, KEYBOARD_FAMILIES, screenKeypad, TOUCH_LAYOUT_STYLES } from '../keyboard/system.js'
 
@@ -60,6 +59,8 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
   const floatable = KEYPAD_FAMILIES[family].floating.includes(prefs.style)
   const floating = effectivePlacement(prefs, family) === 'floating'
   const split = Boolean(screenKeypad(prefs.style)?.split)
+  // A wide keyboard floats in landscape wherever it is put.
+  const floats = floating || screenKeypad(prefs.style)?.split === false
   const opacity = Math.round(effectiveOpacity(prefs, family) * 100)
   const scale = Math.round(prefs.scale * 100)
   const scheme = useContext(SchemeContext)?.scheme
@@ -69,13 +70,14 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
     {styles && <Field label="键盘样式" hint={pinned('style', styleHint(family, prefs.style))}>
       <Selector columns={3} options={styleOptions(family)} value={[prefs.style]} onChange={pick(update, 'style')} />
     </Field>}
-    <Field label="键盘位置" hint={!floatable ? `${CLASSIC_KEYPAD.name}只能嵌入布局` : floating ? '画面占满舞台，键盘浮在上面；按住键盘角上的菜单键可拖动' : '键盘占用自己的位置，画面不被遮挡'}>
+    <Field label="键盘位置" hint={!floatable ? `${CLASSIC_KEYPAD.name}只能嵌入布局` : floating ? '画面占满舞台，键盘浮在上面；按住键盘上方的拖动键，可移到屏幕任何位置' : '键盘占用自己的位置，画面不被遮挡'}>
       <Selector columns={2} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value === 'floating' }))}
         value={[effectivePlacement(prefs, family)]} onChange={pick(update, 'placement')} />
     </Field>
-    {floating && <Field label={`浮空键盘大小 · ${scale}%`}>
+    {floats && <Field label={`浮空键盘大小 · ${scale}%`}>
       <Slider min={SCALE_RANGE.min * 100} max={SCALE_RANGE.max * 100} step={SCALE_RANGE.step * 100} value={scale}
         onChange={(value) => update({ scale: clampScale(value / 100) })} aria-label="浮空键盘大小" />
+      <Button size="small" fill="outline" onClick={() => update(DEFAULT_PLACE)}>恢复默认位置和大小</Button>
     </Field>}
     <Field label="透明度" hint={prefs.opacity === 'auto' ? `当前 ${opacity}%：嵌入时不透明，浮空时半透明` : ''}>
       <Selector columns={5} options={OPACITY_OPTIONS} value={[prefs.opacity]} onChange={pick(update, 'opacity')} />
@@ -97,23 +99,7 @@ export function DisplaySettingsFields({ family = 'phone', runtime }) {
     <Field label="画面缩放">
       <Selector columns={3} options={FIT_OPTIONS} value={[prefs.fit]} onChange={pick(update, 'fit')} />
     </Field>
-    <p className="inputMappingStatus">所有{KEYBOARD_FAMILIES[family].runtimeLabel}共用这些设置。</p>
-  </div>
-}
-
-/** Flash keys for one game (or every game without its own, FLASH_KEYS_DEFAULT_GAME): the game key each action sends,
- *  whether it comes from the screen gamepad, a keyboard or a gamepad. */
-export function FlashKeysFields({ game }) {
-  const [keys, update] = useFlashKeys(game)
-  const actionOptions = FLASH_ACTION_KEYS.map(([value, label]) => ({ label, value }))
-  return <div className="keypadFields">
-    <Field label="方向"><Selector columns={2} options={FLASH_DIRECTION_KEYS.map(([value, label]) => ({ label, value }))} value={[keys.directions]} onChange={pick(update, 'directions')} /></Field>
-    <Field label="确认（轮盘中心 OK）"><Selector columns={5} options={actionOptions} value={[keys.ok]} onChange={pick(update, 'ok')} /></Field>
-    <Field label="A 键"><Selector columns={5} options={actionOptions} value={[keys.a]} onChange={pick(update, 'a')} /></Field>
-    <Field label="B 键"><Selector columns={5} options={actionOptions} value={[keys.b]} onChange={pick(update, 'b')} /></Field>
-    <p className="inputMappingStatus">{game === FLASH_KEYS_DEFAULT_GAME
-      ? '没有单独设置过的网页游戏都用这组按键。'
-      : '只对当前游戏生效。'}</p>
+    <p className="inputMappingStatus">{before('所有', KEYBOARD_FAMILIES[family].runtimeLabel)}共用这些设置。</p>
   </div>
 }
 

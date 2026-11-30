@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Button, Toast } from 'antd-mobile'
+import { before } from '../names.js'
 import { Sheet } from '../components/Sheet.jsx'
 import { useConfirm } from '../components/use-confirm.js'
+import { DEFAULT_PLACE, writeKeypadPrefs } from '../runtime/keypad-prefs.js'
 import { familyForRuntime } from './system.js'
-import { createScheme, defaultScope, duplicateScheme, isBuiltin, listSchemes, removeScheme, resetScheme, runtimeLabel, RUNTIMES, setDefaultScheme, templates } from './schemes.js'
+import { createScheme, defaultScope, duplicateScheme, isBuiltin, listSchemes, removeQuestion, removeScheme, RESET_NOTE, resetScheme, runtimeLabel, RUNTIMES, setDefaultScheme, templates } from './schemes.js'
 import { Field, GameField, OrientationField, RuntimeField } from './SchemeFields.jsx'
 import { useSchemesVersion } from './scheme-hooks.js'
 import { SchemeScope, TemplateTiles } from './TriggerEditor.jsx'
@@ -77,10 +79,14 @@ export function SchemeManager({ active, filter, onFilter, error, keep, onOpen, o
     if (result.ok) Toast.show({ content: `已复制为「${result.scheme.name}」` })
   }
   const remove = async (scheme) => {
-    if (await confirm(`删除方案「${scheme.name}」？`, '删除')) said(removeScheme(scheme.id), '已删除')
+    if (await confirm(removeQuestion(scheme), '删除')) said(removeScheme(scheme.id), '已删除')
   }
   const reset = async (scheme) => {
-    if (await confirm(`${runtimeLabel(scheme.runtime)}的内置方案恢复成默认？改过的按键会丢失。`, '恢复')) said(resetScheme(scheme.id), '已恢复默认')
+    if (await confirm(`${runtimeLabel(scheme.runtime)}的内置方案恢复成默认？${RESET_NOTE}`, '恢复')) {
+      const result = resetScheme(scheme.id)
+      if (result.ok) writeKeypadPrefs(DEFAULT_PLACE, { family: familyForRuntime(scheme.runtime).id })
+      said(result, '已恢复默认')
+    }
   }
   return <div className="schemeManager">
     {error && <p className="schemeError" role="alert">{error}</p>}
@@ -91,7 +97,7 @@ export function SchemeManager({ active, filter, onFilter, error, keep, onOpen, o
       ))}
     </div>
     {RUNTIMES.filter(([id]) => filter === 'all' || filter === id).map(([id, label]) => <section className="schemeGroup" key={id} aria-label={`${label}的方案`}>
-      <header><h2>{label}</h2><span className="count">{of(id).length} 套方案</span><Button size="small" fill="outline" onClick={() => onNew(id)} aria-label={`新建${label}方案`}>＋ 新建</Button></header>
+      <header><h2>{label}</h2><span className="count">{of(id).length} 套方案</span><Button size="small" fill="outline" onClick={() => onNew(id)} aria-label={`${before('新建', label)}方案`}>＋ 新建</Button></header>
       <ul>
         {of(id).map((scheme) => <SchemeRow key={scheme.id} scheme={scheme} isNew={scheme.id === copied} onEdit={() => onOpen(scheme.id)} onDuplicate={() => duplicate(scheme)}
           onDefault={() => said(setDefaultScheme(scheme.id, true), `${label}默认使用「${scheme.name}」`)} onRemove={() => remove(scheme)} onReset={() => reset(scheme)} />)}

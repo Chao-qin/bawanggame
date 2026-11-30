@@ -96,6 +96,11 @@ export function normalizeKeypadPrefs(value, family = 'phone') {
   }
 }
 
+// Asks for it from the classic scripts of the simulator.
+export const KEYPAD_RESET_EVENT = 'xiaochao:keypadreset'
+/** A floating keypad's own place and size, as a patch: what every 「恢复默认」 brings back. */
+export const DEFAULT_PLACE = Object.freeze({ offsets: Object.freeze({}), scale: 1 })
+
 /** The placement the stage actually uses: a style that cannot float is always docked. */
 export function effectivePlacement(prefs, family = 'phone') {
   return familyOf(family).floating.includes(prefs.style) ? prefs.placement : 'docked'

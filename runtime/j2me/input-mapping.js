@@ -1,8 +1,8 @@
 // The one input engine of every runtime keyboard family (apps/web/src/keyboard/system.js describes them for the UI):
 //   phone  J2ME and MRP: the T9 keypad's 21 actions;
-//   flash  the Flash gamepad: directions, OK, A and B, which the player turns into the game's keyboard keys.
+//   flash  a Flash game reads a keyboard, so an action is the code of the key the game gets (ArrowUp, Numpad0, ...).
 // Every input is a control: a key (event.code or event.key), a gamepad button:N or axis:N:+/-, or a key of the on-screen
-// keyboard (screen:<action>). Triggers say which controls, held together, press an action. They come from the scheme
+// keyboard (screen:<action>; for Flash screen:<key>, as several of its keys may send one code). Triggers say which controls, held together, press an action. They come from the scheme
 // the page chose (window.__XIAOCHAO_INPUT_PROFILE__), else from the older single-key bindings: this game's
 // (xiaochao.input.v1.<gameId>), the family's global ones (xiaochao.input.v1.global.<family>), or the defaults below.
 (function (root) {
@@ -29,16 +29,17 @@
     "axis:0:-": "left", "axis:0:+": "right", "axis:1:-": "up", "axis:1:+": "down"
   };
 
+  var KEY_CODE = /^[A-Z][A-Za-z0-9]{0,30}$/;
   var FAMILIES = {
-    phone: { actions: ACTIONS, keyboard: KEY_DEFAULTS, gamepad: GAMEPAD_DEFAULTS },
+    phone: { valid: function (action) { return ACTIONS.indexOf(action) >= 0; }, keyboard: KEY_DEFAULTS, gamepad: GAMEPAD_DEFAULTS },
     // A Flash game reads the real keyboard itself, so no keyboard key is taken over unless the player binds one.
     flash: {
-      actions: ["up", "down", "left", "right", "ok", "a", "b"],
+      valid: function (action) { return typeof action === "string" && KEY_CODE.test(action); },
       keyboard: {},
       gamepad: {
-        "button:0": "a", "button:1": "b", "button:2": "a", "button:3": "b", "button:9": "ok",
-        "button:12": "up", "button:13": "down", "button:14": "left", "button:15": "right",
-        "axis:0:-": "left", "axis:0:+": "right", "axis:1:-": "up", "axis:1:+": "down"
+        "button:0": "Space", "button:1": "KeyX", "button:2": "Space", "button:3": "KeyX", "button:9": "Enter",
+        "button:12": "ArrowUp", "button:13": "ArrowDown", "button:14": "ArrowLeft", "button:15": "ArrowRight",
+        "axis:0:-": "ArrowLeft", "axis:0:+": "ArrowRight", "axis:1:-": "ArrowUp", "axis:1:+": "ArrowDown"
       }
     }
   };
@@ -79,7 +80,7 @@
   function normalizeTriggers(family, value) {
     var result = {};
     var table = bindingMap(value) || {};
-    FAMILIES[familyOf(family)].actions.forEach(function (action) {
+    Object.keys(table).filter(FAMILIES[familyOf(family)].valid).forEach(function (action) {
       var seen = Object.create(null);
       var list = [];
       (Array.isArray(table[action]) ? table[action] : []).forEach(function (chord) {
@@ -139,8 +140,7 @@
     options = options || {};
     var sink = options.sink || {};
     var family = familyOf(options.family);
-    var ACTIONS = FAMILIES[family].actions;
-    function validAction(action) { return ACTIONS.indexOf(action) >= 0; }
+    var validAction = FAMILIES[family].valid;
     var id = storageKey(options.gameId);
     var saved = safeRead(id);
     // This game's own single-key bindings, null while it follows the global ones. A saved map is complete: merging it
@@ -187,7 +187,7 @@
     var inChord = Object.create(null); // control -> is it part of a chord
     var singles = Object.create(null); // control -> does it press something by itself
     var withShift = Object.create(null); // control -> is it in a chord with a Shift key
-    var screenRouted = false; // some trigger uses a screen key
+    var screenDefaults = Object.create(null); // screen control -> the trigger it was given for its own action
     var sources = Object.create(null); // source -> the control it holds
     var held = Object.create(null); // control -> { source: true }
     var waiting = Object.create(null); // controls whose own trigger waits for a chord: their timer
@@ -261,17 +261,30 @@
       inChord = Object.create(null);
       singles = Object.create(null);
       withShift = Object.create(null);
+      screenDefaults = Object.create(null);
       // A control that means its action by itself, unless the table gives it another meaning.
       function addDefault(action, control) { if (!singles[control]) addTrigger(action, [control]); }
       Object.keys(table).forEach(function (action) {
         table[action].forEach(function (controls) { addTrigger(action, controls); });
       });
-      screenRouted = Object.keys(bound).some(isScreenControl);
-      if (screenRouted) ACTIONS.forEach(function (action) { addDefault(action, "screen:" + action); });
       if (family === "phone") {
         addDefault("star", "*");
         addDefault("pound", "#");
       }
+    }
+
+    // A screen key that a chord uses still presses its own action alone.
+    function addScreenDefault(action, control) {
+      var own = screenDefaults[control];
+      if (own && own.action !== action) {
+        if (own.active) return;
+        endTap(own);
+        own.action = action;
+        own.source = "trigger:" + action + ":" + control;
+      }
+      if (own || singles[control]) return;
+      addTrigger(action, [control]);
+      screenDefaults[control] = triggers[triggers.length - 1];
     }
 
     function isSuperset(bigger, smaller) {
@@ -486,7 +499,7 @@
         return;
       }
       var target = event.target;
-      if (target && target.closest && target.closest("input, textarea, select, [contenteditable=true], #panel, #btroom, #files, #mrp-dialog, .runtimeSheet, .exitConfirm")) return;
+      if (target && target.closest && target.closest("input, textarea, select, [contenteditable=true], #panel, #btroom, #files, #mrp-dialog, .runtimeSheet, .exitConfirm, .keyPickerPopup, .keypadMenu, .adm-dialog")) return;
       if (keyDown[source]) {
         if (!passedOn[source]) swallow(event);
         return;
@@ -603,12 +616,15 @@
     announce();
 
     return {
-      // A screen key presses its action directly, unless some trigger uses screen keys: then it is a control.
-      press: function (source, action) {
+      // A screen key presses its action directly, unless some trigger uses that key: then it is a control.
+      press: function (source, action, key) {
         if (destroyed || !validAction(action)) return;
-        if (capture) captureDown(source, "screen:" + action);
-        else if (screenRouted) hold(source, "screen:" + action);
-        else emit(action, true, source);
+        var control = "screen:" + (key || action);
+        if (capture) captureDown(source, control);
+        else if (bound[control]) {
+          addScreenDefault(action, control);
+          hold(source, control);
+        } else emit(action, true, source);
       },
       release: function (source, action) {
         if (!validAction(action)) return;
@@ -618,7 +634,6 @@
       },
       // Only for a key on the direct path: a trigger repeats its own action.
       repeat: function (source, action) { if (owners[source] === action && sink.repeat) sink.repeat(action, source); },
-      actions: ACTIONS.slice(),
       family: family,
       triggers: function () { return normalizeTriggers(family, table); },
       setTriggers: function (next) { useTriggers(normalizeTriggers(family, next)); },
@@ -668,7 +683,6 @@
   function familyInfo(name) {
     var definition = FAMILIES[familyOf(name)];
     return {
-      actions: definition.actions.slice(),
       defaults: {
         keyboard: Object.assign({}, definition.keyboard),
         gamepad: Object.assign({}, definition.gamepad),

@@ -25,7 +25,7 @@ function EmulatorSettings({ active, ready, onClose }) {
 
 /** The player's one 设置 sheet: screen keyboard, key mapping, display and, for J2ME, the emulator's own settings. It
  *  steps aside while a key capture runs, so the keys on the screen can be pressed. */
-export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, game, emulatorReady }) {
+export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, emulatorReady }) {
   const [prefs] = useKeypadPrefs(family || 'phone')
   const session = useContext(SchemeContext)
   return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
@@ -38,7 +38,7 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
         </section>}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="mapping" title="按键映射">
-        {session && <InputMappingPanel runtime={runtime} game={game} container={getContainer} />}
+        {session && <InputMappingPanel runtime={runtime} container={getContainer} />}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="display" title="画面">
         <DisplaySettingsFields family={family} runtime={runtime} />

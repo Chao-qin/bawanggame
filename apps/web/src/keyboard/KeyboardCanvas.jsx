@@ -19,6 +19,7 @@ const PRESSED = ['#8ff0d4', '#4cc7a4']
 const PRESSED_RIM = '#e4fff6'
 const LEGEND = '#f3f6fa'
 const LEGEND_DIM = '#9fb0c4'
+const LEGEND_ON_WARM = '#2c1206'
 const LEGEND_PRESSED = '#0d2a22'
 const TONE = { danger: '#ff7b7b', warning: '#ffc46b' }
 const FONT = 'system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif'
@@ -29,7 +30,7 @@ export function legendLayout(item) {
   const face = item.height - 0.08
   const size = Math.min(0.28, item.width * 0.32, face * 0.48)
   if (!item.secondaryLegend) return { main: { x: 0.06, y: (face - size) / 2, width: item.width - 0.2, size, align: 'center' } }
-  const small = Math.min(0.18, face * 0.3)
+  const small = item.block === 'abxy' ? Math.min(0.28, face * 0.2) : Math.min(0.18, face * 0.3)
   if (item.width >= item.height * 1.6) {
     return {
       main: { x: 0, y: (face - size) / 2, width: item.width * 0.5, size, align: 'right' },
@@ -41,6 +42,9 @@ export function legendLayout(item) {
     secondary: { x: 0.06, y: face * 0.62, width: item.width - 0.2, size: small, align: 'center' },
   }
 }
+
+/** The font size at which `text` is at most `width` wide, up to `size` (a Han character is one em, others about 0.62). */
+const fitText = (text, width, size) => Math.min(size, width / Math.max(1, [...text].reduce((sum, char) => sum + (char > '\u2e7f' ? 1 : 0.62), 0)))
 
 const gradient = (height, [top, bottom]) => ({
   fillLinearGradientStartPoint: { x: 0, y: 0 },
@@ -89,10 +93,10 @@ function KeyFace({ item, scale, pressed }) {
         width={u(legend.secondary.width)}
         text={item.secondaryLegend}
         fontFamily={FONT}
-        fontSize={u(legend.secondary.size)}
+        fontSize={fitText(item.secondaryLegend, u(legend.secondary.width), u(legend.secondary.size))}
         align={legend.secondary.align}
         wrap="none"
-        fill={pressed ? LEGEND_PRESSED : LEGEND_DIM}
+        fill={pressed ? LEGEND_PRESSED : item.block === 'abxy' ? LEGEND_ON_WARM : LEGEND_DIM}
         listening={false}
       />
     )}
@@ -193,6 +197,15 @@ const WHEEL_DIRECTIONS = { right: 0, down: 90, left: 180, up: 270 }
 const arrowDegrees = (item, part) => WHEEL_DIRECTIONS[item.wheel?.[part]] ?? WHEEL_DIRECTIONS[part]
 const SECTOR_EDGES = [30, 60, 120, 150, 210, 240, 300, 330]
 
+/** What a wheel's sector shows: the arrow of its direction, or the name of what a scheme set it to. */
+function SectorLegend({ item, part, scale, radius, x, y, fill }) {
+  const text = item.legends?.[part]
+  if (!text) return <RegularPolygon x={x} y={y} sides={3} radius={radius * 0.12} rotation={arrowDegrees(item, part) + 90} fill={fill} listening={false} />
+  const width = radius * 0.62
+  const size = fitText(text, width, Math.min(radius * 0.26, scale * 0.42))
+  return <Text x={x - width / 2} y={y - size / 2} width={width} text={text} align="center" wrap="none" fontFamily={FONT} fontStyle="700" fontSize={size} fill={fill} listening={false} />
+}
+
 /** The 8-way wheel at rest: a ring with sector grooves, a raised arrow for each main direction, a dot for each
  *  diagonal, and the OK hub. Coordinates are relative to the wheel's centre. */
 function WheelFace({ item, scale }) {
@@ -209,7 +222,7 @@ function WheelFace({ item, scale }) {
     ))}
     {Object.entries(WHEEL_DIRECTIONS).map(([part, degrees]) => {
       const [x, y] = toXY(degrees, radius * 0.67)
-      return <RegularPolygon key={part} x={x} y={y} sides={3} radius={radius * 0.12} rotation={arrowDegrees(item, part) + 90} fill="#cfe3f2" listening={false} />
+      return <SectorLegend key={part} item={item} part={part} scale={scale} radius={radius} x={x} y={y} fill="#cfe3f2" />
     })}
     {[45, 135, 225, 315].map((degrees) => {
       const [x, y] = toXY(degrees, radius * 0.67)
@@ -221,7 +234,7 @@ function WheelFace({ item, scale }) {
 }
 
 function HubFace({ item, scale, hub, pressed }) {
-  const size = Math.min(hub * 0.62, scale * 0.3)
+  const size = fitText(item.label, hub * 1.6, Math.min(hub * 0.62, scale * 0.3))
   return <>
     <Circle radius={hub * 0.94} {...gradient(hub, pressed ? PRESSED : ['#4a5a6d', '#2e3947'])} fillLinearGradientStartPoint={{ x: 0, y: -hub }}
       fillLinearGradientEndPoint={{ x: 0, y: hub }} stroke={pressed ? PRESSED_RIM : 'rgba(255,255,255,0.18)'} strokeWidth={scale * 0.025} listening={false} />
@@ -242,7 +255,7 @@ function WheelPressed({ item, scale, parts }) {
       return <Group key={part}>
         <Arc innerRadius={hub * 1.08} outerRadius={radius * 0.97} angle={60} rotation={degrees - 30} fill="rgba(110,231,198,0.88)"
           stroke={PRESSED_RIM} strokeWidth={scale * 0.02} listening={false} />
-        <RegularPolygon x={x} y={y} sides={3} radius={radius * 0.12} rotation={arrowDegrees(item, part) + 90} fill={LEGEND_PRESSED} listening={false} />
+        <SectorLegend item={item} part={part} scale={scale} radius={radius} x={x} y={y} fill={LEGEND_PRESSED} />
       </Group>
     })}
     {parts.includes('center') && <HubFace item={item} scale={scale} hub={hub} pressed />}

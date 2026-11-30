@@ -17,6 +17,9 @@
 .runtimeSettingsTabs > .adm-tabs-header { flex: none; padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px)); }
 .runtimeSettingsTabs .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
 .runtimeSettingsTabs > .adm-tabs-content > * + * { margin-top: 12px; }
+/* What could not be saved is said wherever the sheet is scrolled to. */
+:is(.runtimeSettingsTabs > .adm-tabs-content, .schemePanel) > .schemeError { position: sticky; z-index: 3; top: 0; background: var(--ui-surface); }
+.runtimeSheetPanel:focus { outline: none; }
 /* A question asked from a sheet is above it. */
 .runtime-overlay-root .adm-center-popup { --z-index: 1010; }
 /* The simulator panel's own header scrolls with its content: pinned, it would leave the tab's padding above it open. */
@@ -51,6 +54,12 @@
 .schemeEditorHead { padding-top: 0; border-top: 0; }
 .schemeEditorHead .inputMappingStatus { margin: 0; }
 .schemeEditorHead > .adm-button { justify-self: start; min-height: 44px; }
+
+/* Deleting is beside the card, not in it: the card is one radio button. */
+.schemeCardRow { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: stretch; gap: 4px; }
+.schemeCardDelete { width: 44px; border: 0; border-radius: var(--ui-radius-md); background: transparent; color: var(--ui-muted); font-size: 18px; transition: color 160ms ease-out, background-color 160ms ease-out; }
+.schemeCardDelete:hover { background: color-mix(in srgb, var(--ui-danger) 12%, transparent); color: var(--ui-danger); }
+.schemeCardDelete:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 
 /* ---- The scheme's name, for a moment after it changes ---- */
 .schemeNotice { position: absolute; z-index: 240; top: max(calc(var(--runtime-toolbar-row, 66px) + 8px), var(--safe-area-top, 0px)); left: 0; right: 0; display: grid; justify-items: center; padding-inline: 16px; pointer-events: none; }

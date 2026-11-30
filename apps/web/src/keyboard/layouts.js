@@ -252,11 +252,26 @@ export const KEYBOARD_LAYOUTS = [
   { id: 'numpad', label: '数字键盘', type: 'controller', keys: numericKeypad },
   { id: T9_PORTRAIT, label: '九宫格（竖屏）', type: 'phone', keys: t9Portrait },
   { id: T9_LANDSCAPE, label: '九宫格横屏（左方向 · 右数字）', type: 'phone', keys: t9Landscape },
-  { id: FLASH_PORTRAIT, label: '网页游戏手柄（竖屏）', type: 'controller', keys: flashPortrait },
-  { id: FLASH_LANDSCAPE, label: '网页游戏手柄（横屏）', type: 'controller', keys: flashLandscape },
+  { id: FLASH_PORTRAIT, label: 'Flash 手柄（竖屏）', type: 'controller', keys: flashPortrait },
+  { id: FLASH_LANDSCAPE, label: 'Flash 手柄（横屏）', type: 'controller', keys: flashLandscape },
 ]
 
 export const getLayout = (id) => KEYBOARD_LAYOUTS.find((layout) => layout.id === id)
+
+/** The size of the box around a layout's keys, in layout units. */
+export function layoutSize({ keys }) {
+  const left = Math.min(...keys.map((item) => item.x))
+  const top = Math.min(...keys.map((item) => item.y))
+  return { width: Math.max(...keys.map((item) => item.x + item.width)) - left, height: Math.max(...keys.map((item) => item.y + item.height)) - top }
+}
+
+/** The boxes of a layout's keys as fractions of the box around them all, and that box's width / height. */
+export function keyBoxes(layout) {
+  const { width, height } = layoutSize(layout)
+  const left = Math.min(...layout.keys.map((item) => item.x))
+  const top = Math.min(...layout.keys.map((item) => item.y))
+  return { ratio: width / height, keys: layout.keys.map((item) => ({ left: (item.x - left) / width, top: (item.y - top) / height, width: item.width / width, height: item.height / height })) }
+}
 
 /** One half of a layout (the keys of `group`), as a layout of its own. */
 export const layoutGroup = (layout, group) => ({ ...layout, id: `${layout.id}:${group}`, keys: layout.keys.filter((item) => item.group === group) })

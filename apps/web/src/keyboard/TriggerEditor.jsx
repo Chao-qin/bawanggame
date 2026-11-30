@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Button } from 'antd-mobile'
 import { CloseOutline } from 'antd-mobile-icons'
 import { createPortal } from 'react-dom'
-import { chordKey, chordName, chordParts, chordsOf, conflictsOf } from './schemes.js'
-import { actionLabel, controlName, familyForRuntime } from './system.js'
+import { TargetPicker } from './KeyPicker.jsx'
+import { chordKey, chordName, chordParts, chordsOf, conflictsOf, triggerTargets } from './schemes.js'
+import { controlName, familyForRuntime, targetLabel } from './system.js'
 import './schemes.css'
 
 /** One control as the key cap it is printed on, or a chord as joined key caps. */
@@ -16,13 +18,17 @@ function Chord({ chord, names }) {
 }
 
 /**
- * The keys of one scheme, shared by the 「键盘」 page and a game's 按键映射 tab: one row per virtual key with the
- * controls or combinations that press it, + to capture another and × to remove one.
+ * The keys of one scheme, shared by the 「键盘」 page and a game's 按键映射 tab: one row per key of the game with the
+ * controls or combinations that press it, + to capture another and × to remove one. A Flash game has every key of a
+ * keyboard: its rows are the ones in use, and more are added by picking them.
  */
-export function TriggerEditor({ runtime, triggers, names, capturing = '', disabled = false, onCapture, onRemove }) {
+export function TriggerEditor({ runtime, triggers, names, capturing = '', disabled = false, onCapture, onRemove, getContainer }) {
   const family = familyForRuntime(runtime)
-  return <ul className="triggerEditor">
-    {family.actions.map(([action, label]) => {
+  const targets = triggerTargets(runtime, triggers)
+  const [adding, setAdding] = useState(false)
+  return <><ul className="triggerEditor">
+    {targets.map((action) => {
+      const label = targetLabel(family.id, action)
       const chords = chordsOf(triggers, action)
       const conflicts = chords.map((chord) => [chord, conflictsOf(runtime, triggers, action, chord)]).filter(([, others]) => others.length)
       return <li className="triggerRow" key={action} data-action={action} data-capturing={capturing === action || undefined}>
@@ -45,28 +51,43 @@ export function TriggerEditor({ runtime, triggers, names, capturing = '', disabl
       </li>
     })}
   </ul>
+  {!family.actions && <>
+    {!targets.length && <p className="inputMappingStatus">还没有设置。手柄按键不起作用，实体键盘直接输入游戏。</p>}
+    <button type="button" className="triggerMore" disabled={disabled} onClick={() => setAdding(true)}>＋ 添加一个游戏按键</button>
+    <TargetPicker open={adding} title="游戏里的哪个键？" hint="选好之后，再按实体键盘或手柄上用来按它的键。" family={family.id} names={names} onClose={() => setAdding(false)} getContainer={getContainer}
+      onPick={(target) => {
+        setAdding(false)
+        onCapture(target)
+      }} />
+  </>}
+  </>
 }
 
 /** What a running capture has collected so far, at the top of the screen, clear of the keys on it. `screenKeys`: whether
- *  there are any; `page`: on the 「键盘」 page, whose drawn keys are in the middle. */
-export function CaptureHud({ runtime, action, controls, names, onCancel, screenKeys = true, page = false, container = document.body }) {
+ *  there are any; `page`: on the 「键盘」 page, whose drawn keys are in the middle. `onChoose`: picks the key from a list instead. */
+export function CaptureHud({ runtime, action, controls, names, onCancel, onChoose, screenKeys = true, page = false, container = document.body }) {
   const family = familyForRuntime(runtime)
   return createPortal(<div className="captureHud" data-page={page || undefined} role="status">
-    <p><strong>「{actionLabel(family.id, action)}」</strong>按住要组合的键，松开即完成</p>
+    <p><strong>「{targetLabel(family.id, action)}」</strong>按住要组合的键，松开即完成</p>
     <div className="captureEcho">
       {controls.length ? <Chord chord={controls} names={names} /> : <span>{screenKeys ? '键盘、手柄或屏幕按键都可以' : '键盘或手柄按键都可以；要用屏幕按键，先显示屏幕键盘'}</span>}
     </div>
-    <Button size="small" fill="outline" onClick={onCancel}>取消</Button>
+    <div className="captureActions">
+      <Button size="small" fill="outline" onClick={onChoose}>手动选</Button>
+      <Button size="small" fill="outline" onClick={onCancel}>取消</Button>
+    </div>
   </div>, container)
 }
 
 /** How widely a scheme applies, as chips. `game`: the running game, whose own schemes read 「本游戏」. */
 export function SchemeScope({ scheme, game = null, runtimeName }) {
   const combos = Object.values(scheme.triggers || {}).flat().filter((chord) => chord.length > 1).length
+  const changed = Object.values(scheme.keys).reduce((sum, keys) => sum + Object.keys(keys).length, 0)
   return <span className="schemeChips">
     <span>{runtimeName}</span>
     <span data-strong={scheme.game ? true : undefined}>{!scheme.game ? '所有游戏' : scheme.game === game ? '本游戏' : scheme.gameName}</span>
     {scheme.orientation && <span data-strong>{scheme.orientation === 'portrait' ? '竖屏' : '横屏'}</span>}
+    {changed > 0 && <span>改键 {changed}</span>}
     {combos > 0 && <span>组合键 {combos}</span>}
     {scheme.keypad.visible != null && <span>{scheme.keypad.visible ? '显示屏幕键盘' : '隐藏屏幕键盘'}</span>}
   </span>

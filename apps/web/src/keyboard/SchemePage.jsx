@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Segmented, Switch } from 'antd-mobile'
+import { before } from '../names.js'
 import { SubPage } from '../components/SubPage.jsx'
 import { useConfirm } from '../components/use-confirm.js'
-import { FlashKeysFields, keypadOf } from '../runtime/KeypadSettingsFields.jsx'
-import { FLASH_KEYS_DEFAULT_GAME } from '../runtime/flash-keys.js'
-import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
-import { KeyboardCanvas } from './KeyboardCanvas.jsx'
-import { getLayout } from './layouts.js'
+import { keypadOf } from '../runtime/KeypadSettingsFields.jsx'
+import { DEFAULT_PLACE, KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
+import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
+import { ControlPicker } from './KeyPicker.jsx'
 import { useControlNames } from './scheme-hooks.js'
 import {
-  addChord, duplicateScheme, isBuiltin, isDefaultScheme, removeScheme, removeTrigger, resetScheme, runtimeLabel, saveScheme,
+  addChord, duplicateScheme, isBuiltin, isDefaultScheme, removeQuestion, removeScheme, removeTrigger, RESET_NOTE, resetScheme, runtimeLabel, saveScheme,
   setDefaultScheme,
 } from './schemes.js'
 import { useNativeBack } from '../native-back.js'
 import { Field, GameField, NameField, OrientationField, RuntimeField } from './SchemeFields.jsx'
-import { captureChord, familyForRuntime, KEYBOARD_FAMILIES, previewAction } from './system.js'
+import { ScreenKeysEditor } from './ScreenKeysEditor.jsx'
+import { captureChord, familyForRuntime, targetLabel } from './system.js'
 import { CaptureHud, SchemeScope, TriggerEditor } from './TriggerEditor.jsx'
 
 const VISIBLE_OPTIONS = [{ label: '跟随设置', value: 'auto' }, { label: '显示', value: 'show' }, { label: '隐藏', value: 'hide' }]
@@ -24,7 +25,7 @@ function BasicFields({ scheme, update, keep }) {
   const changeRuntime = (runtime) => update({
     runtime, game: null, gameName: '',
     // Another family has other keys and other on-screen keyboards.
-    ...(familyForRuntime(runtime) !== familyForRuntime(scheme.runtime) && { triggers: null, keypad: { ...scheme.keypad, style: null } }),
+    ...(familyForRuntime(runtime) !== familyForRuntime(scheme.runtime) && { triggers: null, keys: {}, keypad: { ...scheme.keypad, style: null } }),
   })
   return <>
     <div className="schemeForm">
@@ -34,14 +35,14 @@ function BasicFields({ scheme, update, keep }) {
       <OrientationField scheme={scheme} onChange={(orientation) => update({ orientation })} />
     </div>
     {!scheme.game && <div className="runtimeSheetSwitch">
-      <span>设为{runtimeLabel(scheme.runtime)}的默认方案<small>没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。</small></span>
+      <span>{before('设为', runtimeLabel(scheme.runtime))}的默认方案<small>没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。</small></span>
       <Switch checked={isDefaultScheme(scheme)} onChange={(on) => keep(setDefaultScheme(scheme.id, on))} aria-label="设为默认方案" />
     </div>}
   </>
 }
 
 /** What a scheme does with the on-screen keypad. */
-function KeypadFields({ scheme, update }) {
+function KeypadFields({ scheme, following, update }) {
   const { styles } = KEYPAD_FAMILIES[familyForRuntime(scheme.runtime).id]
   return <div className="schemeForm">
     <Field label="显示">
@@ -50,14 +51,14 @@ function KeypadFields({ scheme, update }) {
     </Field>
     <Field label="键盘样式">
       <select className="schemeInput" aria-label="键盘样式" value={scheme.keypad.style || ''} onChange={(event) => update({ keypad: { ...scheme.keypad, style: event.target.value || null } })}>
-        <option value="">跟随设置</option>
+        <option value="">跟随设置（{keypadOf(following)?.name}）</option>
         {styles.map((id) => <option key={id} value={id}>{keypadOf(id)?.name || id}</option>)}
       </select>
     </Field>
   </div>
 }
 
-/** One scheme, as a page: what it is for, its keys (on the drawn keyboard or in the table) and the on-screen keypad. */
+/** One scheme, as a page: what it is for, what each key of the on-screen keyboard sends, and the keys of devices. */
 export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRemove }) {
   const family = familyForRuntime(scheme.runtime)
   const names = useControlNames(family.id)
@@ -65,6 +66,9 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
   const running = useRef(null)
   const triggers = scheme.triggers || defaults[family.id].triggers
   const builtin = isBuiltin(scheme)
+  const [prefs, updatePrefs] = useKeypadPrefs(family.id)
+  // The key of the game a control is being picked for from the list.
+  const [choosing, setChoosing] = useState(null)
   const update = (patch) => keep(saveScheme({ ...scheme, ...patch }))
   const preview = useRef(null)
 
@@ -90,24 +94,17 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
     // A row further down would leave the drawn keys, which can be captured too, off the screen.
     preview.current.scrollIntoView({ block: 'center' })
   }
-  const previewDown = (unit) => {
-    const action = previewAction(family.id, unit)
-    if (!action) return
-    if (running.current) running.current.press(`screen:${action}`)
-    else start(action)
-  }
-  const previewUp = (unit) => running.current?.release(`screen:${previewAction(family.id, unit)}`)
   const confirm = useConfirm()
   const remove = async () => {
     // The keys answer the question, not the capture.
     cancel()
-    if (!await confirm(`删除方案「${scheme.name}」？`, '删除')) return
+    if (!await confirm(removeQuestion(scheme), '删除')) return
     onRemove()
     if (keep(removeScheme(scheme.id))) onBack()
   }
   const reset = async () => {
     cancel()
-    if (await confirm(`「${scheme.name}」的按键恢复成默认？现在的按键会丢失。`, '恢复')) keep(resetScheme(scheme.id))
+    if (await confirm(`「${scheme.name}」恢复成默认？${RESET_NOTE}`, '恢复') && keep(resetScheme(scheme.id))) updatePrefs(DEFAULT_PLACE)
   }
   const duplicate = () => {
     cancel()
@@ -128,26 +125,31 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
           <BasicFields scheme={scheme} update={update} keep={keep} />
         </div>}
       <div className="keyboardSystemSection">
-        <h3>按键</h3>
-        <p className="keyboardSystemNote">点键盘上的键或下面的「+」，再按实体键盘、手柄或屏幕上的键，就添加一种按法；点「×」移除。一种按法最多三个键同时按。</p>
-        <div ref={preview} className={`keyboardSystemPreview keyboardSystemPreview-${family.id}`}>
-          <KeyboardCanvas layout={getLayout(KEYBOARD_FAMILIES[family.id].preview)} accessibleLabel={`${family.name}：点按一个键为它添加按键`}
-            onKeyDown={previewDown} onKeyUp={previewUp} />
+        <h3>屏幕键盘</h3>
+        <KeypadFields scheme={scheme} following={prefs.style} update={update} />
+        <p className="keyboardSystemNote">点一个键，设置它发送给游戏的键。</p>
+        <div ref={preview}>
+          <ScreenKeysEditor family={family.id} keypad={scheme.keypad.style || prefs.style} keys={scheme.keys} triggers={triggers} defaults={defaults[family.id]}
+            capture={{ active: Boolean(capture), press: (control) => running.current?.press(control), release: (control) => running.current?.release(control) }}
+            onChange={(keys) => update({ keys })} />
         </div>
-        <TriggerEditor runtime={scheme.runtime} triggers={triggers} names={names} capturing={capture?.action}
-          onCapture={start} onRemove={(action, chord) => update({ triggers: removeTrigger(triggers, action, chord) })} />
-        {family.id === 'flash' && <p className="keyboardSystemNote">没有设置的实体键盘按键会直接输入游戏。</p>}
-        <footer className="schemeActions"><Button size="small" fill="outline" onClick={reset}>{builtin ? '恢复内置默认' : '恢复默认按键'}</Button></footer>
       </div>
       <div className="keyboardSystemSection">
-        <h3>屏幕键盘</h3>
-        <KeypadFields scheme={scheme} update={update} />
+        <h3>实体键盘和手柄</h3>
+        <p className="keyboardSystemNote">左边是游戏收到的键，右边是按它的方式。点「+」再按实体键盘、手柄或上面画的键，就添加一种；设备不在手边时点「手动选」。一种最多三个键同时按。{family.id === 'flash' && '没有设置的实体键盘按键直接输入游戏。'}</p>
+        <TriggerEditor runtime={scheme.runtime} triggers={triggers} names={names} capturing={capture?.action}
+          onCapture={start} onRemove={(action, chord) => update({ triggers: removeTrigger(triggers, action, chord) })} />
       </div>
-      {family.id === 'flash' && <div className="keyboardSystemSection">
-        <h3>动作发送给游戏的按键</h3>
-        <FlashKeysFields game={scheme.game ? scheme.game.replace(/^local:/, '') : FLASH_KEYS_DEFAULT_GAME} />
-      </div>}
+      <footer className="schemeActions"><Button size="small" fill="outline" onClick={reset}>{builtin ? '恢复内置默认' : '恢复默认按键'}</Button></footer>
     </div>
-    {capture && <CaptureHud runtime={scheme.runtime} action={capture.action} controls={capture.controls} names={names} onCancel={cancel} page />}
+    {capture && <CaptureHud runtime={scheme.runtime} action={capture.action} controls={capture.controls} names={names} onCancel={cancel} page onChoose={() => {
+      setChoosing(capture.action)
+      cancel()
+    }} />}
+    <ControlPicker open={Boolean(choosing)} title={choosing ? `用哪个键按「${targetLabel(family.id, choosing)}」？` : ''} family={family.id} names={names} onClose={() => setChoosing(null)}
+      onPick={(control) => {
+        keep(addChord(scheme.id, choosing, [control], defaults[family.id]))
+        setChoosing(null)
+      }} />
   </SubPage>
 }

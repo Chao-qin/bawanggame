@@ -109,7 +109,7 @@ body {
   max-width: 100%;
 }
 body.runtime-active { display: flex !important; flex-direction: column !important; }
-body.fullscreen-active { background: #05070a !important; }
+body.fullscreen-active { background: var(--ui-stage) !important; }
 body.runtime-active #display-container { grid-row: auto !important; grid-column: auto !important; height: auto !important; }
 body.runtime-active #keypad { display: flex !important; }
 body.runtime-active .runtime-stage { width: 100%; height: 100%; max-width: 480px; max-height: 100%; }
@@ -170,8 +170,14 @@ textarea,
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+/* 默认外观透出播放器的主题舞台（apps/web/src/mobile-ui.css）；玩家在模拟器设置里选的外观用自己的底色。 */
+body.runtime-active:is([data-theme="glass"], [data-theme="pixel"], [data-theme="amoled"]) #display-container {
   background: var(--phone-bg);
 }
+body.runtime-active:is([data-theme="glass"], [data-theme="pixel"], [data-theme="amoled"]) .player { background: #05070a; }
+body.runtime-active:is([data-theme="glass"], [data-theme="pixel"], [data-theme="amoled"]) .player::before { display: none; }
 
 body.fixed-screen #display-container {
   box-sizing: border-box;
@@ -188,7 +194,7 @@ body.fixed-screen #display-container {
   display: block;
   margin: 0;
   background: #000;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 40px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 1px rgba(128, 140, 150, 0.35), 0 14px 36px rgba(0, 0, 0, 0.3);
   touch-action: none;
 }
 
@@ -1040,7 +1046,6 @@ body.runtime-active[data-orientation="landscape"] #clear { right: calc(var(--u) 
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #05070a;
 }
 
 .player:fullscreen .playerStage,

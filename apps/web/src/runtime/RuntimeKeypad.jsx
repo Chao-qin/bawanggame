@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { phoneActionOf, screenKeypad, TOUCH_LAYOUT_EVENT, withTouchLayout } from '../keyboard/system.js'
+import { familyLayout, phoneActionOf, screenKeypad, TOUCH_LAYOUT_EVENT, withKeyTargets } from '../keyboard/system.js'
 import { effectiveLayout, effectiveOpacity, effectivePlacement, KEYPAD_PREFS_EVENT, readKeypadPrefs, writeKeypadPrefs } from './keypad-prefs.js'
 import { keyHaptic } from './haptics.js'
 import { SchemeContext } from './scheme-session.js'
@@ -125,13 +125,7 @@ export function useKeypadStage(prefs, { mrp = false } = {}) {
   }, [prefs.style, prefs.visible, placement, opacity, prefs.layout, prefs.fit, mrp])
 }
 
-const PHONE_KEYPAD_CLASSES = { base: 't9Keypad', full: 't9KeypadFull', left: 't9KeypadNav', right: 't9KeypadNumpad', wide: 't9KeypadWide' }
-
-// The gamepad's A / B legends name the keys a Flash game gets; on a phone they are OK and the right soft key.
-const PHONE_GAMEPAD_LEGENDS = { 'flash-a': '确认', 'flash-b': '返回' }
-const phoneLayout = (layout) => (layout.id.startsWith('flash-')
-  ? { ...layout, keys: layout.keys.map((item) => (PHONE_GAMEPAD_LEGENDS[item.id] ? { ...item, secondaryLegend: PHONE_GAMEPAD_LEGENDS[item.id] } : item)) }
-  : layout)
+const PHONE_KEYPAD_CLASSES = { base: 't9Keypad', full: 't9KeypadFull', left: 't9KeypadNav', right: 't9KeypadNumpad' }
 
 /** The running game's touch layout (runtime/j2me/touch-layout.js), or null before the runtime has one. */
 export function useTouchLayout() {
@@ -153,9 +147,9 @@ export function RuntimeKeypad({ prefs }) {
   const orientation = useRuntimeOrientation()
   const [, update] = useKeypadPrefs('phone')
   const touch = useTouchLayout()
-  const transformLayout = useCallback((layout) => (prefs.style === 't9'
-    ? withTouchLayout(layout, touch, window.TouchLayout?.visualDpad)
-    : phoneLayout(layout)), [prefs.style, touch])
+  const keys = useContext(SchemeContext)?.scheme.keys[prefs.style]
+  const transformLayout = useCallback((layout) => withKeyTargets(
+    familyLayout('phone', prefs.style, layout, touch, window.TouchLayout?.visualDpad), keys, 'phone'), [prefs.style, touch, keys])
   // The action each finger pressed, so it releases the same one even if the bindings change meanwhile.
   const held = useRef(new Map())
   const keyDown = useCallback((unit, pointerId, event) => {

@@ -159,7 +159,7 @@ test('polls gamepads only while one is connected', () => {
   input.destroy()
 })
 
-test('the flash family has its own actions and leaves unbound keys to the game', () => {
+test('the flash family presses any key of a keyboard and leaves unbound keys to the game', () => {
   const { window, document } = createEnvironment()
   const edges = []
   const input = window.InputMapping.create({
@@ -171,23 +171,82 @@ test('the flash family has its own actions and leaves unbound keys to the game',
     repeat: false,
     sink: { press: (action) => edges.push(`P:${action}`), release: (action) => edges.push(`R:${action}`) },
   })
-  assert.deepEqual([...input.actions], ['up', 'down', 'left', 'right', 'ok', 'a', 'b'])
   const arrow = { ...keyEvent('ArrowUp'), isTrusted: true }
   document.dispatch('keydown', arrow)
   assert.equal(arrow.prevented, undefined, 'an unbound key reaches the Flash game untouched')
 
-  input.setTriggers({ ...input.triggers(), a: [['KeyJ'], ['button:0']] })
+  input.setTriggers({ Numpad0: [['KeyJ'], ['button:0']], up: [['KeyK']], 'Key A': [['KeyL']] })
+  assert.deepEqual(Object.keys(input.triggers()), ['Numpad0'], 'an action is the code of a key')
   document.dispatch('keydown', { ...keyEvent('KeyJ', 'j'), isTrusted: false })
   assert.deepEqual(edges, [], 'the player\'s own synthetic key is not input')
   document.dispatch('keydown', { ...keyEvent('KeyJ', 'j'), isTrusted: true })
   document.dispatch('keyup', { ...keyEvent('KeyJ', 'j'), isTrusted: true })
-  assert.deepEqual(edges, ['P:a', 'R:a'])
+  assert.deepEqual(edges, ['P:Numpad0', 'R:Numpad0'])
 
   window.navigator.getGamepads = () => [{ index: 0, buttons: [{ pressed: true }], axes: [] }]
   input.pollGamepads()
-  assert.deepEqual(edges, ['P:a', 'R:a', 'P:a'])
-  input.press('touch:x', 'star')
-  assert.deepEqual(edges, ['P:a', 'R:a', 'P:a'], 'phone actions do not exist in the flash family')
+  assert.deepEqual(edges.splice(0), ['P:Numpad0', 'R:Numpad0', 'P:Numpad0'])
+  input.press('t9:1:star', 'star')
+  assert.deepEqual(edges, [], 'phone actions do not exist in the flash family')
+  input.press('t9:1:a', 'Enter')
+  input.press('t9:2:b', 'Enter')
+  input.release('t9:1:a', 'Enter')
+  assert.deepEqual(edges, ['P:Enter'], 'two fingers hold one key')
+  input.release('t9:2:b', 'Enter')
+  assert.deepEqual(edges, ['P:Enter', 'R:Enter'])
+  input.destroy()
+})
+
+test('a Flash screen key is a control by itself, whatever it sends', () => {
+  const { window } = createEnvironment()
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { KeyC: [['screen:a', 'screen:b']], ArrowRight: [['screen:up']] } }
+  const { input, edges } = record(window, { gameId: 'flash-screen', family: 'flash' })
+  const taken = () => edges.splice(0)
+  input.press('t9:1', 'ArrowUp', 'arrow-up')
+  input.release('t9:1', 'ArrowUp')
+  assert.deepEqual(taken(), ['P:ArrowUp', 'R:ArrowUp'], 'another key that sends the same code')
+  input.press('t9:1', 'ArrowUp', 'up')
+  input.release('t9:1', 'ArrowUp')
+  assert.deepEqual(taken(), ['P:ArrowRight', 'R:ArrowRight'])
+  input.press('t9:2', 'Enter', 'a')
+  input.press('t9:3', 'Enter', 'b')
+  assert.deepEqual(taken(), ['P:KeyC'], 'two keys that send one code are still two keys')
+  input.release('t9:3', 'Enter')
+  input.release('t9:2', 'Enter')
+  taken()
+  // Alone each presses its own key, and the one it was set to meanwhile.
+  for (const code of ['Enter', 'Numpad0']) {
+    input.press('t9:4', code, 'a')
+    input.release('t9:4', code)
+    assert.deepEqual(taken()[0], `P:${code}`)
+    input.setTriggers(code === 'Enter' ? { KeyC: [['screen:a', 'screen:b']] } : {})
+    taken()
+  }
+  input.destroy()
+})
+
+test('a Flash screen key set to another code while the triggers stay presses the new one', () => {
+  const { window } = createEnvironment()
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { KeyC: [['screen:a', 'screen:b']] } }
+  const { input, edges } = record(window, { gameId: 'flash-screen-set', family: 'flash' })
+  for (const code of ['Space', 'Numpad0']) {
+    input.press('t9:1', code, 'a')
+    input.release('t9:1', code)
+    input.pollGamepads()
+  }
+  assert.deepEqual(edges.filter((edge) => edge.startsWith('P')), ['P:Space', 'P:Numpad0'])
+  input.destroy()
+})
+
+test('keys pressed in a layer over the game are not the game\'s', () => {
+  const { window, document } = createEnvironment()
+  const { input, edges } = record(window, { gameId: 'layers', family: 'phone' })
+  for (const layer of ['.runtimeSheet', '.keyPickerPopup', '.keypadMenu', '.adm-dialog']) {
+    const event = { ...keyEvent('Enter'), target: { closest: (selector) => selector.split(', ').includes(layer) } }
+    document.dispatch('keydown', event)
+    assert.equal(event.prevented, undefined, layer)
+  }
+  assert.deepEqual(edges, [])
   input.destroy()
 })
 
@@ -777,15 +836,15 @@ function record(window, options) {
 
 test('a Flash key that only belongs to chords still reaches the game; the press completing a chord does not', () => {
   const { window, document } = createEnvironment()
-  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { a: [['ArrowLeft', 'KeyX']], b: [['KeyZ']] } }
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { KeyC: [['ArrowLeft', 'KeyX']], Numpad1: [['KeyZ']] } }
   const { input, edges } = record(window, { gameId: 'flash-chord', family: 'flash' })
   const send = (type, code) => { const event = keyEvent(code); document.dispatch(type, event); return Boolean(event.prevented) }
   assert.deepEqual([send('keydown', 'ArrowLeft'), send('keydown', 'ArrowLeft'), send('keyup', 'ArrowLeft')], [false, false, false])
   assert.deepEqual(edges, [])
   assert.deepEqual([send('keydown', 'ArrowLeft'), send('keydown', 'KeyX')], [false, true])
-  assert.deepEqual(edges, ['P:a'])
+  assert.deepEqual(edges, ['P:KeyC'])
   assert.deepEqual([send('keyup', 'KeyX'), send('keyup', 'ArrowLeft')], [true, false])
-  assert.deepEqual(edges, ['P:a', 'R:a'])
+  assert.deepEqual(edges, ['P:KeyC', 'R:KeyC'])
   assert.equal(send('keydown', 'KeyZ'), true, 'a key with its own action is taken over')
   input.destroy()
 })

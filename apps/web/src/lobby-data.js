@@ -1,4 +1,5 @@
 // What the lobby's pages list: the server's games, the online stores' catalogues and the games kept on this device.
+import { shownText } from './names.js'
 import { useEffect, useRef, useState } from 'react'
 import { validArtwork } from './artwork.js'
 import { fetchServerGames, SERVER_LISTS } from './games.js'
@@ -164,7 +165,7 @@ export function useLocalJars(enabled, version) {
                 kind: 'j2me',
                 file: info.file,
                 name: info.name || info.file,
-                vendor: info.vendor || '',
+                vendor: shownText(info.vendor),
                 suiteName: info.suiteName,
                 version: info.version,
                 desc: '',

@@ -170,7 +170,7 @@ try {
   await send('Page.reload')
   await sleep(1200)
   await evaluate(`(() => { window.__revokedUrls = []; const revoke = URL.revokeObjectURL; URL.revokeObjectURL = (value) => { window.__revokedUrls.push(value); return revoke.call(URL, value) } })()`)
-  await waitFor(`document.querySelector('.tabActive')?.textContent.includes('网页商城')`, 'Web game store did not survive reload')
+  await waitFor(`document.querySelector('.tabActive')?.textContent.includes('Flash 商城')`, 'Web game store did not survive reload')
 
   console.log('Opening local player')
   await navigate(`#/play/flash/${encodeURIComponent(id)}?tab=flash&name=Fruit%20Local&local=1`)
