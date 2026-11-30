@@ -2,6 +2,8 @@
 // The catalog (/maopao/hall/manifest.json) lists every known game. A packed site or app carries only some of them
 // (bundled: true); the rest have bundled: false and load from the public vmrp mirror, which allows cross-origin
 // reads. A catalog without the flag (the desktop server's full vendor checkout) has every game locally.
+import { shownText } from './names.js'
+
 export const MRP_CATALOG_URL = '/maopao/hall/manifest.json'
 export const MRP_REMOTE_BASE = 'https://vmrp.github.io/public/mrps/'
 const LOCAL_BASE = '/maopao/public/mrps/'
@@ -11,8 +13,8 @@ export function normalizeMrpEntry(entry) {
     kind: 'maopao',
     file: entry.file,
     name: entry.name || entry.file,
-    vendor: entry.vendor || '',
-    desc: entry.desc || '',
+    vendor: shownText(entry.vendor),
+    desc: shownText(entry.desc),
     size: entry.size || 0,
     iconUrl: typeof entry.iconUrl === 'string' ? entry.iconUrl : null,
     bundled: entry.bundled !== false,

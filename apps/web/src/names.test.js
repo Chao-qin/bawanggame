@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { parseAst, transformWithEsbuild } from 'vite'
 import { RUNTIMES, runtimeLabel } from './keyboard/schemes.js'
 import { KEYBOARD_FAMILIES, SCREEN_KEYPADS } from './keyboard/system.js'
-import { before, TAB_NAMES } from './names.js'
+import { before, shownText, TAB_NAMES } from './names.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.join(root, '../../..')
@@ -89,4 +89,19 @@ test('one set of names everywhere', () => {
 
 test('a Latin name is set off from the Chinese text before it', () => {
   assert.deepEqual(['Java 游戏', '冒泡游戏'].map((name) => before('所有', name)), ['所有 Java 游戏', '所有冒泡游戏'])
+})
+
+test('the platform company is not shown as the maker of a game, whatever the game data says', async () => {
+  assert.deepEqual(['杭州斯凯', 'SkyMobi', '冒泡社区', '某某工作室', null, 7].map(shownText), ['', '', '', '某某工作室', '', ''])
+  const { normalizeMrpEntry } = await import('./maopao.js')
+  const { vendor, desc } = normalizeMrpEntry({ file: 'a.mrp', vendor: '斯凯', desc: '杭州斯凯应用列表。' })
+  assert.deepEqual([vendor, desc], ['', ''])
+  for (const file of ['maopao-revival/hall/manifest.json', 'maopao-revival/hall/index.html']) assert.doesNotMatch(fs.readFileSync(path.join(repo, file), 'utf8'), /斯凯|冒泡社区/)
+})
+
+test('no Chinese text runs into a Latin name', () => {
+  for (const file of sources(root)) {
+    const joined = fs.readFileSync(file, 'utf8').match(/\p{Script=Han}\$?\{(?:TAB_NAMES|RUNTIME_NAMES|runtimeLabel)\b/gu)
+    assert.equal(joined, null, `${path.relative(repo, file)}: ${joined}`)
+  }
 })

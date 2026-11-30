@@ -61,7 +61,7 @@ mkdir -p "$DEST/runtime/mrp/vmrp"
 cp runtime/mrp/vmrp/vmrp.js runtime/mrp/vmrp/vmrp.wasm runtime/mrp/vmrp/LICENSE runtime/mrp/vmrp/README.md "$DEST/runtime/mrp/vmrp/"
 
 python3 - "$REPORT" "$VENDOR" "$DEST" <<'PYEOF'
-import json, os, shutil, sys
+import json, os, re, shutil, sys
 report, vendor, dest = sys.argv[1], sys.argv[2], sys.argv[3]
 results = json.load(open(report))['results']
 # alive: True ran and answered keys, False froze, None the scan itself failed.
@@ -71,7 +71,9 @@ full = json.load(open(os.path.join(vendor, 'hall', 'manifest.json')))
 # the catalog with bundled=false and is loaded from the public vmrp mirror when it starts (apps/web/src/maopao.js).
 shipped, missing, catalog = [], [], []
 for g in full:
-    entry = dict(g, compat=status.get(g['file'], 'untested'), bundled=False)
+    # The vendor checkout's catalog names the platform company (apps/web/src/names.js shownText).
+    entry = {k: '' if k in ('vendor', 'desc') and re.search(r'斯凯|sky-?(mobi|engine)|冒泡社区', v or '', re.I) else v for k, v in g.items()}
+    entry = dict(entry, compat=status.get(g['file'], 'untested'), bundled=False)
     if entry['compat'] == 'alive':
         src = os.path.join(vendor, 'public', 'mrps', g['file'])
         if os.path.exists(src):

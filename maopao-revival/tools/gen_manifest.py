@@ -13,6 +13,7 @@ MRP 头结构（对齐 vmrp.github.io/src/mrp.js 的 MRPHeader）：
 import glob
 import json
 import os
+import re
 import struct
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,6 +25,14 @@ def gbk(b: bytes) -> str:
     return b.split(b'\x00')[0].decode('gbk', 'replace').strip()
 
 
+# 平台公司的名字不给玩家看（apps/web/src/names.js shownText）：它只是搭载平台，不是这些游戏的作者。
+PLATFORM = re.compile(r'斯凯|sky-?(mobi|engine)|冒泡社区', re.I)
+
+
+def shown(text: str) -> str:
+    return '' if PLATFORM.search(text) else text
+
+
 def parse(path: str):
     with open(path, 'rb') as f:
         d = f.read(240)
@@ -33,8 +42,8 @@ def parse(path: str):
         'file': os.path.basename(path),
         'size': os.path.getsize(path),
         'name': gbk(d[28:52]) or os.path.basename(path),
-        'vendor': gbk(d[88:128]),
-        'desc': gbk(d[128:192]),
+        'vendor': shown(gbk(d[88:128])),
+        'desc': shown(gbk(d[128:192])),
         'w': struct.unpack('<H', d[204:206])[0],
         'h': struct.unpack('<H', d[206:208])[0],
     }

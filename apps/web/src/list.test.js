@@ -3,9 +3,9 @@ import test from 'node:test'
 import { clampPage, filterGames, listStatus, pageCount, pageNumbers } from './list.js'
 
 test('search matches name or vendor, trimmed and case-insensitive', () => {
-  const games = [{ name: 'Bounce', vendor: 'Nokia' }, { name: '雷电1944', vendor: '杭州斯凯' }, { name: '无厂商' }]
+  const games = [{ name: 'Bounce', vendor: 'Nokia' }, { name: '雷电1944', vendor: '某某工作室' }, { name: '无厂商' }]
   assert.deepEqual(filterGames(games, '  nOKIa '), [games[0]])
-  assert.deepEqual(filterGames(games, '斯凯'), [games[1]])
+  assert.deepEqual(filterGames(games, '工作室'), [games[1]])
   assert.deepEqual(filterGames(games, '无'), [games[2]])
   assert.equal(filterGames(games, '   '), games)
 })

@@ -1,0 +1,11 @@
+/* The last thing in the lobby's scroll container, at the bottom of the screen when a list is short. */
+.disclaimer { display: grid; place-items: center; margin-top: 16px; }
+.disclaimer > button { min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--ui-radius-sm); background: transparent; color: var(--ui-muted); font: inherit; font-size: 11px; }
+.disclaimer > button u { text-underline-offset: 3px; }
+.disclaimer > button:focus-visible { outline: 2px solid var(--ui-focus); }
+.disclaimerText { display: grid; gap: 12px; padding: 12px 0 4px; color: var(--ui-text); font-size: 14px; line-height: 1.7; }
+.disclaimerText p { margin: 0; }
+.disclaimerText label { display: grid; gap: 6px; color: var(--ui-muted); font-size: 13px; }
+.disclaimerText label > span { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.disclaimerText input { height: 44px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-md); background: var(--ui-raised); color: var(--ui-text); font: inherit; font-size: 16px; }
+.disclaimerText .adm-button { min-width: 72px; min-height: 44px; }

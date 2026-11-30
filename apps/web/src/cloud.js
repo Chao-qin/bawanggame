@@ -1,12 +1,15 @@
 // 本地游玩记录：不依赖云服务、登录或 publishable key。
 // 数据只保存在当前浏览器的 localStorage 中，不会上传网络。
+import { shownText } from './names.js'
+
 const STORAGE_KEY = 'xiaochao-play-history'
 const MAX_RECORDS = 100
 
 function readHistory() {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-    return Array.isArray(value) ? value : []
+    // Records written before the platform company was dropped still have it.
+    return Array.isArray(value) ? value.map((item) => (item && typeof item === 'object' ? { ...item, vendor: shownText(item.vendor) } : item)) : []
   } catch (_) {
     return []
   }

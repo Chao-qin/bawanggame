@@ -257,7 +257,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         empty={searching
           ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
           : installable
-            ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件，${before('或到', TAB_NAMES[STORE_OF[kind]])}下载。`, action: { label: `去${TAB_NAMES[STORE_OF[kind]]}`, onClick: () => onOpenStore(STORE_OF[kind]) } }
+            ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件，${before('或到', TAB_NAMES[STORE_OF[kind]])}下载。`, action: { label: before('去', TAB_NAMES[STORE_OF[kind]]), onClick: () => onOpenStore(STORE_OF[kind]) } }
             : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
         {(g) => (
           <LibraryGameEntry

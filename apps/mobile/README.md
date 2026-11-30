@@ -49,7 +49,7 @@ MOBILE_52JAVA_API_BASE=https://your-server.example pnpm mobile:build-android
 ```
 
 发布包的 J2ME 游戏清单由构建时生成的 `web/jar-manifest.json` 提供，内置 JAR 的图标同时导出到 `web/jar-icons/`，不需要桌面 Node 服务。
-冒泡社区列出全部 664 款游戏：兼容扫描确认能运行的 32 款打进安装包、可离线游玩；其余标记「需联网」，启动时从 vmrp.github.io 公共镜像加载。“大宋豪侠 · 本地复活”仍需要单独运行 `dasong-server`。
+冒泡游戏列出全部 664 款游戏：兼容扫描确认能运行的 32 款打进安装包、可离线游玩；其余标记「需联网」，启动时从 vmrp.github.io 公共镜像加载。“大宋豪侠 · 本地复活”仍需要单独运行 `dasong-server`。
 
 「屏幕方向」选择横屏或竖屏时，宿主通过原生模块 `XiaochaoOrientation`（`android/.../XiaochaoOrientationModule.kt`）旋转整个 Activity；选择「跟随手机」时交还给重力感应。
 

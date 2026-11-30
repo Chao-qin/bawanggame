@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>冒泡社区 · MRP 游戏大厅</title>
+<title>冒泡游戏大厅</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root { color-scheme: dark; }
@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>🕹️ 冒泡社区 <small>斯凯 SkyEngine · MRP</small></h1>
+  <h1>🕹️ 冒泡游戏大厅</h1>
   <input id="search" class="search" type="search" placeholder="搜索游戏 / 厂商 / 描述…" autocomplete="off">
   <a class="back" href="../index.html">← J2ME 游戏列表</a>
 </header>
@@ -73,7 +73,7 @@
 
   function playerUrl(file) {
     // 挂载在 小潮霸王 下时走手机壳页（统一虚拟手机外观），独立部署回退 vmrp 原生页
-    if (BASE) return '/maopao.html?mrp=' + encodeURIComponent(file) + '&title=' + encodeURIComponent('冒泡社区');
+    if (BASE) return '/maopao.html?mrp=' + encodeURIComponent(file) + '&title=' + encodeURIComponent('冒泡游戏');
     return BASE + '/vmrp_v1.0/main.html?f=' + encodeURIComponent(BASE + '/public/mrps/' + file);
   }
 

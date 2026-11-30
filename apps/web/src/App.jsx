@@ -21,6 +21,7 @@ import { ThemeMenu } from './components/ThemeMenu.jsx'
 import { Library, SHELL_ACTIONS_ID } from './components/Library.jsx'
 import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
+import { Disclaimer } from './components/Disclaimer.jsx'
 import { RefreshablePane } from './components/RefreshablePane.jsx'
 import { SubPage } from './components/SubPage.jsx'
 import { TAB_NAMES } from './names.js'
@@ -653,6 +654,7 @@ export default function App() {
               {id === 'store' ? <JavaStore {...page} /> : id === 'flash-store' ? <FlashStore {...page} /> : <Library kind={id} onPlay={startGame} onOpenStore={switchTab} {...page} />}
             </RefreshablePane>
           })}
+          <Disclaimer active={Boolean(lobbyTab)} />
       </main>
       <div id={SHELL_ACTIONS_ID} className="appShellActions" />
     </div>
