@@ -196,7 +196,7 @@ function FloatingPiece({ family, piece, part, ratio, keys = EMPTY, prefs, update
     const dy = event.clientY - state.y
     if (!state.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return
     state.moved = true
-    state.last = clampMove([state.from[0] + dx, state.from[1] + dy], box, area)
+    state.last = clampMove([state.from[0] + dx, state.from[1] + dy], box, area, keys)
     setDragMove(state.last)
   }
   const onPointerUp = (event) => {

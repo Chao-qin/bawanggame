@@ -647,7 +647,7 @@
     reset.addEventListener("click", function () {
       if (!reset.classList.contains("confirm")) {
         reset.classList.add("confirm");
-        reset.textContent = tr("Точно сбросить?", "Reset?", "确定恢复？");
+        reset.textContent = tr("Точно сбросить?", "Reset?", "确定恢复？浮空键盘的位置和大小同类游戏共用，也会回到默认。");
         return;
       }
       var hadJit = state.own.jit || state.own.platform || Object.keys(Settings.props(id)).length;

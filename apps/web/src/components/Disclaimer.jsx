@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Toast } from 'antd-mobile'
 import { Sheet } from './Sheet.jsx'
 import './disclaimer.css'
@@ -9,6 +9,8 @@ export const CONTACT_EMAIL = '1974569976@qq.com'
 export function Disclaimer({ active }) {
   const [open, setOpen] = useState(false)
   const email = useRef(null)
+  // Leaving the lobby closes it: coming back must not find it open.
+  useEffect(() => { if (!active) setOpen(false) }, [active])
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(CONTACT_EMAIL)

@@ -45,7 +45,7 @@
 
 ## 接口
 
-- `keyboard/native-keys.js`：原生按键的唯一清单（分组、行、宽度）、`isNativeCode`、`phoneTargetOf`。
+- `keyboard/native-keys.js`：原生按键的唯一清单（分组、行、宽度）、`isNativeCode`、`keyName`；手机游戏里电脑键盘的键换成哪个动作由选键面板按方案的实体键盘映射决定（`TargetPicker`）。
 - `keyboard/system.js`：`withKeyTargets(layout, targets, family)` 把改过的键画到键盘上并发送新目标；`targetLabel(family, target)`。
 - 输入引擎：家族 `flash` 接受任意键盘码为目标；`press(source, target, key)` 对没有参与组合的屏幕键直接发送，`key` 是 Flash 屏幕键自己的名字（`screenKeyOf`）。Flash 游戏的屏幕键盘全部走引擎，不再有第二条发送路径。
 - `runtime/keypad-place.js`：浮空键盘的大小、位置、可移动范围（至少一个键看得见）和拖动键位置（避开工具栏、安全区和另一半的拖动键）的纯函数。

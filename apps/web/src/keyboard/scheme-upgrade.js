@@ -5,7 +5,7 @@
 import { FLASH_ROLES } from './system.js'
 
 export const OLD_SCHEMES_KEY = 'xiaochao.input.schemes.v1'
-export const OLD_FLASH_KEYS = 'xiaochao.flashKeys.v1'
+const OLD_FLASH_KEYS = 'xiaochao.flashKeys.v1'
 const EVERY_GAME = '*'
 
 const ACTION_KEYS = ['Space', 'Enter', 'ShiftLeft', 'ControlLeft', 'KeyZ', 'KeyX', 'KeyC', 'KeyA', 'KeyS', 'KeyD']

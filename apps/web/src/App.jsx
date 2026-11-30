@@ -23,7 +23,7 @@ import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
 import { Disclaimer } from './components/Disclaimer.jsx'
 import { useNativeBack } from './native-back.js'
-import { keepTab } from './components/Sheet.jsx'
+import { keepTab, question } from './components/Sheet.jsx'
 import { RefreshablePane } from './components/RefreshablePane.jsx'
 import { SubPage } from './components/SubPage.jsx'
 import { TAB_NAMES } from './names.js'
@@ -230,6 +230,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   useEffect(() => {
     if (nativeBackSignal === lastNativeBackSignal.current) return
     lastNativeBackSignal.current = nativeBackSignal
+    if (exitStartedRef.current) return
     if (closeOverlay()) onCancelBack?.()
     else setConfirming(true)
   }, [nativeBackSignal])
@@ -249,6 +250,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   // The question to leave is a layer like the others: it has the focus, and the back key and Escape answer no.
   const exitBox = useRef(null)
   const stay = () => {
+    // Once leaving has begun (saves are being written) it cannot be taken back.
+    if (exitStartedRef.current) return
     setConfirming(false)
     onCancelBack?.()
   }
@@ -256,9 +259,14 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   useEffect(() => {
     if (!confirming) return undefined
     exitBox.current?.querySelector('button')?.focus({ preventScroll: true })
+    // The newest layer keeps Tab: a sheet below must not pull the focus back.
+    question.open = true
     const tab = (event) => keepTab(event, exitBox.current)
     window.addEventListener('keydown', tab)
-    return () => window.removeEventListener('keydown', tab)
+    return () => {
+      question.open = false
+      window.removeEventListener('keydown', tab)
+    }
   }, [confirming])
   const requestBack = useCallback(() => {
     if (!exitStartedRef.current) setConfirming(true)
