@@ -1,0 +1,89 @@
+import { useMemo, useRef, useState } from 'react'
+import { Button } from 'antd-mobile'
+import { CloseOutline } from 'antd-mobile-icons'
+import { keyUnits } from './hit-test.js'
+import { KeyboardCanvas } from './KeyboardCanvas.jsx'
+import { layoutSize } from './layouts.js'
+import { TargetPicker } from './KeyPicker.jsx'
+import { keyboardBindings, withKeys } from './schemes.js'
+import { CLASSIC_KEYPAD, familyLayout, KEYBOARD_FAMILIES, keypadPieces, screenKeypad, screenTargetOf, targetLabel, withKeyTargets } from './system.js'
+
+const PARTS = { up: '轮盘上', down: '轮盘下', left: '轮盘左', right: '轮盘右', center: '轮盘中心' }
+// The whole wheel at once.
+const WHEELS = {
+  flash: [['方向键', ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']], ['W A S D', ['KeyW', 'KeyS', 'KeyA', 'KeyD']]],
+  phone: [['方向键', ['up', 'down', 'left', 'right']], ['2 4 6 8', ['num2', 'num8', 'num4', 'num6']]],
+}
+
+const unitName = (unit) => PARTS[unit.part] || unit.label
+
+/**
+ * A scheme's on-screen keyboard as a game draws it: a tap on a key picks what it presses. While a capture runs its keys
+ * are captured instead (`capture`: { active, press, release }). `touch`: the running game's touch layout.
+ */
+export function ScreenKeysEditor({ family, keypad, keys, triggers, defaults, capture, touch = null, disabled = false, onChange, getContainer }) {
+  const editable = Boolean(screenKeypad(keypad))
+  const drawn = editable ? keypad : KEYBOARD_FAMILIES[family].preview
+  const targets = editable ? keys[keypad] : null
+  const base = useMemo(() => familyLayout(family, drawn, keypadPieces(drawn, 'portrait')[0].layout, touch, window.TouchLayout?.visualDpad), [family, drawn, touch])
+  const layout = useMemo(() => withKeyTargets(base, targets, family), [base, targets, family])
+  const bindings = useMemo(() => ({ ...defaults.keyboard, ...(family === 'phone' ? keyboardBindings(triggers) : null) }), [defaults, triggers, family])
+  const targetOf = (unit) => screenTargetOf(family, unit, bindings)
+  const own = useMemo(() => new Map(base.keys.flatMap(keyUnits).map((unit) => [unit.id, unit])), [base])
+  const size = layoutSize(layout)
+  const pressed = useRef(null)
+  const [open, setOpen] = useState(null)
+
+  const down = (unit) => {
+    pressed.current = unit
+    if (capture?.active && targetOf(unit)) capture.press(`screen:${targetOf(unit)}`)
+  }
+  const up = (unit) => { if (capture?.active && targetOf(unit)) capture.release(`screen:${targetOf(unit)}`) }
+  // A click, so that a finger that scrolls the keyboard opens nothing.
+  const click = () => {
+    const unit = pressed.current
+    pressed.current = null
+    if (unit && editable && !disabled && !capture?.active) setOpen(own.get(unit.id))
+  }
+  // A key set to what it presses anyway is not a changed key.
+  const set = (patch) => {
+    const next = Object.fromEntries(Object.entries(patch).map(([id, target]) => [id, target === targetOf(own.get(id)) ? null : target]))
+    onChange(withKeys(keys, keypad, next))
+    setOpen(null)
+  }
+  const wheel = open?.part && open.part !== 'center' ? WHEELS[family] : null
+  const changed = Object.entries(targets || {}).filter(([id]) => own.has(id))
+  const current = open ? targets?.[open.id] || targetOf(open) : null
+  return <div className="screenKeys">
+    <div className="screenKeysConsole" data-wide={size.width > 12 || undefined}>
+      <div className="screenKeysBoard" style={{ '--keypad-ratio': size.width / size.height, '--keypad-units': size.width }} onClick={click}>
+        <KeyboardCanvas layout={layout} accessibleLabel={`${screenKeypad(drawn).name}：点一个键，设置它发送什么`} onKeyDown={down} onKeyUp={up} />
+      </div>
+    </div>
+    {!editable && <p className="keyboardSystemNote">{CLASSIC_KEYPAD.name}的键位在游戏的「设置 → 键盘」里调整；换成其他样式，就可以在这里逐个设置。</p>}
+    {editable && <label className="screenKeysSelect"><span>按名称选一个键</span>
+      <select className="schemeInput" value="" disabled={disabled} aria-label="按名称选一个键来设置" onChange={(event) => setOpen(own.get(event.target.value) || null)}>
+        <option value="">选择…</option>
+        {[...own.values()].map((unit) => {
+          const target = targets?.[unit.id] || targetOf(unit)
+          return <option key={unit.id} value={unit.id}>{unitName(unit)}{target ? ` → ${targetLabel(family, target)}` : '（没有作用）'}</option>
+        })}
+      </select></label>}
+    {changed.length > 0 && <ul className="screenKeysChanged" aria-label="改过的键">
+      {changed.map(([id, target]) => <li key={id}>
+        <button type="button" disabled={disabled} onClick={() => setOpen(own.get(id))} aria-label={`${unitName(own.get(id))} 发送 ${targetLabel(family, target)}，点按修改`}>
+          <kbd className="keyCap">{unitName(own.get(id))}</kbd><i aria-hidden="true">→</i><kbd className="keyCap">{targetLabel(family, target)}</kbd>
+        </button>
+        <button type="button" className="triggerRemove" disabled={disabled} onClick={() => set({ [id]: null })} aria-label={`恢复 ${unitName(own.get(id))}`}><CloseOutline aria-hidden="true" /></button>
+      </li>)}
+    </ul>}
+    <TargetPicker open={Boolean(open)} title={open ? `「${unitName(open)}」发送给游戏的键` : ''} family={family} bindings={defaults.keyboard} current={current}
+      onPick={(target) => set({ [open.id]: target })} onClose={() => setOpen(null)} getContainer={getContainer}>
+      {open && <div className="keyPickerQuick">
+        {wheel?.map(([label, codes]) => <Button key={label} size="small" fill="outline"
+          onClick={() => set(Object.fromEntries(['up', 'down', 'left', 'right'].map((part, index) => [`${open.keyId}:${part}`, codes[index]])))}>整个轮盘改为 {label}</Button>)}
+        {targets?.[open.id] && <Button size="small" fill="outline" onClick={() => set({ [open.id]: null })}>恢复这个键{targetOf(open) ? `（${targetLabel(family, targetOf(open))}）` : ''}</Button>}
+      </div>}
+    </TargetPicker>
+  </div>
+}

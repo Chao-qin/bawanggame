@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { captureChord, controlName, familyForRuntime, flashActionOf, heldGamepadControls, previewAction } from './system.js'
+import { captureChord, controlName, familyForRuntime, heldGamepadControls } from './system.js'
 
 test('every runtime belongs to one keyboard family', () => {
   assert.equal(familyForRuntime('j2me').id, 'phone')
@@ -13,7 +13,7 @@ test('controls read as what is printed on the key or the controller', () => {
   assert.deepEqual(['KeyJ', 'Digit3', 'Numpad5', 'ArrowUp', 'button:0', 'button:4', 'button:12', 'axis:1:-', 'screen:choice', 'F13'].map((control) => controlName(control)),
     ['J', '3', '小键盘 5', '↑', 'A', 'LB', '十字键上', '左摇杆上', '屏幕 左软键', 'F13'])
   assert.deepEqual(['button:0', 'axis:1:-'].map((control) => controlName(control, { standard: false })), ['手柄按钮 1', '摇杆轴 2 负向'])
-  assert.equal(controlName('screen:a', { family: 'flash' }), '屏幕 A 键')
+  assert.equal(controlName('screen:Numpad0', { family: 'flash' }), '屏幕 小键盘 0')
 })
 
 test('held gamepad controls are named as the engine names them', () => {
@@ -61,15 +61,6 @@ test('a chord capture collects what is pressed until everything is let go, and i
   assert.deepEqual(done[1], ['KeyW', 'KeyX', 'KeyY'], 'lost focus starts over; a fourth control does not count')
 })
 
-test('tapping a preview key picks the action it stands for', () => {
-  assert.equal(previewAction('phone', { value: 'num5' }), 'num5')
-  assert.equal(previewAction('phone', { value: 'dpad' }), null)
-  assert.equal(previewAction('flash', { keyId: 'flash-a', value: 'Space' }), 'a')
-  assert.equal(previewAction('flash', { keyId: 'flash-dpad', part: 'left', value: 'ArrowLeft' }), 'left')
-  assert.equal(flashActionOf({ keyId: 'flash-dpad', part: 'center', value: 'Enter' }), 'ok')
-  assert.equal(flashActionOf({ keyId: 'num5', value: 'num5' }), null, 'a digit is no gamepad action')
-})
-
 test('every screen keyboard yields its pieces: whole in portrait, halves or whole in landscape', async () => {
   const { keypadPieces, SCREEN_KEYPADS } = await import('./system.js')
   assert.equal(SCREEN_KEYPADS.length, 8)
@@ -95,11 +86,8 @@ test('a screen key means the same thing in every runtime family', async () => {
   assert.equal(phoneActionOf({ keyId: 'key-q', value: 'KeyQ' }, bindings), 'choice', 'QWERTY keys follow the key mapping')
   assert.equal(phoneActionOf({ keyId: 'key-z', value: 'KeyZ' }, bindings), null)
   assert.equal(phoneActionOf({ keyId: 'button-a', value: 'KeyA' }, bindings), 'ok', 'controller buttons have fixed meanings')
-  const keys = { directions: 'wasd', ok: 'Enter', a: 'Space', b: 'KeyX' }
-  assert.deepEqual(['up', 'ok', 'choice', 'num7', 'star', 'ret'].map((value) => flashCodeOf({ value }, keys)),
-    ['KeyW', 'Enter', 'Space', 'Digit7', 'NumpadMultiply', 'Escape'])
-  assert.equal(flashCodeOf({ value: 'KeyJ' }, keys), 'KeyJ')
-  assert.equal(flashCodeOf({ value: 'Multiply' }, keys), 'NumpadMultiply')
+  assert.deepEqual(['up', 'ok', 'choice', 'num7', 'star', 'ret', 'KeyJ', 'Multiply', 'Numpad0'].map((value) => flashCodeOf({ value })),
+    ['ArrowUp', 'Enter', 'Space', 'Digit7', 'NumpadMultiply', 'Escape', 'KeyJ', 'NumpadMultiply', 'Numpad0'])
 })
 
 test('「横屏左右互换」 trades the T9 halves; the default and portrait stay as they were', async () => {
@@ -152,4 +140,36 @@ test('a game\'s touch layout reorders the digits, reassigns keys and turns the w
   const rotateCw = (position) => ({ up: 'left', right: 'up', down: 'right', left: 'down' })[position]
   const turned = withTouchLayout(layout, { dpad: 'rotate-cw' }, rotateCw).keys.find((item) => item.shape === 'wheel').wheel
   assert.deepEqual({ up: turned.up, right: turned.right, down: turned.down, left: turned.left }, { up: 'left', right: 'up', down: 'right', left: 'down' })
+})
+
+test('a scheme\'s keys press what they were set to and say so; the others stay as they are', async () => {
+  const { flashCodeOf, phoneActionOf, withKeyTargets } = await import('./system.js')
+  const { keyUnits } = await import('./hit-test.js')
+  const pad = getLayout('flash-portrait')
+  assert.equal(withKeyTargets(pad, undefined, 'flash'), pad)
+  const set = withKeyTargets(pad, { 'flash-a': 'Numpad0', 'flash-dpad:up': 'KeyW', 'flash-dpad:center': 'Space' }, 'flash')
+  const units = Object.fromEntries(set.keys.flatMap(keyUnits).map((unit) => [unit.id, flashCodeOf(unit)]))
+  assert.deepEqual(units, {
+    'flash-dpad:up': 'KeyW', 'flash-dpad:down': 'ArrowDown', 'flash-dpad:left': 'ArrowLeft', 'flash-dpad:right': 'ArrowRight', 'flash-dpad:center': 'Space',
+    'flash-a': 'Numpad0', 'flash-b': 'KeyX',
+  })
+  const key = (layout, id) => layout.keys.find((item) => item.id === id)
+  assert.deepEqual([key(set, 'flash-a').label, key(set, 'flash-a').secondaryLegend, key(set, 'flash-dpad').label, key(set, 'flash-dpad').legends], ['A', '小键盘 0', '空格', { up: 'W' }])
+  // On a phone the same pad's A can be any phone key, whatever the physical keyboard is set to.
+  const phone = withKeyTargets(pad, { 'flash-a': 'num0' }, 'phone')
+  assert.equal(phoneActionOf(keyUnits(key(phone, 'flash-a'))[0], { Space: 'ok' }), 'num0')
+  const corner = key(withKeyTargets(getLayout('t9-portrait'), { choice: 'ok' }, 'phone'), 'choice')
+  assert.deepEqual([corner.value, corner.label, corner.icon], ['ok', '确认', undefined])
+})
+
+test('every key of every on-screen keyboard sends a native key', async () => {
+  const { flashCodeOf, keypadUnitIds, SCREEN_KEYPADS } = await import('./system.js')
+  const { isNativeCode } = await import('./native-keys.js')
+  const { keyUnits } = await import('./hit-test.js')
+  for (const keypad of SCREEN_KEYPADS) {
+    for (const unit of [keypad.portrait, keypad.landscape].flatMap((id) => getLayout(id).keys).flatMap(keyUnits)) {
+      assert.ok(isNativeCode(flashCodeOf(unit)), `${keypad.id} ${unit.id}: ${flashCodeOf(unit)}`)
+      assert.ok(keypadUnitIds(keypad.id).has(unit.id))
+    }
+  }
 })

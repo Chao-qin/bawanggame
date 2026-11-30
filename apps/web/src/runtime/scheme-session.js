@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
-import { addChord, createScheme, freeName, matchingSchemes, newSchemeId, removeScheme, saveScheme, schemeGame, selectScheme } from '../keyboard/schemes.js'
+import { addChord, createScheme, freeName, matchingSchemes, newSchemeId, removeScheme, resetScheme, saveScheme, schemeGame, selectScheme } from '../keyboard/schemes.js'
 import { engineDefaults, useActiveScheme } from '../keyboard/scheme-hooks.js'
 
 /** The running game's key scheme session (useSchemeSession), or null outside a game. */
@@ -38,7 +38,8 @@ export function useSchemeSession(game, orientation) {
       select: (id) => keep(selectScheme(context, id)),
       keep,
       update: (patch) => keep(saveScheme({ ...scheme, ...patch })),
-      remove: () => keep(removeScheme(scheme.id)),
+      reset: () => keep(resetScheme(scheme.id)),
+      remove: (id) => keep(removeScheme(id)),
       create: (templateId) => {
         const result = createScheme({ runtime: game.kind, game: gameId, gameName, orientation: null }, templateId, engineDefaults(family))
         return keep(result) && keep(selectScheme(context, result.scheme.id))
@@ -57,6 +58,7 @@ export function useSchemeSession(game, orientation) {
           keep(addChord(scheme.id, action, controls, engineDefaults(family)))
         }, (controls) => setCapture({ action, controls }))
       },
+      addControl: (action, control) => keep(addChord(scheme.id, action, [control], engineDefaults(family))),
       cancelCapture: () => {
         controller?.cancelCapture()
         setCapture(null)

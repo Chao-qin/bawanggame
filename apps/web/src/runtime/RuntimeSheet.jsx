@@ -1,5 +1,8 @@
-import { Button, Popup } from 'antd-mobile'
+import { Button, Dialog, Popup } from 'antd-mobile'
 import './runtime-sheet.css'
+
+/** Asks before something that cannot be undone, over a game's sheet: resolves to whether the player agreed. */
+export const runtimeConfirm = (content, confirmText, getContainer) => Dialog.confirm({ content, confirmText, cancelText: '取消', getContainer })
 
 /**
  * The one bottom sheet every in-game panel uses (game settings, key schemes): same layer, size, header and close

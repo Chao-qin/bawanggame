@@ -230,7 +230,9 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   }, [])
   // What is open over the game closes before the game is left: the question to leave it would be under it.
   const closeOverlay = () => {
+    // A sheet over a sheet (KeyPicker.jsx) is the newest layer.
     if (playerRef.current?.querySelector('.adm-dialog')) Dialog.clear()
+    else if (playerRef.current?.querySelector('.keyPicker')) window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__?.()
     else if (schemes?.capture) schemes.cancelCapture()
     else if (schemesOpen) closeSchemes()
     else if (sheetTab) closeSheet()
@@ -309,10 +311,11 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       <div ref={stageRef} className="playerStage">
         {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} covered={overlayOpen} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onReady={() => setRuntimeReadyFor(game.file)} />}
       </div>
+      <div className="keypadLayer" />
       <div className="runtime-overlay-root" />
       {/* While closed it keeps the last tab, so the content does not blank out during the closing slide. */}
       {hasSettings && <RuntimeSettingsSheet visible={Boolean(sheetTab)} tab={sheetTab || lastSheetTab} onTabChange={openSheet} onClose={closeSheet}
-        getContainer={popupContainer} family={keypadFamily} runtime={game.kind} game={game.file} emulatorReady={settingsReady} />}
+        getContainer={popupContainer} family={keypadFamily} runtime={game.kind} emulatorReady={settingsReady} />}
       {schemes && <>
         <SchemePanel visible={schemesOpen} onClose={closeSchemes} getContainer={popupContainer} game={game} onEdit={() => openSheet('mapping')} />
         <SchemeNotice />

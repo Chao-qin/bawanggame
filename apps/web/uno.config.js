@@ -18,8 +18,8 @@ export default defineConfig({
     },
   },
   shortcuts: {
-    player: 'fixed inset-0 z-20 bg-stage',
-    playerStage: 'absolute inset-0 bg-stage',
+    player: 'fixed inset-0 z-20',
+    playerStage: 'absolute inset-0',
     'runtime-view': 'absolute inset-0 flex items-center justify-center overflow-hidden',
     'runtime-stage': 'flex h-full min-h-0 min-w-0 w-full items-center justify-center overflow-hidden',
     exitConfirm: 'fixed inset-0 z-[300] grid place-items-center bg-overlay p-5',

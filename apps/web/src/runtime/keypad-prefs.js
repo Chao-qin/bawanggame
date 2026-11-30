@@ -96,6 +96,9 @@ export function normalizeKeypadPrefs(value, family = 'phone') {
   }
 }
 
+/** A floating keypad's own place and size, as a patch: what every 「恢复默认」 brings back. */
+export const DEFAULT_PLACE = Object.freeze({ offsets: Object.freeze({}), scale: 1 })
+
 /** The placement the stage actually uses: a style that cannot float is always docked. */
 export function effectivePlacement(prefs, family = 'phone') {
   return familyOf(family).floating.includes(prefs.style) ? prefs.placement : 'docked'

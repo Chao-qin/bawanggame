@@ -159,7 +159,7 @@ test('polls gamepads only while one is connected', () => {
   input.destroy()
 })
 
-test('the flash family has its own actions and leaves unbound keys to the game', () => {
+test('the flash family presses any key of a keyboard and leaves unbound keys to the game', () => {
   const { window, document } = createEnvironment()
   const edges = []
   const input = window.InputMapping.create({
@@ -171,23 +171,45 @@ test('the flash family has its own actions and leaves unbound keys to the game',
     repeat: false,
     sink: { press: (action) => edges.push(`P:${action}`), release: (action) => edges.push(`R:${action}`) },
   })
-  assert.deepEqual([...input.actions], ['up', 'down', 'left', 'right', 'ok', 'a', 'b'])
   const arrow = { ...keyEvent('ArrowUp'), isTrusted: true }
   document.dispatch('keydown', arrow)
   assert.equal(arrow.prevented, undefined, 'an unbound key reaches the Flash game untouched')
 
-  input.setTriggers({ ...input.triggers(), a: [['KeyJ'], ['button:0']] })
+  input.setTriggers({ Numpad0: [['KeyJ'], ['button:0']], up: [['KeyK']], 'Key A': [['KeyL']] })
+  assert.deepEqual(Object.keys(input.triggers()), ['Numpad0'], 'an action is the code of a key')
   document.dispatch('keydown', { ...keyEvent('KeyJ', 'j'), isTrusted: false })
   assert.deepEqual(edges, [], 'the player\'s own synthetic key is not input')
   document.dispatch('keydown', { ...keyEvent('KeyJ', 'j'), isTrusted: true })
   document.dispatch('keyup', { ...keyEvent('KeyJ', 'j'), isTrusted: true })
-  assert.deepEqual(edges, ['P:a', 'R:a'])
+  assert.deepEqual(edges, ['P:Numpad0', 'R:Numpad0'])
 
   window.navigator.getGamepads = () => [{ index: 0, buttons: [{ pressed: true }], axes: [] }]
   input.pollGamepads()
-  assert.deepEqual(edges, ['P:a', 'R:a', 'P:a'])
-  input.press('touch:x', 'star')
-  assert.deepEqual(edges, ['P:a', 'R:a', 'P:a'], 'phone actions do not exist in the flash family')
+  assert.deepEqual(edges.splice(0), ['P:Numpad0', 'R:Numpad0', 'P:Numpad0'])
+  input.press('t9:1:star', 'star')
+  assert.deepEqual(edges, [], 'phone actions do not exist in the flash family')
+  input.press('t9:1:a', 'Enter')
+  input.press('t9:2:b', 'Enter')
+  input.release('t9:1:a', 'Enter')
+  assert.deepEqual(edges, ['P:Enter'], 'two fingers hold one key')
+  input.release('t9:2:b', 'Enter')
+  assert.deepEqual(edges, ['P:Enter', 'R:Enter'])
+  input.destroy()
+})
+
+test('a Flash screen key a chord uses is a control; the others press their key at once', () => {
+  const { window } = createEnvironment()
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { KeyC: [['screen:KeyX', 'screen:Space']] } }
+  const { input, edges } = record(window, { gameId: 'flash-screen', family: 'flash' })
+  input.press('t9:1', 'ArrowUp')
+  assert.deepEqual(edges, ['P:ArrowUp'])
+  input.press('t9:2', 'Space')
+  input.press('t9:3', 'KeyX')
+  assert.deepEqual(edges, ['P:ArrowUp', 'P:KeyC'])
+  input.release('t9:3', 'KeyX')
+  input.release('t9:2', 'Space')
+  input.release('t9:1', 'ArrowUp')
+  assert.deepEqual(edges, ['P:ArrowUp', 'P:KeyC', 'R:KeyC', 'R:ArrowUp'])
   input.destroy()
 })
 
@@ -777,15 +799,15 @@ function record(window, options) {
 
 test('a Flash key that only belongs to chords still reaches the game; the press completing a chord does not', () => {
   const { window, document } = createEnvironment()
-  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { a: [['ArrowLeft', 'KeyX']], b: [['KeyZ']] } }
+  window.__XIAOCHAO_INPUT_PROFILE__ = { triggers: { KeyC: [['ArrowLeft', 'KeyX']], Numpad1: [['KeyZ']] } }
   const { input, edges } = record(window, { gameId: 'flash-chord', family: 'flash' })
   const send = (type, code) => { const event = keyEvent(code); document.dispatch(type, event); return Boolean(event.prevented) }
   assert.deepEqual([send('keydown', 'ArrowLeft'), send('keydown', 'ArrowLeft'), send('keyup', 'ArrowLeft')], [false, false, false])
   assert.deepEqual(edges, [])
   assert.deepEqual([send('keydown', 'ArrowLeft'), send('keydown', 'KeyX')], [false, true])
-  assert.deepEqual(edges, ['P:a'])
+  assert.deepEqual(edges, ['P:KeyC'])
   assert.deepEqual([send('keyup', 'KeyX'), send('keyup', 'ArrowLeft')], [true, false])
-  assert.deepEqual(edges, ['P:a', 'R:a'])
+  assert.deepEqual(edges, ['P:KeyC', 'R:KeyC'])
   assert.equal(send('keydown', 'KeyZ'), true, 'a key with its own action is taken over')
   input.destroy()
 })

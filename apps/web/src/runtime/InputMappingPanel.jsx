@@ -1,21 +1,25 @@
 import { useContext } from 'react'
-import { Button, Dialog } from 'antd-mobile'
-import { useControlNames } from '../keyboard/scheme-hooks.js'
-import { isBuiltin, removeTrigger, runtimeLabel } from '../keyboard/schemes.js'
+import { Button } from 'antd-mobile'
+import { engineDefaults, useControlNames } from '../keyboard/scheme-hooks.js'
+import { isBuiltin, removeTrigger, RESET_NOTE, runtimeLabel } from '../keyboard/schemes.js'
 import { NameField, OrientationField } from '../keyboard/SchemeFields.jsx'
+import { ScreenKeysEditor } from '../keyboard/ScreenKeysEditor.jsx'
 import { SchemeScope, TriggerEditor } from '../keyboard/TriggerEditor.jsx'
-import { FlashKeysFields } from './KeypadSettingsFields.jsx'
+import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
+import { DEFAULT_PLACE } from './keypad-prefs.js'
 import { SchemeContext } from './scheme-session.js'
+import { runtimeConfirm } from './RuntimeSheet.jsx'
 
-/** The 设置 sheet's 按键映射 tab: the keys of the scheme in use and, for Flash, the game key each action sends. */
-export function InputMappingPanel({ runtime, game, container }) {
+/** The 设置 sheet's 按键映射 tab: what each key of the on-screen keyboard sends, and the keys of devices, in the scheme in use. */
+export function InputMappingPanel({ runtime, container }) {
   const session = useContext(SchemeContext)
   const names = useControlNames(session.family)
+  const [prefs, updatePrefs] = useKeypadPrefs(session.family)
+  const touch = useTouchLayout()
   const { scheme, triggers, ready } = session
   const builtin = isBuiltin(scheme)
-  const remove = async () => {
-    if (await Dialog.confirm({ content: `删除方案「${scheme.name}」？`, confirmText: '删除', cancelText: '取消', getContainer: container })) session.remove()
-  }
+  const remove = async () => { if (await runtimeConfirm(`删除方案「${scheme.name}」？`, '删除', container)) session.remove(scheme.id) }
+  const reset = async () => { if (await runtimeConfirm(`「${scheme.name}」恢复成默认？${RESET_NOTE}`, '恢复', container) && session.reset()) updatePrefs(DEFAULT_PLACE) }
   return <>
     <section className="runtimeSheetSection schemeEditorHead">
       <div className="schemeCardBody">
@@ -33,15 +37,21 @@ export function InputMappingPanel({ runtime, game, container }) {
       {session.error && <p className="schemeError" role="alert">{session.error}</p>}
       {!ready && <p className="inputMappingStatus">游戏启动后可以设置按键。</p>}
     </section>
-    <TriggerEditor runtime={runtime} triggers={triggers} names={names} capturing={session.capture?.action} disabled={!ready}
-      onCapture={session.startCapture} onRemove={(action, chord) => session.update({ triggers: removeTrigger(triggers, action, chord) })} />
-    <footer className="inputMappingFooter">
-      <Button size="small" fill="outline" disabled={!scheme.triggers} onClick={() => session.update({ triggers: null })}>恢复默认按键</Button>
-      {scheme.game && <Button size="small" fill="outline" color="danger" onClick={remove}>删除方案</Button>}
-    </footer>
-    {session.family === 'flash' && <section className="runtimeSheetSection">
-      <h3>动作发送给游戏的按键</h3>
-      <FlashKeysFields game={game} />
+    {ready && <section className="runtimeSheetSection">
+      <h3>屏幕键盘</h3>
+      <p className="inputMappingStatus">点一个键，设置它发送给游戏的键。</p>
+      <ScreenKeysEditor family={session.family} keypad={prefs.style} keys={scheme.keys} triggers={triggers} defaults={engineDefaults(session.family)}
+        touch={touch} onChange={(keys) => session.update({ keys })} getContainer={container} />
     </section>}
+    <section className="runtimeSheetSection">
+      <h3>实体键盘和手柄</h3>
+      <p className="inputMappingStatus">左边是游戏收到的键，右边是按它的方式。{session.family === 'flash' && '没有设置的实体键盘按键直接输入游戏。'}</p>
+      <TriggerEditor runtime={runtime} triggers={triggers} names={names} capturing={session.capture?.action} disabled={!ready} getContainer={container}
+        onCapture={session.startCapture} onRemove={(action, chord) => session.update({ triggers: removeTrigger(triggers, action, chord) })} />
+    </section>
+    <footer className="inputMappingFooter">
+      <Button size="small" fill="outline" onClick={reset}>恢复默认按键</Button>
+      {!builtin && <Button size="small" fill="outline" color="danger" onClick={remove}>删除方案</Button>}
+    </footer>
   </>
 }

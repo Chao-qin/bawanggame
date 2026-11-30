@@ -27,7 +27,7 @@
 .triggerRow {
   position: relative;
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 8px;
   padding: 4px 0;
@@ -80,6 +80,11 @@
 :is(.triggerRemove, .triggerAdd, .templateTiles button):disabled { opacity: 0.45; }
 :is(.triggerRemove, .triggerAdd, .templateTiles button, .schemeCard):focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 10px; }
 
+.triggerMore { width: 100%; min-height: 48px; border: 1px dashed var(--ui-border); border-radius: var(--ui-radius-md); background: transparent; color: var(--ui-accent); font: inherit; font-size: 14px; font-weight: 600; }
+.triggerMore:hover:not(:disabled) { border-color: var(--ui-accent); }
+.triggerMore:disabled { opacity: 0.45; }
+.triggerMore:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+
 /* ---- Capture panel ---- */
 .captureHud {
   position: fixed;
@@ -101,13 +106,14 @@
   animation: capture-in 180ms ease-out;
 }
 .captureHud p { margin: 0; font-size: 13px; line-height: 1.4; }
-.captureHud .adm-button { grid-column: 2; grid-row: 1 / 3; min-width: 56px; min-height: 44px; }
+.captureActions { display: flex; grid-column: 2; grid-row: 1 / 3; gap: 6px; }
+.captureHud .adm-button { min-width: 56px; min-height: 44px; }
 .captureEcho { display: flex; align-items: center; min-height: 34px; color: var(--ui-muted); font-size: 13px; }
 .captureEcho .keyCap { --cap: var(--ui-accent); color: var(--ui-accent-ink, #04221d); }
 /* A low screen: beside the drawn keys of the 「键盘」 page, not over them. */
 @media (max-height: 480px) {
   .captureHud[data-page] { left: auto; right: max(12px, var(--safe-area-right, 0px)); width: min(240px, 32vw); grid-template-columns: minmax(0, 1fr); translate: none; }
-  .captureHud[data-page] .adm-button { grid-column: 1; grid-row: auto; }
+  .captureHud[data-page] .captureActions { grid-column: 1; grid-row: auto; }
 }
 @keyframes capture-in { from { opacity: 0; transform: translateY(-8px); } }
 

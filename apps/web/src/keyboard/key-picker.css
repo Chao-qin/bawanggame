@@ -1,0 +1,71 @@
+/* The native keyboards a key is picked on (KeyPicker.jsx) and the drawn keyboard whose keys are set (ScreenKeysEditor.jsx). */
+.adm-popup.keyPickerPopup { z-index: 1004; }
+/* The runtime stylesheet turns touch panning off for everything in a game's frame. */
+body.runtime-active .keyPickerPopup, body.runtime-active .keyPickerPopup * { touch-action: pan-y !important; }
+.keyPickerPopup.adm-popup .optionSheet { max-width: 640px; background: var(--ui-surface); color: var(--ui-text); }
+.keyPicker { display: grid; gap: 12px; padding-bottom: 4px; }
+.keyPicker .sheetNote { margin: -4px 0 0; }
+.keyPickerTabs { display: flex; gap: 4px; padding: 4px; overflow-x: auto; border-radius: var(--ui-radius-md); background: color-mix(in srgb, var(--ui-surface) 70%, var(--ui-background)); box-shadow: inset 0 1px 3px color-mix(in srgb, transparent 70%, black); }
+body.runtime-active .keyPickerPopup .keyPickerTabs, body.runtime-active .keyPickerPopup .keyPickerTabs * { touch-action: pan-x !important; }
+.keyPickerTabs > button { flex: 1 0 auto; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--ui-radius-sm); background: transparent; color: var(--ui-muted); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.keyPickerTabs > button[aria-pressed="true"] { background: var(--ui-raised); color: var(--ui-text); box-shadow: 0 2px 0 color-mix(in srgb, var(--ui-raised) 70%, black); }
+.keyPickerQuick { display: flex; flex-wrap: wrap; gap: 8px; }
+.keyPickerQuick:empty { display: none; }
+.keyPickerQuick .adm-button { --background-color: var(--ui-raised); --border-color: var(--ui-border); --text-color: var(--ui-text); min-height: 44px; }
+
+.nativeKeyboard { --row: 50px; position: relative; width: min(100%, calc(var(--columns) * 64px)); height: calc(var(--rows) * var(--row)); margin-inline: auto; }
+.nativeKeyboard > button {
+  --cap: var(--ui-raised);
+  position: absolute;
+  left: calc(var(--x) * 100% / var(--columns) + 2px);
+  top: calc(var(--y) * var(--row));
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: calc(var(--w) * 100% / var(--columns) - 4px);
+  height: calc(var(--h) * var(--row) - 8px);
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--cap) 70%, var(--ui-muted));
+  border-radius: 9px;
+  background: linear-gradient(color-mix(in srgb, var(--cap) 88%, white), var(--cap));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cap) 70%, white), 0 3px 0 color-mix(in srgb, var(--cap) 62%, black);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.15;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+.nativeKeyboard > button small { max-width: 100%; color: var(--ui-muted); font-size: 10px; font-weight: 500; white-space: nowrap; }
+.nativeKeyboard:is([data-group="navigation"], [data-group="symbols"], [data-group="pad"]) > button { font-size: 13px; }
+.nativeKeyboard > button:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+.nativeKeyboard > button[aria-pressed="true"] { --cap: var(--ui-accent); color: var(--ui-accent-ink); }
+.nativeKeyboard > button[aria-pressed="true"] small { color: inherit; }
+.nativeKeyboard > button:disabled { opacity: 0.32; }
+:is(.nativeKeyboard, .keyPickerTabs) > button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+@media (max-height: 480px) { .nativeKeyboard { --row: 44px; } }
+
+/* ---- The drawn keyboard: dark on every theme, on its own console. ---- */
+.screenKeys { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.screenKeysConsole { overflow-x: auto; padding: 12px; border-radius: 22px; background: radial-gradient(120% 140% at 50% 0%, #1b2638, #0b1018 70%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 24px rgb(0 0 0 / 0.22); }
+.screenKeysBoard { width: min(100%, calc(min(52vh, 380px) * var(--keypad-ratio)), 460px); aspect-ratio: var(--keypad-ratio); margin-inline: auto; cursor: pointer; }
+.screenKeysBoard .keyboardCanvas { width: 100%; height: 100%; touch-action: none; }
+/* A keyboard too wide for a phone scrolls, at a size a finger can hit. */
+.screenKeysConsole[data-wide] .screenKeysBoard { width: max(100%, calc(var(--keypad-units) * 34px)); }
+.screenKeysConsole[data-wide] .keyboardCanvas { touch-action: pan-x pan-y; }
+body.runtime-active .runtimeSheet .screenKeysConsole:not([data-wide]) * { touch-action: none !important; }
+body.runtime-active .runtimeSheet .screenKeysConsole[data-wide], body.runtime-active .runtimeSheet .screenKeysConsole[data-wide] * { touch-action: pan-x pan-y !important; }
+.screenKeysSelect { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; color: var(--ui-muted); font-size: 13px; }
+.screenKeysSelect .schemeInput { height: 44px; font-size: 16px; }
+.screenKeysChanged { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
+.screenKeysChanged > li { display: flex; align-items: center; }
+.screenKeysChanged button:first-child { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px 0 0; border: 0; background: transparent; color: var(--ui-muted); font: inherit; }
+.screenKeysChanged i { font-style: normal; }
+.screenKeysChanged .keyCap:last-child { --cap: var(--ui-accent-soft); color: var(--ui-accent); }
+.screenKeysChanged button:focus-visible { outline: 2px solid var(--ui-focus); border-radius: 10px; }
+@media (max-height: 480px) {
+  .screenKeysConsole:not([data-wide]) .screenKeysBoard { width: min(100%, calc((var(--visual-viewport-height, 100vh) - 130px) * var(--keypad-ratio))); }
+}
+@media (prefers-reduced-motion: reduce) { .nativeKeyboard > button { transition: none; } }

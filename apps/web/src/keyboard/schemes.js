@@ -1,14 +1,18 @@
-// Key schemes: which controls press each virtual key, for a game type (required), one game and one screen orientation
-// (both optional). Stored in localStorage; every function takes its storage, like runtime/keypad-prefs.js.
-//   triggers  { [action]: string[][] }: any one chord presses the action, a chord needs all of its 1–3 controls held.
-//             null: the engine's defaults (runtime/j2me/input-mapping.js owns them)
+// Key schemes: what every key does, for a game type (required), one game and one screen orientation (both optional).
+// Stored in localStorage; every function takes its storage, like runtime/keypad-prefs.js.
+//   triggers  { [target]: string[][] }: which controls press a key of the game (a phone action, or for Flash a keyboard
+//             code): any one chord does, a chord needs all of its 1–3 controls held. null: the engine's defaults
+//             (runtime/j2me/input-mapping.js owns them)
+//   keys      { [on-screen keyboard]: { [key id]: target } }: the drawn keys that press something else than usual
 //   keypad    { visible, style }: pins the on-screen keypad while the scheme is active; null follows the 「键盘」 page
-import { actionLabel, controlName, familyForRuntime, MAX_CHORD } from './system.js'
+import { byNativeOrder } from './native-keys.js'
+import { codeTriggers, oldFlashKeys, oldGameId, OLD_SCHEMES_KEY, readOld, upgradeFlash } from './scheme-upgrade.js'
+import { controlName, familyForRuntime, isTarget, keypadUnitIds, MAX_CHORD, targetLabel } from './system.js'
 import { RUNTIME_NAMES } from '../names.js'
 import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
 import { browserStorage } from '../storage.js'
 
-export const SCHEMES_KEY = 'xiaochao.input.schemes.v1'
+export const SCHEMES_KEY = 'xiaochao.input.schemes.v2'
 export const SCHEMES_EVENT = 'xiaochao:schemes'
 export const RUNTIMES = Object.freeze(Object.entries(RUNTIME_NAMES).map(Object.freeze))
 const MAX_CHORDS = 12
@@ -52,17 +56,49 @@ function normalizeChord(value) {
   return chord.length >= 1 && chord.length <= MAX_CHORD ? chord : null
 }
 
-/** Unknown actions, empty, oversized and repeated chords dropped; null (the defaults) stays null. */
+/** Unknown targets, empty, oversized and repeated chords dropped; null (the defaults) stays null. */
 export function normalizeTriggers(runtime, value) {
   if (!isMap(value)) return null
   const triggers = {}
-  for (const [action] of familyForRuntime(runtime)?.actions || []) {
-    if (!Object.hasOwn(value, action) || !Array.isArray(value[action])) continue
-    const chords = value[action].map(normalizeChord).filter(Boolean)
+  for (const target of Object.keys(value)) {
+    if (!isTarget(familyId(runtime), target) || !Array.isArray(value[target])) continue
+    const chords = value[target].map(normalizeChord).filter(Boolean)
     const unique = [...new Map(chords.map((chord) => [chord.join(' '), chord])).values()].slice(0, MAX_CHORDS)
-    if (unique.length) triggers[action] = unique
+    if (unique.length) triggers[target] = unique
   }
   return triggers
+}
+
+/** Unknown keyboards, keys and targets dropped. */
+function normalizeKeys(runtime, value) {
+  const keys = {}
+  for (const keypad of KEYPAD_FAMILIES[familyId(runtime)].styles) {
+    if (!isMap(value) || !Object.hasOwn(value, keypad) || !isMap(value[keypad])) continue
+    const own = Object.entries(value[keypad]).filter(([unit, target]) => keypadUnitIds(keypad).has(unit) && isTarget(familyId(runtime), target))
+    if (own.length) keys[keypad] = Object.fromEntries(own)
+  }
+  return keys
+}
+
+/** `keys` with drawn keys of one keyboard set to targets ({ [key id]: target }); null gives a key back its own. */
+export function withKeys(keys, keypad, patch) {
+  const own = { ...keys[keypad], ...patch }
+  return { ...keys, [keypad]: Object.fromEntries(Object.entries(own).filter(([, target]) => target)) }
+}
+
+/** The targets a scheme's triggers have rows for: a phone's every key, for Flash the ones something presses. */
+export function triggerTargets(runtime, triggers) {
+  const family = familyForRuntime(runtime)
+  return family.actions ? family.actions.map(([id]) => id) : Object.keys(triggers || {}).filter((target) => triggers[target].length).sort(byNativeOrder)
+}
+
+/** What each key of a physical keyboard presses by itself, as the engine's keyboardBindings(). */
+export function keyboardBindings(triggers) {
+  const bindings = {}
+  for (const [target, chords] of Object.entries(triggers || {})) {
+    for (const chord of chords) if (chord.length === 1 && isKeyboard(chord)) bindings[chord[0]] ||= target
+  }
+  return bindings
 }
 
 export function addTrigger(triggers, action, chord) {
@@ -78,13 +114,9 @@ export function removeTrigger(triggers, action, chord) {
 /** The other actions that the same chord presses, as labels. */
 export function conflictsOf(runtime, triggers, action, chord) {
   const key = chordKey(chord)
-  const family = familyForRuntime(runtime)
-  return family.actions.filter(([other]) => other !== action && (triggers?.[other] || []).some((item) => chordKey(item) === key))
-    .map(([other]) => actionLabel(family.id, other))
+  return Object.keys(triggers || {}).filter((other) => other !== action && triggers[other].some((item) => chordKey(item) === key))
+    .map((other) => targetLabel(familyId(runtime), other))
 }
-
-/** Whether the triggers use on-screen keys as controls. */
-export const usesScreenKeys = (triggers) => Object.values(triggers || {}).some((chords) => chords.some((chord) => chord.some((control) => control.startsWith('screen:'))))
 
 function normalizeScheme(value) {
   if (!isMap(value)) return null
@@ -103,6 +135,7 @@ function normalizeScheme(value) {
     gameName: game ? text(value.gameName, 120) || game : '',
     orientation: !builtin && ORIENTATIONS.includes(value.orientation) ? value.orientation : null,
     triggers: normalizeTriggers(runtime, value.triggers),
+    keys: normalizeKeys(runtime, value.keys),
     keypad: {
       visible: typeof keypad.visible === 'boolean' ? keypad.visible : null,
       style: KEYPAD_FAMILIES[familyId(runtime)].styles.includes(keypad.style) ? keypad.style : null,
@@ -124,25 +157,69 @@ function bindingTriggers(...maps) {
   return triggers
 }
 
-/** The built-in scheme of a game type that was never edited: the key mapping the 「键盘」 page kept before schemes. */
-function firstBuiltin(runtime, storage) {
-  const legacy = readJson(storage, `xiaochao.input.v1.global.${familyId(runtime)}`)
-  const triggers = isMap(legacy?.keyboard) && isMap(legacy?.gamepad) ? bindingTriggers(legacy.keyboard, legacy.gamepad) : null
-  return normalizeScheme({ id: builtinId(runtime), runtime, triggers })
+/** The key mapping the 「键盘」 page kept for a family before schemes, as triggers. */
+function oldTriggers(family, storage) {
+  const legacy = readJson(storage, `xiaochao.input.v1.global.${family}`)
+  return isMap(legacy?.keyboard) && isMap(legacy?.gamepad) ? bindingTriggers(legacy.keyboard, legacy.gamepad) : null
 }
 
-function readStore(storage) {
-  const saved = readJson(storage, SCHEMES_KEY)
+/** The Flash built-in scheme as an older version stored it. */
+const oldBuiltin = (storage) => {
+  const stored = readOld(storage, OLD_SCHEMES_KEY)?.schemes
+  return (Array.isArray(stored) && stored.find((item) => item?.id === builtinId('flash'))) || { triggers: oldTriggers('flash', storage) }
+}
+
+/** The built-in scheme of a game type that was never edited. */
+function firstBuiltin(runtime, storage) {
+  const scheme = { id: builtinId(runtime), runtime, triggers: oldTriggers(familyId(runtime), storage) }
+  return runtime === 'flash' ? upgradeFlash(scheme, oldFlashKeys(storage).of(null)) : scheme
+}
+
+function parseStore(saved, storage) {
   const schemes = new Map()
   for (const value of Array.isArray(saved?.schemes) ? saved.schemes.slice(0, MAX_SCHEMES) : []) {
     const scheme = normalizeScheme(value)
     if (scheme) schemes.set(scheme.id, scheme)
   }
   for (const [runtime] of RUNTIMES) {
-    if (!schemes.has(builtinId(runtime))) schemes.set(builtinId(runtime), firstBuiltin(runtime, storage))
+    if (!schemes.has(builtinId(runtime))) schemes.set(builtinId(runtime), normalizeScheme(firstBuiltin(runtime, storage)))
   }
   const active = isMap(saved?.active) ? Object.entries(saved.active).filter(([, id]) => schemes.has(id)) : []
-  return { version: 1, schemes: [...schemes.values()], active: Object.fromEntries(active) }
+  return { version: 2, schemes: [...schemes.values()], active: Object.fromEntries(active) }
+}
+
+/** The store as it is before the first change: what an older version stored, with the keys a Flash game's actions sent
+ *  made part of its schemes. A game that had keys of its own gets its own copy of each shared scheme it uses. */
+function upgradedStore(storage) {
+  const old = readOld(storage, OLD_SCHEMES_KEY)
+  const stored = Array.isArray(old?.schemes) ? old.schemes : []
+  const flashKeys = oldFlashKeys(storage)
+  const store = parseStore({ ...old, schemes: stored.map((scheme) => (scheme?.runtime === 'flash' ? upgradeFlash(scheme, flashKeys.of(scheme.game)) : scheme)) }, storage)
+  const shared = JSON.stringify(flashKeys.of(null))
+  for (const file of flashKeys.games) {
+    const codes = flashKeys.of(file)
+    // One with a mapping from before schemes gets it as its scheme when it starts (migrateLegacyBindings).
+    if (JSON.stringify(codes) === shared || readJson(storage, `xiaochao.input.v1.${encodeURIComponent(`flash:${file}`)}`)) continue
+    const game = oldGameId(file)
+    const used = ORIENTATIONS.map((orientation) => ({ runtime: 'flash', game, orientation })).map((context) => [context, resolveIn(store, context)])
+    for (const [context, scheme] of used) {
+      if (scheme.game) continue
+      const id = `flash-keys:${game}:${scheme.id}`
+      if (!store.schemes.some((item) => item.id === id)) {
+        const gameName = file === game ? file.replace(/\.swf$/i, '') : '本机游戏'
+        const source = stored.find((item) => item?.id === scheme.id) || oldBuiltin(storage)
+        const copy = { ...source, id, runtime: 'flash', name: `${gameName.slice(0, MAX_NAME - 6)}（原按键）`, game, gameName, orientation: scheme.orientation, updatedAt: scheme.updatedAt }
+        store.schemes.push(normalizeScheme(upgradeFlash(copy, codes)))
+      }
+      store.active[slotOf(context)] = id
+    }
+  }
+  return store
+}
+
+function readStore(storage) {
+  const saved = readJson(storage, SCHEMES_KEY)
+  return isMap(saved) ? parseStore(saved, storage) : upgradedStore(storage)
 }
 
 // `ok: false`: nothing was changed (storage full or blocked) and the caller has to say so.
@@ -199,6 +276,9 @@ export function removeScheme(id, options) {
   return writeStore(store, env)
 }
 
+// What every 「恢复默认」 of a scheme undoes; the floating keypad's place is the family's (runtime/keypad-prefs.js).
+export const RESET_NOTE = '改过的按键会丢失；浮空键盘回到默认的位置和大小，同类游戏共用这个位置。'
+
 export const newSchemeId = () => `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 /** `base`, or the first of 「base 2」, 「base 3」… that no scheme has yet. */
@@ -227,11 +307,11 @@ export function addChord(id, action, chord, defaults, options) {
   return saveScheme({ ...scheme, triggers: next }, options)
 }
 
-/** Back to the default keys; the built-in scheme also stops pinning the on-screen keypad. */
+/** Back to the default keys, drawn and physical; the built-in scheme also stops pinning the on-screen keypad. */
 export function resetScheme(id, options) {
   const source = getScheme(id, options)
   if (!source) return refused('方案已不存在。')
-  return saveScheme({ ...source, triggers: null, keypad: isBuiltin(source) ? null : source.keypad }, options)
+  return saveScheme({ ...source, triggers: null, keys: {}, keypad: isBuiltin(source) ? null : source.keypad }, options)
 }
 
 const matches = (scheme, { runtime, game = null, orientation = null }) => scheme.runtime === runtime
@@ -252,8 +332,9 @@ export function matchingSchemes(context, options) {
 
 /** The scheme in use: the player's pick for this game while it still matches, else a scheme made for this game, else the
  *  game type's default (setDefaultScheme), else the built-in one. */
-export function resolveScheme(context, options) {
-  const store = readStore(environment(options).storage)
+export const resolveScheme = (context, options) => resolveIn(readStore(environment(options).storage), context)
+
+function resolveIn(store, context) {
   const candidates = matching(store, context)
   const at = (slot) => candidates.find((scheme) => scheme.id === store.active[slot])
   return at(slotOf(context)) || candidates.find((scheme) => scheme.game) || at(slotOf({ ...context, game: null }))
@@ -339,13 +420,18 @@ export function migrateLegacyBindings({ runtime, game, gameName }, legacy, defau
   const id = `legacy:${runtime}:${game}`
   const existing = getScheme(id, options)
   if (existing) return { ok: true, error: '', scheme: existing }
-  const base = getScheme(builtinId(runtime), options).triggers || defaults?.triggers || {}
-  const half = (map, keep) => (isMap(map) ? bindingTriggers(map)
+  const { storage } = environment(options)
+  const codes = runtime === 'flash' ? oldFlashKeys(storage).of(game) : null
+  // For Flash, the shared mapping as it was, with the keys this game's actions sent.
+  const base = (codes ? upgradeFlash(oldBuiltin(storage), codes) : getScheme(builtinId(runtime), options)).triggers || defaults?.triggers || {}
+  const named = (map) => (codes ? codeTriggers(bindingTriggers(map), codes) : bindingTriggers(map))
+  const half = (map, keep) => (isMap(map) ? named(map)
     : Object.fromEntries(Object.entries(base).map(([action, chords]) => [action, chords.filter(keep)])))
   const keyboard = half(legacy.keyboard, isKeyboard)
   const gamepad = half(legacy.gamepad, (chord) => !isKeyboard(chord))
   const triggers = {}
   for (const action of Object.keys({ ...keyboard, ...gamepad })) triggers[action] = [...(keyboard[action] || []), ...(gamepad[action] || [])]
   const suffix = '（原单独映射）'
-  return saveScheme({ id, name: `${gameName.slice(0, MAX_NAME - suffix.length)}${suffix}`, runtime, game, gameName, triggers }, options)
+  const scheme = { id, name: `${gameName.slice(0, MAX_NAME - suffix.length)}${suffix}`, runtime, game, gameName }
+  return saveScheme({ ...(codes && upgradeFlash(scheme, codes)), ...scheme, triggers }, options)
 }

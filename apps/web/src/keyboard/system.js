@@ -1,9 +1,10 @@
 // The keyboard system: every runtime keyboard family, its actions and keypads, and the names of the controls that
 // press them. The input engine itself is runtime/j2me/input-mapping.js (window.InputMapping) and owns the default
 // bindings; the player's key schemes are in schemes.js.
+import { keyUnits } from './hit-test.js'
 import { FLASH_LANDSCAPE, FLASH_PORTRAIT, getLayout, T9_DIGIT_LEGENDS, T9_ICON, T9_LANDSCAPE, T9_PORTRAIT } from './layouts.js'
+import { isNativeCode, keyName } from './native-keys.js'
 import { RUNTIME_NAMES } from '../names.js'
-import { directionCodes } from '../runtime/flash-keys.js'
 
 export const INPUT_ENGINE_URL = '/runtime/j2me/input-mapping.js'
 // How many controls a combination can have, as the engine counts them.
@@ -64,7 +65,7 @@ const digitSlot = (number) => (number === 'star' || number === 'pound' ? number 
 export function withTouchLayout(layout, touch, visualDpad) {
   if (!touch) return layout
   const act = (slot) => touch.actions?.[slot] || slot
-  const legend = (action) => actionLabel('phone', action)
+  const legend = (action) => targetLabel('phone', action)
   return {
     ...layout,
     keys: layout.keys.map((item) => {
@@ -95,10 +96,9 @@ const PHONE_ACTIONS = [
   ['star', '*'], ['pound', '#'],
   ...Array.from({ length: 10 }, (_, digit) => [`num${digit}`, String(digit)]),
 ]
-const FLASH_ACTIONS = [['up', '上'], ['down', '下'], ['left', '左'], ['right', '右'], ['ok', '确认'], ['a', 'A 键'], ['b', 'B 键']]
 
-/** Each family names the runtimes it serves, the actions its keys press, and the keyboard the 「键盘」 page draws so
- *  an action can be picked by tapping its key. Every family can show any keyboard of SCREEN_KEYPADS. */
+/** Each family names the runtimes it serves and the keyboard an action is captured on when the scheme's own cannot be
+ *  drawn. What its keys press (targets): a phone's 21 actions, or for Flash any key of a keyboard (native-keys.js). */
 export const KEYBOARD_FAMILIES = Object.freeze({
   phone: Object.freeze({
     id: 'phone',
@@ -106,15 +106,15 @@ export const KEYBOARD_FAMILIES = Object.freeze({
     runtimes: Object.freeze(['j2me', 'maopao']),
     runtimeLabel: `${RUNTIME_NAMES.j2me}、${RUNTIME_NAMES.maopao}`,
     actions: Object.freeze(PHONE_ACTIONS),
-    preview: T9_PORTRAIT,
+    preview: 't9',
   }),
   flash: Object.freeze({
     id: 'flash',
-    name: `${RUNTIME_NAMES.flash}手柄`,
+    name: `${RUNTIME_NAMES.flash}键盘`,
     runtimes: Object.freeze(['flash']),
     runtimeLabel: RUNTIME_NAMES.flash,
-    actions: Object.freeze(FLASH_ACTIONS),
-    preview: FLASH_PORTRAIT,
+    actions: null,
+    preview: 'gamepad',
   }),
 })
 
@@ -122,16 +122,12 @@ export function familyForRuntime(kind) {
   return Object.values(KEYBOARD_FAMILIES).find((family) => family.runtimes.includes(kind)) || null
 }
 
-export function actionLabel(family, action) {
-  return KEYBOARD_FAMILIES[family]?.actions.find(([id]) => id === action)?.[1] || action
-}
+const PHONE_LABELS = new Map(PHONE_ACTIONS)
 
-const KEY_NAMES = {
-  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: '空格', Enter: 'Enter', Escape: 'Esc',
-  Backspace: '退格', Delete: 'Delete', ShiftLeft: '左 Shift', ShiftRight: '右 Shift', ControlLeft: '左 Ctrl',
-  ControlRight: '右 Ctrl', AltLeft: '左 Alt', AltRight: '右 Alt', Tab: 'Tab', Minus: '-', Equal: '=',
-  NumpadMultiply: '小键盘 *', NumpadAdd: '小键盘 +', SoftLeft: '左软键', SoftRight: '右软键',
-}
+export const isTarget = (family, target) => (family === 'flash' ? isNativeCode(target) : PHONE_LABELS.has(target))
+
+/** What a target is called; `cap`: short, as printed on a key. */
+export const targetLabel = (family, target, options) => (family === 'flash' ? keyName(target, options) : PHONE_LABELS.get(target) || target)
 
 // The standard gamepad mapping (https://w3c.github.io/gamepad/#remapping): what is printed on the controller.
 const GAMEPAD_BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', '选择键', '开始键', '左摇杆按下', '右摇杆按下', '十字键上', '十字键下', '十字键左', '十字键右', '主页键']
@@ -140,7 +136,7 @@ const GAMEPAD_AXES = [['左摇杆左', '左摇杆右'], ['左摇杆上', '左摇
 /** A readable name for a control: a keyboard code or key, a gamepad button or axis direction, or a screen key.
  *  `standard: false` for a controller whose buttons the browser could not identify. */
 export function controlName(control, { family = 'phone', standard = true } = {}) {
-  if (control.startsWith('screen:')) return `屏幕 ${actionLabel(family, control.slice(7))}`
+  if (control.startsWith('screen:')) return `屏幕 ${targetLabel(family, control.slice(7))}`
   if (control.startsWith('button:')) {
     const index = Number(control.slice(7))
     return (standard && GAMEPAD_BUTTONS[index]) || `手柄按钮 ${index + 1}`
@@ -150,11 +146,7 @@ export function controlName(control, { family = 'phone', standard = true } = {})
     const [index, positive] = [Number(axis[1]), axis[2] === '+']
     return (standard && GAMEPAD_AXES[index]?.[Number(positive)]) || `摇杆轴 ${index + 1} ${positive ? '正向' : '负向'}`
   }
-  if (KEY_NAMES[control]) return KEY_NAMES[control]
-  if (/^Key[A-Z]$/.test(control)) return control.slice(3)
-  if (/^Digit\d$/.test(control)) return control.slice(5)
-  if (/^Numpad\d$/.test(control)) return `小键盘 ${control.slice(6)}`
-  return control
+  return keyName(control)
 }
 
 /** This window and the same-origin windows above it: a game runs in a frame, and a document only sees the gamepads once
@@ -250,13 +242,6 @@ export function captureChord({ family = 'phone', onDone, onChange, win = globalT
   return { press, release, cancel: stop }
 }
 
-/** The family action a key of a drawn keypad stands for (the 「键盘」 page edits or captures it when it is tapped). */
-export function previewAction(family, unit) {
-  if (!unit) return null
-  if (family === 'flash') return flashActionOf(unit)
-  return PHONE_ACTION_IDS.has(unit.value) ? unit.value : null
-}
-
 // What a screen key does in each family. Phone runtimes take actions: a key that carries a keyboard code acts like
 // that key on a physical keyboard (the family's 按键映射), and controller-style buttons have a fixed meaning.
 const PHONE_BUTTON_ACTIONS = Object.freeze({
@@ -275,25 +260,68 @@ export function phoneActionOf(unit, keyboardBindings) {
 
 // Flash games read keyboard keys. A phone-action key sends the key a phone keyboard would; the numeric keypad
 // preset's operator keys are named without their Numpad prefix.
-const FLASH_ACTION_CODES = Object.freeze({ ret: 'Escape', clear: 'Backspace', star: 'NumpadMultiply', pound: 'NumpadAdd' })
-const NUMPAD_CODES = Object.freeze({ Multiply: 'NumpadMultiply', Add: 'NumpadAdd', Divide: 'NumpadDivide', Subtract: 'NumpadSubtract', Decimal: 'NumpadDecimal' })
+const FLASH_CODES = Object.freeze({
+  up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', choice: 'Space', back: 'KeyX',
+  ret: 'Escape', clear: 'Backspace', star: 'NumpadMultiply', pound: 'NumpadAdd',
+  Multiply: 'NumpadMultiply', Add: 'NumpadAdd', Divide: 'NumpadDivide', Subtract: 'NumpadSubtract', Decimal: 'NumpadDecimal',
+})
 
-/** The flash action a screen key stands for, or null for a key that only sends its own keyboard code. Wheel and A / B
- *  keys of the gamepad are known by their part or id: the codes they carry are this game's own choice. */
-export function flashActionOf(unit) {
-  if (unit.keyId === 'flash-a' || unit.value === 'choice') return 'a'
-  if (unit.keyId === 'flash-b' || unit.value === 'back') return 'b'
-  if (unit.part) return unit.part === 'center' ? 'ok' : unit.part
-  return FLASH_ACTIONS.some(([id]) => id === unit.value) ? unit.value : null
+/** The keyboard code a screen key sends to a Flash game. */
+export function flashCodeOf({ value }) {
+  if (/^num\d$/.test(value)) return `Digit${value.slice(3)}`
+  return Object.hasOwn(FLASH_CODES, value) ? FLASH_CODES[value] : value || null
 }
 
-/** The keyboard code a screen key sends to a Flash game, given the game's 本游戏按键 (directions, OK, A, B). */
-export function flashCodeOf(unit, flashKeys) {
-  const value = unit.value
-  if (['up', 'down', 'left', 'right'].includes(value)) return directionCodes(flashKeys)[value]
-  if (value === 'ok') return flashKeys.ok
-  if (value === 'choice') return flashKeys.a
-  if (value === 'back') return flashKeys.b
-  if (/^num\d$/.test(value)) return `Digit${value.slice(3)}`
-  return FLASH_ACTION_CODES[value] || NUMPAD_CODES[value] || value || null
+/** What a screen key presses; `bindings`: the scheme's physical keyboard, which a phone's drawn letter keys follow. */
+export const screenTargetOf = (family, unit, bindings) => (family === 'flash' ? flashCodeOf(unit) : phoneActionOf(unit, bindings))
+
+const unitIds = new Map()
+
+/** The ids of every key of an on-screen keyboard, in either orientation. */
+export function keypadUnitIds(id) {
+  if (!unitIds.has(id)) {
+    const keypad = screenKeypad(id)
+    const layouts = keypad ? [keypad.portrait, keypad.landscape].map(getLayout) : []
+    unitIds.set(id, new Set(layouts.flatMap(({ keys }) => keys.flatMap(keyUnits)).map((unit) => unit.id)))
+  }
+  return unitIds.get(id)
+}
+
+// The gamepad's A / B legends name the keys a Flash game gets; on a phone they are OK and the right soft key.
+const PHONE_GAMEPAD_LEGENDS = { 'flash-a': '确认', 'flash-b': '返回' }
+
+/** An on-screen keyboard's layout as a family's games show it, before what a scheme changes. `touch`: the game's touch
+ *  layout, with TouchLayout.visualDpad. */
+export function familyLayout(family, keypad, layout, touch, visualDpad) {
+  if (family !== 'phone') return layout
+  if (keypad === 't9') return withTouchLayout(layout, touch, visualDpad)
+  if (keypad !== 'gamepad') return layout
+  return { ...layout, keys: layout.keys.map((item) => (PHONE_GAMEPAD_LEGENDS[item.id] ? { ...item, secondaryLegend: PHONE_GAMEPAD_LEGENDS[item.id] } : item)) }
+}
+
+/** A keyboard with the keys a scheme changed (`targets`: key id -> target): they press the target and are printed with it.
+ *  A wheel's direction shows its target's name in place of the arrow (`legends`). */
+export function withKeyTargets(layout, targets, family) {
+  if (!targets || !Object.keys(targets).length) return layout
+  const label = (target) => targetLabel(family, target, { cap: !String(target).startsWith('Numpad') })
+  return {
+    ...layout,
+    keys: layout.keys.map((item) => {
+      if (item.shape === 'wheel') {
+        const changed = Object.keys(item.wheel).filter((part) => targets[`${item.id}:${part}`])
+        if (!changed.length) return item
+        const wheel = { ...item.wheel }
+        const legends = {}
+        for (const part of changed) {
+          wheel[part] = targets[`${item.id}:${part}`]
+          if (part !== 'center') legends[part] = label(wheel[part])
+        }
+        return { ...item, wheel, legends, label: changed.includes('center') ? label(wheel.center) : item.label }
+      }
+      const value = targets[item.id]
+      if (!value) return item
+      // A phone's function key has room for one thing: its icon, or the name of what it presses now.
+      return item.shape === 'corner' ? { ...item, value, label: label(value), icon: undefined } : { ...item, value, secondaryLegend: label(value) }
+    }),
+  }
 }

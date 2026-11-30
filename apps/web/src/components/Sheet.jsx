@@ -31,9 +31,9 @@ export function keepTab(event, box) {
 
 /**
  * A bottom sheet over a page: takes the focus and keeps Tab in it; Escape, the app host's back key and the backdrop close
- * it; the focus goes back to what opened it. Its content is gone while it is closed.
+ * it; the focus goes back to what opened it. Its content is gone while it is closed. `getContainer`: where it is put.
  */
-export function Sheet({ open, label, className = '', onClose, children }) {
+export function Sheet({ open, label, className = '', onClose, getContainer, children }) {
   const sheet = useRef(null)
   useNativeBack(open, onClose, { escape: true })
   useEffect(() => {
@@ -49,7 +49,7 @@ export function Sheet({ open, label, className = '', onClose, children }) {
       if (!active || active === document.body || active.closest('.adm-popup')) focusPage(opener)
     }
   }, [open])
-  return <Popup visible={open} onClose={onClose} closeOnMaskClick destroyOnClose afterShow={() => sheet.current?.focus()}
+  return <Popup visible={open} onClose={onClose} closeOnMaskClick destroyOnClose getContainer={getContainer} afterShow={() => sheet.current?.focus()}
     className={`sheetPopup ${className}`} maskClassName="optionBackdrop" bodyClassName="optionSheet">
     <section ref={sheet} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>{children}</section>
   </Popup>

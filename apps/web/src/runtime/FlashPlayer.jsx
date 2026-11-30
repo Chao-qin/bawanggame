@@ -5,11 +5,11 @@ import { readable } from '../readable.js'
 import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
-import { FlashKeypad, useFlashKeys } from './FlashKeypad.jsx'
+import { FlashKeypad } from './FlashKeypad.jsx'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashPlayerBox } from './flash-player-box.js'
-import { directionCodes, keyOfCode } from './flash-keys.js'
+import { keyOfCode } from '../keyboard/native-keys.js'
 import { INPUT_ENGINE_URL, screenKeypad } from '../keyboard/system.js'
 
 // Ruffle tears a movie down when its element leaves the document. An exit while the movie is still loading removes
@@ -50,12 +50,6 @@ function watchFailures(element, onFailure) {
 
 const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'japaneseGothicMono', 'japaneseMincho']
 
-// The key a Flash gamepad action sends in this game (its 「本游戏按键」 choice).
-function codeForAction(keys, action) {
-  if (action === 'ok' || action === 'a' || action === 'b') return keys[action]
-  return directionCodes(keys)[action] || null
-}
-
 /** `covered`: a sheet or question is open over the game and has the keyboard. */
 export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
   const hostRef = useRef(null)
@@ -65,10 +59,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
   const [canReturn, setCanReturn] = useState(false)
   const [movie, setMovie] = useState(null)
   const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs('flash')
-  const [flashKeys] = useFlashKeys(game.file)
   const layout = effectiveLayout(keypadPrefs, useViewportOrientation())
-  const keysRef = useRef(flashKeys)
-  keysRef.current = flashKeys
 
   // The app body carries the layout while Flash plays, so the toolbar and stage follow the same rule as the phone
   // runtimes (mobile-ui.css); the lobby gets its body back on exit.
@@ -171,7 +162,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         player.style.top = '0'
         player.style.width = '100%'
         player.style.height = '100%'
-        player.style.backgroundColor = '#05070a'
+        player.style.backgroundColor = 'transparent'
         hostRef.current?.appendChild(player)
         // load()'s own rejection, which knows more, comes first.
         failures = watchFailures(player, (details) => setTimeout(() => fail(new Error('web game player failed', { cause: details }))))
@@ -195,16 +186,15 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
         await loading.ruffle().load(source)
         if (!alive || !session.active) destroyDetachedPlayer(loading)
         ensureActive()
-        // Gamepads and remapped keyboard keys (the 「键盘」 page / 按键映射) go through the shared input engine and
-        // reach the game as the keys this game's gamepad sends; unbound keyboard keys reach Ruffle untouched.
+        // The on-screen keyboard, gamepads and remapped keyboard keys go through the shared input engine and reach the
+        // game as keyboard keys; unbound keyboard keys reach Ruffle untouched.
         await loadClassic(INPUT_ENGINE_URL, session)
         ensureActive()
         const target = player
-        const send = (action, type) => {
-          const code = codeForAction(keysRef.current, action)
+        const send = (code, type) => {
           // Ruffle drops keys while it has no focus; one that something else on the page holds is left alone.
-          if (code && document.activeElement === document.body) target.focus({ preventScroll: true })
-          if (code) target.dispatchEvent(new KeyboardEvent(type, { key: keyOfCode(code), code, bubbles: true, cancelable: true }))
+          if (document.activeElement === document.body) target.focus({ preventScroll: true })
+          target.dispatchEvent(new KeyboardEvent(type, { key: keyOfCode(code), code, bubbles: true, cancelable: true }))
         }
         input = window.InputMapping?.create({
           family: 'flash',
@@ -213,7 +203,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
           gamepad: true,
           trustedOnly: true,
           repeat: false,
-          sink: { press: (action) => send(action, 'keydown'), release: (action) => send(action, 'keyup') },
+          sink: { press: (code) => send(code, 'keydown'), release: (code) => send(code, 'keyup') },
         }) || null
         if (input) {
           window.__XIAOCHAO_INPUT_CONTROLLER__ = input
@@ -259,6 +249,6 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
     {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? `返回${RUNTIME_NAMES.flash}` : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
     <FlashKeypad target={playerElement} visible={keypadPrefs.visible} layout={layout}
-      opacity={effectiveOpacity(keypadPrefs, 'flash')} keys={flashKeys} prefs={keypadPrefs} update={updateKeypadPrefs} />
+      opacity={effectiveOpacity(keypadPrefs, 'flash')} prefs={keypadPrefs} update={updateKeypadPrefs} />
   </div>
 }

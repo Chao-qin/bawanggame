@@ -258,6 +258,13 @@ export const KEYBOARD_LAYOUTS = [
 
 export const getLayout = (id) => KEYBOARD_LAYOUTS.find((layout) => layout.id === id)
 
+/** The size of the box around a layout's keys, in layout units. */
+export function layoutSize({ keys }) {
+  const left = Math.min(...keys.map((item) => item.x))
+  const top = Math.min(...keys.map((item) => item.y))
+  return { width: Math.max(...keys.map((item) => item.x + item.width)) - left, height: Math.max(...keys.map((item) => item.y + item.height)) - top }
+}
+
 /** One half of a layout (the keys of `group`), as a layout of its own. */
 export const layoutGroup = (layout, group) => ({ ...layout, id: `${layout.id}:${group}`, keys: layout.keys.filter((item) => item.group === group) })
 

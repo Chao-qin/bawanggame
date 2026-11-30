@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   addChord, addTrigger, builtinId, chordName, chordsOf, conflictsOf, createScheme, defaultScope, duplicateScheme, getScheme, isDefaultScheme, listSchemes,
   matchingSchemes, migrateLegacyBindings, removeScheme, removeTrigger, resetScheme, resolveScheme, saveScheme, schemeGame, SCHEMES_KEY,
-  selectScheme, setDefaultScheme, templates, usesScreenKeys,
+  selectScheme, setDefaultScheme, templates, triggerTargets, withKeys,
 } from './schemes.js'
 
 function environment(initial = {}) {
@@ -130,6 +130,7 @@ test('hostile stored data is dropped piece by piece', () => {
         {
           id: 'mixed', name: 42, runtime: 'j2me', game: 7, orientation: 'diagonal', updatedAt: 'now',
           keypad: { visible: 'yes', style: 'hologram' },
+          keys: { gamepad: { 'flash-a': 'num0', 'flash-b': 'Enter', constructor: 'ok', nope: 'ok' }, hologram: { a: 'ok' }, classic: { choice: 'ok' }, t9: 'x' },
           triggers: { up: [['KeyJ', 'KeyJ'], [], 'KeyK', ['a', 'b', 'c', 'd'], [1], ['KeyJ'], ['KeyZ', 'KeyA']], fly: [['KeyF']], ok: 'Enter' },
         },
       ],
@@ -139,7 +140,7 @@ test('hostile stored data is dropped piece by piece', () => {
   const mixed = getScheme('mixed', env)
   assert.deepEqual(mixed, {
     id: 'mixed', name: '未命名方案', runtime: 'j2me', game: null, gameName: '', orientation: null,
-    triggers: { up: [['KeyJ'], ['KeyA', 'KeyZ']] }, keypad: { visible: null, style: null }, updatedAt: 0,
+    triggers: { up: [['KeyJ'], ['KeyA', 'KeyZ']] }, keys: { gamepad: { 'flash-a': 'num0' } }, keypad: { visible: null, style: null }, updatedAt: 0,
   })
   assert.equal(listSchemes(env).length, 4, 'one scheme and the three built-in ones')
   for (const junk of ['{', '[]', '7', '{"schemes":{},"active":[]}']) {
@@ -213,7 +214,6 @@ test('an action takes several chords; the two spellings of a digit key are one',
   assert.equal(addTrigger(triggers, 'num5', ['Digit5']), triggers)
   triggers = addTrigger(triggers, 'num1', ['screen:choice'])
   assert.deepEqual(triggers.num1, [['button:0', 'button:4'], ['screen:choice']])
-  assert.equal(usesScreenKeys(triggers), true)
   assert.deepEqual(removeTrigger(triggers, 'num5', ['5']).num5, [])
   assert.equal(chordName(['button:0', 'button:4']), 'LB + A')
   assert.equal(chordName(['num1', 'screen:back']), '屏幕 右软键 + num1')
@@ -238,4 +238,86 @@ test('where a scheme is the one used by default', () => {
   setDefaultScheme('builtin:flash', true, options)
   assert.equal(defaultScope(portrait, options), null)
   assert.equal(defaultScope(builtin, options), 'both')
+})
+
+const OLD = 'xiaochao.input.schemes.v1'
+const FLASH_KEYS = 'xiaochao.flashKeys.v1'
+const inFlash = (env, game) => ['portrait', 'landscape'].map((orientation) => resolveScheme({ runtime: 'flash', game, orientation }, env))
+
+test('stored schemes are taken over: phone ones as they are, Flash ones with the keys their actions sent', () => {
+  const env = environment({
+    [OLD]: {
+      version: 1,
+      schemes: [
+        { id: 'phone', name: 'p', runtime: 'j2me', triggers: { ok: [['KeyJ']] }, keypad: { visible: false, style: 'gamepad' }, updatedAt: 5 },
+        { id: 'web', name: 'w', runtime: 'flash', triggers: { a: [['button:0'], ['button:4', 'screen:b']], b: [['KeyK']], up: [['button:12']] }, updatedAt: 6 },
+      ],
+      active: { 'flash||portrait': 'web', 'j2me||landscape': 'phone' },
+    },
+  })
+  assert.deepEqual([getScheme('phone', env).triggers, getScheme('phone', env).keypad], [{ ok: [['KeyJ']] }, { visible: false, style: 'gamepad' }])
+  const web = getScheme('web', env)
+  assert.deepEqual([web.triggers, web.keys], [{ Space: [['button:0'], ['button:4', 'screen:KeyX']], KeyX: [['KeyK']], ArrowUp: [['button:12']] }, {}])
+  assert.deepEqual(inFlash(env, 'x.swf').map(({ id }) => id), ['web', builtinId('flash')])
+  assert.equal(getScheme(builtinId('flash'), env).triggers, null)
+  saveScheme({ ...web, keys: withKeys(web.keys, 'gamepad', { 'flash-a': 'Numpad0' }) }, env)
+  assert.deepEqual(getScheme('web', env).keys, { gamepad: { 'flash-a': 'Numpad0' } })
+  assert.equal(resolveScheme({ runtime: 'j2me', game: 'a.jar', orientation: 'landscape' }, env).id, 'phone', 'the first change writes everything')
+})
+
+test('the keys every web game sent become the shared schemes\' keys, drawn and physical', () => {
+  const env = environment({ [FLASH_KEYS]: { '*': { directions: 'wasd', a: 'KeyZ', ok: 'nonsense' } } })
+  const { triggers, keys } = getScheme(builtinId('flash'), env)
+  assert.deepEqual(triggers, {
+    KeyZ: [['button:0'], ['button:2']], KeyX: [['button:1'], ['button:3']], Enter: [['button:9']],
+    KeyW: [['button:12'], ['axis:1:-']], KeyS: [['button:13'], ['axis:1:+']], KeyA: [['button:14'], ['axis:0:-']], KeyD: [['button:15'], ['axis:0:+']],
+  })
+  assert.deepEqual(keys, {
+    gamepad: { 'flash-dpad:up': 'KeyW', 'flash-dpad:down': 'KeyS', 'flash-dpad:left': 'KeyA', 'flash-dpad:right': 'KeyD', 'flash-a': 'KeyZ' },
+    t9: { 'dpad:up': 'KeyW', 'dpad:down': 'KeyS', 'dpad:left': 'KeyA', 'dpad:right': 'KeyD', choice: 'KeyZ' },
+  })
+})
+
+test('a game with keys of its own gets its own copy of each scheme it uses, and keeps its own schemes', () => {
+  const local = 'b1e2c3d4-0000-4000-8000-000000000000'
+  const env = environment({
+    [OLD]: {
+      version: 1,
+      schemes: [
+        { id: 'wide', name: 'w', runtime: 'flash', orientation: 'landscape', triggers: { a: [['KeyJ']] }, updatedAt: 1 },
+        { id: 'own', name: 'o', runtime: 'flash', game: 'own.swf', triggers: { b: [['KeyK']] }, updatedAt: 2 },
+      ],
+      active: { 'flash||landscape': 'wide' },
+    },
+    [FLASH_KEYS]: { 'a.swf': { a: 'KeyC' }, [local]: { b: 'ShiftLeft' }, 'own.swf': { b: 'KeyD' }, 'same.swf': { a: 'Space' } },
+  })
+  const [upright, wide] = inFlash(env, 'a.swf')
+  assert.deepEqual([upright.game, upright.orientation, upright.triggers.KeyC, upright.keys.gamepad], ['a.swf', null, [['button:0'], ['button:2']], { 'flash-a': 'KeyC' }])
+  assert.deepEqual([wide.game, wide.orientation, wide.triggers], ['a.swf', 'landscape', { KeyC: [['KeyJ']] }])
+  assert.deepEqual(inFlash(env, `local:${local}`).map(({ game, triggers }) => [game, Object.keys(triggers).includes('ShiftLeft')]), [[`local:${local}`, true], [`local:${local}`, false]])
+  assert.deepEqual(inFlash(env, 'own.swf').map(({ id, triggers }) => [id, triggers]), Array(2).fill(['own', { KeyD: [['KeyK']] }]))
+  assert.deepEqual(inFlash(env, 'same.swf').map(({ id }) => id), [builtinId('flash'), 'wide'])
+  const before = listSchemes(env)
+  saveScheme({ ...getScheme('own', env), name: 'renamed' }, env)
+  assert.deepEqual(listSchemes(env).map(({ id }) => id).sort(), before.map(({ id }) => id).sort(), 'written once, nothing is made twice')
+})
+
+test('a web game\'s mapping from before schemes names the keys its actions sent', () => {
+  const env = environment({ [FLASH_KEYS]: { 'a.swf': { a: 'KeyC' } }, 'xiaochao.input.v1.flash%3Aa.swf': { keyboard: { KeyJ: 'a' } } })
+  assert.equal(inFlash(env, 'a.swf')[0].id, builtinId('flash'), 'no copy: its own scheme is about to be made')
+  const { scheme } = migrateLegacyBindings({ runtime: 'flash', game: 'a.swf', gameName: 'A' }, { keyboard: { KeyJ: 'a' } }, { triggers: { Space: [['button:0']] } }, env)
+  assert.deepEqual([scheme.triggers, scheme.keys.gamepad], [{ KeyC: [['KeyJ'], ['button:0'], ['button:2']], KeyX: [['button:1'], ['button:3']], Enter: [['button:9']], ArrowUp: [['button:12'], ['axis:1:-']], ArrowDown: [['button:13'], ['axis:1:+']], ArrowLeft: [['button:14'], ['axis:0:-']], ArrowRight: [['button:15'], ['axis:0:+']] }, { 'flash-a': 'KeyC' }])
+})
+
+test('「恢复默认」 gives every key back, drawn and physical', () => {
+  const env = environment()
+  make(env, { name: 'x', triggers: { up: [['KeyJ']] }, keys: { gamepad: { 'flash-a': 'num0' } } })
+  const { triggers, keys } = resetScheme('x', env).scheme
+  assert.deepEqual([triggers, keys], [null, {}])
+  assert.deepEqual(withKeys({ gamepad: { 'flash-a': 'num0' } }, 'gamepad', { 'flash-a': null, 'flash-b': 'ok' }), { gamepad: { 'flash-b': 'ok' } })
+})
+
+test('a phone has a row for every key, a web game for the keys in use', () => {
+  assert.equal(triggerTargets('j2me', {}).length, 21)
+  assert.deepEqual(triggerTargets('flash', { KeyX: [['button:1']], ArrowUp: [['button:12']], Enter: [] }), ['ArrowUp', 'KeyX'])
 })

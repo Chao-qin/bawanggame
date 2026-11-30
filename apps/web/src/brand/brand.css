@@ -6,8 +6,5 @@
 .brandWordmarkTide { fill: var(--ui-accent); stroke: var(--ui-accent); }
 /* The loading screens. */
 .brandMarkBoot { width: 64px; height: 64px; animation: brand-boot 1.6s ease-in-out infinite; }
-/* The stage stays dark in every theme, so the mark keeps its dark-ground colours there. */
-.brandMarkBoot .brandMarkCrown { fill: #2fe0c2; }
-.brandMarkBoot .brandMarkButton { fill: #ff5a3c; }
 @keyframes brand-boot { 50% { transform: translateY(-6px); opacity: 0.72; } }
 @media (prefers-reduced-motion: reduce) { .brandMarkBoot { animation: none; } }
