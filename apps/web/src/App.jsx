@@ -291,14 +291,18 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     if (isEmbeddedHost()) return applyFullscreenRef.current(!isFullscreen)
     try {
       if (fullscreenElement()) await exitFullscreen()
-      else if (playerRef.current?.requestFullscreen || playerRef.current?.webkitRequestFullscreen) {
-        const request = playerRef.current.requestFullscreen || playerRef.current.webkitRequestFullscreen
+      else {
+        // The fullscreen top layer cannot itself be transformed in Chromium. Keep the player inside the
+        // fullscreen root so the software orientation fallback can rotate it.
+        const fullscreenRoot = document.getElementById('root')
+        const request = fullscreenRoot?.requestFullscreen || fullscreenRoot?.webkitRequestFullscreen
+        if (!request) return
         try {
-          await request.call(playerRef.current, { navigationUI: 'hide' })
+          await request.call(fullscreenRoot, { navigationUI: 'hide' })
         } catch (_) {
           // Older Android WebViews reject the options object but still support
           // the fullscreen request itself.
-          await request.call(playerRef.current)
+          await request.call(fullscreenRoot)
         }
       }
     } catch (_) {}
