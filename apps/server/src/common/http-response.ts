@@ -7,6 +7,16 @@ export function requestUrl(req: IncomingMessage) {
   return new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
 }
 
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+
+// The address of the browser. In the Docker image nginx sits in front on loopback and passes it in X-Real-IP; the header
+// is believed only from a loopback peer, so a client that reaches Node directly cannot choose its own address.
+export function clientAddress(req: IncomingMessage) {
+  const peer = req.socket.remoteAddress ?? 'unknown'
+  const forwarded = req.headers['x-real-ip']
+  return LOOPBACK.has(peer) && typeof forwarded === 'string' && forwarded.trim() ? forwarded.trim() : peer
+}
+
 export function sendJson(res: ServerResponse, status: number, value: unknown, cause?: unknown) {
   if (status >= 500) logger.error(cause ?? value)
   res.writeHead(status, {

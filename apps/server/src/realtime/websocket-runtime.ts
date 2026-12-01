@@ -3,6 +3,7 @@ import { connect as tcpConnect } from 'node:net'
 import crypto from 'node:crypto'
 import { connect as tlsConnect } from 'node:tls'
 import { WebSocketServer, WebSocket } from 'ws'
+import { clientAddress } from '../common/http-response.js'
 
 export function createWebSocketRuntime() {
   const wss = new WebSocketServer({ noServer: true })
@@ -28,7 +29,7 @@ export function createWebSocketRuntime() {
   function handleBt(req: IncomingMessage, ws: WebSocket) {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
     const mode = url.searchParams.get('mode') ?? 'near'
-    const roomKey = mode === 'near' ? `n:${req.socket.remoteAddress ?? ''}` : `r:${(url.searchParams.get('room') ?? '').trim().toLowerCase()}`
+    const roomKey = mode === 'near' ? `n:${clientAddress(req)}` : `r:${(url.searchParams.get('room') ?? '').trim().toLowerCase()}`
     const pass = url.searchParams.get('pass') ?? ''
     let room = rooms.get(roomKey)
     if (!room) {

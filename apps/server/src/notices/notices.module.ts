@@ -2,7 +2,7 @@ import { All, Controller, HttpException, Inject, Module, Req, Res } from '@nestj
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
-import { requestUrl, sendJson } from '../common/http-response.js'
+import { clientAddress, requestUrl, sendJson } from '../common/http-response.js'
 import { readBody } from '../reporting/reporting.module.js'
 import { AdminAuth } from './admin-auth.js'
 import { createNotice, editNotice, NoticeInputError, publicFeed } from './notice.js'
@@ -110,7 +110,7 @@ class AdminController {
   }
 
   private async login(req: IncomingMessage, res: ServerResponse) {
-    const client = req.socket.remoteAddress ?? 'unknown'
+    const client = clientAddress(req)
     const tooMany = () => {
       const locked = this.auth.lockedFor(client)
       if (locked) send(res, 429, { error: 'too_many_attempts' }, { 'Retry-After': String(locked) })

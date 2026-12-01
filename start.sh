@@ -13,6 +13,15 @@ if [ -z "$TURN_URL" ] && [ -z "$RENDER" ] && [ "$TURN" != "0" ] && command -v tu
     turnserver -c turnserver.conf --external-ip="$TURN_IP" --static-auth-secret="$TURN_SECRET" "${turn_options[@]}" &
   fi
 fi
+# In the Docker image nginx owns the public port and serves static files; Node moves to loopback behind it.
+if [ -n "$NGINX_TEMPLATE" ]; then
+  public_port=${PORT:-8080}
+  export PORT=${UPSTREAM_PORT:-3000} HOST=127.0.0.1
+  mkdir -p /tmp/nginx
+  sed -e "s/__PORT__/$public_port/" -e "s/__UPSTREAM_PORT__/$PORT/" "$NGINX_TEMPLATE" > /tmp/nginx/nginx.conf
+  nginx -t -c /tmp/nginx/nginx.conf
+  nginx -c /tmp/nginx/nginx.conf &
+fi
 if [ "$#" -eq 0 ]; then
   set -- pnpm start
 fi

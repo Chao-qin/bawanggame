@@ -41,11 +41,11 @@ RUN node -e "const fs=require('fs');const games=JSON.parse(fs.readFileSync('/cat
 FROM node:22-bookworm-slim AS runtime
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates coturn curl \
+ && apt-get install -y --no-install-recommends ca-certificates coturn curl nginx \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices
+ENV NODE_ENV=production PORT=8080 NGINX_TEMPLATE=/app/nginx.conf TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices
 
 COPY --from=build /app/public/ public/
 COPY --from=production-dependencies /app/node_modules/ node_modules/
@@ -55,14 +55,19 @@ COPY --from=build /app/apps/server/package.json apps/server/
 COPY --from=build /app/apps/server/dist/src/ apps/server/dist/src/
 COPY runtime/ runtime/
 COPY games/jar/.keep games/jar/
-COPY start.sh turnserver.conf ./
+COPY start.sh turnserver.conf nginx.conf ./
 COPY --from=mrp-runtime /vmrp/vmrp_v1.0/ maopao-revival/vendor/vmrp.github.io/vmrp_v1.0/
 COPY --from=mrp-runtime /catalog/manifest.json maopao-revival/vendor/vmrp.github.io/hall/manifest.json
+# nginx serves these files itself; gzip_static picks the .gz next to each one, so nothing is compressed per request.
+RUN find public runtime maopao-revival -type f -size +1k \
+      \( -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.html' -o -name '*.json' -o -name '*.svg' \
+         -o -name '*.wasm' -o -name '*.uc2' -o -name '*.ext' -o -name '*.webmanifest' \) \
+      -exec gzip -9 -k -f {} +
 RUN install -d -o node -g node "$TURN_STATE_DIR" "$LOG_DIR" "$NOTICES_DIR"
 
 USER node
 EXPOSE 8080 3478/tcp 3478/udp 49160-49200/udp
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s \
-  CMD curl -fsS "http://127.0.0.1:${PORT}/" > /dev/null || exit 1
+  CMD curl -fsS "http://127.0.0.1:${PORT}/" > /dev/null && curl -fsS "http://127.0.0.1:${PORT}/api/notices" > /dev/null || exit 1
 ENTRYPOINT ["bash", "start.sh"]
 CMD ["node", "apps/server/dist/src/main.js"]
