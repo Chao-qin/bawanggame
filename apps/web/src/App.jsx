@@ -132,6 +132,14 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const runtimeCleanupRef = useRef(noopCleanup)
   const exitStartedRef = useRef(false)
   const settingsReady = game.kind === 'j2me' && runtimeReadyFor === game.file
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'))
+      window.dispatchEvent(new CustomEvent('xiaochao:viewportchange'))
+      window.ScreenSetup?.refit?.()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [toolbarCollapsed])
   const registerRuntimeCleanup = useCallback((cleanup) => {
     runtimeCleanupRef.current = typeof cleanup === 'function' ? cleanup : noopCleanup
   }, [])

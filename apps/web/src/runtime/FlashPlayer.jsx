@@ -3,6 +3,7 @@ import { reportError } from '../error-reporting.js'
 import { before, RUNTIME_NAMES } from '../names.js'
 import { readable } from '../readable.js'
 import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
+import { observeResize } from './observe-resize.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
 import { FlashKeypad } from './FlashKeypad.jsx'
@@ -84,9 +85,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
       Object.assign(style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
     }
     place()
-    const observer = new ResizeObserver(place)
-    observer.observe(host)
-    return () => observer.disconnect()
+    return observeResize(host, place, { win: window })
   }, [playerElement, movie, keypadPrefs.fit])
 
   useEffect(() => {

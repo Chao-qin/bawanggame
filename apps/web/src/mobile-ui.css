@@ -1063,12 +1063,25 @@ html[data-forced-rotation='cw'] #root {
   transform-origin: 0 0;
   transform: translateX(var(--viewport-height)) rotate(90deg);
 }
-html[data-forced-rotation='cw'] .player:is(:fullscreen, :-webkit-full-screen) {
-  inset: 0 auto auto 0;
-  width: var(--viewport-width);
-  height: var(--viewport-height);
-  max-width: none;
-  max-height: none;
-  transform-origin: 0 0;
-  transform: translateX(var(--viewport-height)) rotate(90deg);
+/* Chrome's fullscreen UA sheet pins :fullscreen inset/size with !important and renders it in the top
+   layer; author !important restores the forced 90° turn. responsive.js swaps --viewport-width/height while
+   forced rotation is on, so the box is physical viewport turned, matching #root and orientation.js touch mapping. */
+html[data-forced-rotation='cw'] .player:is(:fullscreen, :-webkit-full-screen, :-moz-full-screen) {
+  position: fixed !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: var(--viewport-width) !important;
+  height: var(--viewport-height) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-sizing: border-box !important;
+  transform-origin: 0 0 !important;
+  transform: translateX(var(--viewport-height)) rotate(90deg) !important;
 }

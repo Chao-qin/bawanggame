@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { clampScale, DEFAULT_PLACE, effectiveOpacity, SCALE_RANGE } from './keypad-prefs.js'
 import { useNativeBack } from '../native-back.js'
 import { clampMove, HANDLE, handlePlace, ownPlace, scaledBox } from './keypad-place.js'
+import { observeResize } from './observe-resize.js'
 
 // Asks the player to open its 设置 sheet on a tab ('keypad' 键盘, 'mapping' 按键映射); Player in App.jsx listens.
 export const RUNTIME_SHEET_EVENT = 'xiaochao:runtimesheet'
@@ -146,13 +147,12 @@ function useLayerGeometry(layer) {
       })
     }
     sync()
-    const observer = new ResizeObserver(sync)
-    for (const node of [layer, stage, toolbar]) observer.observe(node)
+    const disconnect = observeResize([layer, stage, toolbar], sync, { win: window })
     // A turned screen can move the safe areas without resizing anything.
     const events = ['xiaochao:viewportchange', 'resize', 'fullscreenchange']
     for (const type of events) window.addEventListener(type, sync)
     return () => {
-      observer.disconnect()
+      disconnect()
       for (const type of events) window.removeEventListener(type, sync)
     }
   }, [layer])

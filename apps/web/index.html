@@ -34,7 +34,8 @@
           return !!el && (el.isContentEditable || (el.matches && el.matches('input, textarea, select')))
         }
         function blockGesture(event) {
-          if (event.touches && event.touches.length > 1) event.preventDefault()
+          // Safari's GestureEvent has no `touches`; a gesture* event IS a pinch, so block unconditionally.
+          event.preventDefault()
         }
         document.addEventListener('gesturestart', blockGesture, { passive: false, capture: true })
         document.addEventListener('gesturechange', blockGesture, { passive: false, capture: true })
