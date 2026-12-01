@@ -8,6 +8,8 @@ import { JARS_ROOT } from '../common/project-paths.js'
 
 type ManifestInfo = { name: string; suiteName: string; vendor: string; version: string; icon: string }
 
+const HIDDEN_DEFAULT_JARS = new Set(['SoundProbe.jar', 'Tetris.jar', 'VgmBrowser.jar', 'VgmBrowserNokia.jar'])
+
 function manifestInfo(file: string) {
   return new Promise<ManifestInfo | null>((done) => {
     yauzl.open(file, { lazyEntries: true }, (err, zip) => {
@@ -61,7 +63,7 @@ function zipEntry(file: string, wanted: string) {
 @Injectable()
 export class JarsService {
   async list() {
-    const names = (await fs.readdir(JARS_ROOT)).filter(n => n.toLowerCase().endsWith('.jar')).sort()
+    const names = (await fs.readdir(JARS_ROOT)).filter(n => n.toLowerCase().endsWith('.jar') && !HIDDEN_DEFAULT_JARS.has(n)).sort()
     const items = []
     for (const name of names) {
       const info = await manifestInfo(join(JARS_ROOT, name))

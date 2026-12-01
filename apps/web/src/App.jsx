@@ -194,6 +194,11 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     applyFullscreenRef.current = applyFullscreen
     syncFullscreen()
     const onViewportResize = () => { if (!refitting) requestRefit() }
+    // The toolbar can resize the stage without changing the viewport. Refit the game after layout settles.
+    const stageObserver = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => { if (!refitting) requestRefit(true) })
+      : null
+    stageObserver?.observe(stage)
     document.addEventListener('fullscreenchange', syncFullscreen)
     document.addEventListener('webkitfullscreenchange', syncFullscreen)
     window.addEventListener('xiaochao:viewportchange', onViewportResize)
@@ -203,6 +208,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         cancel(refitFrame)
       }
       document.body.classList.remove('fullscreen-active')
+      stageObserver?.disconnect()
       document.removeEventListener('fullscreenchange', syncFullscreen)
       document.removeEventListener('webkitfullscreenchange', syncFullscreen)
       window.removeEventListener('xiaochao:viewportchange', onViewportResize)

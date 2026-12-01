@@ -123,7 +123,7 @@ test('while turned, positions inside #root read in layout coordinates and are re
   assert.equal((win.listeners.touchstart || []).length, 0)
 })
 
-test('fullscreen never shows a turned page, and every fullscreen entry asks the browser to lock again', async () => {
+test('fullscreen keeps the fallback rotation until the browser changes orientation and locks again on re-entry', async () => {
   const locks = []
   const { win } = fakeWindow({ lock: (mode) => { locks.push(mode); return win.document.fullscreenElement ? Promise.resolve() : Promise.reject(new Error('not fullscreen')) } })
   const controller = createOrientationController(win)
@@ -133,7 +133,7 @@ test('fullscreen never shows a turned page, and every fullscreen entry asks the 
 
   win.document.fullscreenElement = {}
   win.document.fire('fullscreenchange')
-  assert.equal(controller.rotated, false, 'the fullscreen element is shown unturned')
+  assert.equal(controller.rotated, true, 'fullscreen keeps the fallback while the device is upright')
   controller.request(controller.requested)
   win.document.fullscreenElement = null
   win.document.fire('fullscreenchange')

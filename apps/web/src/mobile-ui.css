@@ -86,14 +86,26 @@ body {
   background: var(--ui-background);
   color: var(--ui-text);
 }
-/* 应用界面不是文档：长按不选字、不弹系统菜单；输入控件保留选择和粘贴。JS 兜底见 selection-guard.js。 */
+/* 应用界面不是文档：长按不选字、不弹系统菜单；输入控件保留选择和粘贴。JS 兜底见 selection-guard.js。
+   touch-action: manipulation 关掉双击/双击拖拽缩放（浏览器自己判定手势前先看祖先链，写在根上全局生效，
+   游戏区和面板各自声明的 none / pan-y 与它取交集，不受影响）。
+   -webkit-text-size-adjust: none 关掉 Android 字体缩放（font boosting）和 iOS 横屏自动放大字体。 */
 html,
 body {
   overscroll-behavior: none;
+  overscroll-behavior-y: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  touch-action: manipulation;
+}
+/* 图片不做原生拖拽（部分内核拖图片会连带选中/缩放），拖拽影子也去掉。 */
+img {
+  -webkit-user-drag: none;
+  user-select: none;
 }
 input,
 textarea,
@@ -555,6 +567,10 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 }
 .player .runtimeToolbar:not(.runtimeToolbarCollapsed) { padding-block: 2px; }
 .player .runtimeToolbarToggle { display: grid; }
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) .runtimeToolbarToggle {
+  --background-color: transparent;
+  --border-color: transparent;
+}
 body:not(.viewport-landscape) .player .playerStage {
   inset: var(--runtime-toolbar-row) 0 0 0;
 }
@@ -1044,6 +1060,15 @@ html[data-forced-rotation='cw'] #root {
   width: var(--viewport-width);
   height: var(--viewport-height);
   overflow: hidden;
+  transform-origin: 0 0;
+  transform: translateX(var(--viewport-height)) rotate(90deg);
+}
+html[data-forced-rotation='cw'] .player:is(:fullscreen, :-webkit-full-screen) {
+  inset: 0 auto auto 0;
+  width: var(--viewport-width);
+  height: var(--viewport-height);
+  max-width: none;
+  max-height: none;
   transform-origin: 0 0;
   transform: translateX(var(--viewport-height)) rotate(90deg);
 }

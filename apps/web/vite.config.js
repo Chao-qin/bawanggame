@@ -73,6 +73,7 @@ export default defineConfig({
     }),
   ],
   server: {
+    host: '0.0.0.0',
     port: 5173,
     proxy: {
       ...Object.fromEntries(proxyTargets.filter((p) => p !== '/dasong').map((p) => [p, apiTarget])),

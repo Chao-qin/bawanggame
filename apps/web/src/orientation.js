@@ -117,11 +117,11 @@ export function createOrientationController(win = window) {
     win.dispatchEvent(new win.Event('resize'))
   }
 
-  // A fullscreen element leaves #root's transform behind (the top layer is not transformed), so the page is never
-  // turned while one is shown; fullscreen is where the browser's own screen lock works.
+  // A fullscreen player is in the top layer, so CSS turns that element as well as #root when a native lock is
+  // unavailable. Once the device rotates, the resize event removes the fallback transform.
   function update() {
     const physical = win.innerWidth >= win.innerHeight ? 'landscape' : 'portrait'
-    setRotation(requested !== 'auto' && !nativeHost(win) && coarsePointer(win) && physical !== requested && !fullscreenElement(doc))
+    setRotation(requested !== 'auto' && !nativeHost(win) && coarsePointer(win) && physical !== requested)
   }
 
   // Leaving fullscreen releases the browser's screen lock; the next fullscreen entry has to lock again.

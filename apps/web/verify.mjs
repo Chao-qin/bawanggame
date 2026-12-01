@@ -903,6 +903,12 @@ try {
     const filled = await screenNow()
     console.log('J2ME fill width + 40% keypad:', JSON.stringify(filled))
     requireCheck(Math.abs(filled.canvas[2] - filled.boxContentWidth) <= 2 && filled.canvas[3] > filled.box[3] && Number(filled.opacity) === 0.4, 'fill width or keypad opacity not applied')
+    await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
+    await sleep(250)
+    await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
+    await sleep(600)
+    const filledCollapsed = await screenNow()
+    requireCheck(filledCollapsed.box[1] === 0 && Math.abs(filledCollapsed.canvas[2] - filledCollapsed.boxContentWidth) <= 2, 'width fit was not maintained after collapsing the toolbar')
     // The toolbar's keyboard button hides the keypad and the screen gets the stage.
     await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
     await sleep(150)
