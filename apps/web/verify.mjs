@@ -590,6 +590,18 @@ try {
       }
     }
   }
+  // When the browser refuses orientation locking, the fullscreen player itself must turn with the layout.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  await evaluate(`(() => { screen.orientation.lock = () => Promise.reject(new Error('unsupported')); localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style:'gamepad', visible:true, placement:'docked', layout:'landscape' })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); return true })()`)
+  await sleep(500)
+  await send('Runtime.evaluate', { expression: "document.querySelector('.player').requestFullscreen()", userGesture: true, awaitPromise: true, returnByValue: true })
+  await sleep(500)
+  const rotatedFullscreen = await evaluate(`(() => { const player=document.fullscreenElement; const style=player && getComputedStyle(player); return { fullscreen:!!player, rotation:document.documentElement.dataset.forcedRotation, transform:style?.transform, width:parseFloat(style?.width), height:parseFloat(style?.height) } })()`)
+  console.log('Flash fullscreen rotation fallback:', JSON.stringify(rotatedFullscreen))
+  requireCheck(rotatedFullscreen.fullscreen && rotatedFullscreen.rotation === 'cw' && rotatedFullscreen.transform !== 'none' && Math.abs(rotatedFullscreen.width - 844) < 2 && Math.abs(rotatedFullscreen.height - 390) < 2, 'fullscreen rotation fallback not applied')
+  await evaluate(`document.exitFullscreen(); localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style:'gamepad', visible:true, placement:'docked', layout:'auto' })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
+  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true })
+  await sleep(500)
   // The toolbar's keyboard button hides the keys and the screen takes the whole stage.
   await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
   await sleep(150)
