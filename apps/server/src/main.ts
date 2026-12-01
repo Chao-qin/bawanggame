@@ -12,7 +12,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false, bufferLogs: true })
   app.useLogger(app.get(AppLogger))
   app.enableShutdownHooks()
-  await app.listen(PORT, '0.0.0.0')
+  await app.listen(PORT, process.env.HOST ?? '0.0.0.0')
 
   const lanAddress = Object.values(networkInterfaces())
     .flat()

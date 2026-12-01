@@ -86,7 +86,7 @@ docker compose logs -f web
 docker compose down
 ```
 
-Render builds the same Dockerfile and supplies the container's `PORT` at runtime. Compose and Render run the Web service without publishing TURN ports. For direct Docker runs, set `TURN=0` to run just the Node service.
+Inside the image nginx listens on `PORT` and serves the built site and runtime files itself (immutable caching for hashed files, ETag revalidation for the rest, pre-compressed gzip); the Node server listens on `127.0.0.1:3000` behind it and keeps the API, WebSocket routes and catalogs. Anything nginx cannot find on disk is passed to Node. Running `pnpm start` or `deploy.sh` does not use nginx. Render builds the same Dockerfile and supplies the container's `PORT` at runtime. Compose and Render run the Web service without publishing TURN ports. For direct Docker runs, set `TURN=0` to run just the Node service.
 
 Run `node scripts/verify-web-docker.mjs` with Node.js 22 to test the image in an isolated Compose project. The test checks the built lobby and runtime assets, the read-only JAR mount, and 52java preflight without contacting the upstream catalog.
 
