@@ -558,6 +558,9 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 body:not(.viewport-landscape) .player .playerStage {
   inset: var(--runtime-toolbar-row) 0 0 0;
 }
+body:not(.viewport-landscape) .player.runtimePlayerToolbarCollapsed .playerStage {
+  inset: 0;
+}
 body.viewport-landscape .player .playerStage {
   inset: 0 var(--safe-area-right, 0px) 0 var(--runtime-toolbar-strip);
 }

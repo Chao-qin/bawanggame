@@ -39,8 +39,8 @@ export default defineConfig({
     runtimeFailureButton: 'mt-1 min-h-10 rounded-lg border border-danger bg-card px-4 text-sm font-semibold text-danger focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2',
   },
   preflights: [{
-    // The player's stage and toolbar room are laid out in mobile-ui.css (fixed, whether the toolbar is collapsed or
-    // not); only the collapsed toolbar's own look lives here.
+    // The player's stage and toolbar room are laid out in mobile-ui.css; only the collapsed toolbar's own look lives
+    // here.
     getCSS: () => ':root{--safe-area-top:env(safe-area-inset-top,0px);--safe-area-right:env(safe-area-inset-right,0px);--safe-area-bottom:env(safe-area-inset-bottom,0px);--safe-area-left:env(safe-area-inset-left,0px)}.runtimeToolbar.runtimeToolbarCollapsed{border:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;left:max(8px,var(--safe-area-left,env(safe-area-inset-left,0px)));right:auto;transform:none}',
   }],
 })
