@@ -163,6 +163,10 @@ function AppContent() {
               // The page scrolls inside its own container; a stretch or bounce of the whole view would drag the fixed bars along.
               overScrollMode="never"
               bounces={false}
+              // react-native-webview opens built-in pinch zoom by default; the site blocks zooming itself, so keep
+              // Android from re-enabling it (double-tap/pinch would rescale the whole document and expose gaps).
+              setBuiltInZoomControls={false}
+              setDisplayZoomControls={false}
               contentInsetAdjustmentBehavior="never"
               mixedContentMode="always"
               setSupportMultipleWindows={false}

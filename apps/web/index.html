@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- maximum-scale=1、user-scalable=no：手机浏览器与 PWA 下禁用双指/双击缩放（iOS Safari 对 user-scalable 的
+         支持不完整，下面的内联脚本再兜一层）。viewport-fit=cover 需要保留，安全区 inset 依赖它。 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#0b1220" />
@@ -20,6 +22,31 @@
         }
         document.documentElement.dataset.appTheme = theme
         document.querySelector('meta[name="theme-color"]').setAttribute('content', colors[theme])
+      })()
+    </script>
+    <!-- 手势缩放兜底：iOS Safari/PWA 忽略 viewport 的 user-scalable，用 gesture* 事件拦双指捏合；
+         粗指针设备上再拦双击放大（桌面 fine pointer 不拦，双击选词等行为保留）。运行时 iframe 也加载本页，同样生效。 -->
+    <script>
+      (function () {
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+        function editable(node) {
+          var el = node && node.nodeType === 1 ? node : node && node.parentElement
+          return !!el && (el.isContentEditable || (el.matches && el.matches('input, textarea, select')))
+        }
+        function blockGesture(event) {
+          // Safari's GestureEvent has no `touches`; a gesture* event IS a pinch, so block unconditionally.
+          event.preventDefault()
+        }
+        document.addEventListener('gesturestart', blockGesture, { passive: false, capture: true })
+        document.addEventListener('gesturechange', blockGesture, { passive: false, capture: true })
+        document.addEventListener('gestureend', function (event) {
+          event.preventDefault()
+        }, { passive: false, capture: true })
+        if (coarse) {
+          document.addEventListener('dblclick', function (event) {
+            if (!editable(event.target)) event.preventDefault()
+          }, { passive: false, capture: true })
+        }
       })()
     </script>
     <meta name="mobile-web-app-capable" content="yes" />

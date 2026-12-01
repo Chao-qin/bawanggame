@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile'
-import { AppstoreOutline, ArrowsAltOutline, CompassOutline, LeftOutline, MoreOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
+import { AppstoreOutline, ArrowsAltOutline, CompassOutline, LeftOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
@@ -125,6 +125,9 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const schemes = useSchemeSession(game, runtimeOrientation)
   const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs(keypadFamily || 'phone', schemes)
   const toolbarCollapsed = toolbarChoice?.room === toolbarRoom ? toolbarChoice.collapsed : toolbarRoom !== 'portrait'
+  const [toolbarDock, setToolbarDock] = useState({ side: 'left', y: 0.25 })
+  const toolbarDrag = useRef(null)
+  const suppressToolbarClick = useRef(false)
   const playerRef = useRef(null)
   const stageRef = useRef(null)
   const applyFullscreenRef = useRef(noopCleanup)
@@ -132,6 +135,36 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const runtimeCleanupRef = useRef(noopCleanup)
   const exitStartedRef = useRef(false)
   const settingsReady = game.kind === 'j2me' && runtimeReadyFor === game.file
+  const onToolbarPointerDown = (event) => {
+    if (!toolbarCollapsed || event.button !== 0) return
+    toolbarDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, startY: toolbarDock.y, moved: false }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  const onToolbarPointerMove = (event) => {
+    const drag = toolbarDrag.current
+    if (!drag || drag.id !== event.pointerId) return
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return
+    drag.moved = true
+    const box = playerRef.current?.getBoundingClientRect()
+    if (!box || !box.width || !box.height) return
+    const half = 22
+    const y = Math.max(half, Math.min(box.height - half, drag.startY * box.height + event.clientY - drag.y)) / box.height
+    setToolbarDock({ side: event.clientX - box.left < box.width / 2 ? 'left' : 'right', y })
+  }
+  const onToolbarPointerEnd = (event) => {
+    const drag = toolbarDrag.current
+    if (!drag || drag.id !== event.pointerId) return
+    suppressToolbarClick.current = drag.moved
+    toolbarDrag.current = null
+  }
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'))
+      window.dispatchEvent(new CustomEvent('xiaochao:viewportchange'))
+      window.ScreenSetup?.refit?.()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [toolbarCollapsed])
   const registerRuntimeCleanup = useCallback((cleanup) => {
     runtimeCleanupRef.current = typeof cleanup === 'function' ? cleanup : noopCleanup
   }, [])
@@ -194,6 +227,11 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     applyFullscreenRef.current = applyFullscreen
     syncFullscreen()
     const onViewportResize = () => { if (!refitting) requestRefit() }
+    // The toolbar can resize the stage without changing the viewport. Refit the game after layout settles.
+    const stageObserver = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => { if (!refitting) requestRefit(true) })
+      : null
+    stageObserver?.observe(stage)
     document.addEventListener('fullscreenchange', syncFullscreen)
     document.addEventListener('webkitfullscreenchange', syncFullscreen)
     window.addEventListener('xiaochao:viewportchange', onViewportResize)
@@ -203,6 +241,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         cancel(refitFrame)
       }
       document.body.classList.remove('fullscreen-active')
+      stageObserver?.disconnect()
       document.removeEventListener('fullscreenchange', syncFullscreen)
       document.removeEventListener('webkitfullscreenchange', syncFullscreen)
       window.removeEventListener('xiaochao:viewportchange', onViewportResize)
@@ -277,14 +316,18 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     if (isEmbeddedHost()) return applyFullscreenRef.current(!isFullscreen)
     try {
       if (fullscreenElement()) await exitFullscreen()
-      else if (playerRef.current?.requestFullscreen || playerRef.current?.webkitRequestFullscreen) {
-        const request = playerRef.current.requestFullscreen || playerRef.current.webkitRequestFullscreen
+      else {
+        // The fullscreen top layer cannot itself be transformed in Chromium. Keep the player inside the
+        // fullscreen root so the software orientation fallback can rotate it.
+        const fullscreenRoot = document.getElementById('root')
+        const request = fullscreenRoot?.requestFullscreen || fullscreenRoot?.webkitRequestFullscreen
+        if (!request) return
         try {
-          await request.call(playerRef.current, { navigationUI: 'hide' })
+          await request.call(fullscreenRoot, { navigationUI: 'hide' })
         } catch (_) {
           // Older Android WebViews reject the options object but still support
           // the fullscreen request itself.
-          await request.call(playerRef.current)
+          await request.call(fullscreenRoot)
         }
       }
     } catch (_) {}
@@ -321,12 +364,24 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       className={`player${toolbarCollapsed ? ' runtimePlayerToolbarCollapsed' : ''}`}
       data-runtime-orientation={runtimeOrientation}
     >
-      <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制" onClick={(event) => {
+      <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制"
+        style={toolbarCollapsed ? { top: `${toolbarDock.y * 100}%`, left: toolbarDock.side === 'left' ? '0' : 'auto', right: toolbarDock.side === 'right' ? '0' : 'auto' } : undefined}
+        data-dock={toolbarCollapsed ? toolbarDock.side : undefined}
+        onClick={(event) => {
         event.stopPropagation()
         // Not for a button pressed with the keyboard, which keeps its place in the toolbar.
         if (event.detail > 0 && !event.target.closest('[aria-haspopup]')) focusGame()
       }}>
-        <Button className="runtimeToolbarToggle" onClick={() => setToolbarChoice({ room: toolbarRoom, collapsed: !toolbarCollapsed })} aria-expanded={!toolbarCollapsed} aria-label={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'} title={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'}><MoreOutline aria-hidden="true" /></Button>
+        <button type="button" className="runtimeToolbarToggle" onPointerDown={onToolbarPointerDown} onPointerMove={onToolbarPointerMove} onPointerUp={onToolbarPointerEnd} onPointerCancel={onToolbarPointerEnd} onClick={() => {
+          if (suppressToolbarClick.current) { suppressToolbarClick.current = false; return }
+          setToolbarChoice({ room: toolbarRoom, collapsed: !toolbarCollapsed })
+        }} aria-expanded={!toolbarCollapsed} aria-label={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'} title={toolbarCollapsed ? '展开游戏控制' : '收起游戏控制'}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M9 4v16" />
+            <path d={toolbarCollapsed ? 'M13 9l3 3-3 3' : 'M16 9l-3 3 3 3'} />
+          </svg>
+        </button>
           {!toolbarCollapsed && <div className="runtimeToolbarContent">
           <Button className="runtimeToolbarButton runtimeToolbarBack" onClick={requestBack} aria-label="返回大厅" title="返回大厅"><LeftOutline aria-hidden="true" /></Button>
           <strong className="runtimeGame" title={game.name || game.file}>{game.name || game.file}</strong>

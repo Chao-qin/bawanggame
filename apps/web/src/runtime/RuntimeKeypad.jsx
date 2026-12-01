@@ -113,10 +113,12 @@ export function useKeypadStage(prefs, { mrp = false } = {}) {
     syncLayout()
     window.addEventListener('xiaochao:viewportchange', syncLayout)
     // The game screen fits whatever space the keypad leaves: refit once the new layout is in.
+    // Toolbar-only changes resize the stage without a window resize; announce layout first,
+    // then refit J2ME after layout (no ResizeObserver dependency).
     const frame = requestAnimationFrame(() => {
-      try { window.ScreenSetup?.refit?.() } catch {}
       window.dispatchEvent(new Event('resize'))
       window.dispatchEvent(new CustomEvent('xiaochao:viewportchange'))
+      try { window.ScreenSetup?.refit?.() } catch {}
     })
     return () => {
       cancelAnimationFrame(frame)

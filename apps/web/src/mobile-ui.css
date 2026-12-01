@@ -86,14 +86,26 @@ body {
   background: var(--ui-background);
   color: var(--ui-text);
 }
-/* 应用界面不是文档：长按不选字、不弹系统菜单；输入控件保留选择和粘贴。JS 兜底见 selection-guard.js。 */
+/* 应用界面不是文档：长按不选字、不弹系统菜单；输入控件保留选择和粘贴。JS 兜底见 selection-guard.js。
+   touch-action: manipulation 关掉双击/双击拖拽缩放（浏览器自己判定手势前先看祖先链，写在根上全局生效，
+   游戏区和面板各自声明的 none / pan-y 与它取交集，不受影响）。
+   -webkit-text-size-adjust: none 关掉 Android 字体缩放（font boosting）和 iOS 横屏自动放大字体。 */
 html,
 body {
   overscroll-behavior: none;
+  overscroll-behavior-y: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  touch-action: manipulation;
+}
+/* 图片不做原生拖拽（部分内核拖图片会连带选中/缩放），拖拽影子也去掉。 */
+img {
+  -webkit-user-drag: none;
+  user-select: none;
 }
 input,
 textarea,
@@ -545,18 +557,75 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 }
 .flashRuffleHost ruffle-player { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-text) 16%, transparent), 0 14px 36px rgb(0 0 0 / 0.3); }
 
-/* Runtime player layout, every runtime (J2ME, MRP, Flash). The toolbar's room follows the screen itself: a row
-   above the stage on an upright screen, a strip left of it on a landscape one. That room is fixed — expanding or
-   collapsing the toolbar only shows or hides its buttons, so the stage, and the game screen in it, never changes
-   size. Inside the stage the runtime lays itself out by body[data-orientation] (the 「布局方向」 choice). */
+/* Runtime player layout, every runtime (J2ME, MRP, Flash). The toolbar's room follows the screen itself: a row above
+   the stage on an upright screen, a strip left of it on a landscape one. In portrait, collapsing the toolbar releases
+   its row; in landscape, the stage keeps its left strip. Inside the stage the runtime lays itself out by
+   body[data-orientation] (the 「布局方向」 choice). */
 :root {
   --runtime-toolbar-row: calc(max(8px, var(--safe-area-top, 0px)) + 58px);
   --runtime-toolbar-strip: calc(56px + var(--safe-area-left, 0px));
 }
 .player .runtimeToolbar:not(.runtimeToolbarCollapsed) { padding-block: 2px; }
-.player .runtimeToolbarToggle { display: grid; }
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 28%, var(--ui-border));
+  border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ui-surface) 86%, transparent), color-mix(in srgb, var(--ui-accent-soft) 65%, transparent));
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--ui-text) 14%, transparent), inset 0 1px 0 color-mix(in srgb, var(--ui-surface) 75%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
+}
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) .adm-button {
+  --background-color: transparent;
+  --border-color: transparent;
+}
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) .adm-button:active {
+  --background-color: var(--ui-accent-soft);
+}
+.player .runtimeToolbarToggle {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text);
+  cursor: pointer;
+}
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) .runtimeToolbarToggle {
+  --background-color: transparent;
+  --border-color: transparent;
+}
+.player .runtimeToolbar.runtimeToolbarCollapsed {
+  width: 44px;
+  max-width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  touch-action: none;
+}
+.player .runtimeToolbarCollapsed .runtimeToolbarToggle {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ui-surface) 90%, var(--ui-accent));
+  color: var(--ui-accent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-text) 20%, transparent);
+  touch-action: none;
+}
+.player .runtimeToolbarCollapsed[data-dock="left"] .runtimeToolbarToggle {
+  border-radius: 0 22px 22px 0;
+}
+.player .runtimeToolbarCollapsed[data-dock="right"] .runtimeToolbarToggle {
+  border-radius: 22px 0 0 22px;
+}
 body:not(.viewport-landscape) .player .playerStage {
   inset: var(--runtime-toolbar-row) 0 0 0;
+}
+body:not(.viewport-landscape) .player.runtimePlayerToolbarCollapsed .playerStage {
+  inset: 0;
 }
 body.viewport-landscape .player .playerStage {
   inset: 0 var(--safe-area-right, 0px) 0 var(--runtime-toolbar-strip);
@@ -574,8 +643,6 @@ body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
   width: max-content;
   max-width: calc(var(--runtime-stage-width) - 32px);
   transform: translateX(-50%);
-  background: var(--ui-surface);
-  border-color: var(--ui-border);
 }
 
 /* Fullscreen: the toolbar has no room of its own, and the stage takes the whole screen, cutout included. Only what is
@@ -1034,7 +1101,7 @@ html[data-forced-rotation='cw'],
 html[data-forced-rotation='cw'] body {
   overflow: hidden;
 }
-html[data-forced-rotation='cw'] #root {
+html[data-forced-rotation='cw'] #root:not(:fullscreen):not(:-webkit-full-screen) {
   position: fixed;
   top: 0;
   left: 0;
@@ -1043,4 +1110,25 @@ html[data-forced-rotation='cw'] #root {
   overflow: hidden;
   transform-origin: 0 0;
   transform: translateX(var(--viewport-height)) rotate(90deg);
+}
+/* The root is the fullscreen element; its player remains inside it and can be rotated independently of the
+   browser's fullscreen styles. */
+html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .player {
+  position: fixed !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: var(--viewport-width) !important;
+  height: var(--viewport-height) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-sizing: border-box !important;
+  transform-origin: 0 0 !important;
+  transform: translateX(var(--viewport-height)) rotate(90deg) !important;
 }

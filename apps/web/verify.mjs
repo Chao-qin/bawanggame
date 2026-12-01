@@ -543,6 +543,21 @@ try {
       requireCheck(layout.orientation === 'portrait' && layout.full, 'Portrait Flash gamepad missing')
       requireCheck(layout.canvas.width >= width - 2 && layout.full.top >= layout.canvas.bottom - 1, 'Portrait Flash stage/keypad layout is invalid')
     }
+    await evaluate(`(() => { const toggle=document.querySelector('.runtimeToolbarToggle'); if(toggle.getAttribute('aria-expanded') !== 'true') toggle.click(); return true })()`)
+    await sleep(180)
+    const stageBeforeToggle = await evaluate(`(() => { const r=document.querySelector('.playerStage').getBoundingClientRect(); return {top:r.top,height:r.height} })()`)
+    await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
+    await sleep(180)
+    const stageAfterCollapse = await evaluate(`(() => { const r=document.querySelector('.playerStage').getBoundingClientRect(); return {top:r.top,height:r.height} })()`)
+    if (width < height) {
+      requireCheck(stageAfterCollapse.top <= 1 && stageAfterCollapse.height > stageBeforeToggle.height, 'collapsing the portrait toolbar did not expand the game stage')
+      await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
+      await sleep(180)
+      const stageAfterExpand = await evaluate(`document.querySelector('.playerStage').getBoundingClientRect().top`)
+      requireCheck(stageAfterExpand > stageAfterCollapse.top, 'expanding the portrait toolbar did not restore its reserved row')
+    } else {
+      requireCheck(Math.abs(stageAfterCollapse.top - stageBeforeToggle.top) <= 1 && Math.abs(stageAfterCollapse.height - stageBeforeToggle.height) <= 1, 'collapsing the landscape toolbar changed the game stage')
+    }
     // Left on the wheel: the wheel is the whole landscape nav half, and the left part of the portrait keypad.
     const keyButton = await evaluate(`(() => {
       const host = document.querySelector('.flashKeypadNav .keyboardCanvas, .flashKeypadFull .keyboardCanvas').getBoundingClientRect()
@@ -575,6 +590,18 @@ try {
       }
     }
   }
+  // When the browser refuses orientation locking, the fullscreen player itself must turn with the layout.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  await evaluate(`(() => { screen.orientation.lock = () => Promise.reject(new Error('unsupported')); localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style:'gamepad', visible:true, placement:'docked', layout:'landscape' })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); return true })()`)
+  await sleep(500)
+  await send('Runtime.evaluate', { expression: "document.querySelector('#root').requestFullscreen()", userGesture: true, awaitPromise: true, returnByValue: true })
+  await sleep(500)
+  const rotatedFullscreen = await evaluate(`(() => { const player=document.querySelector('.player'); const style=player && getComputedStyle(player); return { fullscreen:!!document.fullscreenElement, rotation:document.documentElement.dataset.forcedRotation, transform:style?.transform, width:parseFloat(style?.width), height:parseFloat(style?.height) } })()`)
+  console.log('Flash fullscreen rotation fallback:', JSON.stringify(rotatedFullscreen))
+  requireCheck(rotatedFullscreen.fullscreen && rotatedFullscreen.rotation === 'cw' && rotatedFullscreen.transform !== 'none' && Math.abs(rotatedFullscreen.width - 844) < 2 && Math.abs(rotatedFullscreen.height - 390) < 2, 'fullscreen rotation fallback not applied')
+  await evaluate(`document.exitFullscreen(); localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style:'gamepad', visible:true, placement:'docked', layout:'auto' })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
+  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true })
+  await sleep(500)
   // The toolbar's keyboard button hides the keys and the screen takes the whole stage.
   await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
   await sleep(150)
@@ -858,13 +885,18 @@ try {
     for (const [width, height] of [[390, 844], [844, 390]]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true })
       await sleep(600)
-      // Collapsing or expanding the toolbar never moves or resizes the game screen.
+      // In portrait, collapsing the toolbar releases its row so the screen can use the full stage. Landscape keeps
+      // its side strip, so the stage and screen remain unchanged there.
       const before = await screenNow()
       await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
       await sleep(400)
       const after = await screenNow()
-      console.log(`J2ME toolbar toggle ${width}x${height}:`, JSON.stringify({ before: before.canvas, after: after.canvas }))
-      requireCheck(JSON.stringify(before.canvas) === JSON.stringify(after.canvas), `toggling the toolbar resized the game screen at ${width}x${height}`)
+      console.log(`J2ME toolbar toggle ${width}x${height}:`, JSON.stringify({ before: before.box, after: after.box }))
+      if (width < height) {
+        requireCheck(after.box[1] === 0 && after.box[3] > before.box[3], 'collapsed portrait toolbar did not give the screen its row')
+      } else {
+        requireCheck(JSON.stringify(before.canvas) === JSON.stringify(after.canvas), `toggling the landscape toolbar resized the game screen at ${width}x${height}`)
+      }
     }
     // The other layout direction, chosen by hand, on each orientation.
     await choose({ layout: 'portrait' })
@@ -883,6 +915,12 @@ try {
     const filled = await screenNow()
     console.log('J2ME fill width + 40% keypad:', JSON.stringify(filled))
     requireCheck(Math.abs(filled.canvas[2] - filled.boxContentWidth) <= 2 && filled.canvas[3] > filled.box[3] && Number(filled.opacity) === 0.4, 'fill width or keypad opacity not applied')
+    await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
+    await sleep(250)
+    await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
+    await sleep(600)
+    const filledCollapsed = await screenNow()
+    requireCheck(filledCollapsed.box[1] === 0 && Math.abs(filledCollapsed.canvas[2] - filledCollapsed.boxContentWidth) <= 2, 'width fit was not maintained after collapsing the toolbar')
     // The toolbar's keyboard button hides the keypad and the screen gets the stage.
     await evaluate(`(() => { const toggle = document.querySelector('.runtimeToolbarToggle'); if (toggle.getAttribute('aria-expanded') === 'false') toggle.click(); return true })()`)
     await sleep(150)

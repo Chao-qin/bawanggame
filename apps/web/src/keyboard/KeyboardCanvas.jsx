@@ -3,6 +3,7 @@ import { Arc, Circle, Group, Layer, Line, Rect, RegularPolygon, Shape, Stage, Te
 import { hitTest, layoutUnits, WHEEL_HUB, wheelGeometry } from './hit-test.js'
 import { cornerIconLayout } from './layouts.js'
 import { createPointerState, pointerDown, pointerMove, pointerTarget, pointerUp, pressedKeyIds, releaseAll } from './pointer-state.js'
+import { observeResize } from '../runtime/observe-resize.js'
 
 // Key body colours, top → bottom of the face. Depth comes from a solid edge under each key, not shadowBlur: a blurred
 // shadow per key over a DPR-3 canvas cost seconds per frame on a 4x-throttled CPU and froze the game beside it.
@@ -304,10 +305,9 @@ export function KeyboardCanvas({ layout, onKeyDown, onKeyUp, accessibleLabel = '
     // The laid-out size: a floating keypad may be scaled (CSS scale) or the page turned, which changes the
     // on-screen box but not the canvas the keys are drawn on.
     const update = () => setSize({ width: host.clientWidth, height: host.clientHeight })
-    const observer = new ResizeObserver(update)
-    observer.observe(host)
+    const disconnect = observeResize(host, update, { win: window })
     update()
-    return () => observer.disconnect()
+    return disconnect
   }, [])
 
   useEffect(() => {
