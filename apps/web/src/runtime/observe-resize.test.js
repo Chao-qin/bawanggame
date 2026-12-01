@@ -24,6 +24,52 @@ test('falls back to layout events after layout when ResizeObserver is unavailabl
   assert.equal(listeners.size, 0)
 })
 
+test('coalesces fallback events and cancels a scheduled animation frame on disconnect', () => {
+  const listeners = new Map()
+  const scheduled = []
+  const cancelled = []
+  const win = {
+    requestAnimationFrame(cb) { scheduled.push(cb); return scheduled.length },
+    cancelAnimationFrame(id) { cancelled.push(id) },
+    addEventListener(type, fn) { listeners.set(type, fn) },
+    removeEventListener(type, fn) { if (listeners.get(type) === fn) listeners.delete(type) },
+  }
+  let calls = 0
+  const disconnect = observeResize({}, () => { calls++ }, { win })
+  listeners.get('resize')()
+  listeners.get('resize')()
+  listeners.get('fullscreenchange')()
+  assert.equal(scheduled.length, 1)
+  const callback = scheduled.shift()
+  disconnect()
+  callback()
+  assert.deepEqual(cancelled, [1])
+  assert.equal(calls, 0)
+  assert.equal(listeners.size, 0)
+})
+
+test('cancels timeout fallback on disconnect and ignores an already scheduled callback', () => {
+  const listeners = new Map()
+  const scheduled = []
+  const cancelled = []
+  const win = {
+    setTimeout(cb) { scheduled.push(cb); return 42 },
+    clearTimeout(id) { cancelled.push(id) },
+    addEventListener(type, fn) { listeners.set(type, fn) },
+    removeEventListener(type, fn) { if (listeners.get(type) === fn) listeners.delete(type) },
+  }
+  let calls = 0
+  const disconnect = observeResize({}, () => { calls++ }, { win })
+  listeners.get('webkitfullscreenchange')()
+  listeners.get('webkitfullscreenchange')()
+  assert.equal(scheduled.length, 1)
+  const callback = scheduled.shift()
+  disconnect()
+  callback()
+  assert.deepEqual(cancelled, [42])
+  assert.equal(calls, 0)
+})
+
 test('uses ResizeObserver when available', () => {
   const observed = []
   class FakeRO {

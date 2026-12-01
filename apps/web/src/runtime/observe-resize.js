@@ -16,16 +16,50 @@ export function observeResize(targets, callback, { win = globalThis, events = FA
     for (const node of list) observer.observe(node)
     return () => observer.disconnect()
   }
+
+  let active = true
+  let scheduled = null
+
   const schedule = () => {
-    const run = () => callback()
-    if (typeof win?.requestAnimationFrame === 'function') win.requestAnimationFrame(run)
-    else if (typeof win?.setTimeout === 'function') win.setTimeout(run, 0)
-    else run()
+    if (!active || scheduled) return
+
+    const ticket = { cancel: () => {} }
+    scheduled = ticket
+    const run = () => {
+      if (scheduled !== ticket) return
+      scheduled = null
+      ticket.cancel = () => {}
+      if (active) callback()
+    }
+
+    if (typeof win?.requestAnimationFrame === 'function') {
+      const id = win.requestAnimationFrame(run)
+      if (scheduled === ticket && typeof win.cancelAnimationFrame === 'function') {
+        ticket.cancel = () => win.cancelAnimationFrame(id)
+      }
+    } else if (typeof win?.setTimeout === 'function') {
+      const id = win.setTimeout(run, 0)
+      if (scheduled === ticket && typeof win.clearTimeout === 'function') {
+        ticket.cancel = () => win.clearTimeout(id)
+      }
+    } else {
+      run()
+    }
   }
+
   const target = win?.addEventListener ? win : null
-  if (!target) return () => {}
+  if (!target) {
+    active = false
+    return () => {}
+  }
   for (const type of events) target.addEventListener(type, schedule, { passive: true })
   return () => {
+    if (!active) return
+    active = false
+    if (scheduled) {
+      scheduled.cancel()
+      scheduled = null
+    }
     for (const type of events) target.removeEventListener(type, schedule)
   }
 }

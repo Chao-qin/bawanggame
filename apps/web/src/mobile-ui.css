@@ -1053,7 +1053,7 @@ html[data-forced-rotation='cw'],
 html[data-forced-rotation='cw'] body {
   overflow: hidden;
 }
-html[data-forced-rotation='cw'] #root:not(:fullscreen) {
+html[data-forced-rotation='cw'] #root:not(:fullscreen):not(:-webkit-full-screen) {
   position: fixed;
   top: 0;
   left: 0;
