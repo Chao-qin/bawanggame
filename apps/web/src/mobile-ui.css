@@ -566,10 +566,60 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   --runtime-toolbar-strip: calc(56px + var(--safe-area-left, 0px));
 }
 .player .runtimeToolbar:not(.runtimeToolbarCollapsed) { padding-block: 2px; }
-.player .runtimeToolbarToggle { display: grid; }
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 28%, var(--ui-border));
+  border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ui-surface) 86%, transparent), color-mix(in srgb, var(--ui-accent-soft) 65%, transparent));
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--ui-text) 14%, transparent), inset 0 1px 0 color-mix(in srgb, var(--ui-surface) 75%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
+}
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) .adm-button {
+  --background-color: transparent;
+  --border-color: transparent;
+}
+.player .runtimeToolbar:not(.runtimeToolbarCollapsed) .adm-button:active {
+  --background-color: var(--ui-accent-soft);
+}
+.player .runtimeToolbarToggle {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text);
+  cursor: pointer;
+}
 .player .runtimeToolbar:not(.runtimeToolbarCollapsed) .runtimeToolbarToggle {
   --background-color: transparent;
   --border-color: transparent;
+}
+.player .runtimeToolbar.runtimeToolbarCollapsed {
+  width: 44px;
+  max-width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  touch-action: none;
+}
+.player .runtimeToolbarCollapsed .runtimeToolbarToggle {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ui-surface) 90%, var(--ui-accent));
+  color: var(--ui-accent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-text) 20%, transparent);
+  touch-action: none;
+}
+.player .runtimeToolbarCollapsed[data-dock="left"] .runtimeToolbarToggle {
+  border-radius: 0 22px 22px 0;
+}
+.player .runtimeToolbarCollapsed[data-dock="right"] .runtimeToolbarToggle {
+  border-radius: 22px 0 0 22px;
 }
 body:not(.viewport-landscape) .player .playerStage {
   inset: var(--runtime-toolbar-row) 0 0 0;
@@ -593,8 +643,6 @@ body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
   width: max-content;
   max-width: calc(var(--runtime-stage-width) - 32px);
   transform: translateX(-50%);
-  background: var(--ui-surface);
-  border-color: var(--ui-border);
 }
 
 /* Fullscreen: the toolbar has no room of its own, and the stage takes the whole screen, cutout included. Only what is
