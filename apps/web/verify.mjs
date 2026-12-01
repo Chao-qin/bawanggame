@@ -543,10 +543,12 @@ try {
       requireCheck(layout.orientation === 'portrait' && layout.full, 'Portrait Flash gamepad missing')
       requireCheck(layout.canvas.width >= width - 2 && layout.full.top >= layout.canvas.bottom - 1, 'Portrait Flash stage/keypad layout is invalid')
     }
-    const stageBeforeToggle = layout.stage
+    await evaluate(`(() => { const toggle=document.querySelector('.runtimeToolbarToggle'); if(toggle.getAttribute('aria-expanded') !== 'true') toggle.click(); return true })()`)
+    await sleep(180)
+    const stageBeforeToggle = await evaluate(`(() => { const r=document.querySelector('.playerStage').getBoundingClientRect(); return {top:r.top,height:r.height} })()`)
     await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
     await sleep(180)
-    let stageAfterCollapse = await evaluate(`(() => { const r=document.querySelector('.playerStage').getBoundingClientRect(); return {top:r.top,height:r.height} })()`)
+    const stageAfterCollapse = await evaluate(`(() => { const r=document.querySelector('.playerStage').getBoundingClientRect(); return {top:r.top,height:r.height} })()`)
     if (width < height) {
       requireCheck(stageAfterCollapse.top <= 1 && stageAfterCollapse.height > stageBeforeToggle.height, 'collapsing the portrait toolbar did not expand the game stage')
       await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
@@ -554,9 +556,6 @@ try {
       const stageAfterExpand = await evaluate(`document.querySelector('.playerStage').getBoundingClientRect().top`)
       requireCheck(stageAfterExpand > stageAfterCollapse.top, 'expanding the portrait toolbar did not restore its reserved row')
     } else {
-      await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
-      await sleep(180)
-      stageAfterCollapse = await evaluate(`(() => { const r=document.querySelector('.playerStage').getBoundingClientRect(); return {top:r.top,height:r.height} })()`)
       requireCheck(Math.abs(stageAfterCollapse.top - stageBeforeToggle.top) <= 1 && Math.abs(stageAfterCollapse.height - stageBeforeToggle.height) <= 1, 'collapsing the landscape toolbar changed the game stage')
     }
     // Left on the wheel: the wheel is the whole landscape nav half, and the left part of the portrait keypad.
