@@ -50,7 +50,10 @@ cp "$ROOT/games/flash/sample-game.swf" "$DEST/flash/sample-game.swf"
 
 # JAR 游戏通过 /jar/* 提供
 mkdir -p "$DEST/jar"
-find games/jar -maxdepth 1 -type f -name '*.jar' -exec cp {} "$DEST/jar/" \;
+find games/jar -maxdepth 1 -type f -iname '*.jar' \
+  ! -iname 'SoundProbe.jar' ! -iname 'Tetris.jar' \
+  ! -iname 'VgmBrowser.jar' ! -iname 'VgmBrowserNokia.jar' \
+  -exec cp {} "$DEST/jar/" \;
 
 # 冒泡运行时与大厅
 mkdir -p "$DEST/maopao/vmrp_v1.0" "$DEST/maopao/hall" "$DEST/maopao/public/mrps"
