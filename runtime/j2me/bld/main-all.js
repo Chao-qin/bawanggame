@@ -6777,6 +6777,8 @@ if (typeof module !== "undefined" && module.exports) {
     // height of the screen box; the stylesheet crops the other axis around the centre.
     var screenFit = document.body.dataset.screenFit;
     var s = screenFit === "width" ? physicalScreenWidth / w : screenFit === "height" ? physicalScreenHeight / h : Math.min(config.scale || 1, physicalScreenWidth / w, physicalScreenHeight / h);
+    // 「画面方案」 (body[data-screen-zoom]): the player's own size on top of the fit.
+    s *= Number(document.body.dataset.screenZoom) || 1;
     if (!(s > 0)) {
       s = 1;
     }

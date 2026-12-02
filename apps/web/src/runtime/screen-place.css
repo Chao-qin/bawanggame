@@ -1,0 +1,45 @@
+/* 「调整画面」 (ScreenPlace.jsx): a layer over the stage that takes every touch, and its bar at the top. */
+.screenAdjuster {
+  position: absolute;
+  z-index: 230;
+  inset: 0;
+  outline: 2px dashed color-mix(in srgb, var(--ui-accent) 80%, transparent);
+  outline-offset: -6px;
+  background: color-mix(in srgb, var(--ui-accent) 6%, transparent);
+}
+.screenAdjusterSurface {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.screenAdjusterSurface:active { cursor: grabbing; }
+.screenAdjusterBar {
+  position: absolute;
+  transition: opacity 120ms ease-out;
+  top: max(12px, var(--safe-area-top, 0px));
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md, 14px);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow, 0 8px 24px rgb(0 0 0 / 0.4));
+  color: var(--ui-text);
+  transform: translateX(-50%);
+}
+.screenAdjuster[data-moving] .screenAdjusterBar { opacity: 0.4; pointer-events: none; }
+.screenAdjusterHint { color: var(--ui-muted); font-size: 12px; }
+.screenAdjusterControls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.screenAdjusterControls .adm-button { min-width: 44px; min-height: 40px; }
+.screenAdjusterControls output { min-width: 48px; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
+
+/* 设置 → 画面 → 画面方案 */
+.screenPlaceFields { display: grid; gap: 12px; }
+.screenPlaceActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.screenPlaceActions .adm-button { min-height: 44px; }
+.screenPlaceActions .adm-button-primary { flex: 1 1 auto; }

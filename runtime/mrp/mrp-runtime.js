@@ -144,6 +144,8 @@
     // stylesheet crops the other axis around the centre.
     var screenFit = document.body.dataset.screenFit;
     var s = screenFit === 'width' ? box.clientWidth / 240 : screenFit === 'height' ? box.clientHeight / 320 : Math.min(box.clientWidth / 240, box.clientHeight / 320);
+    // 「画面方案」 (body[data-screen-zoom]): the player's own size on top of the fit.
+    s *= Number(document.body.dataset.screenZoom) || 1;
     if (!isFinite(s) || s <= 0) s = 1;
     var width = Math.floor(240 * s);
     var height = Math.floor(320 * s);
