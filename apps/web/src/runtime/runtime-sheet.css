@@ -18,7 +18,7 @@
 .runtimeSettingsTabs .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
 .runtimeSettingsTabs > .adm-tabs-content > * + * { margin-top: 12px; }
 /* What could not be saved is said wherever the sheet is scrolled to. */
-:is(.runtimeSettingsTabs > .adm-tabs-content, .schemePanel) > .schemeError { position: sticky; z-index: 3; top: 0; background: var(--ui-surface); }
+:is(.runtimeSettingsTabs > .adm-tabs-content, .schemeListPage) > .schemeError { position: sticky; z-index: 3; top: 0; background: var(--ui-surface); }
 .runtimeSheetPanel:focus { outline: none; }
 /* A question asked from a sheet is above it. */
 .runtime-overlay-root .adm-center-popup { --z-index: 1010; }
@@ -36,24 +36,38 @@
 
 .runtimeSheet .adm-button-fill-outline { --background-color: var(--ui-raised); --border-color: var(--ui-border); --border-radius: var(--ui-radius-sm); font-weight: 600; }
 
-/* ---- 按键方案 quick panel ---- */
-.schemePanel { display: grid; gap: 12px; }
-.schemePanel .runtimeSheetSection { margin-top: 0; }
+/* ---- 设置 → 按键映射: the scheme in use, as the way to the 按键方案 page, and that page ---- */
+.schemeEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-accent);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-accent-soft, #123a3a);
+  color: var(--ui-text);
+  text-align: left;
+  cursor: pointer;
+}
+.schemeEntry:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.schemeEntry:active { transform: translateY(1px); }
+.schemeEntryLabel { grid-column: 1 / -1; color: var(--ui-accent); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.schemeEntryAction { display: inline-flex; align-items: center; gap: 2px; color: var(--ui-accent); font-size: 14px; font-weight: 650; white-space: nowrap; }
+.schemeListPage { display: grid; gap: 12px; }
+.schemeSubHead { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.schemeSubHead .adm-button { min-height: 44px; padding-inline: 4px 8px; }
+.schemeSubHead .adm-button > span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.schemeSubHead strong { font-size: 15px; }
 .schemePanelList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
 .schemeRadio { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .schemeCard:has(.schemeRadio:focus-visible) { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 .schemePanelRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14px; }
 .schemePanelRow small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 12px; line-height: 1.4; }
 .schemePanelRow .adm-button { flex: none; min-height: 44px; }
-.runtimeSheet .schemePanelEdit.adm-button { --text-color: var(--ui-accent-ink, #04221d); min-height: 48px; border-radius: var(--ui-radius-md); background: var(--ui-accent); box-shadow: 0 3px 0 color-mix(in srgb, var(--ui-accent) 62%, black); font-size: 15px; font-weight: 700; transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
-.runtimeSheet .schemePanelEdit.adm-button:active { transform: translateY(3px); box-shadow: none; }
-@media (min-width: 560px) {
-  .schemePanel { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
-  .schemePanel > :not(.schemePanelRow) { grid-column: 1 / -1; }
-}
-.schemeEditorHead { padding-top: 0; border-top: 0; }
-.schemeEditorHead .inputMappingStatus { margin: 0; }
-.schemeEditorHead > .adm-button { justify-self: start; min-height: 44px; }
+.schemeListPage .runtimeSheetSection > .adm-button { justify-self: start; min-height: 44px; }
 
 /* Deleting is beside the card, not in it: the card is one radio button. */
 .schemeCardRow { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: stretch; gap: 4px; }
@@ -84,5 +98,4 @@ body.viewport-landscape .schemeNotice { top: max(64px, var(--safe-area-top, 0px)
 .schemeNotice > span[data-failed] .schemeLamp { border-color: var(--ui-danger); background: var(--ui-danger); box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   .schemeNotice > span { animation: none; }
-  .schemePanelEdit.adm-button { transition: none; }
 }

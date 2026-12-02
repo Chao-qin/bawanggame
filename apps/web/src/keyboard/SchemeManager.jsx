@@ -90,7 +90,7 @@ export function SchemeManager({ active, filter, onFilter, error, keep, onOpen, o
   }
   return <div className="schemeManager">
     {error && <p className="schemeError" role="alert">{error}</p>}
-    <p className="keyboardSystemNote">一套方案就是一组按键设置。可以按游戏类型、单个游戏、横竖屏各存一套，游戏里点顶栏的手柄图标随时切换。</p>
+    <p className="keyboardSystemNote">一套方案就是一组按键设置。可以按游戏类型、单个游戏、横竖屏各存一套，游戏里在「设置 → 按键映射」随时切换。</p>
     <div className="schemeFilter" role="group" aria-label="按游戏类型筛选">
       {[['all', '全部', schemes.length], ...RUNTIMES.map(([id, label]) => [id, label, of(id).length])].map(([id, label, count]) => (
         <button type="button" key={id} aria-pressed={filter === id} onClick={() => onFilter(id)}>{label}<small>{count}</small></button>

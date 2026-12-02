@@ -51,8 +51,8 @@ function watchFailures(element, onFailure) {
 
 const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'japaneseGothicMono', 'japaneseMincho']
 
-/** `covered`: a sheet or question is open over the game and has the keyboard. */
-export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
+/** `covered`: a sheet or question is open over the game and has the keyboard. `screenPlace`: the 画面方案 (screen-place.js). */
+export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit }) {
   const hostRef = useRef(null)
   const [playerElement, setPlayerElement] = useState(null)
   const [error, setError] = useState('')
@@ -69,14 +69,14 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
     return () => { delete document.body.dataset.orientation }
   }, [layout])
 
-  // Size the player to the movie inside its host (whole picture / width / height), and again whenever the host
-  // changes size (keypad shown or hidden, rotation, fullscreen).
+  // Size the player to the movie inside its host (whole picture / width / height, then the 画面方案), and again whenever
+  // the host changes size (keypad shown or hidden, rotation, fullscreen).
   useLayoutEffect(() => {
     const host = hostRef.current
     if (!host || !playerElement) return undefined
     const place = () => {
       const rect = host.getBoundingClientRect()
-      const box = flashPlayerBox(keypadPrefs.fit, rect, movie)
+      const box = flashPlayerBox(keypadPrefs.fit, rect, movie, screenPlace)
       const style = playerElement.style
       if (!box) {
         Object.assign(style, { left: '0px', top: '0px', width: '100%', height: '100%' })
@@ -86,7 +86,7 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
     }
     place()
     return observeResize(host, place, { win: window })
-  }, [playerElement, movie, keypadPrefs.fit])
+  }, [playerElement, movie, keypadPrefs.fit, screenPlace])
 
   useEffect(() => {
     let alive = true
@@ -138,7 +138,12 @@ export function FlashPlayer({ game, covered, onCleanupReady, onExit }) {
           // 不覆盖 backgroundColor：舞台用 SWF 自带的背景色，否则白底动画上的黑色内容会看不见。
           scale: 'showAll',
           letterbox: 'on',
-          align: 'center',
+          // Many games set stage.scaleMode = noScale (and their own alignment) at start: Ruffle then draws them at
+          // 1:1 in the middle of the element and a small screen crops every side. The element is already sized to the
+          // movie, so the picture is shown whole whatever the movie asks for. The forced alignment is `salign`'s
+          // default, the centre (Ruffle has no `align` option).
+          forceScale: true,
+          forceAlign: true,
           // 播放器自带的启动标志和右键菜单会露出播放器的名字。
           splashScreen: false,
           contextMenu: 'off',

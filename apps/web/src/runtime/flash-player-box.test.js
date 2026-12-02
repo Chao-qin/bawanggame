@@ -17,3 +17,8 @@ test('fill the width or the height: that axis fills the box, the other is centre
 test('no movie size yet: no box (the player keeps filling its host)', () => {
   assert.equal(flashPlayerBox('contain', box, null), null)
 })
+
+test('a 画面方案 sizes the picture from its fit and moves its centre by fractions of the box', () => {
+  assert.deepEqual(flashPlayerBox('contain', box, movie, { zoom: 2, x: 0, y: 0 }), { left: -200, top: 0, width: 800, height: 600 })
+  assert.deepEqual(flashPlayerBox('contain', box, movie, { zoom: 1, x: 0.25, y: -0.5 }), { left: 100, top: -150, width: 400, height: 300 })
+})

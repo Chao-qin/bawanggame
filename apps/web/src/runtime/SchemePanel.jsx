@@ -1,72 +1,65 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { Button, Switch } from 'antd-mobile'
-import { DeleteOutline } from 'antd-mobile-icons'
-import { engineDefaults, useConnectedPads, useControlNames } from '../keyboard/scheme-hooks.js'
-import { isBuiltin, removeQuestion, runtimeLabel, schemeGame, templates } from '../keyboard/schemes.js'
+import { Button } from 'antd-mobile'
+import { DeleteOutline, LeftOutline } from 'antd-mobile-icons'
+import { engineDefaults, useControlNames } from '../keyboard/scheme-hooks.js'
+import { isBuiltin, removeQuestion, runtimeLabel, templates } from '../keyboard/schemes.js'
 import { ControlPicker } from '../keyboard/KeyPicker.jsx'
+import { NameField, OrientationField } from '../keyboard/SchemeFields.jsx'
 import { useConfirm } from '../components/use-confirm.js'
-import { padName, targetLabel } from '../keyboard/system.js'
+import { before } from '../names.js'
+import { targetLabel } from '../keyboard/system.js'
 import { CaptureHud, SchemeScope, TemplateTiles } from '../keyboard/TriggerEditor.jsx'
 import { useKeypadPrefs } from './RuntimeKeypad.jsx'
-import { RuntimeSheet } from './RuntimeSheet.jsx'
 import { SchemeContext } from './scheme-session.js'
-import { readRumble, rumbleSupport, testRumble } from './rumble.js'
 
 const NOTICE_MS = 1800
 
-/** The toolbar's scheme button: a gamepad. */
-export function SchemeIcon() {
-  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M7.5 7h9a5 5 0 0 1 4.9 4l.9 4.6a2.6 2.6 0 0 1-4.5 2.2L15.6 15H8.4l-2.2 2.8a2.6 2.6 0 0 1-4.5-2.2L2.6 11a5 5 0 0 1 4.9-4Z" />
-    <path d="M8 9.6v3M6.5 11.1h3M15 12.2h.01M17 10h.01" />
-  </svg>
-}
-
-/** The game's quick panel: switch scheme, show or hide the on-screen keypad, edit the keys, make a scheme for this
- *  game, and see the connected controller. */
-export function SchemePanel({ visible, onClose, getContainer, game, onEdit }) {
+/** 设置 → 按键映射 → 按键方案, the tab's second page: the schemes this game can use (switch, rename, delete) and new ones. */
+export function SchemeListPage({ getContainer, onBack }) {
   const session = useContext(SchemeContext)
-  const [prefs, update] = useKeypadPrefs(session.family)
-  const pads = useConnectedPads()
-  const support = rumbleSupport()
-  const rumbleOn = readRumble().enabled
   const { scheme, ready } = session
   const confirm = useConfirm(true, getContainer)
   const remove = async (item) => {
     if (await confirm(removeQuestion(item), '删除')) session.remove(item.id)
   }
-  return <RuntimeSheet visible={visible} onClose={onClose} title="按键方案" getContainer={getContainer}>
-    <div className="runtimeSheetScroll schemePanel">
-      {session.error && <p className="schemeError" role="alert">{session.error}</p>}
+  return <div className="schemeListPage">
+    <header className="schemeSubHead">
+      <Button size="small" fill="none" onClick={onBack} aria-label="返回按键映射"><LeftOutline aria-hidden="true" />返回</Button>
+      <strong>按键方案</strong>
+    </header>
+    {session.error && <p className="schemeError" role="alert">{session.error}</p>}
+    <section className="runtimeSheetSection">
+      <h3>选择本游戏使用的方案</h3>
       <div className="schemePanelList" role="radiogroup" aria-label="切换方案">
         {session.schemes.map((item) => <div className="schemeCardRow" key={item.id}>
           <label className="schemeCard" data-active={item.id === scheme.id || undefined}>
             <input className="schemeRadio" type="radio" name="runtime-scheme" checked={item.id === scheme.id} onChange={() => session.select(item.id)} />
             <span className="schemeCardBody">
               <strong>{item.name}</strong>
-              <SchemeScope scheme={item} game={schemeGame(game)} runtimeName={runtimeLabel(item.runtime)} />
+              <SchemeScope scheme={item} game={session.game} runtimeName={runtimeLabel(item.runtime)} />
             </span>
             <span className="schemeLamp" aria-hidden="true" />
           </label>
           {!isBuiltin(item) && <button type="button" className="schemeCardDelete" onClick={() => remove(item)} aria-label={`删除方案「${item.name}」`}><DeleteOutline aria-hidden="true" /></button>}
         </div>)}
       </div>
-      <div className="schemePanelRow">
-        <span>屏幕键盘{scheme.keypad.visible != null && <small>由当前方案决定，在这里切换会存到方案里</small>}</span>
-        <Switch checked={prefs.visible} onChange={(value) => update({ visible: value })} aria-label="屏幕键盘" />
-      </div>
-      <div className="schemePanelRow">
-        <span>手柄<small>{pads.length ? pads.map((pad) => padName(pad.id)).join('、') : '未检测到。连接后按一下手柄上的任意键'}</small></span>
-        <Button size="small" fill="outline" disabled={!support.rumble || !rumbleOn} onClick={() => testRumble()}>{pads.length && !support.rumble ? '不支持震动' : pads.length && !rumbleOn ? '震动已关闭' : '试一下震动'}</Button>
-      </div>
-      <Button className="schemePanelEdit" block color="primary" disabled={!ready} onClick={onEdit}>编辑按键</Button>
-      <section className="runtimeSheetSection">
-        <h3>为本游戏新建方案</h3>
-        <TemplateTiles templates={templates(scheme.runtime, engineDefaults(session.family))} disabled={!ready} onPick={session.create} />
-        {!ready && <p className="inputMappingStatus">游戏启动后可以新建和编辑方案。</p>}
-      </section>
-    </div>
-  </RuntimeSheet>
+    </section>
+    <section className="runtimeSheetSection">
+      <h3>当前方案「{scheme.name}」</h3>
+      {scheme.game ? <>
+        <NameField key={scheme.id} scheme={scheme} keep={session.keep} />
+        <OrientationField scheme={scheme} onChange={(orientation) => session.update({ orientation })} />
+      </> : <>
+        <p className="inputMappingStatus">{before('所有', runtimeLabel(scheme.runtime))}共用，不能改名。要单独设置本游戏，复制一份：</p>
+        <Button size="small" fill="outline" disabled={!ready} onClick={session.fork}>复制为本游戏方案</Button>
+      </>}
+    </section>
+    <section className="runtimeSheetSection">
+      <h3>新建本游戏方案</h3>
+      <TemplateTiles templates={templates(scheme.runtime, engineDefaults(session.family))} disabled={!ready} onPick={session.create} />
+      {!ready && <p className="inputMappingStatus">游戏启动后可以新建方案。</p>}
+    </section>
+  </div>
 }
 
 /** Names the scheme for a moment when it changes while playing (a switch, or another one taking over on rotation);

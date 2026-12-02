@@ -8,7 +8,9 @@ import { LocalRevivalPlayer } from './runtime/LocalRevivalPlayer.jsx'
 import { FlashPlayer } from './runtime/FlashPlayer.jsx'
 import { RuntimeFailure, RuntimeLoading } from './runtime/RuntimeStatus.jsx'
 import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
-import { RuntimeCapture, SchemeIcon, SchemeNotice, SchemePanel } from './runtime/SchemePanel.jsx'
+import { RuntimeCapture, SchemeNotice } from './runtime/SchemePanel.jsx'
+import { ScreenAdjuster, usePhoneScreenPlace, useScreenPlace } from './runtime/ScreenPlace.jsx'
+import { schemeGame } from './keyboard/schemes.js'
 import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
 import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
@@ -106,20 +108,26 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   // The one 设置 sheet: the open tab, or null while closed. It reopens on the tab last shown.
   const [sheetTab, setSheetTab] = useState(null)
   const [lastSheetTab, setLastSheetTab] = useState(keypadFamily ? 'keypad' : 'emulator')
-  // The key scheme quick panel and the 设置 sheet: one open at a time.
-  const [schemesOpen, setSchemesOpen] = useState(false)
-  const closeSchemes = useCallback(() => setSchemesOpen(false), [])
   const openSheet = useCallback((tab) => {
-    setSchemesOpen(false)
     setSheetTab(tab)
     setLastSheetTab(tab)
   }, [])
   const closeSheet = useCallback(() => setSheetTab(null), [])
   const toggleSheet = () => (sheetTab ? closeSheet() : openSheet(lastSheetTab))
-  const toggleSchemes = () => {
-    closeSheet()
-    setSchemesOpen((open) => !open)
-  }
+  // The 画面方案: the saved one, the one shown while a finger moves it in 「调整画面」, and whether that is open.
+  const screen = useScreenPlace(keypadFamily || 'phone', schemeGame(game))
+  const [screenDraft, setScreenDraft] = useState(null)
+  const [adjustingScreen, setAdjustingScreen] = useState(false)
+  const screenPlace = screenDraft || screen.place
+  usePhoneScreenPlace(screenPlace, phoneRuntime)
+  const adjustScreen = useCallback(() => {
+    setSheetTab(null)
+    setAdjustingScreen(true)
+  }, [])
+  const finishAdjusting = useCallback(() => {
+    setScreenDraft(null)
+    setAdjustingScreen(false)
+  }, [])
   const hasSettings = Boolean(keypadFamily) || game.kind === 'j2me'
   // The toolbar shows or hides the keypad at any time; the same choice as 设置 → 键盘 → 显示屏幕键盘.
   const schemes = useSchemeSession(game, runtimeOrientation)
@@ -334,7 +342,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   }
   // Ruffle only reads the keyboard while it has the focus, and gives none to keys sent to it: whatever took the focus on
   // the way (a toolbar button, a sheet) hands it back.
-  const overlayOpen = Boolean(sheetTab) || schemesOpen || confirming
+  const overlayOpen = Boolean(sheetTab) || adjustingScreen || confirming
   const focusGame = useCallback(() => {
     if (game.kind === 'flash') playerRef.current?.querySelector('ruffle-player')?.focus({ preventScroll: true })
   }, [game.kind])
@@ -365,7 +373,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       data-runtime-orientation={runtimeOrientation}
     >
       <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制"
-        style={toolbarCollapsed ? { top: `${toolbarDock.y * 100}%`, left: toolbarDock.side === 'left' ? '0' : 'auto', right: toolbarDock.side === 'right' ? '0' : 'auto' } : undefined}
+        style={toolbarCollapsed ? { top: `clamp(calc(var(--safe-area-top, 0px) + 22px), ${toolbarDock.y * 100}%, calc(100% - var(--safe-area-bottom, 0px) - 22px))`, left: toolbarDock.side === 'left' ? 'var(--safe-area-left, 0px)' : 'auto', right: toolbarDock.side === 'right' ? 'var(--safe-area-right, 0px)' : 'auto' } : undefined}
         data-dock={toolbarCollapsed ? toolbarDock.side : undefined}
         onClick={(event) => {
         event.stopPropagation()
@@ -387,21 +395,25 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
           <strong className="runtimeGame" title={game.name || game.file}>{game.name || game.file}</strong>
           <span className="runtimeToolbarSpacer" />
           {keypadFamily && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => updateKeypadPrefs({ visible: !keypadPrefs.visible })} aria-pressed={keypadPrefs.visible} aria-label={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'} title={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'}><KeyboardIcon off={!keypadPrefs.visible} /></Button>}
-          {schemes && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleSchemes} aria-expanded={schemesOpen} aria-haspopup="dialog" aria-label={`按键方案：${schemes.scheme.name}`} title={`按键方案：${schemes.scheme.name}`}><SchemeIcon /></Button>}
           {hasSettings && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleSheet} aria-expanded={Boolean(sheetTab)} aria-haspopup="dialog" aria-label="设置" title="设置"><SetOutline aria-hidden="true" /></Button>}
           <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleFullscreen} aria-label={isFullscreen ? '退出全屏' : '进入全屏'} title={isFullscreen ? '退出全屏' : '进入全屏'}>{isFullscreen ? <ShrinkOutline aria-hidden="true" /> : <ArrowsAltOutline aria-hidden="true" />}</Button>
         </div>}
       </div>
       <div ref={stageRef} className="playerStage">
-        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} covered={overlayOpen} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onReady={() => setRuntimeReadyFor(game.file)} />}
+        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onReady={() => setRuntimeReadyFor(game.file)} />}
+        {adjustingScreen && <ScreenAdjuster place={screenPlace} error={screen.error} onPreview={setScreenDraft} onDone={finishAdjusting}
+          box={() => playerRef.current?.querySelector('#display-container, .flashRuffleHost')}
+          onSave={(place) => {
+            screen.save(place)
+            setScreenDraft(null)
+          }} />}
       </div>
       <div className="keypadLayer" />
       <div className="runtime-overlay-root" />
       {/* While closed it keeps the last tab, so the content does not blank out during the closing slide. */}
       {hasSettings && <RuntimeSettingsSheet visible={Boolean(sheetTab)} tab={sheetTab || lastSheetTab} onTabChange={openSheet} onClose={closeSheet}
-        getContainer={popupContainer} family={keypadFamily} runtime={game.kind} emulatorReady={settingsReady} />}
+        getContainer={popupContainer} family={keypadFamily} runtime={game.kind} emulatorReady={settingsReady} screen={screen} onAdjustScreen={adjustScreen} />}
       {schemes && <>
-        <SchemePanel visible={schemesOpen} onClose={closeSchemes} getContainer={popupContainer} game={game} onEdit={() => openSheet('mapping')} />
         <SchemeNotice />
         <RuntimeCapture container={popupContainer} />
       </>}

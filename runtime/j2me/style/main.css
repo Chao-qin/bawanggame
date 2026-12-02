@@ -307,7 +307,7 @@ body.fixed-screen #display-container {
   max-width: var(--pad-w);
   min-width: 0;
   margin: 0 auto;
-  padding: calc(var(--u) * 0.25) calc(var(--u) * 0.3) calc(var(--u) * 0.3 + env(safe-area-inset-bottom, 0px));
+  padding: calc(var(--u) * 0.25) calc(var(--u) * 0.3) calc(var(--u) * 0.3 + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -740,8 +740,8 @@ body[data-orientation="landscape"] #nav {
 
 #gear {
   position: fixed;
-  top: calc(8px + env(safe-area-inset-top, 0px));
-  right: calc(8px + env(safe-area-inset-right, 0px));
+  top: calc(8px + var(--safe-area-top, env(safe-area-inset-top, 0px)));
+  right: calc(8px + var(--safe-area-right, env(safe-area-inset-right, 0px)));
   z-index: 120;
   width: 34px;
   height: 34px;
@@ -785,7 +785,7 @@ body[data-orientation="landscape"] #nav {
 
 #gear.left {
   right: auto;
-  left: calc(8px + env(safe-area-inset-left, 0px));
+  left: calc(8px + var(--safe-area-left, env(safe-area-inset-left, 0px)));
 }
 
 #gear.over {
@@ -870,7 +870,7 @@ body[data-orientation="landscape"] #nav {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  padding: 0 0 var(--safe-area-bottom, env(safe-area-inset-bottom, 0px));
   background: rgba(0, 0, 0, 0.35);
 }
 
@@ -968,14 +968,14 @@ body.runtime-active[data-orientation="landscape"] #numpad {
   grid-template-rows: repeat(4, minmax(30px, calc(var(--u) * 0.95)));
   grid-auto-rows: minmax(30px, calc(var(--u) * 0.95));
   gap: 4px;
-  padding-right: max(4px, env(safe-area-inset-right, 0px));
+  padding-right: max(4px, var(--safe-area-right, env(safe-area-inset-right, 0px)));
 }
 
 body.runtime-active[data-orientation="landscape"] #nav {
   --u: var(--control-unit);
   height: calc(var(--u) * 4.6);
   min-height: calc(var(--u) * 4.6);
-  padding-left: max(4px, env(safe-area-inset-left, 0px));
+  padding-left: max(4px, var(--safe-area-left, env(safe-area-inset-left, 0px)));
   z-index: 3;
   isolation: isolate;
 }
@@ -1331,7 +1331,7 @@ body.runtime-active[data-orientation="landscape"] .player:-webkit-full-screen .r
 .screen-hint {
   position: fixed;
   left: 50%;
-  top: calc(8px + env(safe-area-inset-top, 0px));
+  top: calc(8px + var(--safe-area-top, env(safe-area-inset-top, 0px)));
   z-index: 18;
   transform: translateX(-50%);
   box-sizing: border-box;
@@ -1365,10 +1365,10 @@ body.runtime-active[data-orientation="landscape"] .player:-webkit-full-screen .r
 
   .panel-box {
     width: 100%;
-    height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
-    max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    height: min(85dvh, calc(100dvh - var(--safe-area-top, env(safe-area-inset-top, 0px)) - var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))));
+    max-height: min(85dvh, calc(100dvh - var(--safe-area-top, env(safe-area-inset-top, 0px)) - var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))));
     border-radius: 16px 16px 0 0;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: var(--safe-area-bottom, env(safe-area-inset-bottom, 0px));
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -1673,8 +1673,8 @@ body.runtime-active[data-orientation="landscape"] .player:-webkit-full-screen .r
 
 #fps-hud {
   position: fixed;
-  top: calc(8px + env(safe-area-inset-top, 0px));
-  left: calc(8px + env(safe-area-inset-left, 0px));
+  top: calc(8px + var(--safe-area-top, env(safe-area-inset-top, 0px)));
+  left: calc(8px + var(--safe-area-left, env(safe-area-inset-left, 0px)));
   z-index: 18;
   padding: 2px 8px;
   border-radius: 6px;

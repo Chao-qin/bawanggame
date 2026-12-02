@@ -5,6 +5,7 @@ import { DisplaySettingsFields, KeypadSettingsFields, TouchLayoutFields } from '
 import { InputMappingPanel } from './InputMappingPanel.jsx'
 import { useKeypadPrefs } from './RuntimeKeypad.jsx'
 import { SchemeContext } from './scheme-session.js'
+import { ScreenPlaceFields } from './ScreenPlace.jsx'
 
 /** The classic J2ME settings. panel.js still builds them; while this tab is shown it renders into the host
  *  (window.__XIAOCHAO_SETTINGS_HOST__), and closing from inside the panel closes the sheet. */
@@ -24,8 +25,9 @@ function EmulatorSettings({ active, ready, onClose }) {
 }
 
 /** The player's one 设置 sheet: screen keyboard, key mapping, display and, for J2ME, the emulator's own settings. It
- *  steps aside while a key capture runs, so the keys on the screen can be pressed. */
-export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, emulatorReady }) {
+ *  steps aside while a key capture runs, so the keys on the screen can be pressed. `screen`: the game's 画面方案
+ *  (useScreenPlace); `onAdjustScreen` closes the sheet for 「调整画面」. */
+export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, emulatorReady, screen, onAdjustScreen }) {
   const [prefs] = useKeypadPrefs(family || 'phone')
   const session = useContext(SchemeContext)
   return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
@@ -38,10 +40,14 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
         </section>}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="mapping" title="按键映射">
-        {session && <InputMappingPanel runtime={runtime} container={getContainer} />}
+        {session && <InputMappingPanel runtime={runtime} container={getContainer} active={visible && tab === 'mapping'} />}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="display" title="画面">
-        <DisplaySettingsFields family={family} runtime={runtime} />
+        <ScreenPlaceFields family={family} screen={screen} onAdjust={onAdjustScreen} getContainer={getContainer} />
+        <section className="runtimeSheetSection">
+          <h3>方向和缩放</h3>
+          <DisplaySettingsFields family={family} runtime={runtime} />
+        </section>
       </Tabs.Tab>}
       {runtime === 'j2me' && <Tabs.Tab key="emulator" title="模拟器">
         <EmulatorSettings active={visible && tab === 'emulator'} ready={emulatorReady} onClose={onClose} />

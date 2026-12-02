@@ -122,20 +122,21 @@ body.runtime-active[data-keypad-visible="false"][data-orientation="landscape"] #
   right: 0 !important;
 }
 
-/* ---- Screen fit (「画面缩放」): the whole picture (default), or fill the width / the height of the screen box. The
-   runtimes size the canvas for the choice (J2ME's updateCanvas, MRP's fit); here the screen box crops the other axis
-   around the centre instead of the canvas being clamped to the box. ---- */
-body.runtime-active:is([data-screen-fit="width"], [data-screen-fit="height"]) #display-container {
+/* ---- Screen fit (「画面缩放」): the whole picture (default), or fill the width / the height of the screen box; and the
+   player's own size and place (「画面方案」, body[data-screen-placed], ScreenPlace.jsx moves #display). The runtimes size
+   the canvas for the choice (J2ME's updateCanvas, MRP's fit); here the screen box crops what is outside it instead of
+   the canvas being clamped to the box. ---- */
+body.runtime-active:is([data-screen-fit="width"], [data-screen-fit="height"], [data-screen-placed]) #display-container {
   overflow: hidden;
 }
-body.runtime-active:is([data-screen-fit="width"], [data-screen-fit="height"]) :is(#display, #canvas) {
+body.runtime-active:is([data-screen-fit="width"], [data-screen-fit="height"], [data-screen-placed]) :is(#display, #canvas) {
   flex: none;
   max-width: none !important;
   max-height: none !important;
 }
 /* MRP's text / confirm dialog fills its screen: it must fill the visible box, not the larger cropped picture, or its
    title and OK / Cancel bar are cut off. */
-body.runtime-active:is([data-screen-fit="width"], [data-screen-fit="height"]) .mrp-stage #display {
+body.runtime-active:is([data-screen-fit="width"], [data-screen-fit="height"], [data-screen-placed]) .mrp-stage #display {
   position: static;
 }
 

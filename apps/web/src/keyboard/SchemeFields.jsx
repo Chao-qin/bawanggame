@@ -71,7 +71,7 @@ export function RuntimeField({ value, onChange }) {
 export function GameField({ runtime, game, gameName, onChange }) {
   const games = useOwnGames(runtime)
   const options = !game || games.some((item) => item.id === game) ? games : [{ id: game, name: gameName }, ...games]
-  return <Field label="游戏" hint={options.length ? '' : '还没有可选的游戏。要为某个游戏单独设置，也可以进入游戏后点顶栏的「按键方案」，在游戏中创建。'}>
+  return <Field label="游戏" hint={options.length ? '' : '还没有可选的游戏。要为某个游戏单独设置，也可以进入游戏后在「设置 → 按键映射 → 当前按键方案」里创建。'}>
     <select className="schemeInput" aria-label="游戏" value={game || ''} disabled={!options.length}
       onChange={(event) => onChange({ game: event.target.value || null, gameName: options.find((item) => item.id === event.target.value)?.name || '' })}>
       <option value="">{before('所有', runtimeLabel(runtime))}</option>
