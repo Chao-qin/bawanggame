@@ -93,7 +93,7 @@
 }
 .keypadCard[data-active] { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
 .keypadCard:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
-.keypadCardPreview { display: grid; place-items: center; height: 112px; padding: 8px; border-radius: 12px; background: #0b1018; color: #a9b6cc; font-size: 12px; overflow: hidden; }
+.keypadCardPreview { --keypad-preview-content: 96px; display: grid; place-items: center; height: 112px; padding: 8px; border-radius: 12px; background: #0b1018; color: #a9b6cc; font-size: 12px; overflow: hidden; }
 .keypadCardText { display: grid; gap: 3px; align-content: start; }
 .keypadCardText small {
   display: -webkit-box;
@@ -109,9 +109,10 @@
 .schemeForm { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--ui-space-3); }
 .schemeActions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* Sized to the keys' own aspect ratio and capped in height, so a phone keypad is no taller than a wide keyboard is wide. */
+/* Sized to the keys' own aspect ratio and the preview's content height, so a phone keypad is never taller than the
+   dark box that shows it. `--keypad-preview-content` is set by .keypadCardPreview (112px − 2 × 8px). */
 .keyboardSystemKeypad {
-  width: min(100%, calc(130px * var(--keypad-ratio)));
+  width: min(100%, calc(var(--keypad-preview-content, 130px) * var(--keypad-ratio)));
   aspect-ratio: var(--keypad-ratio);
   pointer-events: none;
 }

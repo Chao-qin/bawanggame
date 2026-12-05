@@ -381,6 +381,23 @@ export function isDefaultScheme(scheme, options) {
   return Object.keys(active).some((slot) => isDefaultSlot(slot) && active[slot] === scheme.id)
 }
 
+/** Whether some game resolves to this scheme now: picked for one game, its own scheme, or the type's default. A scheme
+ *  that exists but is superseded by another one of the same game is not in use. */
+export function isSchemeInUse(scheme, options) {
+  if (!scheme) return false
+  const store = readStore(environment(options).storage)
+  const picked = Object.entries(store.active).some(([slot, id]) => {
+    if (id !== scheme.id) return false
+    const [runtime, game, orientation] = slot.split('|')
+    return matches(scheme, { runtime, game: game || null, orientation: orientation || null })
+  })
+  if (picked) return true
+  // A game's own scheme is used without being picked, unless another scheme of that game wins the pick or the order.
+  if (!scheme.game) return false
+  return (scheme.orientation ? [scheme.orientation] : ORIENTATIONS)
+    .some((orientation) => resolveIn(store, { runtime: scheme.runtime, game: scheme.game, orientation })?.id === scheme.id)
+}
+
 /** Where games of its type that have neither a pick nor a scheme of their own use this scheme: 'both' orientations, one
  *  of them, or null. */
 export function defaultScope(scheme, options) {

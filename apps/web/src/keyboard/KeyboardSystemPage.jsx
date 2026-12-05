@@ -8,7 +8,7 @@ import { KeypadGallery } from './KeypadGallery.jsx'
 import { useSchemesVersion } from './scheme-hooks.js'
 import { NewSchemeSheet, SchemeManager } from './SchemeManager.jsx'
 import { SchemePage } from './SchemePage.jsx'
-import { getScheme } from './schemes.js'
+import { getScheme, selectScheme } from './schemes.js'
 import { INPUT_ENGINE_URL, KEYBOARD_FAMILIES } from './system.js'
 import './schemes.css'
 import './keyboard-system.css'
@@ -82,10 +82,11 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
       : <SubPage title="按键方案" onBack={onBack}>{opened ? waiting : missing}</SubPage>)}
     {ready && <NewSchemeSheet runtime={newRuntime} defaults={engine.families} onClose={() => setNewRuntime(null)} onCreated={(scheme) => {
       setNewRuntime(null)
+      // A scheme made for one game takes over from whatever that game used, as it does when created in the game; a
+      // scheme for a whole game type is not in use until it is made the default. Say which one happened.
+      const activated = !scheme.game || keep(selectScheme({ runtime: scheme.runtime, game: scheme.game, orientation: scheme.orientation }, scheme.id))
       onOpen(scheme.id)
-      // A scheme made for this game type is not in use until it is made the default: say so, so that the page does not
-      // just open on a scheme that silently changes nothing.
-      Toast.show({ content: scheme.game ? `已为「${scheme.gameName || scheme.game}」启用「${scheme.name}」` : `已新建「${scheme.name}」；在游戏里切换，或设为默认后使用`, duration: 3000 })
+      if (activated) Toast.show({ content: scheme.game ? `已为「${scheme.gameName || scheme.game}」启用「${scheme.name}」` : `已新建「${scheme.name}」；在游戏里切换，或设为默认后使用`, duration: 3000 })
     }} />}
   </>
 }
