@@ -72,7 +72,7 @@
 .runtimeSheetPanel:has(.schemeListPage) .runtimeSettingsTabs > .adm-tabs-header { display: none; }
 /* The scroller's top padding is a band above the sticky header where the list scrolls through, showing a strip of the
    previous card above 返回. The header keeps its 44px and its place; a matching strip above it covers the band. */
-.schemeSubHead { position: sticky; z-index: 1; top: 0; background: var(--ui-surface); }
+.schemeSubHead { position: sticky; z-index: 1; top: 0; background: var(--ui-background); }
 .schemeSubHead::before {
   content: '';
   position: absolute;
@@ -82,9 +82,19 @@
   height: var(--scheme-head-inset, 12px);
   background: inherit;
 }
+/* The same divider as the lobby's page bar, across the sheet rather than only the padded column. */
+.schemeSubHead::after {
+  content: '';
+  position: absolute;
+  right: calc(-1 * max(16px, var(--safe-area-right, 0px)));
+  bottom: 0;
+  left: calc(-1 * max(16px, var(--safe-area-left, 0px)));
+  height: 1px;
+  background: var(--ui-border);
+}
 /* The sections are separated by spacing now; the line under the header only cut the page. */
 .runtimeSheetPanel:has(.schemeListPage) .schemeListPage .runtimeSheetSection { border-top: 0; padding-top: 0; }
-.schemeSubHead { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.schemeSubHead { display: flex; align-items: center; gap: 8px; min-height: 52px; }
 .schemeSubHead .adm-button { min-height: 44px; padding-inline: 4px 8px; }
 .schemeSubHead .adm-button > span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .schemeSubHead strong { font-size: 15px; }

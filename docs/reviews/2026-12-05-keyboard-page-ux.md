@@ -52,14 +52,14 @@ PR 建立后，用户视觉验收发现三处问题，都已追加到同一分�
 
 修复：
 
-- **Header**：保持 44px 和原来的位置。滚动容器仍有 12px 上内边距，`schemeSubHead` 用 `position: sticky; top: 0` 贴住原来的位置；用 `::before` 在同宽的 12px 带子上补同色背景，盖住从上面滚过的卡片。滚动前后 header 的 `top` 都是 21px，内容不位移。
-- **横线**：方案页的分区改为只用 `gap` 分隔，去掉 `.runtimeSheetSection` 的 `border-top` 和上内边距，header 下面不再有一条横线。
+- **Header**：高度改为 52px，和现有 `SubPage` 的页面栏一致；底部用全宽 1px 分割线（跨过滚动容器的左右 16px 内边距）。滚动容器仍有 12px 上内边距，`schemeSubHead` 用 `position: sticky; top: 0` 贴住原来的位置；用 `::before` 在同宽的 12px 带子上补同色背景，盖住从上面滚过的卡片。滚动前后 header 的 `top` 都是 21px，内容不位移。
+- **分割线**：去掉方案页分区自己的 `border-top` 和上内边距，只保留 header 底部的这一条全宽线，避免 header 下面再叠一条。
 - **折叠**：新增共享 `components/Fold.jsx`，基于 antd-mobile `Collapse`；大厅方案页、游戏内映射页、方向键/功能键/数字键分组三处都改用它。标题是可聚焦的原生 `button`，带 `aria-expanded`，空格和 Enter 都能开合。
 - **下拉**：新增共享 `components/PickerSelect.jsx`，基于 antd-mobile `Picker`；游戏和「按名称选一个键」改用它，键盘样式改用 `Selector`。键盘/映射相关页面不再有原生 `<select>` 或 `<details>`。项目使用的是 antd-mobile 5.43，不是 Vant；这里统一到项目现有的 antd-mobile 组件。
 
 验证（425×446、DPR 2，真实大宋2；390×844 大厅）：
 
-- 方案页滚动前后：header `top` 21、`height` 44；`::before` 覆盖 12px 带子；`elementFromPoint(200,10)` 命中 header；第一个分区 `border-top: 0`、`padding-top: 0`。
+- 方案页滚动前后：header `top` 21、`height` 52，底部 1px 全宽分割线；`::before` 覆盖 12px 带子；`elementFromPoint(200,10)` 命中 header；第一个分区 `border-top: 0`、`padding-top: 0`。
 - 映射页折叠：关闭内容高 0，展开 701.5px；标题按钮 `aria-expanded` 从 false 变 true；空格/Enter 都能切换。
 - 大厅方案页折叠展开 964.5px；游戏 Picker 标题「游戏」、选项可见；按键 Picker 标题「按名称选一个键」、选项可见。
 - 游戏内容屏内的按键 Picker 渲染在设置面板之上。
