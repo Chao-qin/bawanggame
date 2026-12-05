@@ -75,7 +75,7 @@ Server messages (JSON):
 | `sig` | peer → peer | Opaque SDP or ICE payload, forwarded only |
 | `kick` | host → server | Remove a guest and close its peer connection |
 | `bye` | either → server | Leave the room |
-| `err` | server → client | `notfound`, `full`, `badpass`, `closed` |
+| `err` | server → client | `join` (bad code or password), `full`, `closed`, `throttled` + `retryAfter` |
 
 Rules:
 
@@ -88,6 +88,30 @@ Rules:
 - When the host leaves, the room closes and every guest receives `closed`.
 - When a guest leaves or is kicked, its peer connection is closed and any keys it
   held are released on the host (see Input Model).
+
+### Password and Attempt Limiting
+
+The password is optional at creation. The create sheet pre-fills a random one so a
+default room has a password, and the host may clear it for a code-only room.
+
+Joining is rate limited per device even when the room has no password:
+
+- A device key is a persistent random id stored in `localStorage` **plus** the
+  request IP. The id is advisory and spoofable; the IP bucket is the floor that
+  clearing storage cannot bypass.
+- Failed joins: 5 per 10 minutes per device key, then `err: throttled` with
+  `retryAfter` seconds. A successful join resets the device bucket.
+- A coarser bucket protects the six-character code space: 20 failed joins per
+  10 minutes per IP.
+- `joinreq` is limited too: at most 3 pending requests per device and 10 per room
+  per minute, so a guessed code cannot flood the host's approval list.
+- A bad password and an unknown room return the same `err: join` and the same
+  generic message ("房间不存在或密码错误") so the room directory cannot be
+  enumerated.
+- Counters live in server memory with expiry, like the rooms themselves; a server
+  restart clears both.
+- Rate limiting reduces noise, but the host approval step remains the final gate.
+  A distributed attacker is not fully stopped by these buckets.
 
 ## Host Capture
 
@@ -241,8 +265,13 @@ web clients today. Add a small authenticated-by-secrecy endpoint:
    unchanged.
 8. Server tests cover room creation, password failure, full room, approval,
    forwarding isolation, kick, host departure, and idle expiry.
-9. A browser smoke run uses `games/flash/fruit-madness/FruitMadness.swf` and
-   verifies non-blank frames plus a real key effect (the game moves).
+9. Five wrong passwords from one device lock that device for the window; the
+   correct password works after it expires. Clearing `localStorage` does not
+   bypass the IP bucket.
+10. A wrong password and an unknown room produce the same response, and approval
+    requests are capped per device and per room.
+11. A browser smoke run uses `games/flash/fruit-madness/FruitMadness.swf` and
+    verifies non-blank frames plus a real key effect (the game moves).
 
 ## Verification
 
