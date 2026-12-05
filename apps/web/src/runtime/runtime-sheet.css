@@ -70,18 +70,10 @@
    返回 / 按键方案 is the only header instead of a second one nested under the tabs. */
 .runtimeSheetPanel:has(.schemeListPage) > .runtimeSheetHeader { display: none; }
 .runtimeSheetPanel:has(.schemeListPage) .runtimeSettingsTabs > .adm-tabs-header { display: none; }
-/* The scroller's top padding is a band above the sticky header where the list scrolls through, showing a strip of the
-   previous card above 返回. The header keeps its 44px and its place; a matching strip above it covers the band. */
-.schemeSubHead { position: sticky; z-index: 1; top: 0; background: var(--ui-background); }
-.schemeSubHead::before {
-  content: '';
-  position: absolute;
-  top: calc(-1 * var(--scheme-head-inset, 12px));
-  left: 0;
-  right: 0;
-  height: var(--scheme-head-inset, 12px);
-  background: inherit;
-}
+/* The scheme page's own header takes the place of the sheet's header and tabs: it starts at the sheet's top edge,
+   is the same 48px high, and stays there while the list scrolls under it. */
+.runtimeSheetPanel:has(.schemeListPage) .runtimeSettingsTabs > .adm-tabs-content { padding-top: 0; }
+.schemeSubHead { position: sticky; z-index: 1; top: 0; background: var(--ui-surface); }
 /* The same divider as the lobby's page bar, across the sheet rather than only the padded column. */
 .schemeSubHead::after {
   content: '';
@@ -94,7 +86,7 @@
 }
 /* The sections are separated by spacing now; the line under the header only cut the page. */
 .runtimeSheetPanel:has(.schemeListPage) .schemeListPage .runtimeSheetSection { border-top: 0; padding-top: 0; }
-.schemeSubHead { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.schemeSubHead { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 .schemeSubHead .adm-button { min-height: 44px; padding-inline: 4px 8px; }
 .schemeSubHead .adm-button > span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .schemeSubHead strong { font-size: 15px; }
