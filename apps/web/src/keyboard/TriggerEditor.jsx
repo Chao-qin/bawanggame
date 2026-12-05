@@ -17,40 +17,71 @@ function Chord({ chord, names }) {
   </span>
 }
 
+// The phone's 21 actions in three groups, so a long list reads as directions, soft keys and digits instead of one wall.
+const PHONE_GROUPS = [
+  { id: 'nav', label: '方向键', actions: ['up', 'down', 'left', 'right'] },
+  { id: 'soft', label: '功能键', actions: ['ok', 'choice', 'back', 'ret', 'clear'] },
+  { id: 'digits', label: '数字键', actions: ['star', 'pound', ...Array.from({ length: 10 }, (_, digit) => `num${digit}`)], fold: true },
+]
+
+/** One action's row: the key the game receives, what presses it, and + / ×. */
+function ActionRow({ action, label, triggers, names, capturing, disabled, runtime, onCapture, onRemove }) {
+  const chords = chordsOf(triggers, action)
+  const conflicts = chords.map((chord) => [chord, conflictsOf(runtime, triggers, action, chord)]).filter(([, others]) => others.length)
+  return <li className="triggerRow" data-action={action} data-capturing={capturing === action || undefined}>
+    <strong className="triggerAction">{label}</strong>
+    <div className="triggerChips">
+      {chords.map((chord) => {
+        const clash = conflicts.some(([item]) => item === chord)
+        return <span className="triggerChip" key={chordKey(chord)} data-conflict={clash || undefined}>
+          <Chord chord={chord} names={names} />
+          <button type="button" className="triggerRemove" disabled={disabled} onClick={() => onRemove(action, chord)}
+            aria-label={`从「${label}」移除 ${chordName(chord, names)}`}><CloseOutline aria-hidden="true" /></button>
+        </span>
+      })}
+      {!chords.length && <span className="triggerEmpty">未设置</span>}
+    </div>
+    <button type="button" className="triggerAdd" disabled={disabled} onClick={() => onCapture(action)} aria-label={`为「${label}」添加按键`}>+</button>
+    {conflicts.map(([chord, others]) => <small className="triggerConflict" key={chordKey(chord)}>
+      「{chordName(chord, names)}」同时用于「{others.join('」「')}」
+    </small>)}
+  </li>
+}
+
 /**
  * The keys of one scheme, shared by the 「键盘」 page and a game's 按键映射 tab: one row per key of the game with the
  * controls or combinations that press it, + to capture another and × to remove one. A Flash game has every key of a
- * keyboard: its rows are the ones in use, and more are added by picking them.
+ * keyboard: its rows are the ones in use, and more are added by picking them. A phone's keys are grouped; its digits
+ * fold away until wanted.
  */
 export function TriggerEditor({ runtime, triggers, names, capturing = '', disabled = false, onCapture, onRemove, getContainer }) {
   const family = familyForRuntime(runtime)
   const targets = triggerTargets(runtime, triggers)
   const [adding, setAdding] = useState(false)
-  return <><ul className="triggerEditor">
-    {targets.map((action) => {
-      const label = targetLabel(family.id, action)
-      const chords = chordsOf(triggers, action)
-      const conflicts = chords.map((chord) => [chord, conflictsOf(runtime, triggers, action, chord)]).filter(([, others]) => others.length)
-      return <li className="triggerRow" key={action} data-action={action} data-capturing={capturing === action || undefined}>
-        <strong className="triggerAction">{label}</strong>
-        <div className="triggerChips">
-          {chords.map((chord) => {
-            const clash = conflicts.some(([item]) => item === chord)
-            return <span className="triggerChip" key={chordKey(chord)} data-conflict={clash || undefined}>
-              <Chord chord={chord} names={names} />
-              <button type="button" className="triggerRemove" disabled={disabled} onClick={() => onRemove(action, chord)}
-                aria-label={`从「${label}」移除 ${chordName(chord, names)}`}><CloseOutline aria-hidden="true" /></button>
-            </span>
-          })}
-          {!chords.length && <span className="triggerEmpty">未设置</span>}
-        </div>
-        <button type="button" className="triggerAdd" disabled={disabled} onClick={() => onCapture(action)} aria-label={`为「${label}」添加按键`}>+</button>
-        {conflicts.map(([chord, others]) => <small className="triggerConflict" key={chordKey(chord)}>
-          「{chordName(chord, names)}」同时用于「{others.join('」「')}」
-        </small>)}
-      </li>
-    })}
+  const groups = family.actions
+    ? (() => {
+      // A new action this file does not know about still gets a row, in 「其他」 rather than nowhere.
+      const known = new Set(PHONE_GROUPS.flatMap((group) => group.actions))
+      const rest = targets.filter((action) => !known.has(action))
+      return [
+        ...PHONE_GROUPS.map((group) => ({ ...group, items: group.actions.filter((action) => targets.includes(action)) })),
+        { id: 'other', label: '其他', items: rest },
+      ].filter((group) => group.items.length)
+    })()
+    : [{ id: 'all', label: '', items: targets }]
+  const rows = (items) => <ul className="triggerEditor">
+    {items.map((action) => <ActionRow key={action} action={action} label={targetLabel(family.id, action)} triggers={triggers} names={names}
+      capturing={capturing} disabled={disabled} runtime={runtime} onCapture={onCapture} onRemove={onRemove} />)}
   </ul>
+  return <>{groups.map((group) => group.fold
+    ? <details className="triggerGroup triggerGroupFold" key={group.id}>
+      <summary><h4>{group.label}</h4><small>{group.items.length} 个键</small></summary>
+      {rows(group.items)}
+    </details>
+    : <section className="triggerGroup" key={group.id} aria-label={group.label || undefined}>
+      {group.label && <h4>{group.label}</h4>}
+      {rows(group.items)}
+    </section>)}
   {!family.actions && <>
     {!targets.length && <p className="inputMappingStatus">还没有设置。手柄按键不起作用，实体键盘直接输入游戏。</p>}
     <button type="button" className="triggerMore" disabled={disabled} onClick={() => setAdding(true)}>＋ 添加一个游戏按键</button>

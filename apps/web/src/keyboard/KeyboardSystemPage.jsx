@@ -33,8 +33,9 @@ function useEngineDefaults() {
   return { ...state, retry: () => setAttempt((value) => value + 1) }
 }
 
-const VIEW_OPTIONS = [{ label: '按键方案', value: 'schemes' }, { label: '屏幕键盘', value: 'keypad' }, { label: '手柄', value: 'gamepad' }]
-const FAMILY_OPTIONS = Object.values(KEYBOARD_FAMILIES).map(({ id, runtimeLabel }) => ({ label: runtimeLabel, value: id }))
+const VIEW_OPTIONS = [{ label: '按键映射', value: 'schemes' }, { label: '屏幕键盘', value: 'keypad' }, { label: '手柄', value: 'gamepad' }]
+// Short enough for a 320px screen: 「Java 游戏、冒泡游戏」 becomes 「Java、冒泡」.
+const FAMILY_OPTIONS = Object.values(KEYBOARD_FAMILIES).map(({ id, runtimeLabel }) => ({ label: runtimeLabel.replace(/ ?游戏/g, ''), value: id }))
 
 /** 「键盘」: every key scheme, every on-screen keyboard, and the gamepad. `scheme`: the id of the one open in a page of its
  *  own, over this one. Display and per-game touch layouts live in a game's 设置. */
@@ -68,7 +69,7 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
       actions={view === 'schemes' && ready && <Button className="subPageAction" fill="none" onClick={() => setNewRuntime(filter === 'all' ? 'j2me' : filter)}>新建方案</Button>}
       tabs={<div className="keyboardSystem"><Segmented block options={VIEW_OPTIONS} value={view} onChange={setView} /></div>}>
       <div className="keyboardSystem">
-        {view === 'schemes' && (ready ? <SchemeManager active={!openId} filter={filter} onFilter={setFilter} error={error} keep={keep} onOpen={onOpen} onNew={setNewRuntime} /> : waiting)}
+        {view === 'schemes' && (ready ? <SchemeManager filter={filter} onFilter={setFilter} error={error} onOpen={onOpen} onNew={setNewRuntime} /> : waiting)}
         {view === 'keypad' && <>
           <Segmented block options={FAMILY_OPTIONS} value={family} onChange={setFamily} />
           <KeypadGallery key={family} family={family} />
@@ -82,6 +83,9 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
     {ready && <NewSchemeSheet runtime={newRuntime} defaults={engine.families} onClose={() => setNewRuntime(null)} onCreated={(scheme) => {
       setNewRuntime(null)
       onOpen(scheme.id)
+      // A scheme made for this game type is not in use until it is made the default: say so, so that the page does not
+      // just open on a scheme that silently changes nothing.
+      Toast.show({ content: scheme.game ? `已为「${scheme.gameName || scheme.game}」启用「${scheme.name}」` : `已新建「${scheme.name}」；在游戏里切换，或设为默认后使用`, duration: 3000 })
     }} />}
   </>
 }

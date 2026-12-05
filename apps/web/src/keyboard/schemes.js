@@ -409,7 +409,7 @@ export function templates(runtime, defaults) {
   // A Flash game reads the keyboard itself, whatever the scheme says.
   const flash = runtime === 'flash'
   return [
-    { id: 'default', name: '默认', description: '键盘、手柄和屏幕按键都能用', triggers: null, keypad: { visible: null, style: null } },
+    { id: 'default', name: '常规', description: '键盘、手柄和屏幕按键都能用', triggers: null, keypad: { visible: null, style: null } },
     { id: 'gamepad', name: '手柄', description: flash ? '手柄操作，隐藏屏幕键盘；键盘按键直接输入游戏' : '只响应手柄，隐藏屏幕键盘', triggers: only(isGamepad), keypad: { visible: false, style: null } },
     { id: 'touch', name: '触屏', description: flash ? '屏幕键盘操作；键盘按键直接输入游戏' : '只用屏幕键盘', triggers: {}, keypad: { visible: true, style: null } },
     {

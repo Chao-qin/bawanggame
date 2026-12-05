@@ -23,6 +23,16 @@
 .keyChord i { margin-inline: 4px; color: var(--ui-muted); font-style: normal; font-size: 12px; }
 
 /* ---- Trigger editor: virtual key | its triggers | add. ---- */
+.triggerGroup { display: grid; gap: 6px; }
+.triggerGroup + .triggerGroup { margin-top: 10px; }
+.triggerGroup > h4 { color: var(--ui-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.triggerGroupFold > summary { display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 4px 0; cursor: pointer; list-style: none; }
+.triggerGroupFold > summary::-webkit-details-marker { display: none; }
+.triggerGroupFold > summary h4 { margin: 0; color: var(--ui-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.triggerGroupFold > summary small { color: var(--ui-muted); font-size: 12px; }
+.triggerGroupFold > summary::after { content: '展开'; margin-left: auto; color: var(--ui-accent); font-size: 13px; font-weight: 600; }
+.triggerGroupFold[open] > summary::after { content: '收起'; }
+.triggerGroupFold > summary:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 8px; }
 .triggerEditor { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: 24px; margin: 0; padding: 0; list-style: none; }
 .triggerRow {
   position: relative;
