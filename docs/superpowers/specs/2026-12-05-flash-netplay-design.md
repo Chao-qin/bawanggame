@@ -62,12 +62,17 @@ confused characters), an optional password, one host, and at most three approved
 guests. A room expires after 30 minutes without a WebSocket message or media
 activity.
 
-Transport: `ws(s)://<host>/__play?mode=create|join&room=<code>&pass=<password>&name=<display>`
+Transport: `ws(s)://<host>/__play?mode=create|join&room=<code>&name=<display>&device=<id>`
+
+The password is **not** put in the URL. The first client message is
+`{ t: 'auth', pass, gameId }`; the server authenticates and only then joins the
+room. URLs and query strings are never logged.
 
 Server messages (JSON):
 
 | Message | Direction | Purpose |
 |---|---|---|
+| `auth` | client → server | First message: password and game id; never in the URL |
 | `hi` | server → client | Assigned peer id, role (`host`/`guest`), room code, ICE servers |
 | `joinreq` | server → host | A guest is waiting: peer id, display name |
 | `approve` / `reject` | host → server | Admit or refuse the waiting guest |
@@ -112,6 +117,41 @@ Joining is rate limited per device even when the room has no password:
   restart clears both.
 - Rate limiting reduces noise, but the host approval step remains the final gate.
   A distributed attacker is not fully stopped by these buckets.
+
+### Room Directory and CRUD
+
+The default is invite-only: a room is reachable by code, share link, or QR and is
+not listed anywhere. A public directory is optional and off unless the host opts in.
+
+Room record (server memory):
+
+```
+{ code, gameId, hostId, hostName, passHash: string | null,
+  visibility: 'invite' | 'public', maxGuests, state: 'open' | 'closed',
+  createdAt, lastActiveAt }
+```
+
+Passwords are stored as salted hashes, never echoed back to any client.
+
+| Operation | Who | Entry | Server behavior |
+|---|---|---|---|
+| Create | host | 创建房间 | Generates a unique code and a host token; only that token may update or delete the room |
+| Read own | host | 房间面板 | Members, roles, connection state, bitrate, latency |
+| Read by code | guest | 输入码 / 分享链接 | Returns only joinability (`open`, `full`, `closed`, `needsApproval`); never the password |
+| Read directory | anyone | 大厅（optional） | Paginated `public` + `open` rooms: game, host name, member count, password required; never password or IP |
+| Update | host token | 房间设置 | Password, visibility, max guests (≤3), accept-new toggle; does not disconnect approved guests |
+| Delete | host token / expiry | 关闭房间 / 30 min idle | Closes peer connections and notifies everyone |
+
+Rules:
+
+- Changing the game closes the room and creates a new one; it is not an update.
+- The guest approval step applies to public rooms too.
+- Code collisions are retried; a code is never reused while its room is live.
+- Directory anti-abuse: per-IP create limit, per-IP list limit, at most a few
+  public rooms per IP, and rooms disappear when their heartbeat or activity
+  expires.
+- v1 ships create / read-own / read-by-code / update / delete. The public
+  directory is an optional later phase and requires a product decision.
 
 ## Host Capture
 
@@ -226,6 +266,32 @@ web clients today. Add a small authenticated-by-secrecy endpoint:
 - No TURN: allow direct/LAN connections only and state that in the sheet.
 - Never leave a key down after any teardown path.
 
+## Room-Level Functions Checklist
+
+Every room owns these behaviors, whether or not the public directory exists:
+
+1. **Lifecycle**: create with a unique code, expire after 30 minutes of no
+   activity, close on host exit, and clear peer connections and timers on close.
+2. **Membership**: host approval before signaling, one host plus at most three
+   guests, display names, kick, and automatic removal on WebSocket close.
+3. **Settings**: password (set/clear), visibility (`invite`/`public`), guest cap,
+   and an accept-new-guests toggle.
+4. **Media sessions**: one `RTCPeerConnection` per guest, SDP/ICE relay, one
+   renegotiation attempt on failure, and relay-only retry.
+5. **Input**: one DataChannel per guest, shared-keyboard merge with reference
+   counts, per-guest rate limit, and release of every held key on disconnect.
+6. **Presence**: member list, role, direct/relay state, per-guest bitrate and
+   round-trip latency, and room-level player count.
+7. **Permissions**: only the host may approve, reject, kick, update settings, or
+   close the room; a guest may only send input, read its own state, and leave.
+8. **Errors**: `join`, `full`, `closed`, `throttled`; generic join errors do not
+   reveal room existence; every error has a user-visible Chinese message.
+9. **Cleanup**: bounded in-memory maps, expired rooms and rate-limit buckets
+   removed by a timer, and no peer connection or media track left open after a
+   room closes.
+10. **Observability**: structured server logs for create/join/approve/kick/close
+    with room code and peer id, but no password, TURN secret, or raw IP.
+
 ## Preserved Behavior
 
 - `/__bt`, `/__proxy`, J2ME Bluetooth rooms, MRP, and the J2ME/MRP runtimes are
@@ -238,8 +304,8 @@ web clients today. Add a small authenticated-by-secrecy endpoint:
 
 ## Phased Implementation
 
-1. **Signaling room**: `/__play` with create/join/approve/reject/kick/bye and room
-   expiry; unit tests using fake SDP payloads.
+1. **Signaling room**: `/__play` with auth/create/join/approve/reject/kick/bye,
+   room settings update, delete, and expiry; unit tests using fake SDP payloads.
 2. **Watch mode**: host canvas and audio capture, guest `<video>`, one-way stream;
    no input yet. This stage is shippable as "watch a friend play".
 3. **Shared keyboard**: DataChannel per guest, merge/refcount injection, release on
@@ -248,6 +314,8 @@ web clients today. Add a small authenticated-by-secrecy endpoint:
    relay fallback, reconnect.
 5. **Mobile host**: Android WebView capability check and real-device tuning; iOS
    after that.
+6. **Optional public directory**: opt-in listing, pagination, heartbeat expiry, and
+   directory anti-abuse limits. Only after a product decision.
 
 ## Acceptance
 
@@ -270,7 +338,12 @@ web clients today. Add a small authenticated-by-secrecy endpoint:
    bypass the IP bucket.
 10. A wrong password and an unknown room produce the same response, and approval
     requests are capped per device and per room.
-11. A browser smoke run uses `games/flash/fruit-madness/FruitMadness.swf` and
+11. Only the host token can update settings or delete the room; a guest token is
+    refused. Updating the password keeps approved guests connected; deleting the
+    room disconnects them.
+12. If the public directory is enabled, it lists only `public` + `open` rooms, is
+    paginated, and never returns a password or IP.
+13. A browser smoke run uses `games/flash/fruit-madness/FruitMadness.swf` and
     verifies non-blank frames plus a real key effect (the game moves).
 
 ## Verification
