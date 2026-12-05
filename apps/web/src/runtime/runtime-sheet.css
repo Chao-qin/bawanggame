@@ -16,6 +16,10 @@
 .runtimeSettingsTabs { --title-font-size: 14px; display: flex; flex-direction: column; min-height: 0; }
 .runtimeSettingsTabs > .adm-tabs-header { flex: none; padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px)); }
 .runtimeSettingsTabs .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
+/* 设置 → 屏幕键盘: the same three style groups as the lobby, compact for the sheet. */
+.keypadStyleSheetGroups { display: grid; gap: var(--ui-space-2); }
+.keypadStyleSheetGroup { display: grid; gap: 6px; }
+.keypadStyleSheetGroup > h4 { margin: 0; color: var(--ui-muted); font-size: 12px; font-weight: 700; }
 .runtimeSettingsTabs > .adm-tabs-content > * + * { margin-top: 12px; }
 /* What could not be saved is said wherever the sheet is scrolled to. */
 :is(.runtimeSettingsTabs > .adm-tabs-content, .schemeListPage) > .schemeError { position: sticky; z-index: 3; top: 0; background: var(--ui-surface); }

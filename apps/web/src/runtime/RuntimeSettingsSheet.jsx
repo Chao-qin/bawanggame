@@ -32,7 +32,7 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
   const session = useContext(SchemeContext)
   return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
     <Tabs className="runtimeSettingsTabs" activeKey={tab} onChange={onTabChange}>
-      {family && <Tabs.Tab key="keypad" title="键盘">
+      {family && <Tabs.Tab key="keypad" title="屏幕键盘">
         <KeypadSettingsFields family={family} />
         {family === 'phone' && <section className="runtimeSheetSection">
           <h3>本游戏键位</h3>
@@ -40,7 +40,7 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
         </section>}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="mapping" title="按键映射">
-        {session && <InputMappingPanel runtime={runtime} container={getContainer} active={visible && tab === 'mapping'} />}
+        {session && <InputMappingPanel runtime={runtime} container={getContainer} active={visible && tab === 'mapping'} onClose={onClose} />}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="display" title="画面">
         <ScreenPlaceFields family={family} screen={screen} onAdjust={onAdjustScreen} getContainer={getContainer} />

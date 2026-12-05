@@ -1,5 +1,4 @@
-import { KeypadSettingsFields, keypadOf, styleHint } from '../runtime/KeypadSettingsFields.jsx'
-import { KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
+import { KeypadSettingsFields, keypadOf, keypadStyleGroups, styleHint } from '../runtime/KeypadSettingsFields.jsx'
 import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { KeyboardCanvas } from './KeyboardCanvas.jsx'
 import { layoutSize } from './layouts.js'
@@ -44,13 +43,8 @@ function StyleGrid({ ids, prefs, family, onPick, label }) {
 export function KeypadGallery({ family }) {
   const [prefs, update] = useKeypadPrefs(family)
   const { runtimeLabel } = KEYBOARD_FAMILIES[family]
-  const { styles } = KEYPAD_FAMILIES[family]
   const pick = (style) => update({ style })
-  // On a phone, the phone keypads come first, then the gamepad-shaped ones, then the computer layouts. A Flash game
-  // reads a keyboard, so all of its styles are one list.
-  const phoneStyles = family === 'phone' ? styles.filter((id) => id === CLASSIC_KEYPAD.id || keypadOf(id)?.values === 'action') : []
-  const gamepadStyles = family === 'phone' ? styles.filter((id) => { const keypad = keypadOf(id); return keypad?.values === 'code' && keypad.split }) : []
-  const computerStyles = family === 'phone' ? styles.filter((id) => !phoneStyles.includes(id) && !gamepadStyles.includes(id)) : styles
+  const groups = keypadStyleGroups(family)
   return <>
     <section className="keyboardSystemSection" aria-label="显示设置">
       <h3>显示设置</h3>
@@ -59,13 +53,8 @@ export function KeypadGallery({ family }) {
     <section className="keyboardSystemSection" aria-label="键盘样式">
       <h3>键盘样式</h3>
       <p className="keyboardSystemNote">正在使用「{keypadOf(prefs.style)?.name}」。点一个键盘即可切换；方案里另外指定了键盘的，以方案为准。</p>
-      {family === 'phone'
-        ? <>
-          <StyleGrid ids={phoneStyles} prefs={prefs} family={family} onPick={pick} label="手机键盘" />
-          <StyleGrid ids={gamepadStyles} prefs={prefs} family={family} onPick={pick} label="游戏手柄" />
-          <StyleGrid ids={computerStyles} prefs={prefs} family={family} onPick={pick} label="电脑键盘布局" />
-        </>
-        : <StyleGrid ids={computerStyles} prefs={prefs} family={family} onPick={pick} label={`${runtimeLabel}可以用的键盘`} />}
+      {groups.map((group) => <StyleGrid key={group.id} ids={group.styles} prefs={prefs} family={family} onPick={pick}
+        label={group.label || `${runtimeLabel}可以用的键盘`} />)}
     </section>
     <p className="keyboardSystemNote">屏幕方向、画面缩放和单个游戏的键位，在游戏顶栏的「设置」里调整。</p>
   </>
