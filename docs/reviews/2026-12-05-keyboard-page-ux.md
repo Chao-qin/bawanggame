@@ -44,12 +44,27 @@ R3 之后的修复没有再经过冷启动 review：规则不允许第四轮。�
 
 ## 交付后补充
 
-PR 建立后，用户在 5181 的游戏内「按键方案」页发现：向下滚动后，「返回 / 按键方案」上方会露出一条当前方案卡片的残影（深色卡片、方案 chips）。
+PR 建立后，用户视觉验收发现三处问题，都已追加到同一分支和 PR：
 
-- 原因：`.adm-tabs-content` 自己带 12px 上内边距，`position: sticky` 的 `.schemeSubHead` 只能贴在内容盒上沿（视口顶部下方 12px），列表正好可以从这条带子里滚过去。
-- 修复：方案页显示时把滚动容器的上内边距归零，把这 12px 放进 `.schemeListPage` 自己；滚动后标题贴住滚动视口顶部，内容从标题下面滚过。未改动大厅（大厅的返回栏本来就不在滚动容器里）。
-- 验证：425×446、DPR 2（复现用户窗口）滚动 40 / 80 / 120 / 160px，标题 `top` 从 21 变为 9 并保持贴顶，标题上方不再出现卡片；390×844 下内容不满一屏，无滚动。`pnpm test:web` 361 项通过，构建通过。
-- 这同样发生在 R3 之后，没有冷启动复审。
+1. 方案页向下滚动时，「返回 / 按键方案」上方会露出当前方案卡片的残影。
+2. 第一次修法把 12px 留白放进 header，导致 header 变高（56px），滚动时还会向上跳 12px。
+3. 页面里的原生 `<select>` 和 `<details>` 没有使用现有的移动端组件。
+
+修复：
+
+- **Header**：保持 44px 和原来的位置。滚动容器仍有 12px 上内边距，`schemeSubHead` 用 `position: sticky; top: 0` 贴住原来的位置；用 `::before` 在同宽的 12px 带子上补同色背景，盖住从上面滚过的卡片。滚动前后 header 的 `top` 都是 21px，内容不位移。
+- **横线**：方案页的分区改为只用 `gap` 分隔，去掉 `.runtimeSheetSection` 的 `border-top` 和上内边距，header 下面不再有一条横线。
+- **折叠**：新增共享 `components/Fold.jsx`，基于 antd-mobile `Collapse`；大厅方案页、游戏内映射页、方向键/功能键/数字键分组三处都改用它。标题是可聚焦的原生 `button`，带 `aria-expanded`，空格和 Enter 都能开合。
+- **下拉**：新增共享 `components/PickerSelect.jsx`，基于 antd-mobile `Picker`；游戏和「按名称选一个键」改用它，键盘样式改用 `Selector`。键盘/映射相关页面不再有原生 `<select>` 或 `<details>`。项目使用的是 antd-mobile 5.43，不是 Vant；这里统一到项目现有的 antd-mobile 组件。
+
+验证（425×446、DPR 2，真实大宋2；390×844 大厅）：
+
+- 方案页滚动前后：header `top` 21、`height` 44；`::before` 覆盖 12px 带子；`elementFromPoint(200,10)` 命中 header；第一个分区 `border-top: 0`、`padding-top: 0`。
+- 映射页折叠：关闭内容高 0，展开 701.5px；标题按钮 `aria-expanded` 从 false 变 true；空格/Enter 都能切换。
+- 大厅方案页折叠展开 964.5px；游戏 Picker 标题「游戏」、选项可见；按键 Picker 标题「按名称选一个键」、选项可见。
+- 游戏内容屏内的按键 Picker 渲染在设置面板之上。
+- `pnpm test:web` 361 项通过；`pnpm --filter @xiaochao/web build` 通过。
+- 这些仍发生在 R3 之后，没有冷启动复审。
 
 ## 残余风险
 

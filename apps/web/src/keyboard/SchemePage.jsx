@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Segmented, Switch } from 'antd-mobile'
+import { Button, Segmented, Selector, Switch } from 'antd-mobile'
 import { before } from '../names.js'
+import { Fold } from '../components/Fold.jsx'
 import { SubPage } from '../components/SubPage.jsx'
 import { useConfirm } from '../components/use-confirm.js'
 import { keypadOf } from '../runtime/KeypadSettingsFields.jsx'
@@ -56,10 +57,9 @@ function KeypadFields({ scheme, following, update }) {
         onChange={(value) => update({ keypad: { ...scheme.keypad, visible: value === 'auto' ? null : value === 'show' } })} />
     </Field>
     <Field label="键盘样式">
-      <select className="schemeInput" aria-label="键盘样式" value={scheme.keypad.style || ''} onChange={(event) => update({ keypad: { ...scheme.keypad, style: event.target.value || null } })}>
-        <option value="">跟随设置（{keypadOf(following)?.name}）</option>
-        {styles.map((id) => <option key={id} value={id}>{keypadOf(id)?.name || id}</option>)}
-      </select>
+      <Selector columns={2} aria-label="键盘样式" value={[scheme.keypad.style || '']}
+        options={[{ value: '', label: `跟随设置（${keypadOf(following)?.name}）` }, ...styles.map((id) => ({ value: id, label: keypadOf(id)?.name || id }))]}
+        onChange={(picked) => update({ keypad: { ...scheme.keypad, style: picked[0] || null } })} />
     </Field>
   </div>
 }
@@ -157,15 +157,12 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
             onChange={(keys) => update({ keys })} />
         </div>
       </div>
-      <details className="keyboardSystemSection schemeFold" open={deviceOpen} onToggle={(event) => setDeviceOpen(event.currentTarget.open)}>
-        <summary>
-          <h3>实体键盘和手柄</h3>
-          <small>{family.id === 'phone' ? `${family.actions.length} 个动作` : '正在使用的按键'}</small>
-        </summary>
+      <Fold className="keyboardSystemSection" open={deviceOpen} onToggle={setDeviceOpen} title="实体键盘和手柄"
+        meta={family.id === 'phone' ? `${family.actions.length} 个动作` : '正在使用的按键'}>
         <p className="keyboardSystemNote">左边是游戏收到的键，右边是按它的方式。点「+」再按实体键盘、手柄或上面画的键，就添加一种；设备不在手边时点「手动选」。一种最多三个键同时按。{family.id === 'flash' && '没有设置的实体键盘按键直接输入游戏。'}</p>
         <TriggerEditor runtime={scheme.runtime} triggers={triggers} names={names} capturing={capture?.action}
           onCapture={start} onRemove={(action, chord) => update({ triggers: removeTrigger(triggers, action, chord) })} />
-      </details>
+      </Fold>
       <footer className="schemeActions">
         <Button size="small" fill="outline" onClick={reset}>{builtin ? '恢复内置默认' : '恢复默认按键'}</Button>
         <Button size="small" color="primary" onClick={() => { cancel(); onBack() }}>完成</Button>

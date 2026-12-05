@@ -1,0 +1,22 @@
+/* A long choice as a button (components/PickerSelect.jsx); the list itself is antd-mobile Picker. */
+.pickerSelect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  text-align: left;
+}
+.pickerSelect > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pickerSelect svg { flex: none; color: var(--ui-muted); }
+.pickerSelect:disabled { opacity: 0.5; }
+.pickerSelect:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+/* A picker asked from a sheet is above it. */
+.adm-popup.pickerPopup { z-index: 1006; }

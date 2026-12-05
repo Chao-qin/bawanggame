@@ -1,0 +1,31 @@
+/* A section that folds away (components/Fold.jsx): antd-mobile Collapse, without the list chrome. */
+.uiFold.adm-collapse { background: transparent; }
+.uiFold .adm-list,
+.uiFold .adm-list-body { border: 0; background: transparent; }
+.uiFold .adm-list-body { border-radius: 0; }
+.uiFold .adm-list-item { padding: 0; background: transparent; }
+.uiFold .adm-list-item-content { padding: 0; border: 0; }
+.uiFold .adm-list-item-content-main { padding: 0; }
+.uiFold .adm-collapse-panel-header { min-height: 44px; }
+.uiFold .adm-list-item-content-arrow { display: flex; align-items: center; }
+.uiFoldToggle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.uiFoldToggle:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 8px; }
+.uiFoldToggle small { color: var(--ui-muted); font-size: 12px; }
+.uiFoldAction { color: var(--ui-accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.uiFoldBody { padding-top: 6px; }
+.uiFold .adm-collapse-panel-content { color: inherit; }
+.uiFold .adm-collapse-panel-content-inner > .adm-list-item { padding: 0; }
+.uiFold .adm-collapse-panel-content-inner .adm-list-item-content { padding: 0; border: 0; }

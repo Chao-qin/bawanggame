@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from 'antd-mobile'
+import { Fold } from '../components/Fold.jsx'
 import { CloseOutline } from 'antd-mobile-icons'
 import { createPortal } from 'react-dom'
 import { TargetPicker } from './KeyPicker.jsx'
@@ -74,10 +75,9 @@ export function TriggerEditor({ runtime, triggers, names, capturing = '', disabl
       capturing={capturing} disabled={disabled} runtime={runtime} onCapture={onCapture} onRemove={onRemove} />)}
   </ul>
   return <>{groups.map((group) => group.fold
-    ? <details className="triggerGroup triggerGroupFold" key={group.id}>
-      <summary><h4>{group.label}</h4><small>{group.items.length} 个键</small></summary>
+    ? <Fold className="triggerGroup" key={group.id} title={group.label} meta={`${group.items.length} 个键`}>
       {rows(group.items)}
-    </details>
+    </Fold>
     : <section className="triggerGroup" key={group.id} aria-label={group.label || undefined}>
       {group.label && <h4>{group.label}</h4>}
       {rows(group.items)}

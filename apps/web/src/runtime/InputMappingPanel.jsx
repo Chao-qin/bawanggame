@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react'
 import { Button } from 'antd-mobile'
 import { RightOutline } from 'antd-mobile-icons'
+import { Fold } from '../components/Fold.jsx'
 import { useConfirm } from '../components/use-confirm.js'
 import { engineDefaults, useConnectedPads, useControlNames } from '../keyboard/scheme-hooks.js'
 import { RESET_NOTE, removeTrigger, runtimeLabel } from '../keyboard/schemes.js'
@@ -67,11 +68,8 @@ function KeysPage({ runtime, container, session, onSchemes, onClose }) {
       <ScreenKeysEditor family={session.family} keypad={prefs.style} keys={scheme.keys} triggers={triggers} defaults={engineDefaults(session.family)}
         touch={touch} onChange={(keys) => session.update({ keys })} getContainer={container} />
     </section>}
-    <details className="runtimeSheetSection schemeFold" open={deviceOpen} onToggle={(event) => setDeviceOpen(event.currentTarget.open)}>
-      <summary>
-        <h3>实体键盘和手柄</h3>
-        <small>{session.family === 'phone' ? `${KEYBOARD_FAMILIES.phone.actions.length} 个动作` : '正在使用的按键'}</small>
-      </summary>
+    <Fold className="runtimeSheetSection" open={deviceOpen} onToggle={setDeviceOpen} title="实体键盘和手柄"
+      meta={session.family === 'phone' ? `${KEYBOARD_FAMILIES.phone.actions.length} 个动作` : '正在使用的按键'}>
       <div className="schemePanelRow">
         <span>手柄<small>{pads.length ? pads.map((pad) => padName(pad.id)).join('、') : '未连接。连接后按一下手柄上的任意键'}</small></span>
         <Button size="small" fill="outline" disabled={!support.rumble || !rumbleOn} onClick={() => testRumble()}>{pads.length && !support.rumble ? '不支持震动' : pads.length && !rumbleOn ? '震动已关闭' : '试一下震动'}</Button>
@@ -79,7 +77,7 @@ function KeysPage({ runtime, container, session, onSchemes, onClose }) {
       <p className="inputMappingStatus">点 + 后按下实体键或手柄键即可添加。{session.family === 'flash' && '没设置的键盘按键直接输入游戏。'}</p>
       <TriggerEditor runtime={runtime} triggers={triggers} names={names} capturing={session.capture?.action} disabled={!ready} getContainer={container}
         onCapture={session.startCapture} onRemove={(action, chord) => session.update({ triggers: removeTrigger(triggers, action, chord) })} />
-    </details>
+    </Fold>
     <footer className="inputMappingFooter">
       <Button size="small" fill="outline" onClick={reset}>恢复默认按键</Button>
       {onClose && <Button size="small" color="primary" onClick={onClose}>完成</Button>}

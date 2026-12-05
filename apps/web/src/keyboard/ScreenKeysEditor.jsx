@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Button } from 'antd-mobile'
 import { CloseOutline } from 'antd-mobile-icons'
+import { PickerSelect } from '../components/PickerSelect.jsx'
 import { keyUnits } from './hit-test.js'
 import { KeyboardCanvas } from './KeyboardCanvas.jsx'
 import { layoutSize } from './layouts.js'
@@ -65,13 +66,12 @@ export function ScreenKeysEditor({ family, keypad, keys, triggers, defaults, cap
     </div>
     {!editable && <p className="keyboardSystemNote">{CLASSIC_KEYPAD.name}的键位在游戏的「设置 → 键盘」里调整；换成其他样式，就可以在这里逐个设置。</p>}
     {editable && <div className="screenKeysSelect">
-      <select className="schemeInput" value={named} disabled={disabled} aria-label="按名称选一个键" onChange={(event) => setNamed(event.target.value)}>
-        <option value="">按名称选一个键…</option>
-        {[...own.values()].map((unit) => {
+      <PickerSelect value={named} disabled={disabled} placeholder="按名称选一个键…" title="按名称选一个键" aria-label="按名称选一个键" getContainer={getContainer}
+        options={[...own.values()].map((unit) => {
           const target = targets?.[unit.id] || targetOf(unit)
-          return <option key={unit.id} value={unit.id}>{unitName(unit)}{target ? ` → ${targetLabel(family, target)}` : '（没有作用）'}</option>
+          return { value: unit.id, label: `${unitName(unit)}${target ? ` → ${targetLabel(family, target)}` : '（没有作用）'}` }
         })}
-      </select>
+        onChange={setNamed} />
       <Button size="small" fill="outline" disabled={disabled || !own.has(named)} onClick={() => setOpen(own.get(named))}>设置</Button>
     </div>}
     {changed.length > 0 && <ul className="screenKeysChanged" aria-label="改过的键">
