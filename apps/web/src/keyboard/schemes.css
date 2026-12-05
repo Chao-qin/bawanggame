@@ -39,6 +39,9 @@
 .schemeFold > summary::after { content: '展开'; margin-left: auto; color: var(--ui-accent); font-size: 13px; font-weight: 600; }
 .schemeFold[open] > summary::after { content: '收起'; }
 .schemeFold > summary h3 { margin: 0; font-size: 16px; font-weight: 700; }
+/* Inside a section, the fold heading keeps that section's scale: 13px accent in the in-game sheet, 15px in the lobby. */
+.runtimeSheetSection.schemeFold > summary h3 { color: var(--ui-accent); font-size: 13px; letter-spacing: 0.04em; }
+.keyboardSystem .keyboardSystemSection.schemeFold > summary h3 { font-size: 15px; }
 .schemeFold > summary small { color: var(--ui-muted); font-size: 12px; }
 .schemeFold > summary:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 8px; }
 

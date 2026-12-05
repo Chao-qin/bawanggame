@@ -116,4 +116,9 @@
   font-size: 13px;
 }
 
+/* The floating-keyboard size slider uses the same handle as the sliders in the in-game sheet. */
+.keyboardSystem .adm-slider-thumb-icon { display: none; }
+.keyboardSystem .adm-slider-thumb { display: flex; align-items: center; justify-content: center; }
+.keyboardSystem .adm-slider-thumb::after { content: ''; width: 10px; height: 3px; border-radius: 2px; background: var(--ui-accent); }
+
 @media (prefers-reduced-motion: reduce) { .keyboardSystem .adm-button-default { transition: none; } }
