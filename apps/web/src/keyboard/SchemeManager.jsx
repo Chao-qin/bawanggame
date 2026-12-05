@@ -48,7 +48,7 @@ function NewSchemeForm({ runtime, defaults, onClose, onCreated }) {
 function SchemeRow({ scheme, onEdit }) {
   const scope = defaultScope(scheme)
   return <li className="schemeRow">
-    <button type="button" className="schemeRowMain" onClick={onEdit} aria-label={`编辑方案：${scheme.name}`}>
+    <button type="button" className="schemeRowMain" onClick={onEdit} aria-label={`打开方案：${scheme.name}`}>
       <span className="schemeCardBody"><strong>{scheme.name}</strong><SchemeScope scheme={scheme} runtimeName={runtimeLabel(scheme.runtime)} /></span>
       {scope && <span className="schemeBadge"><i className="schemeLamp" aria-hidden="true" />{DEFAULT_LABELS[scope]}</span>}
       <span className="schemeRowChevron" aria-hidden="true">›</span>

@@ -20,10 +20,11 @@ import { CaptureHud, SchemeScope, TriggerEditor } from './TriggerEditor.jsx'
 
 const VISIBLE_OPTIONS = [{ label: '跟随设置', value: 'auto' }, { label: '显示', value: 'show' }, { label: '隐藏', value: 'hide' }]
 
-/** Whether games of a type without their own scheme or pick use this one. */
-function DefaultSwitch({ scheme, checked, keep }) {
+/** Whether games of a type without their own scheme or pick use this one. The built-in one is already that fallback,
+ *  so its switch only says whether it is pinned over another scheme that would otherwise be the default. */
+function DefaultSwitch({ scheme, checked, keep, builtin = false }) {
   return <div className="runtimeSheetSwitch">
-    <span>{before('设为', runtimeLabel(scheme.runtime))}的默认方案<small>没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。</small></span>
+    <span>{before('设为', runtimeLabel(scheme.runtime))}的默认方案<small>{builtin ? '会取消其他默认方案；没有单独方案、也没有手动选过方案的游戏都用它。' : '没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。'}</small></span>
     <Switch checked={checked} onChange={(on) => keep(setDefaultScheme(scheme.id, on))} aria-label="设为默认方案" />
   </div>
 }
@@ -140,7 +141,7 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
       {builtin
         ? <>
           <p className="keyboardSystemNote">内置默认不能删除，可以修改和恢复。</p>
-          <DefaultSwitch scheme={scheme} checked={defaultNow} keep={keep} />
+          <DefaultSwitch scheme={scheme} checked={defaultNow} keep={keep} builtin />
         </>
         : <div className="keyboardSystemSection">
           <h3>基本信息</h3>

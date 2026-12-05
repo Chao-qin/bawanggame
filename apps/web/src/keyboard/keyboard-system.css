@@ -93,7 +93,7 @@
 }
 .keypadCard[data-active] { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
 .keypadCard:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
-.keypadCardPreview { --keypad-preview-content: 96px; display: grid; place-items: center; height: 112px; padding: 8px; border-radius: 12px; background: #0b1018; color: #a9b6cc; font-size: 12px; overflow: hidden; }
+.keypadCardPreview { --keypad-preview-content: 96px; box-sizing: border-box; display: grid; place-items: center; height: 112px; padding: 8px; border-radius: 12px; background: #0b1018; color: #a9b6cc; font-size: 12px; overflow: hidden; }
 .keypadCardText { display: grid; gap: 3px; align-content: start; }
 .keypadCardText small {
   display: -webkit-box;

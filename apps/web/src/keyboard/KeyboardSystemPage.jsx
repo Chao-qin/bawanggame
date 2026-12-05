@@ -59,8 +59,8 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
   const removed = useRef(null)
   if (removed.current !== openId) removed.current = null
   const missing = removed.current === openId ? null : <div className="status" role="status">这个方案已经不存在了。</div>
-  const waiting = engine.error ? <div className="status statusError" role="alert">按键方案暂不可用：{engine.error} <Button size="small" fill="outline" onClick={engine.retry}>重试</Button></div>
-    : <div className="status" role="status"><DotLoading /> 正在读取按键方案…</div>
+  const waiting = engine.error ? <div className="status statusError" role="alert">按键映射暂不可用：{engine.error} <Button size="small" fill="outline" onClick={engine.retry}>重试</Button></div>
+    : <div className="status" role="status"><DotLoading /> 正在读取按键映射…</div>
   // A page left or covered has nothing open over it.
   useEffect(() => setNewRuntime(null), [openId, view])
   useEffect(() => setError(''), [openId])
@@ -79,7 +79,7 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
     </SubPage>
     {openId && (opened && ready
       ? <SchemePage key={opened.id} scheme={opened} defaults={engine.families} error={error} keep={keep} onBack={onBack} onOpen={onOpen} onRemove={() => { removed.current = opened.id }} />
-      : <SubPage title="按键方案" onBack={onBack}>{opened ? waiting : missing}</SubPage>)}
+      : <SubPage title="按键映射" onBack={onBack}>{opened ? waiting : missing}</SubPage>)}
     {ready && <NewSchemeSheet runtime={newRuntime} defaults={engine.families} onClose={() => setNewRuntime(null)} onCreated={(scheme) => {
       setNewRuntime(null)
       // A scheme made for one game takes over from whatever that game used, as it does when created in the game; a
