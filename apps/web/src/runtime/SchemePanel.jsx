@@ -24,7 +24,7 @@ export function SchemeListPage({ getContainer, onBack }) {
   }
   return <div className="schemeListPage">
     <header className="schemeSubHead">
-      <Button size="small" fill="none" onClick={onBack} aria-label="返回按键映射"><LeftOutline aria-hidden="true" />返回</Button>
+      <Button size="small" fill="none" autoFocus onClick={onBack} aria-label="返回按键映射"><LeftOutline aria-hidden="true" />返回</Button>
       <strong>按键方案</strong>
     </header>
     {session.error && <p className="schemeError" role="alert">{session.error}</p>}

@@ -24,11 +24,14 @@ export function InputMappingPanel({ runtime, container, active, onClose }) {
   const session = useContext(SchemeContext)
   const [page, setPage] = useState('keys')
   useEffect(() => { if (!active) setPage('keys') }, [active])
+  // While another tab is active this tab's content may still be mounted; never leave its scheme page (which hides the
+  // sheet header/tabs through CSS) there for a frame.
+  const shownPage = active ? page : 'keys'
   // The back key leaves the scheme page for the first page, not the whole sheet.
-  useNativeBack(page === 'schemes', () => setPage('keys'), { escape: true })
+  useNativeBack(shownPage === 'schemes', () => setPage('keys'), { escape: true })
   // The scheme page is a page of its own: while it is shown the sheet header and tab bar are hidden (runtime-sheet.css),
   // so its 返回 / 按键方案 header is the only one, not a second header inside the mapping tab.
-  if (page === 'schemes') return <SchemeListPage getContainer={container} onBack={() => setPage('keys')} />
+  if (shownPage === 'schemes') return <SchemeListPage getContainer={container} onBack={() => setPage('keys')} />
   return <KeysPage runtime={runtime} container={container} session={session} onSchemes={() => setPage('schemes')} onClose={onClose} />
 }
 
