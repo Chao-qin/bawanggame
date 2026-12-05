@@ -8,8 +8,22 @@ import { CLASSIC_KEYPAD, KEYBOARD_FAMILIES, screenKeypad, TOUCH_LAYOUT_STYLES } 
 
 export const keypadOf = (id) => screenKeypad(id) || (id === CLASSIC_KEYPAD.id ? CLASSIC_KEYPAD : null)
 
-/** The keyboards a family can show, from the catalog (keyboard/system.js). */
-const styleOptions = (family) => KEYPAD_FAMILIES[family].styles.map((id) => ({ label: keypadOf(id)?.name || id, value: id }))
+const styleOptions = (ids) => ids.map((id) => ({ label: keypadOf(id)?.name || id, value: id }))
+
+/** The family's keyboards in the same groups the lobby uses: phone keypads, gamepad-shaped keypads, computer layouts.
+ *  A Flash game reads a keyboard, so all of its styles are one group. */
+export function keypadStyleGroups(family) {
+  const styles = KEYPAD_FAMILIES[family]?.styles || []
+  if (family !== 'phone') return [{ id: 'all', label: '', styles }]
+  const phone = styles.filter((id) => id === CLASSIC_KEYPAD.id || keypadOf(id)?.values === 'action')
+  const gamepad = styles.filter((id) => { const keypad = keypadOf(id); return keypad?.values === 'code' && keypad.split })
+  const computer = styles.filter((id) => !phone.includes(id) && !gamepad.includes(id))
+  return [
+    { id: 'phone', label: '手机键盘', styles: phone },
+    { id: 'gamepad', label: '游戏手柄', styles: gamepad },
+    { id: 'computer', label: '电脑键盘布局', styles: computer },
+  ].filter((group) => group.styles.length)
+}
 
 /** One line on the chosen keyboard: its keys, where it sits in landscape and, on a phone, what its keys press. */
 export function styleHint(family, id) {
@@ -65,10 +79,16 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
   const scale = Math.round(prefs.scale * 100)
   const scheme = useContext(SchemeContext)?.scheme
   const pinned = (key, hint) => (scheme?.keypad[key] == null ? hint : `由方案「${scheme.name}」决定，修改会存到这个方案里`)
+  const styleGroups = keypadStyleGroups(family)
   return <div className="keypadFields">
     <SwitchRow label="显示屏幕键盘" hint={pinned('visible', '顶栏的键盘按钮也可以随时显示或隐藏')} checked={prefs.visible} onChange={(value) => update({ visible: value })} />
     {styles && <Field label="键盘样式" hint={pinned('style', styleHint(family, prefs.style))}>
-      <Selector columns={3} options={styleOptions(family)} value={[prefs.style]} onChange={pick(update, 'style')} />
+      <div className="keypadStyleSheetGroups">
+        {styleGroups.map((group) => <div className="keypadStyleSheetGroup" key={group.id}>
+          {group.label && <h4>{group.label}</h4>}
+          <Selector columns={3} options={styleOptions(group.styles)} value={[prefs.style]} onChange={pick(update, 'style')} />
+        </div>)}
+      </div>
     </Field>}
     <Field label="键盘位置" hint={!floatable ? `${CLASSIC_KEYPAD.name}只能嵌入布局` : floating ? '画面占满舞台，键盘浮在上面；按住键盘上方的拖动键，可移到屏幕任何位置' : '键盘占用自己的位置，画面不被遮挡'}>
       <Selector columns={2} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value === 'floating' }))}

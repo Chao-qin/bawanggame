@@ -22,7 +22,40 @@
 .keyChord { flex-wrap: wrap; row-gap: 5px; padding-bottom: 2px; }
 .keyChord i { margin-inline: 4px; color: var(--ui-muted); font-style: normal; font-size: 12px; }
 
+/* ---- Scheme status and folding, shared by the lobby and the in-game mapping sheet. ---- */
+.schemeStatus { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
+.schemeStatus > span { color: var(--ui-text); font-weight: 600; }
+.schemeStatus > small { font-size: 12px; }
+.schemeFold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.schemeFold > summary::-webkit-details-marker { display: none; }
+.schemeFold > summary::after { content: '展开'; margin-left: auto; color: var(--ui-accent); font-size: 13px; font-weight: 600; }
+.schemeFold[open] > summary::after { content: '收起'; }
+.schemeFold > summary h3 { margin: 0; font-size: 16px; font-weight: 700; }
+/* Inside a section, the fold heading keeps that section's scale: 13px accent in the in-game sheet, 15px in the lobby. */
+.runtimeSheetSection.schemeFold > summary h3 { color: var(--ui-accent); font-size: 13px; letter-spacing: 0.04em; }
+.keyboardSystem .keyboardSystemSection.schemeFold > summary h3 { font-size: 15px; }
+.schemeFold > summary small { color: var(--ui-muted); font-size: 12px; }
+.schemeFold > summary:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 8px; }
+
 /* ---- Trigger editor: virtual key | its triggers | add. ---- */
+.triggerGroup { display: grid; gap: 6px; }
+.triggerGroup + .triggerGroup { margin-top: 10px; }
+.triggerGroup > h4 { color: var(--ui-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.triggerGroupFold > summary { display: flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 4px 0; cursor: pointer; list-style: none; }
+.triggerGroupFold > summary::-webkit-details-marker { display: none; }
+.triggerGroupFold > summary h4 { margin: 0; color: var(--ui-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.triggerGroupFold > summary small { color: var(--ui-muted); font-size: 12px; }
+.triggerGroupFold > summary::after { content: '展开'; margin-left: auto; color: var(--ui-accent); font-size: 13px; font-weight: 600; }
+.triggerGroupFold[open] > summary::after { content: '收起'; }
+.triggerGroupFold > summary:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 8px; }
 .triggerEditor { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: 24px; margin: 0; padding: 0; list-style: none; }
 .triggerRow {
   position: relative;

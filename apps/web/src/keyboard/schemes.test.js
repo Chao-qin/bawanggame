@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  addChord, addTrigger, builtinId, keyboardBindings, chordName, chordsOf, conflictsOf, createScheme, defaultScope, duplicateScheme, getScheme, isDefaultScheme, listSchemes,
+  addChord, addTrigger, builtinId, keyboardBindings, chordName, chordsOf, conflictsOf, createScheme, defaultScope, duplicateScheme, getScheme, isDefaultScheme, isSchemeInUse, listSchemes,
   matchingSchemes, migrateLegacyBindings, removeScheme, removeTrigger, resetScheme, resolveScheme, saveScheme, schemeGame, SCHEMES_KEY,
   selectScheme, setDefaultScheme, templates, triggerTargets, withKeys,
 } from './schemes.js'
@@ -46,6 +46,21 @@ test('a game uses its own scheme, then the type\'s default, then the built-in on
   make(env, { name: 'game-2', game: 'a.jar' })
   assert.equal(resolveScheme(portrait, env).id, 'game', 'editing the other one does not switch to it')
   assert.equal(setDefaultScheme('game', true, env).ok, false)
+})
+
+test('a scheme says whether a game uses it, not only whether it is the default', () => {
+  const env = environment()
+  const shared = make(env, { name: 'shared' })
+  const game = make(env, { name: 'game', game: 'a.jar' })
+  assert.deepEqual([isSchemeInUse(shared, env), isSchemeInUse(game, env)], [false, true], 'a game\'s only scheme is used without a pick')
+  setDefaultScheme('shared', true, env)
+  assert.equal(isSchemeInUse(shared, env), true, 'the type default is in use')
+  const second = make(env, { name: 'second', game: 'b.jar' })
+  selectScheme({ runtime: 'j2me', game: 'b.jar', orientation: 'portrait' }, 'shared', env)
+  assert.deepEqual([isSchemeInUse(shared, env), isSchemeInUse(second, env)], [true, false], 'a picked shared scheme supersedes the game\'s own one')
+  saveScheme({ ...second, game: 'c.jar' }, env)
+  assert.equal(isSchemeInUse(getScheme('second', env), env), true, 'its own game uses it again')
+  assert.equal(isSchemeInUse(null, env), false)
 })
 
 test('the default switch says what is used: with two defaults, and when the scope of a default one changes', () => {

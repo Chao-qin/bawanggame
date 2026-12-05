@@ -16,6 +16,15 @@
 .runtimeSettingsTabs { --title-font-size: 14px; display: flex; flex-direction: column; min-height: 0; }
 .runtimeSettingsTabs > .adm-tabs-header { flex: none; padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px)); }
 .runtimeSettingsTabs .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
+/* 设置 → 屏幕键盘: the same three style groups as the lobby, compact for the sheet. */
+.keypadStyleSheetGroups { display: grid; gap: var(--ui-space-2); }
+.keypadStyleSheetGroup { display: grid; gap: 6px; }
+.keypadStyleSheetGroup > h4 { margin: 0; color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+/* The slider thumb is a handle, not a control panel: antd's three-bar glyph reads like a volume/menu icon. A single
+   accent line says "drag me" and matches the rest of the sheet. */
+.runtimeSheetPanel .adm-slider-thumb-icon { display: none; }
+.runtimeSheetPanel .adm-slider-thumb { display: flex; align-items: center; justify-content: center; }
+.runtimeSheetPanel .adm-slider-thumb::after { content: ''; width: 10px; height: 3px; border-radius: 2px; background: var(--ui-accent); }
 .runtimeSettingsTabs > .adm-tabs-content > * + * { margin-top: 12px; }
 /* What could not be saved is said wherever the sheet is scrolled to. */
 :is(.runtimeSettingsTabs > .adm-tabs-content, .schemeListPage) > .schemeError { position: sticky; z-index: 3; top: 0; background: var(--ui-surface); }
@@ -57,6 +66,11 @@
 .schemeEntryLabel { grid-column: 1 / -1; color: var(--ui-accent); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
 .schemeEntryAction { display: inline-flex; align-items: center; gap: 2px; color: var(--ui-accent); font-size: 14px; font-weight: 650; white-space: nowrap; }
 .schemeListPage { display: grid; gap: 12px; }
+/* 设置 → 按键映射 → 按键方案: a page of its own. The sheet header and the tab bar give way, so the page's own
+   返回 / 按键方案 is the only header instead of a second one nested under the tabs. */
+.runtimeSheetPanel:has(.schemeListPage) > .runtimeSheetHeader { display: none; }
+.runtimeSheetPanel:has(.schemeListPage) .runtimeSettingsTabs > .adm-tabs-header { display: none; }
+.runtimeSheetPanel:has(.schemeListPage) .schemeSubHead { position: sticky; z-index: 1; top: 0; background: var(--ui-surface); }
 .schemeSubHead { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .schemeSubHead .adm-button { min-height: 44px; padding-inline: 4px 8px; }
 .schemeSubHead .adm-button > span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }

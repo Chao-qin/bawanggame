@@ -9,7 +9,7 @@ import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { ControlPicker } from './KeyPicker.jsx'
 import { useControlNames } from './scheme-hooks.js'
 import {
-  addChord, duplicateScheme, isBuiltin, isDefaultScheme, removeQuestion, removeScheme, removeTrigger, RESET_NOTE, resetScheme, runtimeLabel, saveScheme,
+  addChord, duplicateScheme, isBuiltin, isDefaultScheme, isSchemeInUse, removeQuestion, removeScheme, removeTrigger, RESET_NOTE, resetScheme, runtimeLabel, saveScheme,
   setDefaultScheme,
 } from './schemes.js'
 import { useNativeBack } from '../native-back.js'
@@ -19,6 +19,15 @@ import { captureChord, familyForRuntime, targetLabel } from './system.js'
 import { CaptureHud, SchemeScope, TriggerEditor } from './TriggerEditor.jsx'
 
 const VISIBLE_OPTIONS = [{ label: '跟随设置', value: 'auto' }, { label: '显示', value: 'show' }, { label: '隐藏', value: 'hide' }]
+
+/** Whether games of a type without their own scheme or pick use this one. The built-in one is already that fallback,
+ *  so its switch only says whether it is pinned over another scheme that would otherwise be the default. */
+function DefaultSwitch({ scheme, checked, keep, builtin = false }) {
+  return <div className="runtimeSheetSwitch">
+    <span>{before('设为', runtimeLabel(scheme.runtime))}的默认方案<small>{builtin ? '会取消其他默认方案；没有单独方案、也没有手动选过方案的游戏都用它。' : '没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。'}</small></span>
+    <Switch checked={checked} onChange={(on) => keep(setDefaultScheme(scheme.id, on))} aria-label="设为默认方案" />
+  </div>
+}
 
 /** Which games and screens a scheme of the player's is for. */
 function BasicFields({ scheme, update, keep }) {
@@ -34,10 +43,7 @@ function BasicFields({ scheme, update, keep }) {
       <GameField runtime={scheme.runtime} game={scheme.game} gameName={scheme.gameName} onChange={update} />
       <OrientationField scheme={scheme} onChange={(orientation) => update({ orientation })} />
     </div>
-    {!scheme.game && <div className="runtimeSheetSwitch">
-      <span>{before('设为', runtimeLabel(scheme.runtime))}的默认方案<small>没有单独方案、也没有手动选过方案的游戏都用它。不打开也可以在游戏里切换到它。</small></span>
-      <Switch checked={isDefaultScheme(scheme)} onChange={(on) => keep(setDefaultScheme(scheme.id, on))} aria-label="设为默认方案" />
-    </div>}
+    {!scheme.game && <DefaultSwitch scheme={scheme} checked={isDefaultScheme(scheme)} keep={keep} />}
   </>
 }
 
@@ -111,6 +117,19 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
     const result = duplicateScheme(scheme.id)
     if (keep(result)) onOpen(result.scheme.id)
   }
+  const defaultNow = isDefaultScheme(scheme)
+  const inUse = isSchemeInUse(scheme)
+  const orientation = scheme.orientation === 'portrait' ? '竖屏' : scheme.orientation === 'landscape' ? '横屏' : ''
+  const usage = builtin
+    ? defaultNow ? `${runtimeLabel(scheme.runtime)}默认使用它。` : `没有其他默认方案时，${runtimeLabel(scheme.runtime)}使用它。`
+    : scheme.game
+      ? inUse ? `只在「${scheme.gameName || scheme.game}」里使用。` : '还没有被使用。在游戏里切换到它。'
+      : defaultNow
+        ? `${runtimeLabel(scheme.runtime)}${orientation}默认使用这个方案。`
+        : inUse ? '有游戏正在使用它。' : '还没有被使用。在游戏里切换它，或用下面的开关设为默认。'
+  // A scheme made for a gamepad or a keyboard starts with the screen keyboard hidden: the device list is its main page.
+  // The user's own open/close then wins; changing 「显示」 must not fold the list under them.
+  const [deviceOpen, setDeviceOpen] = useState(() => family.id === 'flash' || scheme.keypad.visible === false)
   return <SubPage title={scheme.name} scrollKey={scheme.id} onBack={onBack} actions={<>
     <Button className="subPageAction" fill="none" onClick={duplicate}>复制</Button>
     {!builtin && <Button className="subPageAction" fill="none" color="danger" onClick={remove}>删除</Button>}
@@ -118,8 +137,12 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
     <div className="keyboardSystem schemeDetail">
       {error && <p className="schemeError" role="alert">{error}</p>}
       <SchemeScope scheme={scheme} runtimeName={runtimeLabel(scheme.runtime)} />
+      <p className="schemeStatus"><span>{usage}</span><small>修改会自动保存</small></p>
       {builtin
-        ? <p className="keyboardSystemNote">没有其他方案可用时，{runtimeLabel(scheme.runtime)}使用内置默认。它不能删除，可以修改和恢复。</p>
+        ? <>
+          <p className="keyboardSystemNote">内置默认不能删除，可以修改和恢复。</p>
+          <DefaultSwitch scheme={scheme} checked={defaultNow} keep={keep} builtin />
+        </>
         : <div className="keyboardSystemSection">
           <h3>基本信息</h3>
           <BasicFields scheme={scheme} update={update} keep={keep} />
@@ -134,13 +157,19 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
             onChange={(keys) => update({ keys })} />
         </div>
       </div>
-      <div className="keyboardSystemSection">
-        <h3>实体键盘和手柄</h3>
+      <details className="keyboardSystemSection schemeFold" open={deviceOpen} onToggle={(event) => setDeviceOpen(event.currentTarget.open)}>
+        <summary>
+          <h3>实体键盘和手柄</h3>
+          <small>{family.id === 'phone' ? `${family.actions.length} 个动作` : '正在使用的按键'}</small>
+        </summary>
         <p className="keyboardSystemNote">左边是游戏收到的键，右边是按它的方式。点「+」再按实体键盘、手柄或上面画的键，就添加一种；设备不在手边时点「手动选」。一种最多三个键同时按。{family.id === 'flash' && '没有设置的实体键盘按键直接输入游戏。'}</p>
         <TriggerEditor runtime={scheme.runtime} triggers={triggers} names={names} capturing={capture?.action}
           onCapture={start} onRemove={(action, chord) => update({ triggers: removeTrigger(triggers, action, chord) })} />
-      </div>
-      <footer className="schemeActions"><Button size="small" fill="outline" onClick={reset}>{builtin ? '恢复内置默认' : '恢复默认按键'}</Button></footer>
+      </details>
+      <footer className="schemeActions">
+        <Button size="small" fill="outline" onClick={reset}>{builtin ? '恢复内置默认' : '恢复默认按键'}</Button>
+        <Button size="small" color="primary" onClick={() => { cancel(); onBack() }}>完成</Button>
+      </footer>
     </div>
     {capture && <CaptureHud runtime={scheme.runtime} action={capture.action} controls={capture.controls} names={names} onCancel={cancel} page onChoose={() => {
       setChoosing(capture.action)
