@@ -26,6 +26,8 @@ export function InputMappingPanel({ runtime, container, active, onClose }) {
   useEffect(() => { if (!active) setPage('keys') }, [active])
   // The back key leaves the scheme page for the first page, not the whole sheet.
   useNativeBack(page === 'schemes', () => setPage('keys'), { escape: true })
+  // The scheme page is a page of its own: while it is shown the sheet header and tab bar are hidden (runtime-sheet.css),
+  // so its 返回 / 按键方案 header is the only one, not a second header inside the mapping tab.
   if (page === 'schemes') return <SchemeListPage getContainer={container} onBack={() => setPage('keys')} />
   return <KeysPage runtime={runtime} container={container} session={session} onSchemes={() => setPage('schemes')} onClose={onClose} />
 }

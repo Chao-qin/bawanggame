@@ -65,7 +65,7 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
   useEffect(() => setNewRuntime(null), [openId, view])
   useEffect(() => setError(''), [openId])
   return <>
-    <SubPage title="键盘" hidden={Boolean(openId)} scrollKey={`${view}|${family}`} onBack={onBack}
+    <SubPage title="键盘" hidden={Boolean(openId)} scrollKey={`${view}|${family}|${view === 'schemes' ? filter : ''}`} onBack={onBack}
       actions={view === 'schemes' && ready && <Button className="subPageAction" fill="none" onClick={() => setNewRuntime(filter === 'all' ? 'j2me' : filter)}>新建方案</Button>}
       tabs={<div className="keyboardSystem"><Segmented block options={VIEW_OPTIONS} value={view} onChange={setView} /></div>}>
       <div className="keyboardSystem">

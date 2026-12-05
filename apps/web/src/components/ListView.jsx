@@ -89,7 +89,12 @@ export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, 
     shownPosition.current = position
     const node = root.current
     const top = node.getBoundingClientRect().top - node.closest('.main').getBoundingClientRect().top
-    if (top < parseFloat(getComputedStyle(node).scrollMarginTop)) node.scrollIntoView({ block: 'start' })
+    // A list that resets (search, filter, another page) comes back with a motion, the way a native list does, instead
+    // of snapping under the finger.
+    if (top < parseFloat(getComputedStyle(node).scrollMarginTop)) {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+      node.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    }
   }, [position])
 
   // A remembered page the list no longer has.

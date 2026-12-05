@@ -4,10 +4,10 @@
 
 | 项 | 内容 |
 |---|---|
-| 目标行为 | 大厅「键盘」页先给出正在生效的东西，再给出可改的东西；方案列表一屏能看完，操作收进方案自己的页面；新建方案后有明确结果和下一步；屏幕键盘页先显示常用设置，再按类别选键盘；方案页把「实体键盘和手柄」折叠并分组，末尾有「完成」。游戏内顶部「设置」沿用同一套思路：页签叫「屏幕键盘 / 按键映射」，按键映射页先说明方案是否共用，屏幕键盘之后折叠设备列表，末尾有「完成」；屏幕键盘页签的样式按同样的三组排列。 |
-| 修改范围 | `apps/web/src/keyboard/`：`KeyboardSystemPage.jsx`、`SchemeManager.jsx`、`KeypadGallery.jsx`、`SchemePage.jsx`、`TriggerEditor.jsx`、`schemes.js`、`keyboard-system.css`、`schemes.css`；`apps/web/src/runtime/`：`RuntimeSettingsSheet.jsx`、`InputMappingPanel.jsx`、`KeypadSettingsFields.jsx`、`runtime-sheet.css`。不改存储格式、运行时脚本、按键解析或方案解析优先级。 |
-| 不可破坏 | `xiaochao.input.schemes.v2` / `xiaochao.runtimeKeypad.v1` / `xiaochao.flashKeypad.v1` 的读写与升级；方案解析优先级；屏幕键捕获；实体键盘/手柄抓键与冲突提示；游戏内 `SchemeListPage` 的切换/新建/改名/删除；设置面板其它页签（画面、模拟器）与关闭/返回键。 |
-| 验收 | 390×844 下方案列表一屏放得下；屏幕键盘页显示设置在样式之前；方案页默认折叠设备列表、数字键再折叠；新建方案名为「常规方案」并提示未生效；游戏内设置页签为「屏幕键盘 / 按键映射 / 画面 / 模拟器」，映射页有方案状态、折叠设备和「完成」，键盘页样式分三组；320 / 844×390 / 1024×768 无横向溢出；`pnpm test:web`、`vite build` 通过。 |
+| 目标行为 | 大厅「键盘」页先给出正在生效的东西，再给出可改的东西；方案列表一屏能看完，操作收进方案自己的页面；新建方案后有明确结果和下一步；屏幕键盘页先显示常用设置，再按类别选键盘；方案页把「实体键盘和手柄」折叠并分组，末尾有「完成」。游戏内顶部「设置」沿用同一套思路：页签叫「屏幕键盘 / 按键映射」，按键映射页先说明方案是否共用，屏幕键盘之后折叠设备列表，末尾有「完成」；屏幕键盘页签的样式按同样的三组排列；「按键方案」是独立一页，不和设置页签叠成双头。列表在搜索、筛选或翻页重置时平滑回到列表开头，滑杆 thumb 使用统一的拖动手柄。 |
+| 修改范围 | `apps/web/src/keyboard/`：`KeyboardSystemPage.jsx`、`SchemeManager.jsx`、`KeypadGallery.jsx`、`SchemePage.jsx`、`TriggerEditor.jsx`、`schemes.js`、`keyboard-system.css`、`schemes.css`；`apps/web/src/runtime/`：`RuntimeSettingsSheet.jsx`、`InputMappingPanel.jsx`、`KeypadSettingsFields.jsx`、`runtime-sheet.css`；`apps/web/src/components/`：`ListView.jsx`、`sub-page.css`。不改存储格式、运行时脚本、按键解析或方案解析优先级。 |
+| 不可破坏 | `xiaochao.input.schemes.v2` / `xiaochao.runtimeKeypad.v1` / `xiaochao.flashKeypad.v1` 的读写与升级；方案解析优先级；屏幕键捕获；实体键盘/手柄抓键与冲突提示；游戏内 `SchemeListPage` 的切换/新建/改名/删除；设置面板其它页签（画面、模拟器）与关闭/返回键；大厅各页签的滚动记忆。 |
+| 验收 | 390×844 下方案列表一屏放得下；屏幕键盘页显示设置在样式之前；方案页默认折叠设备列表、数字键再折叠；新建方案名为「常规方案」并提示未生效；游戏内设置页签为「屏幕键盘 / 按键映射 / 画面 / 模拟器」，映射页有方案状态、折叠设备和「完成」，键盘页样式分三组，按键方案页只保留自己的「返回 / 按键方案」头；搜索/筛选/翻页重置时列表平滑回顶；滑杆 thumb 不再显示 antd 的三条竖线；320 / 844×390 / 1024×768 无横向溢出；`pnpm test:web`、`vite build` 通过。 |
 
 ## 2. 发现的问题（改动前）
 
@@ -20,6 +20,9 @@
 | 小屏与布局 | 320px 下「Java 游戏、冒泡游戏」被截断；宽键盘预览在卡片里只剩 28–39px 高。 |
 | 术语 | 大厅叫「按键方案」，游戏内叫「按键映射」，同一层级两个名字。 |
 | 游戏内设置 | 页签叫「键盘」；按键映射页把当前方案、屏幕键盘、设备键位混在一条 1736px 的长滚动里，没有方案状态、设备折叠和完成；屏幕键盘页签还是 9 个按钮平铺，没有大厅的三组分法。 |
+| 游戏内按键方案页 | 从「切换 / 管理」进入后，子页面头「返回 / 按键方案」嵌在设置页签内容里，和「设置 / 关闭 + 四个页签」叠成双头。 |
+| 画面大小滑杆 | thumb 用的是 antd 默认的三条竖线图标，读起来像音量/菜单，不像拖动手柄。 |
+| 列表滚动 | 搜索、分类或翻页后列表瞬间跳回，`scroll-behavior` 没有统一处理，操作生硬；键盘页筛选变化也没有回到顶部。 |
 
 ## 3. 方案
 
@@ -29,6 +32,9 @@
 - **屏幕键盘页**：先显示「显示设置」，再显示「键盘样式」；样式卡改成整卡可选、`aria-pressed`、112px 预览、两行说明，按「手机键盘 / 游戏手柄 / 电脑键盘布局」三组排列。当前键盘的说明放在样式区开头。
 - **术语**：大厅第一个页签改为「按键映射」，与游戏内一致；范围更窄的分段控件使用「Java、冒泡 / Flash」短标签。
 - **游戏内设置**：页签「键盘」改为「屏幕键盘」，与大厅叫法一致。按键映射页在方案入口下增加与方案页相同用法的状态行（共用/仅本游戏 + 修改会自动保存）；屏幕键盘编辑器之后，把「实体键盘和手柄」收进同名 `<details>`（手机方案收起，Flash 或隐藏屏幕键盘的方案展开），末尾加「恢复默认按键 / 完成」。屏幕键盘页签复用 `keypadStyleGroups`，按「手机键盘 / 游戏手柄 / 电脑键盘布局」三组排列，与大厅共享同一份分类逻辑。
+- **按键方案独立页**：进入后隐藏设置标题和四个页签，只保留子页自己的「返回 / 按键方案」；返回时恢复设置页签。用 `runtimeSheetPanel:has(.schemeListPage)` 控制，不新增层叠抽屉。
+- **滑杆 thumb**：设置面板里的 antd Slider 隐藏默认三条竖线图标，换成一条强调色短横线，作为拖动把手。
+- **列表滚动**：`ListView` 在搜索/筛选/翻页的 `resetKey|page` 变化时用 `scrollIntoView({ behavior: 'smooth' })` 平滑回顶（`prefers-reduced-motion` 时保持即时）；`SubPage` 的滚动容器统一 `scroll-behavior: smooth`，键盘页筛选也进入 `scrollKey`，筛选变化回到顶部。
 
 ## 4. 验收与验证
 
@@ -40,6 +46,9 @@
 | 屏幕键盘页 | 2203 → 1943px；卡片 296–332 → 229px；显示设置位于样式之前 |
 | 多尺寸无横向溢出 | 320×568、390×844、844×390、1024×768：`documentElement.scrollWidth === clientWidth` |
 | 游戏内设置（大宋2，真实模拟器） | 页签「屏幕键盘 / 按键映射 / 画面 / 模拟器」；键盘页样式分三组；映射页状态行 + 折叠「实体键盘和手柄 21 个动作」+ 完成；内容高 1736 → 820px |
+| 按键方案独立页 | 进入后设置标题 `display:none`、页签头 `display:none`，只剩「返回 / 按键方案」；返回后设置标题/页签恢复 |
+| 滑杆 thumb | `.adm-slider-thumb-icon` 隐藏；thumb 有 10×3px 强调色横线；截图确认 |
+| 列表滚动 | Java 商城搜索后 `scrollTop` 1600 → 138（列表回到可视区开头）；`ListView` 使用 smooth；`prefers-reduced-motion` 时 auto |
 | 回归 | `pnpm test:web` 361 项通过；`vite build` 通过 |
 
-未覆盖：其它 J2ME / MRP / Flash 游戏内的设置面板；Android APK / WebView / 真机；实体手柄。
+未覆盖：其它 J2ME / MRP / Flash 游戏内的设置面板；Android APK / WebView / 真机；实体手柄；`verify.mjs` 在 origin/main 的 5180 基线也失败于 “only .main should scroll at 390x844”，属于当前开发环境的既有失败，未作为本 diff 的回归。
