@@ -68,7 +68,6 @@ body.runtime-active .keyPickerPopup, body.runtime-active .keyPickerPopup * { tou
 .screenKeysConsole[data-capturing] .keyboardCanvas { touch-action: none; }
 body.runtime-active .runtimeSheet .screenKeysConsole[data-wide], body.runtime-active .runtimeSheet .screenKeysConsole[data-wide] * { touch-action: pan-x pan-y !important; }
 .screenKeysSelect { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.screenKeysSelect .schemeInput { height: 44px; font-size: 16px; }
 .screenKeysSelect .adm-button { min-width: 72px; min-height: 44px; }
 .screenKeysChanged { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
 .screenKeysChanged > li { display: flex; align-items: center; }

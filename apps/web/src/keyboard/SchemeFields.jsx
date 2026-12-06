@@ -4,6 +4,7 @@ import { fetchRecent } from '../cloud.js'
 import { fetchServerGames, FLASH_GAMES } from '../games.js'
 import { before } from '../names.js'
 import { list as listLocalFlash } from '../localFlash.js'
+import { PickerSelect } from '../components/PickerSelect.jsx'
 import { getScheme, runtimeLabel, RUNTIMES, saveScheme, schemeGame } from './schemes.js'
 import './schemes.css'
 
@@ -71,11 +72,9 @@ export function RuntimeField({ value, onChange }) {
 export function GameField({ runtime, game, gameName, onChange }) {
   const games = useOwnGames(runtime)
   const options = !game || games.some((item) => item.id === game) ? games : [{ id: game, name: gameName }, ...games]
+  const choices = [{ value: '', label: before('所有', runtimeLabel(runtime)) }, ...options.map((item) => ({ value: item.id, label: item.name }))]
   return <Field label="游戏" hint={options.length ? '' : '还没有可选的游戏。要为某个游戏单独设置，也可以进入游戏后在「设置 → 按键映射 → 当前按键方案」里创建。'}>
-    <select className="schemeInput" aria-label="游戏" value={game || ''} disabled={!options.length}
-      onChange={(event) => onChange({ game: event.target.value || null, gameName: options.find((item) => item.id === event.target.value)?.name || '' })}>
-      <option value="">{before('所有', runtimeLabel(runtime))}</option>
-      {options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select>
+    <PickerSelect value={game || ''} options={choices} title="游戏" aria-label="游戏" disabled={!options.length}
+      onChange={(value) => onChange({ game: value || null, gameName: options.find((item) => item.id === value)?.name || '' })} />
   </Field>
 }
