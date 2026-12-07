@@ -2,6 +2,7 @@ import { Button, DotLoading, SearchBar } from 'antd-mobile'
 import { ExclamationTriangleOutline, GlobalOutline, LeftOutline, RightOutline } from 'antd-mobile-icons'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { BrandMark } from '../brand/Brand.jsx'
+import { scrollBehavior } from '../motion.js'
 import { useRemembered } from '../remembered.js'
 import { clampPage, listStatus, PAGE_SIZE, pageCount, pageNumbers } from '../list.js'
 import './list-view.css'
@@ -92,8 +93,7 @@ export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, 
     // A list that resets (search, filter, another page) comes back with a motion, the way a native list does, instead
     // of snapping under the finger.
     if (top < parseFloat(getComputedStyle(node).scrollMarginTop)) {
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-      node.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+      node.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
     }
   }, [position])
 

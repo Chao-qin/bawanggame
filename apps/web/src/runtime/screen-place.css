@@ -16,7 +16,7 @@
 .screenAdjusterSurface:active { cursor: grabbing; }
 .screenAdjusterBar {
   position: absolute;
-  transition: opacity 120ms ease-out;
+  transition: opacity var(--ui-motion-fast) var(--ui-ease-standard);
   top: max(12px, var(--safe-area-top, 0px));
   left: 50%;
   display: grid;

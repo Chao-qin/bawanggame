@@ -36,7 +36,7 @@ body.runtime-active .keyPickerPopup, body.runtime-active .keyPickerPopup * { tou
   font-size: 15px;
   font-weight: 600;
   line-height: 1.15;
-  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+  transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-fast) var(--ui-ease-standard);
 }
 .nativeKeyboard > button small { max-width: 100%; color: var(--ui-muted); font-size: 10px; font-weight: 500; white-space: nowrap; }
 .nativeKeyboard:is([data-group="navigation"], [data-group="symbols"], [data-group="pad"]) > button { font-size: 13px; }
@@ -80,4 +80,3 @@ body.runtime-active .runtimeSheet .screenKeysConsole[data-wide], body.runtime-ac
   /* The 「键盘」 page's capture panel is at the right. */
   .schemeDetail .screenKeysConsole:not([data-wide]) .screenKeysBoard { width: min(100% - 34vw, calc(56vh * var(--keypad-ratio))); margin-left: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .nativeKeyboard > button { transition: none; } }

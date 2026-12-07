@@ -70,7 +70,7 @@ export function GamepadPanel() {
     </section>
     <section className="keyboardSystemSection" aria-label="震动">
       <h3>震动</h3>
-      {failed && <p className="schemeError" role="alert">没有保存成功：设备存储空间不足，或浏览器禁止了本站保存数据。</p>}
+      {failed && <p className="schemeError" role="alert">没有保存成功：设备存储空间不足，或本站的存储权限被关闭。</p>}
       <SwitchRow label="游戏震动" hint="游戏震动时，手柄跟着震" checked={rumble.enabled} onChange={(value) => update({ enabled: value })} />
       <div className="runtimeSheetField">
         <div className="inputMappingStatus">震动强度</div>
@@ -79,7 +79,7 @@ export function GamepadPanel() {
       <SwitchRow label="按键震动" hint="按手柄按键时轻震一下" checked={rumble.keys} disabled={!rumble.enabled} onChange={(value) => update({ keys: value })} />
       <SwitchRow label="手机震动" hint="没有能震动的手柄时，用手机震动" checked={rumble.phone} disabled={!rumble.enabled} onChange={(value) => update({ phone: value })} />
       <Button block fill="outline" disabled={!rumble.enabled} onClick={() => testRumble()}>试一下震动</Button>
-      {support.connected && !support.rumble && <p className="keyboardSystemNote">浏览器不能让这个手柄震动。</p>}
+      {support.connected && !support.rumble && <p className="keyboardSystemNote">当前环境不能让这个手柄震动。</p>}
     </section>
   </>
 }

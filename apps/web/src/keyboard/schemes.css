@@ -80,20 +80,31 @@
   background: transparent;
   color: var(--ui-muted);
   font-size: 13px;
-  transition: color 160ms ease-out;
+  transition: color var(--ui-motion-base) var(--ui-ease-standard);
 }
 /* The hit area overlaps the cap's own margin, so a row of chips stays compact. */
 .triggerRemove { margin-left: -12px; margin-right: -6px; }
-.triggerRemove:hover:not(:disabled) { color: var(--ui-danger); }
-.triggerAdd::before { content: ''; position: absolute; width: 32px; height: 32px; border: 1px dashed var(--ui-border); border-radius: 9px; transition: border-color 160ms ease-out; }
+.triggerAdd::before { content: ''; position: absolute; width: 32px; height: 32px; border: 1px dashed var(--ui-border); border-radius: 9px; transition: border-color var(--ui-motion-base) var(--ui-ease-standard); }
 .triggerAdd { position: relative; color: var(--ui-accent); font-size: 20px; font-weight: 400; line-height: 1; }
-.triggerAdd:hover:not(:disabled)::before { border-color: var(--ui-accent); }
+@media (hover: hover) and (pointer: fine) {
+  .triggerRemove:hover:not(:disabled) { color: var(--ui-danger); }
+  .triggerAdd:hover:not(:disabled)::before { border-color: var(--ui-accent); }
+}
+@media (hover: none) {
+  .triggerRemove:active:not(:disabled) { color: var(--ui-danger); }
+  .triggerAdd:active:not(:disabled)::before { border-color: var(--ui-accent); }
+}
 .triggerConflict { grid-column: 2 / -1; padding-bottom: 4px; color: var(--ui-danger); font-size: 12px; line-height: 1.4; }
 :is(.triggerRemove, .triggerAdd, .templateTiles button):disabled { opacity: 0.45; }
 :is(.triggerRemove, .triggerAdd, .templateTiles button, .schemeCard):focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 10px; }
 
 .triggerMore { width: 100%; min-height: 48px; border: 1px dashed var(--ui-border); border-radius: var(--ui-radius-md); background: transparent; color: var(--ui-accent); font: inherit; font-size: 14px; font-weight: 600; }
-.triggerMore:hover:not(:disabled) { border-color: var(--ui-accent); }
+@media (hover: hover) and (pointer: fine) {
+  .triggerMore:hover:not(:disabled) { border-color: var(--ui-accent); }
+}
+@media (hover: none) {
+  .triggerMore:active:not(:disabled) { border-color: var(--ui-accent); }
+}
 .triggerMore:disabled { opacity: 0.45; }
 .triggerMore:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 
@@ -115,7 +126,7 @@
   box-shadow: var(--ui-shadow, 0 12px 32px rgb(0 0 0 / 0.4));
   color: var(--ui-text);
   translate: -50% 0;
-  animation: capture-in 180ms ease-out;
+  animation: capture-in var(--ui-motion-slow) var(--ui-ease-standard);
 }
 .captureHud p { margin: 0; font-size: 13px; line-height: 1.4; }
 .captureActions { display: flex; grid-column: 2; grid-row: 1 / 3; gap: 6px; }
@@ -166,7 +177,7 @@
   color: var(--ui-text);
   text-align: left;
   cursor: pointer;
-  transition: border-color 160ms ease-out, background-color 160ms ease-out, transform 160ms ease-out;
+  transition: border-color var(--ui-motion-base) var(--ui-ease-standard), background-color var(--ui-motion-base) var(--ui-ease-standard), transform var(--ui-motion-base) var(--ui-ease-standard);
 }
 .schemeCard:active { transform: translateY(1px); }
 .schemeCard[data-active] {
@@ -191,7 +202,7 @@
 }
 .schemeChips > span[data-strong] { color: var(--ui-text); }
 /* A console's power light: lit on the scheme in use. */
-.schemeLamp { width: 10px; height: 10px; border: 1px solid var(--ui-border); border-radius: 50%; background: color-mix(in srgb, var(--ui-text) 10%, transparent); transition: background-color 160ms ease-out, box-shadow 160ms ease-out; }
+.schemeLamp { width: 10px; height: 10px; border: 1px solid var(--ui-border); border-radius: 50%; background: color-mix(in srgb, var(--ui-text) 10%, transparent); transition: background-color var(--ui-motion-base) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard); }
 .schemeCard[data-active] .schemeLamp { border-color: var(--ui-accent); background: var(--ui-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--ui-accent) 70%, transparent); }
 .templateTiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
 .templateTiles button {
@@ -205,14 +216,14 @@
   background: var(--ui-raised);
   color: var(--ui-text);
   text-align: left;
-  transition: border-color 160ms ease-out;
+  transition: border-color var(--ui-motion-base) var(--ui-ease-standard);
 }
-.templateTiles button:hover:not(:disabled) { border-color: var(--ui-accent); }
+@media (hover: hover) and (pointer: fine) {
+  .templateTiles button:hover:not(:disabled) { border-color: var(--ui-accent); }
+}
+@media (hover: none) {
+  .templateTiles button:active:not(:disabled) { border-color: var(--ui-accent); }
+}
 .templateTiles strong { font-size: 14px; }
 .templateTiles small { color: var(--ui-muted); font-size: 12px; line-height: 1.4; }
 .schemeError { margin: 0; padding: 8px 12px; border: 1px solid var(--ui-danger); border-radius: var(--ui-radius-sm); color: var(--ui-danger); font-size: 13px; line-height: 1.5; }
-
-@media (prefers-reduced-motion: reduce) {
-  .captureHud { animation: none; }
-  :is(.schemeCard, .schemeLamp, .triggerRemove, .triggerAdd, .templateTiles button), .triggerAdd::before { transition: none; }
-}

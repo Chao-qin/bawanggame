@@ -5,6 +5,5 @@
 .brandWordmark { display: block; height: 22px; width: auto; flex: none; fill: currentColor; stroke: currentColor; stroke-linejoin: round; }
 .brandWordmarkTide { fill: var(--ui-accent); stroke: var(--ui-accent); }
 /* The loading screens. */
-.brandMarkBoot { width: 64px; height: 64px; animation: brand-boot 1.6s ease-in-out infinite; }
+.brandMarkBoot { width: 64px; height: 64px; animation: brand-boot var(--ui-motion-boot) var(--ui-ease-in-out) infinite; }
 @keyframes brand-boot { 50% { transform: translateY(-6px); opacity: 0.72; } }
-@media (prefers-reduced-motion: reduce) { .brandMarkBoot { animation: none; } }

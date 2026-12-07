@@ -1,5 +1,6 @@
 import { NoticeBar } from 'antd-mobile'
 import { useState } from 'react'
+import { isEmbeddedHost } from '../online.js'
 import { desktopSiteOnPhone } from '../responsive.js'
 
 const DISMISSED_KEY = 'xiaochao-desktop-site-notice'
@@ -7,6 +8,8 @@ const DISMISSED_KEY = 'xiaochao-desktop-site-notice'
 /** A phone browsing with 「桌面版网站」 on gets the desktop layout; only the browser setting can undo that. */
 export function DesktopSiteNotice() {
   const [show, setShow] = useState(() => {
+    // The app has no browser menu to point at, and its WebView cannot request the desktop site.
+    if (isEmbeddedHost()) return false
     try { if (sessionStorage.getItem(DISMISSED_KEY)) return false } catch {}
     return desktopSiteOnPhone()
   })

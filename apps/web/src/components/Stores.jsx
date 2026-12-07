@@ -207,7 +207,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
       setInstalledError('')
       return true
     } catch (error) {
-      setInstalledError(explain(error, '无法读取本机游戏，浏览器可能禁止了本站保存数据', 'local games'))
+      setInstalledError(explain(error, '无法读取本机游戏，本机存储可能不可用或已被禁止', 'local games'))
       return false
     }
   }
@@ -224,7 +224,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
     setBusy(id)
     setMessage(null)
     try {
-      if (!hasLocalJars()) throw new Error('浏览器本机存储不可用')
+      if (!hasLocalJars()) throw new Error('本机存储不可用')
       const records = await window.LocalJars.list()
       setInstalled(records)
       if (isInstalled(game, records)) {

@@ -289,6 +289,9 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   outline: 2px solid var(--ui-focus);
   outline-offset: -3px;
 }
+@media (hover: none) {
+  .tabs .tab:active:not(.tabActive) { --text-color: var(--ui-text); background: var(--ui-raised); }
+}
 
 .sectionHeading {
   display: flex;
@@ -382,13 +385,22 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   background: var(--ui-surface);
   text-align: left;
 }
-.card:hover, .miniCard:hover, .cardSelected, .card:focus-visible, .miniCard:focus-visible {
+.cardSelected, .card:focus-visible, .miniCard:focus-visible {
   border-color: var(--ui-accent);
+}
+/* Hover is for a pointer that can hover: on a touch screen it sticks to the card last tapped. */
+@media (hover: hover) and (pointer: fine) {
+  .card:hover, .miniCard:hover { border-color: var(--ui-accent); }
+  .card:disabled:hover { border-color: var(--ui-border); }
 }
 .card { position: relative; width: 100%; }
 .cardSelected { box-shadow: inset 0 0 0 1px var(--ui-accent); }
 .card:disabled { opacity: .5; cursor: default; }
-.card:disabled:hover { border-color: var(--ui-border); }
+/* Without a hover state, a tap answers while the finger is down, as native list rows do. */
+@media (hover: none) {
+  .card:active:not(:disabled),
+  .miniCard:active { border-color: var(--ui-accent); background: var(--ui-raised); }
+}
 .cardCheck {
   position: absolute;
   inset: 8px 8px auto auto;
@@ -690,6 +702,15 @@ body.viewport-landscape .player .runtimeToolbar .runtimeGame {
   display: grid;
   place-items: center;
 }
+.player .runtimeToolbar :is(.runtimeToolbarToggle, .runtimeToolbarButton) {
+  transition: border-color var(--ui-motion-fast) var(--ui-ease-standard), background-color var(--ui-motion-fast) var(--ui-ease-standard);
+}
+@media (hover: hover) and (pointer: fine) {
+  .player .runtimeToolbar :is(.runtimeToolbarToggle, .runtimeToolbarButton):hover { border-color: var(--ui-accent); }
+}
+@media (hover: none) {
+  .player .runtimeToolbar :is(.runtimeToolbarToggle, .runtimeToolbarButton):active { border-color: var(--ui-accent); background: var(--ui-raised); }
+}
 .adm-popup .runtimeSheet {
   right: 0;
   left: 0;
@@ -721,12 +742,12 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
    sheet body get their own compositor layer. Never on the .adm-popup wrapper itself: it is a 0×0 box, and a
    transform there makes it the containing block of the fixed sheet body, which then collapses to a sliver. */
 .adm-mask.runtimeSheetMask {
-  transition: opacity 160ms ease-out;
+  transition: opacity var(--ui-motion-base) var(--ui-ease-standard);
   will-change: opacity;
   backface-visibility: hidden;
 }
 .adm-popup .runtimeSheet {
-  transition: transform 160ms ease-out;
+  transition: transform var(--ui-motion-base) var(--ui-ease-standard);
   will-change: transform;
 }
 .runtimeSheetPanel { display: flex; flex-direction: column; min-height: 0; }
@@ -752,7 +773,9 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .runtimeSheet.runtimeSheet .panel-box :is(button.ghost, .fm-btn.ghost, .chip, .pb-close, .cand, .pb-foot button) { border-color: var(--ui-border); background: var(--ui-raised); color: var(--ui-text); }
 .runtimeSheet.runtimeSheet .panel-box :is(.seg button.on, .chip.on, .fm-open:not(.ghost), .fm-btn:not(.ghost), form button[type="submit"], .profiles button.on) { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--ui-accent-ink); }
 .runtimeSheet.runtimeSheet .panel-box :is(.own, .restart) { background: var(--ui-accent-soft); color: var(--ui-text); }
-.runtimeSheet.runtimeSheet .panel-box :is(.fm-row:hover, .fm-act:hover) { background: var(--ui-raised); }
+@media (hover: hover) and (pointer: fine) {
+  .runtimeSheet.runtimeSheet .panel-box :is(.fm-row:hover, .fm-act:hover) { background: var(--ui-raised); }
+}
 .runtimeSheet.runtimeSheet.runtimeSheet .panel-box :is(button.confirm, .pb-foot button.confirm, .fm-act.confirm) { border-color: var(--ui-danger); background: transparent; color: var(--ui-danger); }
 /* The sheet header already closes the sheet. */
 .runtimeSheet .pb-head > .pb-close:last-child { display: none; }
@@ -937,6 +960,9 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
 .headerAction > span { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
 .headerAction svg { width: 18px; height: 18px; font-size: 18px; }
 .headerActions .headerAction:is([aria-pressed="true"], [aria-expanded="true"]) { --text-color: var(--ui-accent); background: var(--ui-accent-soft); }
+@media (hover: none) {
+  .headerActions .headerAction:active { --text-color: var(--ui-accent); background: var(--ui-accent-soft); }
+}
 @media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
   .headerActions .headerAction.headerAction { padding: 0 8px; }
   .headerAction > span { flex-direction: column; gap: 3px; font-size: 10px; }
@@ -963,7 +989,7 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   border-radius: var(--ui-radius-lg);
   background: var(--ui-surface);
   box-shadow: var(--ui-shadow);
-  animation: theme-menu-in 160ms ease-out;
+  animation: theme-menu-in var(--ui-motion-base) var(--ui-ease-standard);
 }
 .themeOption {
   display: flex;
@@ -975,7 +1001,12 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   font-size: 15px;
   text-align: left;
 }
-.themeOption:hover { background: var(--ui-raised); }
+@media (hover: hover) and (pointer: fine) {
+  .themeOption:hover { background: var(--ui-raised); }
+}
+@media (hover: none) {
+  .themeOption:active { background: var(--ui-raised); }
+}
 .themeOption[aria-checked="true"] { background: var(--ui-accent-soft); color: var(--ui-accent); font-weight: 700; }
 .themeOption[aria-checked="true"]::after { margin-left: auto; content: "✓"; }
 .themeOption:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
@@ -1014,9 +1045,6 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
     border-radius: 22px 22px 0 0;
   }
   .themeOption { min-height: 52px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .themeMenu { animation: none; }
 }
 .installShortcutMessage {
   padding: 20px max(16px, var(--safe-area-right, 0px)) calc(20px + var(--safe-area-bottom, 0px)) max(16px, var(--safe-area-left, 0px));
