@@ -2,6 +2,7 @@ import { ActionSheet, Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
 import { THEMES, useTheme } from '../theme.js'
+import { useActionSheetKeys } from './use-action-sheet-keys.js'
 
 function ThemeIcon() {
   return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -20,6 +21,14 @@ export function ThemeMenu({ active }) {
     button.current?.nativeElement?.focus({ preventScroll: true })
   }
   useNativeBack(open, close, { escape: true })
+  useActionSheetKeys({
+    open,
+    popupClass: 'themeActionSheet',
+    label: '主题',
+    actions: THEMES.map(({ id }) => ({ role: 'menuitemradio', checked: choice === id })),
+    initialIndex: Math.max(0, THEMES.findIndex(({ id }) => id === choice)),
+    onClose: close,
+  })
   useEffect(() => { if (!active) setOpen(false) }, [active])
   return <>
     <Button ref={button} className="headerAction" fill="none" aria-haspopup="dialog" aria-expanded={open} aria-label="主题" onClick={() => setOpen(true)}>

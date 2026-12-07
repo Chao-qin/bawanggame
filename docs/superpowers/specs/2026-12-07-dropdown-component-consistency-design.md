@@ -16,9 +16,10 @@
   to the game; 44px touch targets and accessible labels.
 - **Acceptance:** no native `<select>` is rendered in the app; the store category opens an antd-mobile Picker and
   still filters; the touch layout editor and the simulator settings panel use antd-mobile Pickers for every choice and
-  save the same values; the theme menu is an antd-mobile ActionSheet that still writes the theme; the floating keypad
-  menu is an antd-mobile ActionSheet with the same steppers and actions; the static guard and browser smoke pass;
-  `pnpm test:web` and the web build pass.
+  save the same values, and a malformed URL lock no longer aborts the simulator panel; the theme menu is an
+  antd-mobile ActionSheet that still writes the theme and is operable by keyboard; the floating keypad menu is an
+  antd-mobile ActionSheet with the same steppers and actions, operable by keyboard, closable with Escape and scrollable
+  on short landscape viewports; the static guard and browser smoke pass; `pnpm test:web` and the web build pass.
 
 ## Context
 
@@ -74,7 +75,12 @@ Replace the custom popover with an antd-mobile `ActionSheet`:
 - Keep `useNativeBack(open, close)` and focus return to the trigger. Remove `themeBackdrop` / `themeMenu` positioning
   code and its CSS; keep `.themeSwatch`.
 - Constrain the sheet to a comfortable width and safe areas. The bottom-sheet form is already the phone presentation;
-  it becomes the single presentation on desktop too.
+  it becomes the single presentation on desktop too. The visible body (`.adm-popup-body`), not the 0×0 `.adm-popup`
+  wrapper, carries the 420px centred width and the top radius.
+- The sheet is keyboard-operable: antd-mobile renders actions as anchors without `href`, so a shared hook
+  (`components/use-action-sheet-keys.js`) names the sheet as a dialog, makes each action focusable, marks the current
+  theme with `aria-checked`/`role="menuitemradio"` (commands are `role="menuitem"`), focuses the current theme on open,
+  moves with ArrowUp/Down/Home/End, activates with Enter/Space, and closes on Tab. Focus returns to the trigger.
 
 ### Floating keypad menu
 
@@ -83,19 +89,27 @@ Replace `KeypadMenu`'s portal/menu implementation with an antd-mobile `ActionShe
 - `extra` holds the drag hint and the 大小/透明度 steppers (same steps and disabled bounds).
 - Actions keep the five commands: 恢复默认位置和大小, 固定到布局中（取消浮空）, 隐藏键盘, 更多键盘设置…, 按键映射….
 - Render into the player's overlay root (`getContainer`) so it stays above the keypad layer and in fullscreen.
-- Keep `useNativeBack` and the existing focus-return effect; drop the custom positioning, outside-pointer and keyboard
-  navigation code.
+- Keep `useNativeBack` and the existing focus-return effect; drop the custom positioning and outside-pointer code.
+  The shared action-sheet keyboard hook restores arrow/Enter/Space/Tab operation, focuses the first command on open,
+  and gives the commands `role="menuitem"` and the sheet an accessible name. Escape stays with `useNativeBack`; the
+  game's key handler must exclude the new `.keypadActionSheet`/`.adm-action-sheet` containers so it does not swallow it.
+- On a short/landscape viewport the keypad sheet body is capped to the visual viewport minus the top safe area and its
+  `.adm-action-sheet` scrolls, so the hint, both steppers and all five commands remain reachable.
 
 ### Guards
 
 - `apps/web/src/dropdowns.test.js` fails if any `.jsx`/`.js` under `apps/web/src` contains a native `<select>`.
 - `apps/web/verify-dropdowns.mjs` (`pnpm verify:dropdowns`) runs in Chrome against a server:
   1. Store page has no `<select>`; the category button opens an antd picker; choosing a category updates the button
-     and the list while keeping the filter.
-  2. The theme button opens an antd action sheet with all four choices; choosing one writes `data-app-theme` and closes.
+     and the fetched/rendered list while keeping the filter, then 全部分类 restores it.
+  2. The theme button opens an antd action sheet with all four choices; real ArrowDown/Enter chooses one and writes
+     `data-app-theme`; focus enters the sheet on open, the sheet closes and focus returns to the trigger. At 1365×768
+     the visible sheet body is at most 420px and centred.
   3. With `VERIFY_J2ME_FILE` set, inside a running game: the touch layout editor has no `<select>` and saves a chosen
-     D-pad; the floating keypad menu is an action sheet with both steppers and all five commands, and 隐藏键盘 still
-     works; the simulator tab has no `<select>` and choosing a value applies it.
+     D-pad; the floating keypad menu is an action sheet with both steppers and all five commands, focus lands on the
+     first command, real keys invoke 隐藏键盘, Escape closes it, and at 844×390 the sheet body stays inside the viewport
+     with its content scrollable; the simulator tab has no `<select>` and choosing a value applies it. A game opened
+     with a malformed URL lock (e.g. `?theme=xyz`) still renders the simulator panel's component buttons.
 
 ## Verification
 

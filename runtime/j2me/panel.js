@@ -558,6 +558,11 @@
   }
 
   function selects(keys) {
+    // A URL-locked value that is not one of the options leaves selectedIndex at -1; show the raw value instead of throwing.
+    function optionText(select) {
+      var chosen = select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+      return chosen ? chosen.text : String(select.value);
+    }
     var wrap = el("div", "opts");
     (keys || BASE_KEYS).forEach(function (key) {
       var opt = Settings.options[key];
@@ -590,11 +595,11 @@
         apply[key](sel.value);
         render();
         flash(key);
-        Feedback.ok(opt.label + " → " + sel.options[sel.selectedIndex].text);
+        Feedback.ok(opt.label + " → " + optionText(sel));
       });
       // Inside the app's runtime frame, the host turns these choices into antd-mobile pickers (RuntimeSettingsSheet.jsx).
       if (window.__XIAOCHAO_PICK__) {
-        var picker = el("button", "opt-select", { type: "button", textContent: sel.options[sel.selectedIndex].text });
+        var picker = el("button", "opt-select", { type: "button", textContent: optionText(sel) });
         picker.disabled = sel.disabled;
         picker.setAttribute("aria-haspopup", "dialog");
         picker.setAttribute("aria-label", opt.label);

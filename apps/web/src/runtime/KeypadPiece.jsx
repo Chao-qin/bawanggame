@@ -5,6 +5,7 @@ import { clampScale, DEFAULT_PLACE, effectiveOpacity, SCALE_RANGE } from './keyp
 import { useNativeBack } from '../native-back.js'
 import { clampMove, HANDLE, handlePlace, ownPlace, scaledBox } from './keypad-place.js'
 import { observeResize } from './observe-resize.js'
+import { useActionSheetKeys } from '../components/use-action-sheet-keys.js'
 
 // Asks the player to open its 设置 sheet on a tab ('keypad' 键盘, 'mapping' 按键映射); Player in App.jsx listens.
 export const RUNTIME_SHEET_EVENT = 'xiaochao:runtimesheet'
@@ -13,11 +14,26 @@ const DRAG_THRESHOLD = 6
 
 function KeypadMenu({ anchor, prefs, family, update, onClose }) {
   useNativeBack(true, onClose, { escape: true })
+  useActionSheetKeys({
+    open: true,
+    popupClass: 'keypadActionSheet',
+    label: '键盘菜单',
+    actions: [
+      { role: 'menuitem' },
+      { role: 'menuitem' },
+      { role: 'menuitem' },
+      { role: 'menuitem' },
+      { role: 'menuitem' },
+    ],
+    initialIndex: 0,
+    onClose,
+  })
+  // An action that opens the settings sheet passes the focus on; anything else gives it back to the game.
+  const openingSheet = useRef(false)
   useEffect(() => {
     // Back to what it was opened from, or to the game, which reads keys only while it has the focus.
     return () => {
-      const active = document.activeElement
-      if (active && active !== document.body && active.closest('.adm-action-sheet')) return
+      if (openingSheet.current) return
       (document.querySelector('.player ruffle-player') || anchor)?.focus({ preventScroll: true })
     }
   }, [anchor])
@@ -29,6 +45,7 @@ function KeypadMenu({ anchor, prefs, family, update, onClose }) {
     update({ opacity: String(next) })
   }
   const openSheet = (name) => {
+    openingSheet.current = true
     onClose()
     window.dispatchEvent(new CustomEvent(RUNTIME_SHEET_EVENT, { detail: { name } }))
   }

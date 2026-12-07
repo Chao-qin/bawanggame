@@ -979,8 +979,17 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   .headerActions .headerAction.headerAction { min-width: var(--ui-control-size); padding: 0 4px; }
 }
 
-/* 「主题」 menu (components/ThemeMenu.jsx): an antd-mobile action sheet, centred on a wide screen. */
-.adm-popup.themeActionSheet { max-width: 420px; margin-inline: auto; border-radius: 22px 22px 0 0; }
+/* 「主题」 menu (components/ThemeMenu.jsx): an antd-mobile action sheet, centred on a wide screen. The popupClassName
+   lands on the 0x0 .adm-popup wrapper; the visible sheet is .adm-popup-body, so that is what these rules target. */
+.adm-popup.themeActionSheet .adm-popup-body {
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  max-width: 420px;
+  border-radius: 22px 22px 0 0;
+}
+/* ActionSheet actions are plain anchors without href; use-action-sheet-keys.js makes them focusable. */
+.adm-action-sheet-button-item:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 .themeActionOption { display: flex; align-items: center; gap: 12px; width: 100%; font-size: 15px; text-align: left; }
 .themeActionCheck { margin-left: auto; color: var(--ui-accent); font-weight: 700; }
 .themeSwatch { display: flex; flex: none; width: 44px; height: 28px; overflow: hidden; border: 1px solid var(--ui-border); border-radius: 7px; }
@@ -1054,8 +1063,24 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
 }
 .keypadPieceHandle:active { cursor: grabbing; }
 .keypadPieceHandle:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
-/* Floating keypad menu (runtime/KeypadPiece.jsx): an antd-mobile action sheet over the keypad layer. */
-.adm-popup.keypadActionSheet { max-width: 420px; margin-inline: auto; border-radius: 22px 22px 0 0; }
+/* Floating keypad menu (runtime/KeypadPiece.jsx): an antd-mobile action sheet over the keypad layer. It is taller than a
+   short landscape viewport, so cap the body and let the sheet scroll instead of clipping the steppers above the top. */
+.adm-popup.keypadActionSheet .adm-popup-body {
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--visual-viewport-height, 100dvh) - var(--safe-area-top, 0px));
+  border-radius: 22px 22px 0 0;
+}
+.adm-popup.keypadActionSheet .adm-popup-body > .adm-action-sheet {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
 .keypadMenuExtra { display: grid; gap: 6px; padding: 4px 12px 12px; color: var(--ui-text); font-size: 13px; }
 .keypadMenuHint { margin: 0 0 4px; color: var(--ui-muted); font-size: 12px; }
 .keypadMenuRow { display: grid; grid-template-columns: 1fr 44px 48px 44px; align-items: center; gap: 4px; }

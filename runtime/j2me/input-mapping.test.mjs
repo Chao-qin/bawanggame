@@ -241,7 +241,7 @@ test('a Flash screen key set to another code while the triggers stay presses the
 test('keys pressed in a layer over the game are not the game\'s', () => {
   const { window, document } = createEnvironment()
   const { input, edges } = record(window, { gameId: 'layers', family: 'phone' })
-  for (const layer of ['.runtimeSheet', '.keyPickerPopup', '.keypadMenu', '.adm-dialog']) {
+  for (const layer of ['.runtimeSheet', '.keyPickerPopup', '.keypadMenu', '.keypadActionSheet', '.adm-action-sheet', '.adm-dialog']) {
     const event = { ...keyEvent('Enter'), target: { closest: (selector) => selector.split(', ').includes(layer) } }
     document.dispatch('keydown', event)
     assert.equal(event.prevented, undefined, layer)
