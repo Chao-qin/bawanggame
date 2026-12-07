@@ -73,8 +73,8 @@ function url(hash = '', query = '') {
   return target.toString()
 }
 
-async function load(hash, { query = '', width = TOUCH.width, height = TOUCH.height, touch = true } = {}) {
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: touch })
+async function load(hash, { query = '', width = TOUCH.width, height = TOUCH.height, screenWidth = width, screenHeight = height, touch = true } = {}) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, screenWidth, screenHeight, deviceScaleFactor: 2, mobile: touch })
   await send('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: touch ? 5 : 1 })
   await send('Emulation.setEmulatedMedia', { features: [] })
   await send('Page.navigate', { url: url(hash, query) })
@@ -99,6 +99,19 @@ async function forcePseudo(selector, states) {
 
 async function readStyle(selector) {
   return evaluate(`(() => { const s = getComputedStyle(document.querySelector(${JSON.stringify(selector)})); return { border: s.borderTopColor, background: s.backgroundColor } })()`)
+}
+
+/** Computed durations of a temporary element with an inline 1s animation and transition. */
+function readMotionProbe() {
+  return evaluate(`(() => {
+    const el = document.createElement('div')
+    el.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;animation:app-contract-probe 1s linear infinite;transition:opacity 1s linear;'
+    document.body.appendChild(el)
+    const style = getComputedStyle(el)
+    const durations = { animationDuration: style.animationDuration, transitionDuration: style.transitionDuration }
+    el.remove()
+    return durations
+  })()`)
 }
 
 try {
@@ -134,8 +147,10 @@ try {
   const browserActions = await evaluate(`[...document.querySelectorAll('.headerActions .headerAction')].map((b) => b.textContent.trim())`)
   check('ENTRY-4 browser keeps the install shortcut', browserActions.some((label) => label.includes('桌面')), browserActions)
 
-  // STATE-1: a switch right after a flick still restores the tab's place.
-  await evaluate(`document.querySelector('.main').scrollTop = 800; true`)
+  // STATE-1: a switch right after a flick still restores the tab's place. The position must still be unrecorded
+  // when the click starts: reset to 0 and let that scroll event settle, then set the new position and click in one
+  // synchronous task, so the flick's trailing scroll event has not run yet and only the navigation-time read sees it.
+  await evaluate(`document.querySelector('.main').scrollTop = 0; true`)
   await sleep(300)
   await evaluate(`(() => { const main = document.querySelector('.main'); main.scrollTop = 800; document.querySelectorAll('.tabs .tab')[1].click(); return true })()`)
   await sleep(1100)
@@ -176,6 +191,18 @@ try {
   check('TOUCH-1 hover does not stick on touch', touchHover.background === touchBefore.background, { touchBefore, touchHover })
   check('TOUCH-2 press feedback shows on touch', touchActive.background !== touchBefore.background, { touchBefore, touchActive })
 
+  const cardBefore = await readStyle('.card')
+  await forcePseudo('.card', ['active'])
+  const cardActive = await readStyle('.card')
+  await forcePseudo('.card', [])
+  check('TOUCH-2 card shows a press state on touch', cardActive.background !== cardBefore.background || cardActive.border !== cardBefore.border, { cardBefore, cardActive })
+
+  const headerActionBefore = await readStyle('.headerActions .headerAction')
+  await forcePseudo('.headerActions .headerAction', ['active'])
+  const headerActionActive = await readStyle('.headerActions .headerAction')
+  await forcePseudo('.headerActions .headerAction', [])
+  check('TOUCH-2 header action shows a press state on touch', headerActionActive.background !== headerActionBefore.background, { headerActionBefore, headerActionActive })
+
   // ENTRY-1: the packaged host shows no browser affordance.
   await load('#/library/j2me', { query: '?host=rn' })
   const packaged = await evaluate(`({
@@ -183,6 +210,23 @@ try {
     desktop: document.body.innerText.includes('桌面版网站'),
   })`)
   check('ENTRY-1 packaged host has no install shortcut or desktop notice', !packaged.actions.some((label) => label.includes('桌面')) && !packaged.desktop, packaged)
+
+  // ENTRY-1 (discriminative): emulate a phone browsing with 「桌面版网站」 — a narrow screen laid out much wider
+  // than it, with a coarse pointer — so the notice does have a reason to render. It appears in the browser host and
+  // stays hidden in the packaged host, which proves the packaged guard rather than the viewport.
+  const desktopSite = { width: 980, height: 844, screenWidth: 390, screenHeight: 844, touch: true }
+  await load('#/library/j2me', desktopSite)
+  const desktopNotice = await evaluate(`({
+    notice: document.body.innerText.includes('桌面版网站'),
+    desktopSite: matchMedia('(pointer: coarse)').matches && innerWidth > screen.width * 1.3,
+  })`)
+  check('ENTRY-1 browser host shows the desktop-site notice on a desktop-mode phone', desktopNotice.notice && desktopNotice.desktopSite, desktopNotice)
+  await load('#/library/j2me', { ...desktopSite, query: '?host=rn' })
+  const packagedDesktopMode = await evaluate(`({
+    notice: document.body.innerText.includes('桌面版网站'),
+    actions: [...document.querySelectorAll('.headerActions .headerAction')].map((b) => b.textContent.trim()),
+  })`)
+  check('ENTRY-1 packaged host hides the desktop-site notice even in desktop mode', !packagedDesktopMode.notice && !packagedDesktopMode.actions.some((label) => label.includes('桌面')), packagedDesktopMode)
 
   // Fine pointer: hover works and the touch-only press state does not.
   await load('#/library/j2me', { touch: false })
@@ -202,12 +246,16 @@ try {
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
   await sleep(200)
   const reduced = await evaluate(`({ matches: matchMedia('(prefers-reduced-motion: reduce)').matches, scroll: getComputedStyle(document.querySelector('.subPageBody')).scrollBehavior })`)
+  const reducedMotion = await readMotionProbe()
   check('MOTION-2 reduced motion turns smooth scrolling off', reduced.matches && reduced.scroll === 'auto', reduced)
+  check('MOTION-2 reduced motion stops animations and transitions', parseFloat(reducedMotion.animationDuration) < 0.001 && parseFloat(reducedMotion.transitionDuration) < 0.001, reducedMotion)
   await send('Emulation.setEmulatedMedia', { features: [] })
   await load('#/keyboard')
   await waitFor(`document.querySelector('.subPageBody')`, 'the keyboard subpage')
   const normal = await evaluate(`({ scroll: getComputedStyle(document.querySelector('.subPageBody')).scrollBehavior })`)
+  const normalMotion = await readMotionProbe()
   check('MOTION-2 normal motion scrolls smoothly', normal.scroll === 'smooth', normal)
+  check('MOTION-2 normal motion keeps animation and transition durations', parseFloat(normalMotion.animationDuration) > 0 || parseFloat(normalMotion.transitionDuration) > 0, normalMotion)
 
   const failed = results.filter((result) => !result.ok)
   console.log(`\nRESULT ${failed.length ? 'FAIL' : 'PASS'} (${results.length - failed.length}/${results.length})`)

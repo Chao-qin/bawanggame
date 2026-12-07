@@ -31,6 +31,9 @@ test('component styles take every duration and easing from the motion tokens', (
       const declaration = match[0]
       assert.doesNotMatch(declaration, /\b\d*\.?\d+m?s\b/, `${url.pathname} has a literal duration: ${declaration}`)
       assert.doesNotMatch(declaration, /(?<!-)\bease(?:-in-out|-in|-out)?\b/, `${url.pathname} has a literal easing: ${declaration}`)
+      assert.doesNotMatch(declaration, /\blinear\b/, `${url.pathname} has a literal easing: ${declaration}`)
+      assert.doesNotMatch(declaration, /\bsteps\(/, `${url.pathname} has a literal easing: ${declaration}`)
+      assert.doesNotMatch(declaration, /\bcubic-bezier\(/, `${url.pathname} has a literal easing: ${declaration}`)
     }
   }
 })

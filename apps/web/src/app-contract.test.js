@@ -21,10 +21,10 @@ function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, '')
 }
 
-/** Each `@media (hover: hover)` block as [start, end] in the stripped stylesheet. */
+/** Each `@media (hover: hover) and (pointer: fine)` block as [start, end] in the stripped stylesheet. */
 function hoverRanges(css) {
   const ranges = []
-  for (const match of css.matchAll(/@media\s*\(hover:\s*hover\)[^{]*\{/g)) {
+  for (const match of css.matchAll(/@media\s*\(hover:\s*hover\)[^{]*\(pointer:\s*fine\)[^{]*\{/g)) {
     let depth = 1
     let at = match.index + match[0].length
     while (at < css.length && depth) {

@@ -14,6 +14,7 @@ import {
   setDefaultScheme,
 } from './schemes.js'
 import { useNativeBack } from '../native-back.js'
+import { scrollBehavior } from '../motion.js'
 import { Field, GameField, NameField, OrientationField, RuntimeField } from './SchemeFields.jsx'
 import { ScreenKeysEditor } from './ScreenKeysEditor.jsx'
 import { captureChord, familyForRuntime, targetLabel } from './system.js'
@@ -98,7 +99,7 @@ export function SchemePage({ scheme, defaults, error, keep, onBack, onOpen, onRe
       },
     })
     // A row further down would leave the drawn keys, which can be captured too, off the screen.
-    preview.current.scrollIntoView({ block: 'center' })
+    preview.current.scrollIntoView({ block: 'center', behavior: scrollBehavior() })
   }
   const confirm = useConfirm()
   const remove = async () => {
