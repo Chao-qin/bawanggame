@@ -26,7 +26,7 @@ test('smooth scrolling follows the player reduced-motion choice', () => {
 test('component styles take every duration and easing from the motion tokens', () => {
   for (const url of stylesheets()) {
     if (url.pathname === MOTION_CSS) continue
-    const css = readFileSync(url, 'utf8')
+    const css = readFileSync(url, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     for (const match of css.matchAll(/(?:transition|animation)(?:-[a-z-]+)?\s*:[^;{}]*/g)) {
       const declaration = match[0]
       assert.doesNotMatch(declaration, /\b\d*\.?\d+m?s\b/, `${url.pathname} has a literal duration: ${declaration}`)

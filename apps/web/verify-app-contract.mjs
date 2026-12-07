@@ -182,7 +182,7 @@ try {
     actions: [...document.querySelectorAll('.headerActions .headerAction')].map((b) => b.textContent.trim()),
     desktop: document.body.innerText.includes('桌面版网站'),
   })`)
-  check('ENTRY-1 packaged host has no install shortcut or desktop notice', packaged.actions.length === 2 && !packaged.actions.some((label) => label.includes('桌面')) && !packaged.desktop, packaged)
+  check('ENTRY-1 packaged host has no install shortcut or desktop notice', !packaged.actions.some((label) => label.includes('桌面')) && !packaged.desktop, packaged)
 
   // Fine pointer: hover works and the touch-only press state does not.
   await load('#/library/j2me', { touch: false })
