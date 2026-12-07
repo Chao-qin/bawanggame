@@ -149,7 +149,7 @@ export function useLocalJars(enabled, version) {
       if (!alive) return
       if (!hasLocalJars()) {
         if (n++ < tries) return setTimeout(poll, 250)
-        setError('本机存储不可用，请刷新页面')
+        setError('本机存储不可用，请重新打开后重试')
         setLoading(false)
         settle(false)
         return
@@ -179,7 +179,7 @@ export function useLocalJars(enabled, version) {
         })
         .catch((e) => {
           if (!alive) return
-          setError(explain(e, '无法读取本机游戏，浏览器可能禁止了本站保存数据', 'local games'))
+          setError(explain(e, '无法读取本机游戏，本机存储可能不可用或已被禁止', 'local games'))
           settle(false)
         })
         .finally(() => { if (alive) setLoading(false) })
@@ -207,7 +207,7 @@ export function useLocalJars(enabled, version) {
   }
 
   async function addFiles(files) {
-    if (!hasLocalJars()) throw new Error('本机存储不可用，请刷新页面')
+    if (!hasLocalJars()) throw new Error('本机存储不可用，请重新打开后重试')
     return addEach(files, (file) => window.LocalJars.add(file))
   }
 
@@ -218,7 +218,7 @@ export async function uninstallLocalGame(game) {
   if (game.kind === 'flash') {
     await removeLocalFlash(game.file)
   } else {
-    if (!hasLocalJars()) throw new Error('浏览器本机存储不可用')
+    if (!hasLocalJars()) throw new Error('本机存储不可用')
     const files = game.localFiles || [game.file]
     await window.LocalJars.removeGroup(files)
     for (const file of files) await window.LocalJars.clearData('local:' + file)
@@ -263,7 +263,7 @@ export function useLocalFlash(enabled, version) {
       })
       .catch((error) => {
         if (!alive) return
-        setState((current) => ({ ...current, loading: false, error: explain(error, '无法读取本机游戏，浏览器可能禁止了本站保存数据', 'local games') }))
+        setState((current) => ({ ...current, loading: false, error: explain(error, '无法读取本机游戏，本机存储可能不可用或已被禁止', 'local games') }))
         settle(false)
       })
     return () => { alive = false }

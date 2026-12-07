@@ -8,7 +8,7 @@ import { observeResize } from './observe-resize.js'
 import { clampZoom, DEFAULT_SCREEN_PLACE, forgetGamePlace, isDefaultPlace, readScreenPlace, SCREEN_PLACE_EVENT, writeScreenPlace, ZOOM_RANGE } from './screen-place.js'
 import './screen-place.css'
 
-const SAVE_FAILED = '画面方案没有保存：浏览器存储不可用。'
+const SAVE_FAILED = '画面方案没有保存：本机存储不可用。'
 
 /** The running game's 画面方案 (screen-place.js): its place, whose it is, and the changes to it. */
 export function useScreenPlace(family, game) {

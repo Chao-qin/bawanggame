@@ -49,7 +49,6 @@ body.keyboard-open .subPage { height: var(--visual-viewport-height, 100dvh); }
   outline: none;
   scroll-behavior: smooth;
 }
-@media (prefers-reduced-motion: reduce) { .subPageBody { scroll-behavior: auto; } }
 .subPageColumn { min-width: 0; padding-top: var(--ui-space-4); }
 /* A landscape phone has no height to spare. */
 @media (max-height: 480px) {

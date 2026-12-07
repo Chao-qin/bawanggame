@@ -75,19 +75,16 @@
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-lg);
   background: var(--ui-surface);
-  animation: skeleton-pulse 1.4s ease-in-out infinite;
+  animation: skeleton-pulse var(--ui-motion-loop) var(--ui-ease-in-out) infinite;
 }
 .skeletonCard > span { display: grid; flex: 1; gap: 10px; }
 .skeletonCard i { display: block; border-radius: 4px; background: var(--ui-raised); }
 .skeletonCard > i { flex: none; width: 60px; height: 60px; border-radius: var(--ui-radius-sm); }
 .skeletonCard span i { width: 70%; height: 13px; }
 .skeletonCard span i + i { width: 45%; height: 10px; }
-.skeletonCard:nth-child(3n + 2) { animation-delay: 120ms; }
-.skeletonCard:nth-child(3n) { animation-delay: 240ms; }
+.skeletonCard:nth-child(3n + 2) { animation-delay: var(--ui-motion-fast); }
+.skeletonCard:nth-child(3n) { animation-delay: calc(var(--ui-motion-fast) * 2); }
 @keyframes skeleton-pulse { 50% { opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) {
-  .skeletonCard { animation: none; }
-}
 
 .pagination {
   display: flex;

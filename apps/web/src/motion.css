@@ -1,0 +1,31 @@
+/* The app's motion system: every transition and animation takes its duration and easing from these tokens, so
+   sheets, lists, key caps and press feedback move at the same pace. Components may choose a token, not a value.
+   One switch below stops all motion, including antd-mobile's own. */
+:root {
+  /* Press feedback and small state changes. */
+  --ui-motion-fast: 120ms;
+  /* The default for a component's own transition or a small entrance. */
+  --ui-motion-base: 160ms;
+  /* A larger entrance, or a transition that changes several properties. */
+  --ui-motion-slow: 200ms;
+  /* Repeating placeholders and boot marks. */
+  --ui-motion-loop: 1400ms;
+  --ui-motion-boot: 1600ms;
+  --ui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ui-ease-in-out: ease-in-out;
+}
+/* The player's system setting wins over every component: loops stop, entrances finish at once, smooth scrolling
+   becomes an instant jump. `!important` is deliberate: this rule must beat component and library styles that load
+   later than this file. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

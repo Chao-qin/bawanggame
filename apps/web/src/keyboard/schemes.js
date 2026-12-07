@@ -236,7 +236,7 @@ function writeStore(store, { storage, target }, scheme = null) {
     if (!storage) throw new Error('no storage')
     storage.setItem(SCHEMES_KEY, JSON.stringify(store))
   } catch {
-    return { ok: false, error: '没有保存成功：设备存储空间不足，或浏览器禁止了本站保存数据。', scheme: null }
+    return { ok: false, error: '没有保存成功：设备存储空间不足，或本站的存储权限被关闭。', scheme: null }
   }
   try { target?.dispatchEvent?.(new CustomEvent(SCHEMES_EVENT)) } catch {}
   return { ok: true, error: '', scheme }

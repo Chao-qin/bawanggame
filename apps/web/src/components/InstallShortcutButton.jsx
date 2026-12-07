@@ -42,11 +42,10 @@ export function InstallShortcutButton({ active }) {
 
   useNativeBack(messageVisible, () => setMessageVisible(false), { escape: true })
   useEffect(() => { if (!active) setMessageVisible(false) }, [active])
-  if (standalone) return null
+  // The packaged app already has its icon: a browser install shortcut is a web affordance, not an app one.
+  if (standalone || isEmbeddedHost()) return null
 
-  const message = isEmbeddedHost()
-    ? '当前已经在应用中运行。请在手机浏览器打开本站，再使用浏览器菜单中的「添加到主屏幕」创建桌面快捷方式。'
-    : '请打开浏览器菜单，选择「添加到主屏幕」或「安装应用」，即可在桌面创建快捷方式。'
+  const message = '请打开浏览器菜单，选择「添加到主屏幕」或「安装应用」，即可在桌面创建快捷方式。'
 
   return (
     <>

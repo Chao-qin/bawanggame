@@ -7,6 +7,7 @@
 - `apps/web/src/runtime/` owns React runtime adapters, runtime controls, and runtime lifecycle integration. Do not put game-engine code here.
 - `apps/web/src/responsive.js` is the single owner of viewport, orientation, visual-viewport, and host safe-area listeners. Other modules consume its root CSS variables, data attributes, and `xiaochao:viewportchange` event.
 - `apps/web/src/mobile-ui.css` currently owns most application UI styling. Keep changes there unless a focused stylesheet extraction gives one domain clear ownership and removes conflicting rules. Do not create files only to match an idealized folder tree.
+- `apps/web/src/motion.css` owns motion tokens and the single reduced-motion switch. `apps/web/src/motion.js` owns the JavaScript motion contract (`prefersReducedMotion`, `scrollBehavior`).
 - `apps/web/uno.config.js` owns utility shortcuts, not a second copy of application theme or responsive layout rules.
 - `apps/mobile/web/` contains the legacy simulator engine and runtime assets. New application UI belongs in `apps/web`; legacy CSS may change to adapt the runtime shell, but its DOM/API contract and input behavior must remain stable.
 - `apps/web/verify.mjs` owns browser workflow and geometry smoke checks. Keep tests reproducible and explicitly report optional fixtures.
@@ -21,6 +22,52 @@
 - Use icons from the existing icon library. Icon-only controls require an accessible name, a visible focus state, and a stable hit area.
 - Keep loading, empty, offline, error, disabled, selected, and installed states visually distinct and consistent.
 - Allow long text to wrap when it carries useful information. If it must truncate, preserve the full value for assistive technology and an appropriate title/accessible description. Primary actions must not be pushed off-screen by metadata.
+
+## Motion, Touch And App Affordances
+
+The app runs in a browser and in the packaged WebView. Both show one interface, but only the browser has browser
+affordances; the packaged app must not look or speak like a web page.
+
+### Motion Tokens
+
+Every `transition` and `animation` uses the tokens in `motion.css`; do not write literal durations or easings.
+
+- `--ui-motion-fast` (120ms): press feedback and small state changes.
+- `--ui-motion-base` (160ms): the default component transition and small entrances.
+- `--ui-motion-slow` (200ms): larger entrances and multi-property transitions.
+- `--ui-motion-loop` (1400ms), `--ui-motion-boot` (1600ms): repeating placeholders and boot marks.
+- `--ui-ease-standard` (`cubic-bezier(0.2, 0, 0, 1)`), `--ui-ease-in-out`: the only two easings.
+
+`motion.test.js` rejects a literal duration or easing in any other stylesheet. Add a token when an existing one
+does not fit; do not add a one-off value.
+
+Reduced motion is handled once, in `motion.css`: loops stop, entrances finish at once and smooth scrolling becomes
+instant, including motion inside imported components. Do not add per-component `prefers-reduced-motion` rules.
+JavaScript that scrolls calls `scrollBehavior()` from `motion.js` (or `prefersReducedMotion()` when it needs the
+choice directly), not `matchMedia` itself.
+
+### Touch, Hover And Scroll
+
+- Hover is feedback for a pointer that can hover. Put `:hover` rules under
+  `@media (hover: hover) and (pointer: fine)`; otherwise the last tapped row keeps its hover look on a touch
+  screen.
+- Touch gets press feedback while the finger is down: put `:active` rules under `@media (hover: none)`. A card,
+  row, tab or header action that reacts to a click must react to a press.
+- The document never scrolls; pages scroll in their own container. Remember a tab's scroll position when a
+  navigation starts, not only in the scroll event handler: a flick can still have an event in flight when the tap
+  leaves the page.
+- Tapping the tab already on screen returns it to the top, as a native tab bar does.
+- Gestures already blocked at the root (`mobile-ui.css`, `selection-guard.js`): text selection, long-press menus,
+  double-tap and pinch zoom, overscroll stretch, text auto-sizing and tap highlight. Do not reintroduce them in a
+  component.
+
+### Packaged App
+
+- `isEmbeddedHost()` identifies the packaged WebView. It must not show browser or PWA affordances: no install
+  shortcut, no desktop-site notice, no browser menu instructions.
+- Player-facing copy says 本机 / 应用 in the packaged app and may say 浏览器 only where the browser is the subject.
+  Error paths about storage, downloads and permissions are part of this rule.
+- External links leave the app for the system browser; the app's own routes stay inside it.
 
 ## Responsive Layout
 
@@ -50,6 +97,9 @@
 - [ ] No horizontal overflow, unintended overlap, or fixed navigation covering content.
 - [ ] Cards preserve readable hierarchy and stable primary action placement.
 - [ ] Controls remain reachable, labeled, focusable, and usable with touch and keyboard.
+- [ ] Motion uses tokens, hover is scoped to fine pointers, and touch has press feedback.
+- [ ] The packaged app shows no browser or PWA affordances and no browser-only copy.
+- [ ] Tab and page scroll positions survive switching away and back.
 - [ ] Runtime game surface preserves its ratio through orientation and fullscreen changes.
 - [ ] Browser and embedded WebView consume the same responsive contract and current assets.
 - [ ] Routes, storage, game launch, input mapping, exit, and cleanup behavior remain intact.

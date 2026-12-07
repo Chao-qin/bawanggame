@@ -100,8 +100,13 @@
 
 /* Deleting is beside the card, not in it: the card is one radio button. */
 .schemeCardRow { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: stretch; gap: 4px; }
-.schemeCardDelete { width: 44px; border: 0; border-radius: var(--ui-radius-md); background: transparent; color: var(--ui-muted); font-size: 18px; transition: color 160ms ease-out, background-color 160ms ease-out; }
-.schemeCardDelete:hover { background: color-mix(in srgb, var(--ui-danger) 12%, transparent); color: var(--ui-danger); }
+.schemeCardDelete { width: 44px; border: 0; border-radius: var(--ui-radius-md); background: transparent; color: var(--ui-muted); font-size: 18px; transition: color var(--ui-motion-base) var(--ui-ease-standard), background-color var(--ui-motion-base) var(--ui-ease-standard); }
+@media (hover: hover) and (pointer: fine) {
+  .schemeCardDelete:hover { background: color-mix(in srgb, var(--ui-danger) 12%, transparent); color: var(--ui-danger); }
+}
+@media (hover: none) {
+  .schemeCardDelete:active { background: color-mix(in srgb, var(--ui-danger) 12%, transparent); color: var(--ui-danger); }
+}
 .schemeCardDelete:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 
 /* ---- The scheme's name, for a moment after it changes ---- */
@@ -120,11 +125,8 @@ body.viewport-landscape .schemeNotice { top: max(64px, var(--safe-area-top, 0px)
   color: var(--ui-text);
   font-size: 13px;
   font-weight: 600;
-  animation: capture-in 200ms ease-out;
+  animation: capture-in var(--ui-motion-slow) var(--ui-ease-standard);
 }
 .schemeNotice .schemeLamp { flex: none; border-color: var(--ui-accent); background: var(--ui-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--ui-accent) 70%, transparent); }
 .schemeNotice > span[data-failed] { border-color: var(--ui-danger); border-radius: var(--ui-radius-md); }
 .schemeNotice > span[data-failed] .schemeLamp { border-color: var(--ui-danger); background: var(--ui-danger); box-shadow: none; }
-@media (prefers-reduced-motion: reduce) {
-  .schemeNotice > span { animation: none; }
-}

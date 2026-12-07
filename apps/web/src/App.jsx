@@ -30,6 +30,7 @@ import { RefreshablePane } from './components/RefreshablePane.jsx'
 import { SubPage } from './components/SubPage.jsx'
 import { TAB_NAMES } from './names.js'
 import { cleanupRuntimeArtifacts } from './runtime/cleanup.js'
+import { scrollBehavior } from './motion.js'
 import { installResponsiveContract } from './responsive.js'
 import { isEmbeddedHost } from './online.js'
 import { requestOrientation } from './orientation.js'
@@ -621,11 +622,15 @@ export default function App() {
     if (!lobbyTab) {
       // The hidden lobby lets go of the focus now, not in the middle of the game's player taking it.
       mainRef.current.blur()
-      return
+      return undefined
     }
-    mainRef.current.scrollTop = scrolls.current[lobbyTab] || 0
+    const restore = () => { mainRef.current.scrollTop = scrolls.current[lobbyTab] || 0 }
+    restore()
+    // A WebView can clamp the first write before the newly shown pane has its height; the next frame has it.
+    const frame = requestAnimationFrame(restore)
     // The page scrolls in here, not in the body: without the focus, page and arrow keys would scroll nothing.
     if (!document.activeElement || document.activeElement === document.body) mainRef.current.focus({ preventScroll: true })
+    return () => cancelAnimationFrame(frame)
   }, [lobbyTab])
   const keepScroll = (event) => {
     if (event.target === mainRef.current && mainRef.current.clientHeight && lobbyTab) scrolls.current[lobbyTab] = mainRef.current.scrollTop
@@ -672,14 +677,28 @@ export default function App() {
     }
   }, [location.state, navigate, route])
 
+  // The scroll events that follow a flick can still be in flight when a tap leaves the page. Reading the container
+  // at the moment of leaving keeps the page's place, which the tab or the game returns to.
+  const rememberLobbyScroll = useCallback(() => {
+    if (lobbyTab && mainRef.current) scrolls.current[lobbyTab] = mainRef.current.scrollTop
+  }, [lobbyTab])
+
   // Tabs replace rather than push: a back gesture leaves the lobby instead of walking through every tab visited.
   function switchTab(id) {
+    rememberLobbyScroll()
+    // Tapping the tab already on screen returns it to the top, as a native tab bar does.
+    if (id === tab && route.type === 'library' && mainRef.current) {
+      scrolls.current[id] = 0
+      mainRef.current.scrollTo({ top: 0, behavior: scrollBehavior() })
+      return
+    }
     const next = routeForLibrary(id)
     navigate(routePath(next), { replace: true })
     writeText('xiaochao-tab', id)
   }
 
   function startGame(game) {
+    rememberLobbyScroll()
     const next = routeForGame(game, tab)
     navigate(routePath(next), { state: { xiaochaoGameEntry: true, originTab: tab } })
   }
@@ -724,7 +743,7 @@ export default function App() {
         <div className="headerBar">
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
           <div className="headerActions" role="group" aria-label="快捷操作">
-            <Button className="headerAction" fill="none" onClick={() => navigate(routePath({ type: 'keyboard' }))} aria-label="键盘：按键映射、屏幕键盘与手柄">
+            <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="键盘：按键映射、屏幕键盘与手柄">
               <KeyboardIcon /><span>键盘</span>
             </Button>
             <InstallShortcutButton active={Boolean(lobbyTab)} />
