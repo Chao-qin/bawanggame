@@ -73,6 +73,16 @@ choice directly), not `matchMedia` itself.
   Error paths about storage, downloads and permissions are part of this rule.
 - External links leave the app for the system browser; the app's own routes stay inside it.
 
+### Dropdowns And Choice Menus
+
+- A choice among many options uses the component library, not a native `<select>`: `components/PickerSelect.jsx`
+  (antd-mobile `Picker`) for a value in a form or filter, an antd-mobile `ActionSheet` for a menu of commands or
+  themes. Native selects bring the operating system's popup, ignore the app theme and cannot be styled.
+- `dropdowns.test.js` rejects a native select in `apps/web/src`; `verify:dropdowns` checks the store category, the
+  theme sheet and, with `VERIFY_J2ME_FILE`, the runtime touch layout, floating keypad menu and simulator settings.
+- Keep the selected value visible on the trigger and keep the existing save/filter handler as the only owner of the
+  choice; a dropdown change must not add a second source of truth.
+
 ## Responsive Layout
 
 - Design against available width, visual height, orientation, and safe-area insets, not named device models.

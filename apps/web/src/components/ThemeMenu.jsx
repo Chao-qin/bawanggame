@@ -1,4 +1,4 @@
-import { Button } from 'antd-mobile'
+import { ActionSheet, Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
 import { THEMES, useTheme } from '../theme.js'
@@ -10,50 +10,40 @@ function ThemeIcon() {
   </svg>
 }
 
-/** 「主题」 in the header: a popover under the button, on phones a bottom sheet (mobile-ui.css). */
+/** 「主题」 in the header: an antd-mobile action sheet, with the current palette marked. */
 export function ThemeMenu({ active }) {
   const [choice, setTheme] = useTheme()
   const [open, setOpen] = useState(false)
   const button = useRef(null)
-  const menu = useRef(null)
-  useEffect(() => {
-    if (open) menu.current.querySelector('[aria-checked="true"]').focus({ preventScroll: true })
-  }, [open])
   const close = () => {
     setOpen(false)
     button.current?.nativeElement?.focus({ preventScroll: true })
   }
-  useNativeBack(open, close)
+  useNativeBack(open, close, { escape: true })
   useEffect(() => { if (!active) setOpen(false) }, [active])
-  const move = (event) => {
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      event.preventDefault()
-      event.stopPropagation()
-      close()
-      return
-    }
-    const options = [...menu.current.querySelectorAll('[role="menuitemradio"]')]
-    const at = options.indexOf(document.activeElement)
-    const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[event.key]
-    if (next === undefined) return
-    event.preventDefault()
-    options[(next + options.length) % options.length].focus()
-  }
   return <>
-    <Button ref={button} className="headerAction" fill="none" aria-haspopup="menu" aria-expanded={open} aria-label="主题" onClick={() => setOpen(!open)}>
+    <Button ref={button} className="headerAction" fill="none" aria-haspopup="dialog" aria-expanded={open} aria-label="主题" onClick={() => setOpen(true)}>
       <ThemeIcon /><span>主题</span>
     </Button>
-    {open && <>
-      <div className="themeBackdrop" onClick={close} />
-      <div ref={menu} className="themeMenu" role="menu" aria-label="主题" onKeyDown={move}>
-        {THEMES.map(({ id, label }) => <button key={id} type="button" role="menuitemradio" aria-checked={choice === id} tabIndex={choice === id ? 0 : -1}
-          className="themeOption" onClick={() => { setTheme(id); close() }}>
+    <ActionSheet
+      visible={open}
+      actions={THEMES.map(({ id, label }) => ({
+        key: id,
+        text: <span className="themeActionOption">
           <span className="themeSwatch" aria-hidden="true">
             {(id === 'system' ? ['dark', 'light'] : [id]).map((palette) => <i key={palette} data-app-theme={palette} />)}
           </span>
           <span>{label}</span>
-        </button>)}
-      </div>
-    </>}
+          {choice === id && <span className="themeActionCheck" aria-hidden="true">✓</span>}
+        </span>,
+        onClick: () => { setTheme(id); close() },
+      }))}
+      cancelText="取消"
+      closeOnMaskClick
+      destroyOnClose
+      onMaskClick={close}
+      onClose={close}
+      popupClassName="themeActionSheet"
+    />
   </>
 }

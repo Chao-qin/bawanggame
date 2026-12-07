@@ -592,7 +592,25 @@
         flash(key);
         Feedback.ok(opt.label + " → " + sel.options[sel.selectedIndex].text);
       });
-      row.append(name, sel);
+      // Inside the app's runtime frame, the host turns these choices into antd-mobile pickers (RuntimeSettingsSheet.jsx).
+      if (window.__XIAOCHAO_PICK__) {
+        var picker = el("button", "opt-select", { type: "button", textContent: sel.options[sel.selectedIndex].text });
+        picker.disabled = sel.disabled;
+        picker.setAttribute("aria-haspopup", "dialog");
+        picker.setAttribute("aria-label", opt.label);
+        picker.addEventListener("click", function (e) {
+          e.preventDefault();
+          window.__XIAOCHAO_PICK__({
+            title: opt.label,
+            options: opt.items.map(function (it) { return { value: it[0], label: it[1] }; }),
+            value: sel.value,
+            onPick: function (value) { sel.value = value; sel.dispatchEvent(new Event("change")); }
+          });
+        });
+        row.append(name, picker);
+      } else {
+        row.append(name, sel);
+      }
       wrap.appendChild(row);
     });
     return wrap;

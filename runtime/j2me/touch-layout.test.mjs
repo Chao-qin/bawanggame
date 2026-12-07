@@ -5,17 +5,11 @@ import vm from 'node:vm'
 
 const source = readFileSync(new URL('./touch-layout.js', import.meta.url), 'utf8')
 
-// Just enough of an element for renderControls to build its tree.
-function fakeElement(tag) {
-  return { tag, children: [], appendChild(child) { this.children.push(child); return child }, addEventListener() {}, setAttribute() {} }
-}
-const texts = (node) => [node.textContent, ...node.children.flatMap(texts)].filter(Boolean)
-
 function createLayout(settingsStore = new Map()) {
   const body = { dataset: {} }
   const events = []
   const window = {
-    document: { body, getElementById: () => null, createElement: fakeElement },
+    document: { body, getElementById: () => null },
     Settings: {
       touchLayout: (id) => settingsStore.get(id) || {},
       setTouchLayout: (id, value) => value ? settingsStore.set(id, value) : settingsStore.delete(id),
@@ -28,11 +22,8 @@ function createLayout(settingsStore = new Map()) {
     CustomEvent: class CustomEvent {
       constructor(type, init) { this.type = type; this.detail = init?.detail }
     },
-    tr: (zh) => zh,
   }
   vm.runInNewContext(source, context)
-  // renderControls reads TouchLayout as a global, as the runtime page has it.
-  context.TouchLayout = window.TouchLayout
   return { layout: window.TouchLayout, body, events }
 }
 
@@ -81,11 +72,11 @@ test('applying a layout announces the normalized layout to the drawn keypads', (
   assert.deepEqual(event.detail, layout.normalize({ dpad: 'mirror', numbers: ['2', '1'] }))
 })
 
-test('the touch layout controls can leave 横屏两侧 to the keypad settings', () => {
+test('exposes stable choices for the React touch layout editor', () => {
   const { layout } = createLayout()
-  const adapter = layout.forGame('j2me:sides')
-  assert.ok(texts(layout.renderControls(adapter)).includes('横屏两侧'))
-  const without = texts(layout.renderControls(adapter, { sides: false }))
-  assert.equal(without.includes('横屏两侧'), false)
-  assert.ok(without.includes('方向键'), 'the other controls stay')
+  assert.equal(layout.renderControls, undefined, 'the editor is React now, not native selects')
+  assert.deepEqual(Array.from(layout.numbers), ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'star', '0', 'pound'])
+  assert.deepEqual(Array.from(layout.slots).slice(0, 10), ['up', 'right', 'down', 'left', 'ok', 'choice', 'back', 'ret', 'clear', 'star'])
+  assert.equal(layout.slots.length, 21)
+  assert.ok(layout.actions.includes('num9'))
 })

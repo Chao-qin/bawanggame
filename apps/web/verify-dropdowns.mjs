@@ -1,0 +1,297 @@
+/* Browser checks for the dropdown component contract (docs/superpowers/specs/2026-12-07-dropdown-component-consistency-design.md).
+ *
+ * Needs a running server with the game lists, like verify.mjs:
+ *   VERIFY_BASE_URL=http://127.0.0.1:8080/ pnpm verify:dropdowns
+ */
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+
+const CHROME = process.env.VERIFY_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const CDP_PORT = Number(process.env.VERIFY_CDP_PORT || 9347)
+const BASE_URL = process.env.VERIFY_BASE_URL || 'http://127.0.0.1:8080/'
+const PROFILE = `/tmp/xiaochao-dropdowns-${process.pid}`
+const TOUCH = { width: 390, height: 844, deviceScaleFactor: 2 }
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+fs.rmSync(PROFILE, { recursive: true, force: true })
+
+const chrome = spawn(CHROME, [
+  '--headless=new', '--no-sandbox', '--no-proxy-server', '--disable-gpu-sandbox', '--disable-dev-shm-usage',
+  '--disable-gpu', '--use-gl=swiftshader', '--no-first-run', '--no-default-browser-check',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows', `--remote-debugging-port=${CDP_PORT}`,
+  `--user-data-dir=${PROFILE}`, `--window-size=${TOUCH.width},${TOUCH.height}`, '--lang=zh-CN', 'about:blank',
+], { stdio: 'ignore' })
+
+const chromeExited = new Promise((resolve) => {
+  chrome.once('close', resolve)
+  chrome.once('error', resolve)
+})
+
+let ws
+let nextId = 0
+const pending = new Map()
+const results = []
+
+function send(method, params = {}) {
+  return new Promise((resolve, reject) => {
+    const id = ++nextId
+    const timer = setTimeout(() => {
+      if (!pending.has(id)) return
+      pending.delete(id)
+      reject(new Error(`timeout ${method}`))
+    }, 30_000)
+    pending.set(id, { resolve, reject, timer })
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+}
+
+async function evaluate(expression) {
+  const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'browser evaluation failed')
+  return result.result.value
+}
+
+// Optional visual evidence: VERIFY_SCREENSHOTS=/tmp/dir writes one PNG per surface.
+const SHOTS = process.env.VERIFY_SCREENSHOTS || ''
+async function shot(name) {
+  if (!SHOTS) return
+  fs.mkdirSync(SHOTS, { recursive: true })
+  const { data } = await send('Page.captureScreenshot', { format: 'png' })
+  fs.writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(data, 'base64'))
+}
+
+function check(id, ok, detail) {
+  results.push({ id, ok })
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${id}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`)
+}
+
+async function waitFor(expression, description, attempts = 60) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (await evaluate(`!!(${expression})`)) return
+    await sleep(100)
+  }
+  throw new Error(`timeout waiting for ${description}`)
+}
+
+async function load(hash) {
+  await send('Emulation.setDeviceMetricsOverride', { width: TOUCH.width, height: TOUCH.height, deviceScaleFactor: 2, mobile: true })
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  await send('Page.navigate', { url: new URL(hash, BASE_URL).toString() })
+  await waitFor(`document.getElementById('root')?.childElementCount > 0`, `app at ${hash}`)
+  await sleep(600)
+}
+
+try {
+  let tabs
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try {
+      tabs = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()
+      if (tabs.length) break
+    } catch {}
+    await sleep(100)
+  }
+  ws = new WebSocket(tabs[0].webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve
+    ws.onerror = reject
+  })
+  ws.onmessage = (event) => {
+    const message = JSON.parse(event.data)
+    const entry = message.id && pending.get(message.id)
+    if (!entry) return
+    pending.delete(message.id)
+    clearTimeout(entry.timer)
+    if (message.error) entry.reject(new Error(JSON.stringify(message.error)))
+    else entry.resolve(message.result)
+  }
+  await send('Page.enable')
+  await send('Runtime.enable')
+
+  // Java store category: a PickerSelect button, an antd-mobile Picker, no native select anywhere.
+  await load('#/library/store')
+  await waitFor(`document.querySelectorAll('.storeCard').length > 0`, 'the Java store list')
+  const nativeSelects = await evaluate(`document.querySelectorAll('select').length`)
+  const filterKind = await evaluate(`(() => {
+    const el = document.querySelector('.categorySelect')
+    return { tag: el?.tagName, label: el?.textContent.trim(), expanded: el?.getAttribute('aria-expanded') }
+  })()`)
+  check('DROP-1 store category is a component button, not a native select', nativeSelects === 0 && filterKind.tag === 'BUTTON', { nativeSelects, filterKind })
+  await evaluate(`document.querySelector('.categorySelect').click(); true`)
+  await waitFor(`document.querySelector('.adm-picker')`, 'the category picker')
+  const picker = await evaluate(`({
+    visible: !!document.querySelector('.adm-picker')?.getClientRects().length,
+    options: [...document.querySelectorAll('.adm-picker-view-column-item')].map((el) => el.textContent),
+  })`)
+  check('DROP-2 category opens an antd-mobile Picker', picker.visible && picker.options.length > 1, picker)
+  await sleep(400)
+  await shot('store-category')
+  await evaluate(`(() => {
+    const item = [...document.querySelectorAll('.adm-picker-view-column-item')].find((el) => el.textContent === '角色')
+    item?.click()
+    return Boolean(item)
+  })()`)
+  // The wheel updates its value through React state; confirm in the next task, not the same one.
+  await sleep(400)
+  await evaluate(`[...document.querySelectorAll('.adm-picker-header-button')].at(-1)?.click(); true`)
+  await sleep(700)
+  const chosen = await evaluate(`({ label: document.querySelector('.categorySelect')?.textContent.trim(), selected: document.querySelector('.categorySelect')?.getAttribute('aria-expanded') })`)
+  check('DROP-3 choosing a category updates the filter button', chosen.label === '角色', chosen)
+
+  // Theme menu: an antd-mobile action sheet with every theme; the choice is applied.
+  await evaluate(`[...document.querySelectorAll('.headerActions .headerAction')].find((el) => el.textContent.includes('主题')).click(); true`)
+  await waitFor(`document.querySelector('.themeActionSheet')`, 'the theme action sheet')
+  const themeSheet = await evaluate(`({
+    visible: !!document.querySelector('.themeActionSheet')?.getClientRects().length,
+    options: [...document.querySelectorAll('.themeActionOption')].map((el) => el.textContent.trim()),
+  })`)
+  check('DROP-4 theme menu is an antd-mobile ActionSheet with all themes', themeSheet.visible && themeSheet.options.length === 4, themeSheet)
+  await sleep(400)
+  await shot('theme-sheet')
+  await evaluate(`(() => {
+    const option = [...document.querySelectorAll('.themeActionOption')].find((el) => el.textContent.includes('夜潮'))
+    option?.closest('.adm-action-sheet-button-item')?.click()
+    return true
+  })()`)
+  // destroyOnClose removes the popup after its exit animation; wait for that, not just for the state flag.
+  await waitFor(`!document.querySelector('.themeActionSheet')`, 'the theme sheet to close', 50)
+  const theme = await evaluate(`({ applied: document.documentElement.dataset.appTheme, stored: localStorage.getItem('xiaochao.theme.v1') })`)
+  check('DROP-5 choosing a theme applies it and closes the sheet', theme.stored === 'dark' && theme.applied === 'dark', theme)
+
+  // The runtime surfaces need a game. Set VERIFY_J2ME_FILE (e.g. 都市摩天楼.jar) to exercise them.
+  const J2ME_FILE = process.env.VERIFY_J2ME_FILE || ''
+  if (J2ME_FILE) {
+    // The game runs in a same-origin iframe; its toolbar, settings sheet and keypad live in that document.
+    const FRAME = `document.querySelector('iframe.runtimeFrame')?.contentDocument`
+    const WINDOW = `document.querySelector('iframe.runtimeFrame')?.contentWindow`
+    await load(`#/play/j2me/${encodeURIComponent(J2ME_FILE)}?tab=j2me&name=Verify%20J2ME`)
+    await waitFor(`${FRAME}?.querySelector('.runtimeToolbar [aria-label="设置"]')`, 'the runtime toolbar', 200)
+    await evaluate(`${FRAME}.querySelector('.runtimeToolbar [aria-label="设置"]').click(); true`)
+    await waitFor(`${FRAME}?.querySelector('.touchLayoutEditor')`, 'the touch layout editor', 100)
+    const editor = await evaluate(`(() => {
+      const doc = ${FRAME}
+      return {
+        selects: doc.querySelectorAll('.touchLayoutEditor select').length,
+        pickers: doc.querySelectorAll('.touchLayoutEditor .pickerSelect').length,
+        fields: doc.querySelectorAll('.touchLayoutEditor .touchLayoutField, .touchLayoutSlot, .touchLayoutAction').length,
+      }
+    })()`)
+    check('DROP-6 touch layout editor uses component pickers, not native selects', editor.selects === 0 && editor.pickers >= 20, editor)
+    await evaluate(`(() => {
+      const doc = ${FRAME}
+      const content = doc.querySelector('.runtimeSettingsTabs > .adm-tabs-content')
+      const editor = doc.querySelector('.touchLayoutEditor')
+      if (content && editor) content.scrollTop = editor.offsetTop - 40
+      return true
+    })()`)
+    await sleep(300)
+    await shot('touch-layout')
+    await evaluate(`(() => {
+      const doc = ${FRAME}
+      const field = [...doc.querySelectorAll('.touchLayoutField')].find((el) => el.textContent.includes('方向键'))
+      field?.querySelector('.pickerSelect')?.click()
+      return true
+    })()`)
+    await waitFor(`${FRAME}?.querySelector('.adm-picker')`, 'the D-pad picker', 50)
+    await evaluate(`(() => {
+      const doc = ${FRAME}
+      const item = [...doc.querySelectorAll('.adm-picker-view-column-item')].find((el) => el.textContent === '左右镜像')
+      item?.click()
+      return true
+    })()`)
+    await sleep(400)
+    await evaluate(`${FRAME}.querySelectorAll('.adm-picker-header-button').item(${FRAME}.querySelectorAll('.adm-picker-header-button').length - 1)?.click(); true`)
+    await sleep(500)
+    const dpad = await evaluate(`${WINDOW}?.__XIAOCHAO_TOUCH_LAYOUT_ADAPTER__?.get?.().dpad`)
+    check('DROP-7 choosing a touch-layout value saves it', dpad === 'mirror', { dpad })
+
+    // Floating keypad menu: an ActionSheet with the size/opacity steppers and the five commands.
+    await evaluate(`(() => {
+      const doc = ${FRAME}
+      ;[...doc.querySelectorAll('.adm-selector-item')].find((el) => el.textContent.includes('浮空'))?.click()
+      return true
+    })()`)
+    await sleep(400)
+    await evaluate(`(() => {
+      const doc = ${FRAME}
+      ;[...doc.querySelectorAll('.runtimeSheetHeader button')].find((el) => el.textContent.includes('关闭'))?.click()
+      return true
+    })()`)
+    await sleep(600)
+    await waitFor(`${FRAME}?.querySelector('.keypadPieceHandle')`, 'the floating keypad handle', 60)
+    await evaluate(`${FRAME}.querySelector('.keypadPieceHandle').click(); true`)
+    await waitFor(`${FRAME}?.querySelector('.keypadActionSheet')`, 'the floating keypad menu', 60)
+    const menu = await evaluate(`(() => {
+      const doc = ${FRAME}
+      return {
+        visible: !!doc.querySelector('.keypadActionSheet')?.getClientRects().length,
+        actions: [...doc.querySelectorAll('.keypadActionSheet .adm-action-sheet-button-item')].map((el) => el.textContent.trim()),
+        steppers: [...doc.querySelectorAll('.keypadActionSheet .keypadMenuRow')].map((el) => el.textContent.trim()),
+      }
+    })()`)
+    check('DROP-8 floating keypad menu is an ActionSheet with steppers and commands',
+      menu.visible && menu.steppers.length === 2 && ['恢复默认位置和大小', '固定到布局中（取消浮空）', '隐藏键盘', '更多键盘设置…', '按键映射…'].every((text) => menu.actions.includes(text)), menu)
+    await shot('keypad-menu')
+    await evaluate(`(() => {
+      const doc = ${FRAME}
+      ;[...doc.querySelectorAll('.keypadActionSheet .adm-action-sheet-button-item')].find((el) => el.textContent.includes('隐藏键盘'))?.click()
+      return true
+    })()`)
+    await sleep(500)
+    const hidden = await evaluate(`${FRAME}?.body.dataset.keypadVisible`)
+    check('DROP-9 floating keypad commands still work', hidden === 'false', { hidden })
+
+    // The simulator's own panel (panel.js) also drops its native selects for the same picker.
+    await evaluate(`${FRAME}.querySelector('.runtimeToolbar [aria-label="设置"]').click(); true`)
+    await evaluate(`(() => {
+      const doc = ${FRAME}
+      ;[...doc.querySelectorAll('.adm-tabs-tab')].find((el) => el.textContent.includes('模拟器'))?.click()
+      return true
+    })()`)
+    await waitFor(`${FRAME}?.querySelector('.gameSettingsHost .opt-select')`, 'the emulator settings', 80)
+    const emulator = await evaluate(`(() => {
+      const doc = ${FRAME}
+      return {
+        selects: doc.querySelectorAll('.gameSettingsHost select').length,
+        buttons: [...doc.querySelectorAll('.gameSettingsHost .opt-select')].map((el) => el.textContent.trim()).slice(0, 4),
+      }
+    })()`)
+    check('DROP-10 simulator settings use component buttons, not native selects', emulator.selects === 0 && emulator.buttons.length > 0, emulator)
+    const firstOption = await evaluate(`(() => {
+      const doc = ${FRAME}
+      const button = doc.querySelector('.gameSettingsHost .opt-select')
+      button?.click()
+      return button?.textContent.trim()
+    })()`)
+    await waitFor(`${FRAME}?.querySelector('.adm-picker')`, 'the simulator setting picker', 50)
+    await sleep(300)
+    await shot('emulator-setting')
+    const chosen = await evaluate(`(() => {
+      const doc = ${FRAME}
+      const items = [...doc.querySelectorAll('.adm-picker-view-column-item')]
+      const target = items.find((el) => el.textContent !== ${JSON.stringify(firstOption)})
+      target?.click()
+      return target?.textContent || null
+    })()`)
+    await sleep(400)
+    await evaluate(`${FRAME}.querySelectorAll('.adm-picker-header-button').item(${FRAME}.querySelectorAll('.adm-picker-header-button').length - 1)?.click(); true`)
+    await sleep(500)
+    const applied = await evaluate(`${FRAME}?.querySelector('.gameSettingsHost .opt-select')?.textContent.trim()`)
+    check('DROP-11 choosing a simulator setting applies it', Boolean(chosen) && applied === chosen, { firstOption, chosen, applied })
+  }
+
+  const failed = results.filter((result) => !result.ok)
+  console.log(`\nRESULT ${failed.length ? 'FAIL' : 'PASS'} (${results.length - failed.length}/${results.length})`)
+  if (failed.length) process.exitCode = 1
+} catch (error) {
+  console.error('VERIFY FAILED:', error.message)
+  process.exitCode = 1
+} finally {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ id: 0, method: 'Browser.close' }))
+  else chrome.kill('SIGTERM')
+  const timer = setTimeout(() => chrome.kill('SIGKILL'), 2000)
+  await chromeExited
+  clearTimeout(timer)
+  ws?.close()
+  fs.rmSync(PROFILE, { recursive: true, force: true })
+}
