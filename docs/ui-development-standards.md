@@ -1,5 +1,9 @@
 # UI Development Standards
 
+The normative app-vs-browser interaction rules and their regression matrix live in
+[app-interaction-contract.md](./app-interaction-contract.md). This document covers ownership, components, responsive
+layout and the development workflow around them.
+
 ## Ownership
 
 - `apps/web/src/App.jsx` owns route-level composition and workflow state. Keep reusable presentation and layout primitives out of this file when extraction creates a stable, shared API.

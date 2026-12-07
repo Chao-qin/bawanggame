@@ -32,6 +32,9 @@ remaining web signals are narrower:
 - Motion values are ad hoc (120/160/180/200ms, 1.4s/1.6s, `ease-out`/`ease-in-out`) and reduced motion is handled
   per component, so new UI can drift or miss the preference.
 
+The normative rules, rule IDs and regression matrix for this whole problem category are in
+[docs/app-interaction-contract.md](../../app-interaction-contract.md).
+
 ## Design
 
 ### Host-Aware Affordances And Copy
