@@ -104,7 +104,7 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
       <Selector columns={3} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value !== 'docked' }))}
         value={[floatable ? prefs.placement : 'docked']} onChange={pick(update, 'placement')} />
     </Field>
-    {floats && <Field label={`浮空键盘大小 · ${scale}%`} hint="单个键盘可在拖动柄菜单里单独调整大小">
+    {floats && <Field label={`浮空键盘大小 · ${scale}%`} hint="单个键盘可在拖动柄菜单里单独调整大小；拖动这里会重置逐块大小">
       <Slider min={SCALE_RANGE.min * 100} max={SCALE_RANGE.max * 100} step={SCALE_RANGE.step * 100} value={scale}
         onChange={(value) => update({ scale: clampScale(value / 100), scales: {} })} aria-label="浮空键盘大小" />
       <Button size="small" fill="outline" onClick={() => update(DEFAULT_PLACE)}>恢复默认位置和大小</Button>
