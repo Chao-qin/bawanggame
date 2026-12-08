@@ -307,8 +307,8 @@ test('the six-key gamepad adds start and select above the diamond', () => {
     assert.deepEqual(actions.map(({ value }) => value), ['Space', 'KeyX', 'KeyZ', 'KeyC', 'Enter', 'Escape'])
     const start = actions.find(({ id: keyId }) => keyId === 'gamepad-start')
     const select = actions.find(({ id: keyId }) => keyId === 'gamepad-select')
-    assert.deepEqual([start.label, start.width, start.height], ['开始', 0.9, 0.55])
-    assert.deepEqual([select.label, select.width, select.height], ['选择', 0.9, 0.55])
+    assert.deepEqual([start.label, start.width, start.height], ['开始', 1.3, 1.2])
+    assert.deepEqual([select.label, select.width, select.height], ['选择', 1.3, 1.2])
     assert.ok(start.y + start.height < layout.keys.find(({ id: keyId }) => keyId === 'gamepad-x').y, `${id}: start clears X`)
     assert.ok(select.x >= start.x + start.width, `${id}: start and select do not overlap`)
     for (const [index, a] of layout.keys.entries()) {

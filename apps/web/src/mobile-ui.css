@@ -863,7 +863,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   aspect-ratio: 8.6 / 4.5;
 }
 .flashRuntimeView[data-orientation="portrait"][data-keypad-style="gamepad-6"] .flashKeypadFull {
-  aspect-ratio: 8.6 / 5.2;
+  aspect-ratio: 8.6 / 5.8;
 }
 .flashRuntimeView[data-orientation="landscape"] { flex-direction: row; }
 .flashRuntimeView[data-orientation="landscape"] :is(.flashKeypadNav, .flashKeypadActions) {

@@ -64,6 +64,10 @@ test('a chord capture collects what is pressed until everything is let go, and i
 test('every screen keyboard yields its pieces: whole in portrait, halves or whole in landscape', async () => {
   const { keypadPieces, SCREEN_KEYPADS } = await import('./system.js')
   assert.equal(SCREEN_KEYPADS.length, 10)
+  assert.deepEqual(SCREEN_KEYPADS.filter(({ id }) => id.startsWith('gamepad')).map(({ id }) => id), ['gamepad', 'gamepad-4', 'gamepad-6'])
+  const { KEYPAD_FAMILIES } = await import('../runtime/keypad-prefs.js')
+  assert.ok(KEYPAD_FAMILIES.phone.styles.includes('gamepad-4') && KEYPAD_FAMILIES.phone.styles.includes('gamepad-6'))
+  assert.ok(KEYPAD_FAMILIES.flash.styles.includes('gamepad-4') && KEYPAD_FAMILIES.flash.styles.includes('gamepad-6'))
   for (const keypad of SCREEN_KEYPADS) {
     const portrait = keypadPieces(keypad.id, 'portrait')
     assert.equal(portrait.length, 1, keypad.id)
@@ -118,7 +122,17 @@ test('「横屏左右互换」 trades the T9 halves; the default and portrait st
   assert.ok(keypadPieces('gamepad-6', 'portrait', { splitPortrait: true }).every(({ corner }) => corner))
   assert.equal(keypadPieces('gamepad-6', 'portrait').length, 1, 'the docked gamepad stays one piece')
   assert.equal(keypadPieces('gamepad', 'portrait', { splitPortrait: true }).length, 1, 'the original gamepad never splits in portrait')
-  assert.equal(keypadPieces('gamepad-4', 'portrait', { splitPortrait: true }).length, 2)
+  const four = keypadPieces('gamepad-4', 'portrait', { splitPortrait: true })
+  assert.deepEqual(four.map(({ piece, part, corner }) => ({ piece, part, corner })), [
+    { piece: 'portrait:nav', part: 'left', corner: true },
+    { piece: 'portrait:actions', part: 'right', corner: true },
+  ])
+  const land = keypadPieces('gamepad-6', 'landscape')
+  assert.deepEqual(land.map(({ piece, part, corner }) => ({ piece, part, corner })), [
+    { piece: 'landscape:nav', part: 'left', corner: true },
+    { piece: 'landscape:actions', part: 'right', corner: true },
+  ])
+  assert.deepEqual(land.map(({ layout }) => layout.keys.length), [1, 6])
 })
 
 test('a game\'s touch layout reorders the digits, reassigns keys and turns the wheel of the T9 keypad', async () => {

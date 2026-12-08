@@ -187,6 +187,19 @@ try {
   await sleep(600)
   const six = await evaluate(`({ pieces: document.querySelectorAll('.keypadFloat').length, keys: document.querySelector('.keypadFloat[data-keypad-piece="portrait:actions"] .keyboardCanvas')?.dataset.keyCount })`)
   check('GP-0C the six-key gamepad floats with six action keys', six.pieces === 2 && six.keys === '6', six)
+  // One thumb piece can be scaled without changing the other.
+  const widths = () => evaluate(`(() => {
+    const read = (piece) => document.querySelector('.keypadFloat[data-keypad-piece="' + piece + '"]')?.getBoundingClientRect().width ?? 0
+    return { nav: read('portrait:nav'), actions: read('portrait:actions') }
+  })()`)
+  await evaluate(`localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style: 'gamepad-6', visible: true, placement: 'auto', scales: { 'portrait:nav': 1.3 } })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
+  await waitFor(`(document.querySelector('.keypadFloat[data-keypad-piece="portrait:nav"]')?.getBoundingClientRect().width ?? 0) > (document.querySelector('.keypadFloat[data-keypad-piece="portrait:actions"]')?.getBoundingClientRect().width ?? 0) + 20`, 'the nav piece to scale alone')
+  const scaled = await widths()
+  check('GP-0D one thumb piece scales alone', scaled.nav > scaled.actions + 20, scaled)
+  await evaluate(`localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style: 'gamepad-6', visible: true, placement: 'auto' })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
+  await waitFor(`Math.abs((document.querySelector('.keypadFloat[data-keypad-piece="portrait:nav"]')?.getBoundingClientRect().width ?? 0) - (document.querySelector('.keypadFloat[data-keypad-piece="portrait:actions"]')?.getBoundingClientRect().width ?? 0)) < 1`, 'the nav piece to return to the shared scale')
+  const restored = await widths()
+  check('GP-0E clearing the piece scale restores the shared size', Math.abs(restored.nav - restored.actions) < 1, restored)
   await evaluate(`window.__gamepadKeys = []; for (const type of ['keydown', 'keyup']) document.addEventListener(type, (event) => window.__gamepadKeys.push([type, event.key]), true); true`)
 
   const portrait = await evaluate(`(() => {
@@ -260,12 +273,29 @@ try {
   const landscapeY = await lastPair()
   check('GP-13 the landscape Y key sends C', JSON.stringify(landscapeY) === JSON.stringify([['keydown', 'c'], ['keyup', 'c']]), landscapeY)
 
+  // The largest floating size must still leave the six-key block's top (start/select) on screen.
+  await evaluate(`localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style: 'gamepad-6', visible: true, placement: 'auto', scale: 1.6 })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
+  await waitFor(`document.querySelector('.keypadFloat[data-keypad-piece="landscape:actions"]')`, 'the scaled landscape action piece')
+  await sleep(500)
+  const maxScaled = await evaluate(`(() => {
+    const node = document.querySelector('.keypadFloat[data-keypad-piece="landscape:actions"]')
+    const rect = node.getBoundingClientRect()
+    return { top: rect.top, bottom: rect.bottom, height: rect.height, viewport: innerHeight }
+  })()`)
+  check('GP-14B the largest landscape scale keeps the six-key block on screen', maxScaled.top >= -1 && maxScaled.bottom <= maxScaled.viewport + 1, maxScaled)
+  await tap(await pointAt('landscape:actions', 'gamepad-select'))
+  const scaledSelect = await lastPair()
+  check('GP-14C start/select still work at the largest landscape scale', JSON.stringify(scaledSelect) === JSON.stringify([['keydown', 'Escape'], ['keyup', 'Escape']]), scaledSelect)
+  await evaluate(`localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style: 'gamepad-6', visible: true, placement: 'auto' })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
+  await waitFor(`document.querySelector('.keypadFloat[data-keypad-piece="landscape:actions"]')`, 'the resting landscape action piece')
+
   await viewport(390, 844)
   await sleep(600)
-  await evaluate(`localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style: 'gamepad', visible: true, placement: 'docked' })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
-  await sleep(900)
-  const docked = await evaluate(`({ full: document.querySelectorAll('.flashKeypadFull').length, floats: document.querySelectorAll('.keypadFloat').length, canvas: (() => { const node = document.querySelector('ruffle-player'); if (!node) return null; const rect = node.getBoundingClientRect(); return { bottom: rect.bottom } })(), fullTop: (() => { const node = document.querySelector('.flashKeypadFull'); return node ? node.getBoundingClientRect().top : null })() })`)
-  check('GP-14 docked portrait stays one piece below the screen', docked.full === 1 && docked.floats === 0 && docked.fullTop >= docked.canvas.bottom - 1, docked)
+  await evaluate(`localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style: 'gamepad-6', visible: true, placement: 'docked' })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
+  await waitFor(`document.querySelector('.flashKeypadFull .keyboardCanvas')?.dataset.keyCount === '7'`, 'the docked six-key gamepad')
+  await sleep(600)
+  const docked = await evaluate(`({ full: document.querySelectorAll('.flashKeypadFull').length, floats: document.querySelectorAll('.keypadFloat').length, keys: document.querySelector('.flashKeypadFull .keyboardCanvas')?.dataset.keyCount, canvas: (() => { const node = document.querySelector('ruffle-player'); if (!node) return null; const rect = node.getBoundingClientRect(); return { bottom: rect.bottom } })(), fullTop: (() => { const node = document.querySelector('.flashKeypadFull'); return node ? node.getBoundingClientRect().top : null })() })`)
+  check('GP-14 docked portrait stays one piece below the screen', docked.full === 1 && docked.floats === 0 && docked.keys === '7' && docked.fullTop >= docked.canvas.bottom - 1, docked)
   await shot('docked')
 } finally {
   ws?.close()

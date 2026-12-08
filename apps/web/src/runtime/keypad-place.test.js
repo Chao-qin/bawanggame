@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clampMove, HANDLE, handlePlace, ownPlace, scaledBox } from './keypad-place.js'
+import { SCALE_RANGE } from './keypad-prefs.js'
 import { keyBoxes } from '../keyboard/layouts.js'
 import { keypadPieces, SCREEN_KEYPADS } from '../keyboard/system.js'
 
@@ -104,4 +105,19 @@ test('floating gamepad pieces stand at the bottom corners and grow upward', () =
   const landscape = ownPlace('right', 1, { width: 844, height: 390 }, inset, true)
   assert.ok(landscape.top + landscape.height <= 382 + 0.01)
   assert.ok(landscape.width <= 340)
+})
+
+test('corner pieces fit the largest scale between the top and bottom insets', () => {
+  for (const [width, height] of SCREENS) {
+    const layer = { width, height }
+    const safe = { left: 8, right: 8, top: 12, bottom: 8 }
+    for (const ratio of [1, 4.7 / 5.8, 4.7 / 4.5]) {
+      for (const part of ['left', 'right']) {
+        const box = ownPlace(part, ratio, layer, safe, true)
+        const scaled = scaledBox(box, SCALE_RANGE.max, part, true)
+        assert.ok(scaled.top >= safe.top - 0.01, `${part} ${ratio} ${width}x${height}: top ${scaled.top}`)
+        assert.ok(scaled.top + scaled.height <= height - safe.bottom + 0.01, `${part} ${ratio} ${width}x${height}: bottom`)
+      }
+    }
+  }
 })

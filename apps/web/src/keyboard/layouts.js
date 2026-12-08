@@ -227,8 +227,8 @@ const flashWheel = (x, y, size) => phoneKey('flash-dpad', 'OK', x, y, size, size
 const flashAction = (id, label, value, legend, x, y, size) =>
   ({ ...phoneKey(id, label, x, y, size, size, 'abxy', 'actions', legend), value, radius: size / 2 })
 const padSmall = (id, label, value, legend, x, y) => ({
-  ...key(id, label, value, x, y, 0.9, 'abxy', 0, legend),
-  height: 0.55, radius: 0.2, group: 'actions',
+  ...key(id, label, value, x, y, 1.3, 'abxy', 0, legend),
+  height: 1.2, radius: 0.25, group: 'actions',
 })
 const flashPortrait = [
   flashWheel(0.3, 0.1, 3.4),
@@ -254,12 +254,12 @@ const flashFour = [
   flashAction('gamepad-y', 'Y', 'KeyC', 'C', 7.1, 1.5, 1.5),
 ]
 const flashSix = [
-  flashWheel(0, 0.8, 3.6),
-  flashAction('flash-a', 'A', 'Space', '空格', 3.9, 2.2, 1.5),
-  flashAction('flash-b', 'B', 'KeyX', 'X', 5.5, 3.7, 1.5),
-  flashAction('gamepad-x', 'X', 'KeyZ', 'Z', 5.5, 0.7, 1.5),
-  flashAction('gamepad-y', 'Y', 'KeyC', 'C', 7.1, 2.2, 1.5),
-  padSmall('gamepad-start', '开始', 'Enter', 'Enter', 5.3, 0),
+  flashWheel(0, 1.1, 3.6),
+  flashAction('flash-a', 'A', 'Space', '空格', 3.9, 2.8, 1.5),
+  flashAction('flash-b', 'B', 'KeyX', 'X', 5.5, 4.3, 1.5),
+  flashAction('gamepad-x', 'X', 'KeyZ', 'Z', 5.5, 1.3, 1.5),
+  flashAction('gamepad-y', 'Y', 'KeyC', 'C', 7.1, 2.8, 1.5),
+  padSmall('gamepad-start', '开始', 'Enter', 'Enter', 4.9, 0),
   padSmall('gamepad-select', '选择', 'Escape', 'Esc', 6.3, 0),
 ]
 
@@ -281,8 +281,8 @@ export const KEYBOARD_LAYOUTS = [
   { id: 'numpad', label: '数字键盘', type: 'controller', keys: numericKeypad },
   { id: T9_PORTRAIT, label: '九宫格（竖屏）', type: 'phone', keys: t9Portrait },
   { id: T9_LANDSCAPE, label: '九宫格横屏（左方向 · 右数字）', type: 'phone', keys: t9Landscape },
-  { id: FLASH_PORTRAIT, label: '游戏手柄（竖屏）', type: 'controller', keys: flashPortrait },
-  { id: FLASH_LANDSCAPE, label: '游戏手柄（横屏）', type: 'controller', keys: flashLandscape },
+  { id: FLASH_PORTRAIT, label: 'Flash 手柄（竖屏）', type: 'controller', keys: flashPortrait },
+  { id: FLASH_LANDSCAPE, label: 'Flash 手柄（横屏）', type: 'controller', keys: flashLandscape },
   { id: FLASH_FOUR_PORTRAIT, label: '四键游戏手柄（竖屏）', type: 'controller', keys: flashFour },
   { id: FLASH_FOUR_LANDSCAPE, label: '四键游戏手柄（横屏）', type: 'controller', keys: flashFour },
   { id: FLASH_SIX_PORTRAIT, label: '六键游戏手柄（竖屏）', type: 'controller', keys: flashSix },

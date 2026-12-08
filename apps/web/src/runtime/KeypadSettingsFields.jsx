@@ -104,15 +104,15 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
       <Selector columns={3} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value !== 'docked' }))}
         value={[floatable ? prefs.placement : 'docked']} onChange={pick(update, 'placement')} />
     </Field>
-    {floats && <Field label={`浮空键盘大小 · ${scale}%`}>
+    {floats && <Field label={`浮空键盘大小 · ${scale}%`} hint="单个键盘可在拖动柄菜单里单独调整大小">
       <Slider min={SCALE_RANGE.min * 100} max={SCALE_RANGE.max * 100} step={SCALE_RANGE.step * 100} value={scale}
-        onChange={(value) => update({ scale: clampScale(value / 100) })} aria-label="浮空键盘大小" />
+        onChange={(value) => update({ scale: clampScale(value / 100), scales: {} })} aria-label="浮空键盘大小" />
       <Button size="small" fill="outline" onClick={() => update(DEFAULT_PLACE)}>恢复默认位置和大小</Button>
     </Field>}
     <Field label="透明度" hint={prefs.opacity === 'auto' ? `当前 ${opacity}%：嵌入时不透明，浮空时半透明` : ''}>
       <Selector columns={5} options={OPACITY_OPTIONS} value={[prefs.opacity]} onChange={pick(update, 'opacity')} />
     </Field>
-    {split && <SwitchRow label="横屏左右互换" hint={prefs.swap ? '方向键在右，其余按键在左' : '方向键在左，其余按键在右'} checked={prefs.swap}
+    {split && <SwitchRow label={screenKeypad(prefs.style)?.splitPortrait ? '左右互换' : '横屏左右互换'} hint={prefs.swap ? '方向键在右，其余按键在左' : '方向键在左，其余按键在右'} checked={prefs.swap}
       // The halves' saved positions are measured from their own side, so they start over on the other side; the
       // portrait keypad keeps its place, unless it is a gamepad whose floating pieces swap too.
       onChange={(value) => {

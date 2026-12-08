@@ -36,13 +36,13 @@ export const KEYPAD_FAMILIES = Object.freeze({
     styles: Object.freeze([...firstThen('t9'), 'classic']),
     // Styles whose keypad can float over the screen: every drawn keyboard, not the classic DOM keypad.
     floating: Object.freeze(CANVAS_STYLES),
-    defaults: Object.freeze({ style: 't9', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, swap: false, offsets: Object.freeze({}) }),
+    defaults: Object.freeze({ style: 't9', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, scales: Object.freeze({}), swap: false, offsets: Object.freeze({}) }),
   }),
   flash: Object.freeze({
     storageKey: 'xiaochao.flashKeypad.v1',
     styles: firstThen('gamepad'),
     floating: Object.freeze(CANVAS_STYLES),
-    defaults: Object.freeze({ style: 'gamepad', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, swap: false, offsets: Object.freeze({}) }),
+    defaults: Object.freeze({ style: 'gamepad', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, scales: Object.freeze({}), swap: false, offsets: Object.freeze({}) }),
     // A mouse-and-keyboard device keeps a clear screen until the player asks for the keys.
     fineVisible: false,
   }),
@@ -78,6 +78,17 @@ function normalizeOffsets(value) {
   return offsets
 }
 
+function normalizeScales(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const scales = {}
+  for (const [piece, scale] of Object.entries(value)) {
+    if (!/^(portrait|landscape):[a-z]+$/.test(piece)) continue
+    const number = Number(scale)
+    if (Number.isFinite(number)) scales[piece] = clampScale(number)
+  }
+  return scales
+}
+
 export function normalizeKeypadPrefs(value, family = 'phone') {
   const { styles } = familyOf(family)
   const defaults = defaultsFor(family)
@@ -92,6 +103,7 @@ export function normalizeKeypadPrefs(value, family = 'phone') {
     layout: pick(LAYOUTS, 'layout'),
     fit: pick(FITS, 'fit'),
     scale: source.scale == null ? defaults.scale : clampScale(source.scale),
+    scales: normalizeScales(source.scales),
     swap: typeof source.swap === 'boolean' ? source.swap : defaults.swap,
     offsets: normalizeOffsets(source.offsets),
   }
@@ -100,10 +112,11 @@ export function normalizeKeypadPrefs(value, family = 'phone') {
 // Asks for it from the classic scripts of the simulator.
 export const KEYPAD_RESET_EVENT = 'xiaochao:keypadreset'
 /** A floating keypad's own place and size, as a patch: what every 「恢复默认」 brings back. */
-export const DEFAULT_PLACE = Object.freeze({ offsets: Object.freeze({}), scale: 1 })
+export const DEFAULT_PLACE = Object.freeze({ offsets: Object.freeze({}), scales: Object.freeze({}), scale: 1 })
 
-// The two-thumb gamepads (the original A/B one keeps its old docked default).
-const FLOATING_PAD_STYLES = new Set(['gamepad-4', 'gamepad-6'])
+// The two-thumb gamepads (the original A/B one keeps its old docked default). Derive from the same registry flag the
+// corner placement uses, so a future corner gamepad cannot be left out of the auto-float rule.
+const FLOATING_PAD_STYLES = new Set(SCREEN_KEYPADS.filter((keypad) => keypad.corner).map((keypad) => keypad.id))
 
 /** The placement the stage actually uses: a style that cannot float is always docked; with 'auto' the two-thumb
  *  gamepads float over the picture and every other keyboard is docked. */

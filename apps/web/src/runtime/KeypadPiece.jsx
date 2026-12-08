@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ActionSheet } from 'antd-mobile'
-import { clampScale, DEFAULT_PLACE, effectiveOpacity, SCALE_RANGE } from './keypad-prefs.js'
+import { clampScale, effectiveOpacity, SCALE_RANGE } from './keypad-prefs.js'
 import { useNativeBack } from '../native-back.js'
 import { clampMove, HANDLE, handlePlace, ownPlace, scaledBox } from './keypad-place.js'
 import { observeResize } from './observe-resize.js'
@@ -11,8 +11,9 @@ import { useActionSheetKeys } from '../components/use-action-sheet-keys.js'
 export const RUNTIME_SHEET_EVENT = 'xiaochao:runtimesheet'
 const OPACITY_STEPS = [0.4, 0.6, 0.8, 1]
 const DRAG_THRESHOLD = 6
+const without = (object, key) => Object.fromEntries(Object.entries(object || {}).filter(([name]) => name !== key))
 
-function KeypadMenu({ anchor, prefs, family, update, onClose }) {
+function KeypadMenu({ anchor, prefs, family, update, onClose, scale, onScale, onReset }) {
   useNativeBack(true, onClose, { escape: true })
   useActionSheetKeys({
     open: true,
@@ -58,9 +59,9 @@ function KeypadMenu({ anchor, prefs, family, update, onClose }) {
       <p className="keypadMenuHint">按住键盘上方的拖动键，可移到屏幕任何位置</p>
       <div className="keypadMenuRow">
         <span>大小</span>
-        <button type="button" aria-label="缩小键盘" disabled={prefs.scale <= SCALE_RANGE.min} onClick={() => update({ scale: clampScale(prefs.scale - SCALE_RANGE.step) })}>−</button>
-        <output aria-live="polite">{Math.round(prefs.scale * 100)}%</output>
-        <button type="button" aria-label="放大键盘" disabled={prefs.scale >= SCALE_RANGE.max} onClick={() => update({ scale: clampScale(prefs.scale + SCALE_RANGE.step) })}>+</button>
+        <button type="button" aria-label="缩小键盘" disabled={scale <= SCALE_RANGE.min} onClick={() => onScale(scale - SCALE_RANGE.step)}>−</button>
+        <output aria-live="polite">{Math.round(scale * 100)}%</output>
+        <button type="button" aria-label="放大键盘" disabled={scale >= SCALE_RANGE.max} onClick={() => onScale(scale + SCALE_RANGE.step)}>+</button>
       </div>
       <div className="keypadMenuRow">
         <span>透明度</span>
@@ -70,7 +71,7 @@ function KeypadMenu({ anchor, prefs, family, update, onClose }) {
       </div>
     </div>}
     actions={[
-      { key: 'reset', text: '恢复默认位置和大小', onClick: () => update(DEFAULT_PLACE) },
+      { key: 'reset', text: '恢复这个键盘的位置和大小', onClick: onReset },
       { key: 'dock', text: '固定到布局中（取消浮空）', onClick: () => { onClose(); update({ placement: 'docked' }) } },
       { key: 'hide', text: '隐藏键盘', onClick: () => { onClose(); update({ visible: false }) } },
       { key: 'keypad', text: '更多键盘设置…', onClick: () => openSheet('keypad') },
@@ -152,9 +153,10 @@ function FloatingPiece({ family, piece, part, ratio, keys = EMPTY, corner = fals
   if (!layer || !geometry) return null
 
   const saved = prefs.offsets[piece] || [0, 0]
+  const scale = prefs.scales?.[piece] ?? prefs.scale
   const { area } = geometry
   const own = ownPlace(part, ratio, geometry.layer, geometry.inset, corner)
-  const box = scaledBox(own, prefs.scale, part, corner)
+  const box = scaledBox(own, scale, part, corner)
   const move = clampMove(dragMove || [saved[0] * area.width, saved[1] * area.height], box, area, keys)
   const others = [...handles].filter(([id]) => id !== piece).map(([, rect]) => rect)
   const handle = handlePlace(move, box, geometry.clear, [...geometry.blocked, ...others])
@@ -200,7 +202,7 @@ function FloatingPiece({ family, piece, part, ratio, keys = EMPTY, corner = fals
 
   return createPortal(<>
   <div className={`${classes.base} keypadFloat`} data-part={part} data-keypad-piece={piece} data-dragging={Boolean(dragMove) || undefined} data-runtime-control={control}
-    style={{ left: box.left, top: box.top, width: own.width, height: own.height, translate: `${move[0]}px ${move[1]}px`, scale: String(prefs.scale) }}>
+    style={{ left: box.left, top: box.top, width: own.width, height: own.height, translate: `${move[0]}px ${move[1]}px`, scale: String(scale) }}>
     {/* The keys are translucent, the handle is not. */}
     <div className="keypadFloatKeys" style={opacity == null ? undefined : { opacity }}>{children}</div>
   </div>
@@ -210,6 +212,8 @@ function FloatingPiece({ family, piece, part, ratio, keys = EMPTY, corner = fals
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onClick={onClick}>
     <span aria-hidden="true" />
   </button>
-  {menuOpen && <KeypadMenu anchor={handleRef.current} prefs={prefs} family={family} update={update} onClose={closeMenu} />}
+  {menuOpen && <KeypadMenu anchor={handleRef.current} prefs={prefs} family={family} update={update} onClose={closeMenu}
+    scale={scale} onScale={(value) => update({ scales: { ...prefs.scales, [piece]: clampScale(value) } })}
+    onReset={() => update({ offsets: without(prefs.offsets, piece), scales: without(prefs.scales, piece) })} />}
   </>, layer)
 }
