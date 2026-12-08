@@ -42,8 +42,8 @@ test('parses a v1 feed, dropping malformed items and non-https links', () => {
   assert.deepEqual(parsed, {
     release: { id: 'r1', version: '1.2.0', title: 'v1.2.0 已发布', body: '修复若干问题\n新增公告', download_url: '' },
     notices: [
-      { id: 'a', title: '公告', body: '正文', url: '', display: 'banner' },
-      { id: 'b', title: '默认弹窗', body: '', url: '', display: 'popup' },
+      { id: 'a', title: '公告', body: '正文', url: '', link_text: '', display: 'banner' },
+      { id: 'b', title: '默认弹窗', body: '', url: '', link_text: '', display: 'popup' },
     ],
   })
   assert.deepEqual(parseFeed({ v: 1, release: null, notices: [] }), { release: null, notices: [] })
@@ -64,6 +64,20 @@ test('the APK pops up the release only when it is newer than the installed build
 test('a browser pops up the release notes with the Android app download', () => {
   const { popups } = selectNotices(feed, { embedded: false, appVersion: '9.9.9' })
   assert.deepEqual(popups[0], { id: 'r1', title: release.title, body: release.body, link: { url: release.download_url, text: '下载手机 App' } })
+})
+
+test('a notice can rename its detail button, with a trimmed label and a 查看详情 fallback', () => {
+  const custom = parseFeed({
+    v: 1,
+    release: null,
+    notices: [
+      { id: 'x', title: '活动', url: 'https://example.com/x', link_text: ' 去看看 ' },
+      { id: 'y', title: '默认', url: 'https://example.com/y' },
+      { id: 'z', title: '超长', url: 'https://example.com/z', link_text: '一二三四五六七八九十一二三四' },
+    ],
+  })
+  const { popups } = selectNotices(custom, { embedded: false, appVersion: '1.0.0' })
+  assert.deepEqual(popups.map(item => item.link.text), ['去看看', '查看详情', '一二三四五六七八九十一二'])
 })
 
 test('queues the release first, then popup announcements in feed order; banners are separate', () => {
@@ -119,7 +133,7 @@ test('fetches the feed without caching', async () => {
     requested.push([url, options.cache])
     return { ok: true, json: async () => ({ v: 1, release: null, notices: [{ id: 'a', title: '公告', display: 'banner' }] }) }
   }
-  assert.deepEqual(await fetchNotices('/api/notices', fetcher), { release: null, notices: [{ id: 'a', title: '公告', body: '', url: '', display: 'banner' }] })
+  assert.deepEqual(await fetchNotices('/api/notices', fetcher), { release: null, notices: [{ id: 'a', title: '公告', body: '', url: '', link_text: '', display: 'banner' }] })
   assert.deepEqual(requested, [['/api/notices', 'no-store']])
 })
 

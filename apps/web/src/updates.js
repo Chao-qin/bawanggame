@@ -6,6 +6,8 @@ export const MAX_DISMISSED = 50
 const FETCH_TIMEOUT_MS = 8000
 const TITLE_MAX = 80
 const BODY_MAX = 4000
+const LINK_TEXT_MAX = 12
+const DEFAULT_LINK_TEXT = '查看详情'
 
 /**
  * VITE_NOTICES_URL, with the same rules as VITE_ANALYTICS_URL: a full URL is requested as is, 'off' turns the check
@@ -50,6 +52,7 @@ export function parseFeed(value) {
     title: text(item.title, TITLE_MAX),
     body: text(item.body, BODY_MAX),
     url: httpsUrl(item.url),
+    link_text: text(item.link_text, LINK_TEXT_MAX).trim(),
     display: item.display === 'banner' ? 'banner' : 'popup',
   }))
   return { release, notices }
@@ -108,7 +111,7 @@ export function selectNotices(feed, { embedded, appVersion, dismissed = [] }) {
   for (const item of feed?.notices || []) {
     if (hidden.has(item.id)) continue
     if (item.display === 'banner') banners.push(item)
-    else popups.push({ id: item.id, title: item.title, body: item.body, link: item.url ? { url: item.url, text: '查看详情' } : null })
+    else popups.push({ id: item.id, title: item.title, body: item.body, link: item.url ? { url: item.url, text: item.link_text || DEFAULT_LINK_TEXT } : null })
   }
   return { popups, banners }
 }

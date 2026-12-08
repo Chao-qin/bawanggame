@@ -10,7 +10,7 @@ const STATUS = [
   { id: 'published', label: '已发布', color: 'success' },
   { id: 'archived', label: '已下线', color: 'warning' },
 ]
-const FIELD_LABELS = { kind: '类型', version: '版本号', title: '标题', body: '正文', url: '详情链接', download_url: '下载地址', display: '显示方式', start: '开始时间', end: '结束时间' }
+const FIELD_LABELS = { kind: '类型', version: '版本号', title: '标题', body: '正文', url: '详情链接', link_text: '按钮文案', download_url: '下载地址', display: '显示方式', start: '开始时间', end: '结束时间' }
 const ERRORS = {
   wrong_password: '密码错误',
   too_many_attempts: '尝试次数过多，请 1 分钟后再试',
@@ -47,7 +47,7 @@ const formatTime = iso => (iso ? new Date(iso).toLocaleString('zh-CN', { hour12:
 const toLocalInput = iso => (iso ? new Date(Date.parse(iso) - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
 const fromLocalInput = value => (value ? new Date(value).toISOString() : '')
 
-const emptyDraft = kind => ({ kind, version: '', title: '', body: '', url: '', download_url: '', display: 'popup', start: '', end: '' })
+const emptyDraft = kind => ({ kind, version: '', title: '', body: '', url: '', link_text: '', download_url: '', display: 'popup', start: '', end: '' })
 
 // What was being edited when the page was left some way that cannot ask first (the browser's back button): it is there
 // again when the page is opened again.
@@ -65,7 +65,7 @@ function NoticeForm({ initial, onCancel, onSaved }) {
     // Every editable field is sent; an empty one clears it on the server.
     const fields = { title: draft.title, body: draft.body, start: fromLocalInput(draft.start), end: fromLocalInput(draft.end) }
     if (release) fields.download_url = draft.download_url
-    else Object.assign(fields, { url: draft.url, display: draft.display })
+    else Object.assign(fields, { url: draft.url, link_text: draft.link_text, display: draft.display })
     setSaving(true)
     try {
       const saved = creating
@@ -93,6 +93,7 @@ function NoticeForm({ initial, onCancel, onSaved }) {
         ? <label>安装包下载地址（https）<Input value={draft.download_url} onChange={set('download_url')} /></label>
         : <>
           <label>详情链接（可选，https）<Input value={draft.url} onChange={set('url')} /></label>
+          <label>按钮文案（可选，默认「查看详情」）<Input maxLength={12} placeholder="查看详情" value={draft.link_text} onChange={set('link_text')} /></label>
           <label>显示方式<Selector columns={2} value={[draft.display]} onChange={value => value[0] && set('display')(value[0])}
             options={[{ label: '弹窗', value: 'popup' }, { label: '顶部横幅', value: 'banner' }]} /></label>
         </>}
