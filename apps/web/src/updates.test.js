@@ -53,7 +53,7 @@ test('parses a v1 feed, dropping malformed items and non-https links', () => {
 
 test('the APK pops up the release only when it is newer than the installed build', () => {
   const older = selectNotices(feed, { embedded: true, appVersion: '1.1.0' })
-  assert.deepEqual(older.popups[0], { id: 'r1', title: release.title, body: release.body, link: { url: release.download_url, text: '下载新版安装包' } })
+  assert.deepEqual(older.popups[0], { id: 'r1', kind: 'release', title: release.title, body: release.body, link: { url: release.download_url, text: '下载新版安装包' } })
   assert.equal(selectNotices(feed, { embedded: true, appVersion: '1.2.0' }).popups[0].id, 'a')
   assert.equal(selectNotices(feed, { embedded: true, appVersion: '1.3.0' }).popups[0].id, 'a')
   // Without a download address the latest-release APK link is offered.
@@ -63,7 +63,7 @@ test('the APK pops up the release only when it is newer than the installed build
 
 test('a browser pops up the release notes with the Android app download', () => {
   const { popups } = selectNotices(feed, { embedded: false, appVersion: '9.9.9' })
-  assert.deepEqual(popups[0], { id: 'r1', title: release.title, body: release.body, link: { url: release.download_url, text: '下载手机 App' } })
+  assert.deepEqual(popups[0], { id: 'r1', kind: 'release', title: release.title, body: release.body, link: { url: release.download_url, text: '下载手机 App' } })
 })
 
 test('a notice can rename its detail button, with a trimmed label and a 查看详情 fallback', () => {

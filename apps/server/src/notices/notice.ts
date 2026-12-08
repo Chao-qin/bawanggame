@@ -91,8 +91,10 @@ function applyEdits(notice: Notice, input: Record<string, unknown>) {
       delete next[field]
     } else if (field === 'link_text') {
       // Only an announcement has a detail link to label; a release's action text is fixed per platform.
-      if (notice.kind !== 'announcement' || typeof value !== 'string' || !value.trim() || length(value.trim()) > LINK_TEXT_MAX) throw new NoticeInputError(field)
-      next.link_text = value.trim()
+      if (notice.kind !== 'announcement' || typeof value !== 'string' || length(value.trim()) > LINK_TEXT_MAX) throw new NoticeInputError(field)
+      // Whitespace cannot be a label, so it clears the field like an empty value and the default takes over.
+      if (!value.trim()) delete next.link_text
+      else next.link_text = value.trim()
     } else if (field === 'url' || field === 'download_url') {
       const allowed = field === 'url' ? notice.kind === 'announcement' : notice.kind === 'release'
       const url = httpsUrl(value)

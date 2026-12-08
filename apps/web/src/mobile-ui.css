@@ -282,7 +282,9 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   padding: 0 16px 16px;
 }
 .adm-modal .adm-modal-footer .adm-space-item { flex: 0 0 auto; min-width: 0; margin: 0; }
-.adm-modal .adm-modal-footer .adm-space-item:has(.adm-modal-button-primary) { flex: 1 1 auto; }
+/* The primary action is the first item whenever it exists; :not(:only-child) keeps a lone dismiss chip compact.
+   Chrome 87 WebViews have no :has(), so the stretch cannot rely on it. */
+.adm-modal .adm-modal-footer .adm-space-item:first-child:not(:only-child) { flex: 1 1 auto; }
 .adm-modal .adm-modal-button.adm-modal-button {
   display: inline-flex;
   align-items: center;
