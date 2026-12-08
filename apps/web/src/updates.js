@@ -6,7 +6,7 @@ export const MAX_DISMISSED = 50
 const FETCH_TIMEOUT_MS = 8000
 const TITLE_MAX = 80
 const BODY_MAX = 4000
-const LINK_TEXT_MAX = 12
+const LINK_TEXT_MAX = 8
 const DEFAULT_LINK_TEXT = '查看详情'
 
 /**

@@ -77,7 +77,7 @@ test('a notice can rename its detail button, with a trimmed label and a 查看�
     ],
   })
   const { popups } = selectNotices(custom, { embedded: false, appVersion: '1.0.0' })
-  assert.deepEqual(popups.map(item => item.link.text), ['去看看', '查看详情', '一二三四五六七八九十一二'])
+  assert.deepEqual(popups.map(item => item.link.text), ['去看看', '查看详情', '一二三四五六七八'])
 })
 
 test('queues the release first, then popup announcements in feed order; banners are separate', () => {

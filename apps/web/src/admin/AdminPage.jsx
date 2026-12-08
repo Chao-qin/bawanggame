@@ -65,7 +65,7 @@ function NoticeForm({ initial, onCancel, onSaved }) {
     // Every editable field is sent; an empty one clears it on the server.
     const fields = { title: draft.title, body: draft.body, start: fromLocalInput(draft.start), end: fromLocalInput(draft.end) }
     if (release) fields.download_url = draft.download_url
-    else Object.assign(fields, { url: draft.url, link_text: draft.link_text, display: draft.display })
+    else Object.assign(fields, { url: draft.url, link_text: draft.url && draft.display === 'popup' ? draft.link_text : '', display: draft.display })
     setSaving(true)
     try {
       const saved = creating
@@ -93,7 +93,7 @@ function NoticeForm({ initial, onCancel, onSaved }) {
         ? <label>安装包下载地址（https）<Input value={draft.download_url} onChange={set('download_url')} /></label>
         : <>
           <label>详情链接（可选，https）<Input value={draft.url} onChange={set('url')} /></label>
-          {draft.display !== 'banner' && <label>按钮文案（可选，默认「查看详情」）<Input maxLength={12} placeholder="查看详情" value={draft.link_text} onChange={set('link_text')} /></label>}
+          {draft.display !== 'banner' && draft.url && <label>按钮文案（可选，默认「查看详情」）<Input maxLength={8} placeholder="查看详情" value={draft.link_text} onChange={set('link_text')} /></label>}
           <label>显示方式<Selector columns={2} value={[draft.display]} onChange={value => value[0] && set('display')(value[0])}
             options={[{ label: '弹窗', value: 'popup' }, { label: '顶部横幅', value: 'banner' }]} /></label>
         </>}

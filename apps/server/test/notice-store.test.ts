@@ -56,7 +56,7 @@ describe('notice input', () => {
     expect(invalid({ kind: 'announcement', title: 'A', url: 'http://example.com' })).toBe('url')
     expect(invalid({ kind: 'announcement', title: 'A', download_url: 'https://example.com/a.apk' })).toBe('download_url')
     expect(invalid({ kind: 'release', version: '1.0.0', title: 'A', url: 'https://example.com' })).toBe('url')
-    expect(invalid({ kind: 'announcement', title: 'A', link_text: '字'.repeat(13) })).toBe('link_text')
+    expect(invalid({ kind: 'announcement', title: 'A', link_text: '字'.repeat(9) })).toBe('link_text')
     expect(invalid({ kind: 'release', version: '1.0.0', title: 'A', link_text: '去看看' })).toBe('link_text')
     expect(invalid({ kind: 'release', version: '1.0.0', title: 'A', display: 'banner' })).toBe('display')
     expect(invalid({ kind: 'announcement', title: 'A', start: 'soon' })).toBe('start')
@@ -79,6 +79,7 @@ describe('notice input', () => {
   it('carries an announcement button label into the public feed and drops it when cleared', () => {
     const notice = createNotice({ kind: 'announcement', title: 'A', url: 'https://example.com', link_text: ' 去看看 ' }, now)
     expect(notice.link_text).toBe('去看看')
+    expect(createNotice({ kind: 'announcement', title: 'A', link_text: '字'.repeat(8) }, now).link_text).toHaveLength(8)
     const [entry] = publicFeed([{ ...notice, status: 'published', published_at: now.toISOString() }], now).notices
     expect(entry.link_text).toBe('去看看')
     expect(publicFeed([{ ...editNotice(notice, { link_text: '' }, now), status: 'published', published_at: now.toISOString() }], now).notices[0].link_text).toBeUndefined()

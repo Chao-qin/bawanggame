@@ -24,7 +24,7 @@ export interface Notice {
 
 export const TITLE_MAX = 80
 export const BODY_MAX = 4000
-export const LINK_TEXT_MAX = 12
+export const LINK_TEXT_MAX = 8
 const VERSION = /^\d+(\.\d+)*$/
 
 /** Rejected admin input; the controller answers 400 and names the field. */
