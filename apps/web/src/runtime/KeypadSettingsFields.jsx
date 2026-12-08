@@ -1,5 +1,6 @@
 import { useContext } from 'react'
 import { Button, Selector, Slider, Switch } from 'antd-mobile'
+import { Hint } from '../components/Hint.jsx'
 import { PickerSelect } from '../components/PickerSelect.jsx'
 import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
 import { clampScale, DEFAULT_PLACE, effectiveOpacity, effectivePlacement, KEYPAD_FAMILIES, SCALE_RANGE } from './keypad-prefs.js'
@@ -42,7 +43,7 @@ export function styleHint(family, id) {
 }
 
 const PLACEMENT_OPTIONS = [
-  { label: '自动', value: 'auto', description: '四键/六键手柄浮空，其他键盘嵌入' },
+  { label: '自动', value: 'auto' },
   { label: '嵌入布局', value: 'docked' },
   { label: '浮空', value: 'floating' },
 ]
@@ -50,26 +51,26 @@ const OPACITY_OPTIONS = [
   { label: '自动', value: 'auto' }, { label: '100%', value: '1' }, { label: '80%', value: '0.8' }, { label: '60%', value: '0.6' }, { label: '40%', value: '0.4' },
 ]
 const LAYOUT_OPTIONS = [
-  { label: '跟随手机', value: 'auto', description: '随手机方向切换' },
-  { label: '竖屏', value: 'portrait', description: '键盘在画面下方' },
-  { label: '横屏', value: 'landscape', description: '键盘在画面两侧' },
+  { label: '跟随手机', value: 'auto' },
+  { label: '竖屏', value: 'portrait' },
+  { label: '横屏', value: 'landscape' },
 ]
 const FIT_OPTIONS = [
-  { label: '完整显示', value: 'contain', description: '等比缩放，画面完整' },
-  { label: '宽度撑满', value: 'width', description: '上下超出部分裁掉' },
-  { label: '高度撑满', value: 'height', description: '左右超出部分裁掉' },
+  { label: '完整显示', value: 'contain' },
+  { label: '宽度撑满', value: 'width' },
+  { label: '高度撑满', value: 'height' },
 ]
 
 function Field({ label, hint, children }) {
   return <div className="runtimeSheetField">
-    <div className="inputMappingStatus">{label}{hint ? <small>{hint}</small> : null}</div>
+    <div className="inputMappingStatus">{label}{hint ? <Hint>{hint}</Hint> : null}</div>
     {children}
   </div>
 }
 
 function SwitchRow({ label, hint, checked, onChange }) {
   return <div className="runtimeSheetSwitch">
-    <span>{label}{hint ? <small>{hint}</small> : null}</span>
+    <span>{label}{hint ? <Hint>{hint}</Hint> : null}</span>
     <Switch checked={checked} onChange={onChange} aria-label={label} />
   </div>
 }
@@ -100,7 +101,9 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
         </div>)}
       </div>
     </Field>}
-    <Field label="键盘位置" hint={!floatable ? `${CLASSIC_KEYPAD.name}只能嵌入布局` : floating ? '画面占满舞台，键盘浮在上面；按住键盘上方的拖动键，可移到屏幕任何位置' : '键盘占用自己的位置，画面不被遮挡'}>
+    <Field label="键盘位置" hint={!floatable
+      ? `${CLASSIC_KEYPAD.name}只能嵌入布局`
+      : '自动：四键/六键手柄浮空，其他键盘嵌入。嵌入布局：键盘占用自己的位置，画面不被遮挡。浮空：画面占满舞台，键盘浮在上面；按住键盘上方的拖动键可移动。'}>
       <Selector columns={3} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value !== 'docked' }))}
         value={[floatable ? prefs.placement : 'docked']} onChange={pick(update, 'placement')} />
     </Field>
@@ -127,10 +130,10 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
 export function DisplaySettingsFields({ family = 'phone', runtime }) {
   const [prefs, update] = useKeypadPrefs(family)
   return <div className="keypadFields">
-    <Field label="屏幕方向" hint={runtime === 'j2me' ? '「模拟器」里的屏幕方向不是「跟随设备」时，以它为准' : ''}>
+    <Field label="屏幕方向" hint={`跟随手机：随手机方向切换。竖屏：键盘在画面下方。横屏：键盘在画面两侧。${runtime === 'j2me' ? '「模拟器」里的屏幕方向不是「跟随设备」时，以它为准。' : ''}`}>
       <Selector columns={3} options={LAYOUT_OPTIONS} value={[prefs.layout]} onChange={pick(update, 'layout')} />
     </Field>
-    <Field label="画面缩放">
+    <Field label="画面缩放" hint="完整显示：等比缩放，画面完整。宽度撑满：上下超出部分裁掉。高度撑满：左右超出部分裁掉。">
       <Selector columns={3} options={FIT_OPTIONS} value={[prefs.fit]} onChange={pick(update, 'fit')} />
     </Field>
     <p className="inputMappingStatus">{before('所有', KEYBOARD_FAMILIES[family].runtimeLabel)}共用这些设置。</p>

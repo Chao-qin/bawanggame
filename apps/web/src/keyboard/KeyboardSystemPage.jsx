@@ -33,7 +33,9 @@ function useEngineDefaults() {
   return { ...state, retry: () => setAttempt((value) => value + 1) }
 }
 
-const VIEW_OPTIONS = [{ label: '按键映射', value: 'schemes' }, { label: '屏幕键盘', value: 'keypad' }, { label: '手柄', value: 'gamepad' }]
+// Three things, not three names for the same thing: a scheme says when it applies, the screen keyboard says what is
+// drawn over the picture, and the physical gamepad is hardware (connection and rumble), not an on-screen style.
+const VIEW_OPTIONS = [{ label: '按键方案', value: 'schemes' }, { label: '屏幕键盘', value: 'keypad' }, { label: '实体手柄', value: 'gamepad' }]
 // Short enough for a 320px screen: 「Java 游戏、冒泡游戏」 becomes 「Java、冒泡」.
 const FAMILY_OPTIONS = Object.values(KEYBOARD_FAMILIES).map(({ id, runtimeLabel }) => ({ label: runtimeLabel.replace(/ ?游戏/g, ''), value: id }))
 

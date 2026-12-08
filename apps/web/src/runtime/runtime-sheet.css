@@ -68,14 +68,23 @@
 .schemeListPage { display: grid; gap: 12px; }
 /* 设置 → 按键映射 → 按键方案: a page of its own. The sheet header and the tab bar give way, so the page's own
    返回 / 按键方案 is the only header instead of a second one nested under the tabs. */
-.runtimeSheetPanel:has(.schemeListPage) > .runtimeSheetHeader { display: none; }
-.runtimeSheetPanel:has(.schemeListPage) .runtimeSettingsTabs > .adm-tabs-header { display: none; }
+.runtimeSheetPanel:has(.schemeDetailPage) > .runtimeSheetHeader { display: none; }
+.runtimeSheetPanel:has(.schemeDetailPage) .runtimeSettingsTabs > .adm-tabs-header { display: none; }
 /* The scheme page's own header takes the place of the sheet's header and tabs: it starts at the sheet's top edge,
-   is the same 48px high, and stays there while the list scrolls under it. */
-.runtimeSheetPanel:has(.schemeListPage) .runtimeSettingsTabs > .adm-tabs-content { padding-top: 0; }
-.schemeSubHead { position: sticky; z-index: 1; top: 0; background: var(--ui-surface); }
+   is the same 48px high, and stays there while the list scrolls under it. It is the shared PageBar, so its baseline
+   is the lobby's; only the compact metrics and the full-width divider belong to the sheet. */
+.runtimeSheetPanel:has(.schemeDetailPage) .runtimeSettingsTabs > .adm-tabs-content { padding-top: 0; }
+.schemeDetailPage .uiPageBar {
+  --ui-bar-padding-inline: 0px;
+  --ui-bar-back-offset: 0px;
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  border-bottom: 0;
+  background: var(--ui-surface);
+}
 /* The same divider as the lobby's page bar, across the sheet rather than only the padded column. */
-.schemeSubHead::after {
+.schemeDetailPage .uiPageBar::after {
   content: '';
   position: absolute;
   right: calc(-1 * max(16px, var(--safe-area-right, 0px)));
@@ -85,11 +94,7 @@
   background: var(--ui-border);
 }
 /* The sections are separated by spacing now; the line under the header only cut the page. */
-.runtimeSheetPanel:has(.schemeListPage) .schemeListPage .runtimeSheetSection { border-top: 0; padding-top: 0; }
-.schemeSubHead { display: flex; align-items: center; gap: 8px; min-height: 48px; }
-.schemeSubHead .adm-button { min-height: 44px; padding-inline: 4px 8px; }
-.schemeSubHead .adm-button > span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-.schemeSubHead strong { font-size: 15px; }
+.runtimeSheetPanel:has(.schemeDetailPage) .schemeListPage .runtimeSheetSection { border-top: 0; padding-top: 0; }
 .schemePanelList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
 .schemeRadio { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .schemeCard:has(.schemeRadio:focus-visible) { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
@@ -130,3 +135,19 @@ body.viewport-landscape .schemeNotice { top: max(64px, var(--safe-area-top, 0px)
 .schemeNotice .schemeLamp { flex: none; border-color: var(--ui-accent); background: var(--ui-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--ui-accent) 70%, transparent); }
 .schemeNotice > span[data-failed] { border-color: var(--ui-danger); border-radius: var(--ui-radius-md); }
 .schemeNotice > span[data-failed] .schemeLamp { border-color: var(--ui-danger); background: var(--ui-danger); box-shadow: none; }
+
+/* 按键方案 → one scheme: what it applies to and with which keyboard, before the mapping itself. */
+.schemeDetailPage { display: grid; gap: 12px; }
+.schemeSummary {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+}
+.schemeSummary > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+.schemeSummary dt { color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
+.schemeSummary dd { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.schemeSummary small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 12px; line-height: 1.45; }

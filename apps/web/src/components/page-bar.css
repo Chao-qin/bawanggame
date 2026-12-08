@@ -1,0 +1,52 @@
+/* The one page bar (PageBar.jsx). Its height, title size and control height come from the --ui-bar-* / control tokens,
+   so the lobby and the runtime sheet cannot drift apart again. */
+.uiPageBar {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: var(--ui-bar-height);
+  padding: var(--safe-area-top, 0px) var(--ui-bar-padding-inline, var(--ui-column-right, 0px)) 0 var(--ui-bar-padding-inline, var(--ui-column-left, 0px));
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-background);
+  line-height: 1;
+}
+.uiPageBar[data-align="start"] {
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+}
+.uiPageBar[data-align="start"] .subPageTitle { padding-left: 2px; text-align: left; }
+.uiPageBar .subPageBack.adm-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  gap: 2px;
+  width: var(--ui-control-min-height);
+  min-height: var(--ui-control-min-height);
+  margin-left: var(--ui-bar-back-offset, -10px);
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+.uiPageBar .subPageBackLabeled.adm-button { width: auto; padding: 0 8px 0 0; font-size: 15px; font-weight: 600; }
+/* antd wraps the button's children in a block span; without this the chevron and 返回 stack vertically. */
+.uiPageBar .subPageBack.adm-button > span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.uiPageBar .subPageBackText { line-height: 1; white-space: nowrap; }
+.subPageTitle {
+  overflow: hidden;
+  margin: 0;
+  font: 800 var(--ui-bar-title-size) / 1.2 var(--ui-display-font);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subPageActions { display: flex; justify-content: flex-end; gap: 4px; }
+.uiPageBar .adm-button { min-height: var(--ui-control-min-height); --border-radius: var(--ui-radius-md); }
+.uiPageBar .subPageAction.adm-button { --text-color: var(--ui-accent); padding: 0 8px; font-size: 15px; font-weight: 700; }
+.uiPageBar .subPageAction.adm-button-danger { --text-color: var(--ui-danger); }
+.uiPageBar .adm-button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -3px; }
+@media (max-height: 480px) {
+  .uiPageBar { min-height: var(--ui-bar-height-compact, 44px); }
+}

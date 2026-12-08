@@ -4,8 +4,8 @@ import { before } from '../names.js'
 import { Fold } from '../components/Fold.jsx'
 import { SubPage } from '../components/SubPage.jsx'
 import { useConfirm } from '../components/use-confirm.js'
-import { keypadOf } from '../runtime/KeypadSettingsFields.jsx'
-import { DEFAULT_PLACE, KEYPAD_FAMILIES } from '../runtime/keypad-prefs.js'
+import { keypadOf, keypadStyleGroups } from '../runtime/KeypadSettingsFields.jsx'
+import { DEFAULT_PLACE } from '../runtime/keypad-prefs.js'
 import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { ControlPicker } from './KeyPicker.jsx'
 import { useControlNames } from './scheme-hooks.js'
@@ -51,7 +51,8 @@ function BasicFields({ scheme, update, keep }) {
 
 /** What a scheme does with the on-screen keypad. */
 function KeypadFields({ scheme, following, update }) {
-  const { styles } = KEYPAD_FAMILIES[familyForRuntime(scheme.runtime).id]
+  const family = familyForRuntime(scheme.runtime).id
+  const groups = keypadStyleGroups(family)
   return <div className="schemeForm">
     <Field label="显示">
       <Segmented block options={VISIBLE_OPTIONS} value={scheme.keypad.visible == null ? 'auto' : scheme.keypad.visible ? 'show' : 'hide'}
@@ -59,8 +60,14 @@ function KeypadFields({ scheme, following, update }) {
     </Field>
     <Field label="键盘样式">
       <Selector columns={2} aria-label="键盘样式" value={[scheme.keypad.style || '']}
-        options={[{ value: '', label: `跟随设置（${keypadOf(following)?.name}）` }, ...styles.map((id) => ({ value: id, label: keypadOf(id)?.name || id }))]}
+        options={[{ value: '', label: `跟随设置（${keypadOf(following)?.name}）` }]}
         onChange={(picked) => update({ keypad: { ...scheme.keypad, style: picked[0] || null } })} />
+      {groups.map((group) => <div className="keypadStyleSheetGroup" key={group.id}>
+        {group.label && <h4>{group.label}</h4>}
+        <Selector columns={2} aria-label={group.label || '键盘样式'} value={[scheme.keypad.style || '']}
+          options={group.styles.map((id) => ({ value: id, label: keypadOf(id)?.name || id }))}
+          onChange={(picked) => update({ keypad: { ...scheme.keypad, style: picked[0] || null } })} />
+      </div>)}
     </Field>
   </div>
 }

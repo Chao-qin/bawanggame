@@ -1,7 +1,6 @@
-import { Button } from 'antd-mobile'
-import { LeftOutline } from 'antd-mobile-icons'
 import { useLayoutEffect, useRef } from 'react'
 import { useNativeBack } from '../native-back.js'
+import { PageBar } from './PageBar.jsx'
 import './sub-page.css'
 
 /**
@@ -27,11 +26,7 @@ export function SubPage({ title, actions, tabs, hidden = false, scrollKey, onBac
     target.focus({ preventScroll: true })
   }, [hidden, scrollKey])
   return <section ref={page} className="subPage" hidden={hidden} aria-label={title} onFocus={(event) => { if (page.current.contains(event.target)) focused.current = event.target }}>
-    <header className="subPageBar">
-      <Button className="subPageBack" fill="none" onClick={onBack} aria-label="返回"><LeftOutline aria-hidden="true" /></Button>
-      <h1 className="subPageTitle">{title}</h1>
-      <div className="subPageActions">{actions}</div>
-    </header>
+    <PageBar title={title} onBack={onBack} actions={actions} />
     {tabs && <div className="subPageTabs">{tabs}</div>}
     <main ref={body} className="subPageBody" tabIndex={-1}
       // A hidden page reports the position it lost.

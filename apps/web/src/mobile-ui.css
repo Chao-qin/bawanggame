@@ -11,6 +11,12 @@
   /* Heavy sans, next to the drawn wordmark; every platform has one of these, and CJK never falls back to Latin. */
   --ui-display-font: "PingFang SC", "HarmonyOS Sans SC", MiSans, "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --ui-header-row: 60px;
+  /* Shared page-bar metrics: the lobby's sub pages and the runtime's scheme page use these, so their headers line up. */
+  --ui-bar-height: 52px;
+  --ui-bar-title-size: 17px;
+  --ui-control-min-height: 44px;
+  --ui-line-body: 1.6;
+  --ui-text-on-surface: var(--ui-text);
 }
 /* The palettes (theme.js, brand/README.md). Every text colour meets AA on every ground it is used on (theme.test.js). */
 /* 夜潮 */
@@ -138,6 +144,21 @@ body, :root:root {
   --adm-color-fill-content: var(--ui-raised);
   --adm-font-family: system-ui, sans-serif;
 }
+/* Overlays paint a light surface even over a dark game screen, so they must set their own text colour instead of
+   inheriting the host's (a white-on-white picker header was the visible case). */
+.adm-popup-body,
+.adm-modal-body,
+.adm-center-popup-body,
+.adm-action-sheet,
+.adm-picker,
+.adm-dialog-body,
+.adm-toast-main {
+  color: var(--ui-text-on-surface);
+}
+/* The dark popover is the one overlay that does not paint the app surface; its text stays light in every theme. */
+.adm-popover.adm-popover-dark .adm-popover-inner { color: #fff; }
+.adm-picker .adm-picker-header-button { color: var(--ui-accent); }
+.adm-picker .adm-picker-header-title { color: var(--ui-text); }
 
 /* The lobby: header, the one scroll container, and on phones the tab bar, in a column as high as the viewport. */
 .appShell {

@@ -51,6 +51,7 @@ export function useSchemeSession(game, orientation) {
         return keep(result) && keep(selectScheme(context, result.scheme.id))
       },
       startCapture: (action) => {
+        if (!controller) return
         setError('')
         setCapture({ action, controls: [] })
         controller.captureChord((controls) => {

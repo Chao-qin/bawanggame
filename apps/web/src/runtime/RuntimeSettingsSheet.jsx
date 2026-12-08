@@ -64,8 +64,8 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
           <TouchLayoutFields style={prefs.style} active={visible && tab === 'keypad'} getContainer={getContainer} />
         </section>}
       </Tabs.Tab>}
-      {family && <Tabs.Tab key="mapping" title="按键映射">
-        {session && <InputMappingPanel runtime={runtime} container={getContainer} active={visible && tab === 'mapping'} onClose={onClose} />}
+      {family && <Tabs.Tab key="mapping" title="按键方案">
+        {session && <InputMappingPanel container={getContainer} active={visible && tab === 'mapping'} />}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="display" title="画面">
         <ScreenPlaceFields family={family} screen={screen} onAdjust={onAdjustScreen} getContainer={getContainer} />
