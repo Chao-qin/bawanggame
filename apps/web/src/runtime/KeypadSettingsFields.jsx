@@ -101,7 +101,9 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
         </div>)}
       </div>
     </Field>}
-    <Field label="键盘位置" hint={!floatable ? `${CLASSIC_KEYPAD.name}只能嵌入布局` : floating ? '画面占满舞台，键盘浮在上面；按住键盘上方的拖动键，可移到屏幕任何位置' : '键盘占用自己的位置，画面不被遮挡'}>
+    <Field label="键盘位置" hint={!floatable
+      ? `${CLASSIC_KEYPAD.name}只能嵌入布局`
+      : '自动：四键/六键手柄浮空，其他键盘嵌入。嵌入布局：键盘占用自己的位置，画面不被遮挡。浮空：画面占满舞台，键盘浮在上面；按住键盘上方的拖动键可移动。'}>
       <Selector columns={3} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value !== 'docked' }))}
         value={[floatable ? prefs.placement : 'docked']} onChange={pick(update, 'placement')} />
     </Field>
@@ -128,10 +130,10 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
 export function DisplaySettingsFields({ family = 'phone', runtime }) {
   const [prefs, update] = useKeypadPrefs(family)
   return <div className="keypadFields">
-    <Field label="屏幕方向" hint={runtime === 'j2me' ? '「模拟器」里的屏幕方向不是「跟随设备」时，以它为准' : ''}>
+    <Field label="屏幕方向" hint={`跟随手机：随手机方向切换。竖屏：键盘在画面下方。横屏：键盘在画面两侧。${runtime === 'j2me' ? '「模拟器」里的屏幕方向不是「跟随设备」时，以它为准。' : ''}`}>
       <Selector columns={3} options={LAYOUT_OPTIONS} value={[prefs.layout]} onChange={pick(update, 'layout')} />
     </Field>
-    <Field label="画面缩放">
+    <Field label="画面缩放" hint="完整显示：等比缩放，画面完整。宽度撑满：上下超出部分裁掉。高度撑满：左右超出部分裁掉。">
       <Selector columns={3} options={FIT_OPTIONS} value={[prefs.fit]} onChange={pick(update, 'fit')} />
     </Field>
     <p className="inputMappingStatus">{before('所有', KEYBOARD_FAMILIES[family].runtimeLabel)}共用这些设置。</p>

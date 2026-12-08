@@ -31,6 +31,8 @@
   line-height: 1;
 }
 .uiPageBar .subPageBackLabeled.adm-button { width: auto; padding: 0 8px 0 0; font-size: 15px; font-weight: 600; }
+/* antd wraps the button's children in a block span; without this the chevron and 返回 stack vertically. */
+.uiPageBar .subPageBack.adm-button > span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .uiPageBar .subPageBackText { line-height: 1; white-space: nowrap; }
 .subPageTitle {
   overflow: hidden;

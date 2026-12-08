@@ -7,7 +7,7 @@ import './hint.css'
  * the body, so it is not clipped by the sheet it sits in; the text is not in the DOM until then.
  */
 export function Hint({ children, label = '说明' }) {
-  return <Popover content={<div className="uiHintContent">{children}</div>} trigger="click" placement="top" mode="dark">
+  return <Popover content={<div className="uiHintContent">{children}</div>} trigger="click" placement="top" mode="light">
     <button type="button" className="uiHintButton" aria-label={label}>
       <QuestionCircleOutline aria-hidden="true" />
     </button>
