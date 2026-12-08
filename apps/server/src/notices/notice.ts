@@ -10,6 +10,7 @@ export interface Notice {
   title: string
   body: string
   url?: string
+  link_text?: string
   version?: string
   download_url?: string
   display: NoticeDisplay
@@ -23,6 +24,7 @@ export interface Notice {
 
 export const TITLE_MAX = 80
 export const BODY_MAX = 4000
+export const LINK_TEXT_MAX = 8
 const VERSION = /^\d+(\.\d+)*$/
 
 /** Rejected admin input; the controller answers 400 and names the field. */
@@ -56,7 +58,7 @@ export function httpsUrl(value: unknown): string | undefined {
   try { return new URL(value).protocol === 'https:' ? value : undefined } catch { return undefined }
 }
 
-const EDITABLE = ['title', 'body', 'url', 'download_url', 'display', 'start', 'end'] as const
+const EDITABLE = ['title', 'body', 'url', 'link_text', 'download_url', 'display', 'start', 'end'] as const
 type Editable = Pick<Notice, typeof EDITABLE[number]>
 
 // An empty string or null clears an optional field, so the admin form can send every field it shows.
@@ -87,6 +89,12 @@ function applyEdits(notice: Notice, input: Record<string, unknown>) {
       next.display = value
     } else if (cleared(value)) {
       delete next[field]
+    } else if (field === 'link_text') {
+      // Only an announcement has a detail link to label; a release's action text is fixed per platform.
+      if (notice.kind !== 'announcement' || typeof value !== 'string' || length(value.trim()) > LINK_TEXT_MAX) throw new NoticeInputError(field)
+      // Whitespace cannot be a label, so it clears the field like an empty value and the default takes over.
+      if (!value.trim()) delete next.link_text
+      else next.link_text = value.trim()
     } else if (field === 'url' || field === 'download_url') {
       const allowed = field === 'url' ? notice.kind === 'announcement' : notice.kind === 'release'
       const url = httpsUrl(value)
@@ -144,6 +152,6 @@ export function publicFeed(notices: Notice[], now: Date) {
       .filter(notice => notice.kind === 'announcement')
       .sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''))
       .slice(0, 10)
-      .map(notice => ({ id: notice.id, title: notice.title, body: notice.body, url: notice.url, display: notice.display, published_at: notice.published_at })),
+      .map(notice => ({ id: notice.id, title: notice.title, body: notice.body, url: notice.url, link_text: notice.link_text, display: notice.display, published_at: notice.published_at })),
   }
 }

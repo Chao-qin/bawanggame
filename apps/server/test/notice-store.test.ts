@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { compareVersions, createNotice, editNotice, NoticeInputError, normalizeVersion } from '../src/notices/notice.js'
+import { compareVersions, createNotice, editNotice, NoticeInputError, normalizeVersion, publicFeed } from '../src/notices/notice.js'
 import { NoticeStore } from '../src/notices/notice-store.js'
 
 const now = new Date('2026-11-28T00:00:00.000Z')
@@ -56,6 +56,8 @@ describe('notice input', () => {
     expect(invalid({ kind: 'announcement', title: 'A', url: 'http://example.com' })).toBe('url')
     expect(invalid({ kind: 'announcement', title: 'A', download_url: 'https://example.com/a.apk' })).toBe('download_url')
     expect(invalid({ kind: 'release', version: '1.0.0', title: 'A', url: 'https://example.com' })).toBe('url')
+    expect(invalid({ kind: 'announcement', title: 'A', link_text: '字'.repeat(9) })).toBe('link_text')
+    expect(invalid({ kind: 'release', version: '1.0.0', title: 'A', link_text: '去看看' })).toBe('link_text')
     expect(invalid({ kind: 'release', version: '1.0.0', title: 'A', display: 'banner' })).toBe('display')
     expect(invalid({ kind: 'announcement', title: 'A', start: 'soon' })).toBe('start')
     expect(invalid({ kind: 'announcement', title: 'A', start: '2026-12-02T00:00:00Z', end: '2026-12-01T00:00:00Z' })).toBe('end')
@@ -72,6 +74,16 @@ describe('notice input', () => {
     expect(edited).toMatchObject({ id: notice.id, kind: 'announcement', status: 'draft', title: 'B', display: 'banner', updated_at: later.toISOString() })
     expect(edited).not.toHaveProperty('url')
     expect(edited).not.toHaveProperty('start')
+  })
+
+  it('carries an announcement button label into the public feed and drops it when cleared', () => {
+    const notice = createNotice({ kind: 'announcement', title: 'A', url: 'https://example.com', link_text: ' 去看看 ' }, now)
+    expect(notice.link_text).toBe('去看看')
+    expect(createNotice({ kind: 'announcement', title: 'A', link_text: '字'.repeat(8) }, now).link_text).toHaveLength(8)
+    const [entry] = publicFeed([{ ...notice, status: 'published', published_at: now.toISOString() }], now).notices
+    expect(entry.link_text).toBe('去看看')
+    expect(publicFeed([{ ...editNotice(notice, { link_text: '' }, now), status: 'published', published_at: now.toISOString() }], now).notices[0].link_text).toBeUndefined()
+    expect(editNotice(notice, { link_text: '   ' }, now)).not.toHaveProperty('link_text')
   })
 
   it('compares versions numerically', () => {

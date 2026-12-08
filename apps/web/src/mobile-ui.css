@@ -235,6 +235,80 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 /* Notice bodies are plain text: line breaks are kept as written, and long links wrap instead of widening the box. */
 .noticeBody { white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm-modal .noticeBody { text-align: left; }
+/* Notice modal: an announcement badge, a left-aligned title, and one full-width primary action with the
+   dismiss action as a soft chip beside it. */
+.adm-modal .adm-modal-body { padding-top: 22px; }
+.adm-modal .adm-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  text-align: left;
+}
+.adm-modal .noticeTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.adm-modal .noticeIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 18px;
+}
+.adm-modal .adm-modal-content {
+  padding: 0 16px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ui-muted);
+}
+.adm-modal .adm-modal-footer {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 0 16px 16px;
+}
+.adm-modal .adm-modal-footer .adm-space-item { flex: 0 0 auto; min-width: 0; margin: 0; }
+/* The primary action is the first item whenever it exists; :not(:only-child) keeps a lone dismiss chip compact.
+   Chrome 87 WebViews have no :has(), so the stretch cannot rely on it. */
+.adm-modal .adm-modal-footer .adm-space-item:first-child:not(:only-child) { flex: 1 1 auto; }
+.adm-modal .adm-modal-button.adm-modal-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  height: 44px !important;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adm-modal .adm-modal-button.adm-modal-button-primary { width: 100%; }
+.adm-modal .adm-modal-button:not(.adm-modal-button-primary) {
+  background: var(--ui-raised);
+  color: var(--ui-text);
+}
+.adm-modal .adm-center-popup-close { color: var(--ui-muted); }
 .brand {
   display: flex;
   flex: none;

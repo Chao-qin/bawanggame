@@ -108,7 +108,7 @@ GitHub Releases ◄── ReleaseSync（启用后台时：启动 30 秒后一次
 | APK，`release.version` 大于构建时写入的版本 | 弹窗：标题、发布说明、「下载新版安装包」（`download_url`，系统浏览器打开）、「知道了」 |
 | APK，已是最新 | 不弹新版本 |
 | 浏览器 | 弹窗：`release` 的标题与发布说明，按钮「下载 Android App」与「知道了」 |
-| `display=popup` 的公告 | 弹窗：标题、正文，有 `url` 时显示「查看详情」 |
+| `display=popup` 的公告 | 弹窗：标题、正文，有 `url` 时显示按钮（默认「查看详情」，后台可配 `link_text`） |
 | `display=banner` 的公告 | 顶部横幅（现有样式），可关闭 |
 
 - 同一时刻只弹一个：先新版本，再按顺序弹公告；关闭一个后再弹下一个。

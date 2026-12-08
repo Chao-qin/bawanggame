@@ -153,7 +153,7 @@ describe('notices HTTP API', () => {
     expect((await write('notices', { cookie, body: { kind: 'release', version: 'v1.10.0', title: '重复' } })).status).toBe(409)
     expect(await (await write('notices', { cookie, body: { kind: 'announcement', title: '' } })).json()).toEqual({ error: 'invalid_notice', field: 'title' })
 
-    const popup = await create({ kind: 'announcement', title: '维护通知', body: '今晚\n维护', url: 'https://example.com/info' })
+    const popup = await create({ kind: 'announcement', title: '维护通知', body: '今晚\n维护', url: 'https://example.com/info', link_text: ' 去看看 ' })
     const banner = await create({ kind: 'announcement', title: '横幅', display: 'banner' })
     const future = await create({ kind: 'announcement', title: '未开始', start: new Date(Date.now() + 3600_000).toISOString() })
     const expired = await create({ kind: 'announcement', title: '已过期', end: new Date(Date.now() - 1000).toISOString() })
@@ -168,6 +168,11 @@ describe('notices HTTP API', () => {
     expect(edited.status).toBe(200)
     expect(await edited.json()).toMatchObject({ title: '维护通知（更新）', status: 'published' })
     expect((await write(`notices/${popup.id}`, { cookie, method: 'PUT', body: { url: 'javascript:alert(1)' } })).status).toBe(400)
+    const longLabel = await write(`notices/${popup.id}`, { cookie, method: 'PUT', body: { link_text: '字'.repeat(13) } })
+    expect(longLabel.status).toBe(400)
+    expect(await longLabel.json()).toEqual({ error: 'invalid_notice', field: 'link_text' })
+    expect((await write(`notices/${popup.id}`, { cookie, method: 'PUT', body: { link_text: '字'.repeat(13) } })).status).toBe(400)
+    expect((await write(`notices/${latest.id}`, { cookie, method: 'PUT', body: { link_text: '去看看' } })).status).toBe(400)
     expect((await write('notices/missing', { cookie, method: 'PUT', body: { title: 'x' } })).status).toBe(404)
     expect((await write('notices/missing/publish', { cookie })).status).toBe(404)
 
@@ -182,7 +187,7 @@ describe('notices HTTP API', () => {
       release: { id: latest.id, version: '1.10.0', title: 'v1.10.0 已发布', body: '新功能', download_url: 'https://example.com/new.apk', published_at: publishedAt(latest.id) },
       notices: [
         { id: banner.id, title: '横幅', body: '', display: 'banner', published_at: publishedAt(banner.id) },
-        { id: popup.id, title: '维护通知（更新）', body: '今晚\n维护', url: 'https://example.com/info', display: 'popup', published_at: publishedAt(popup.id) },
+        { id: popup.id, title: '维护通知（更新）', body: '今晚\n维护', url: 'https://example.com/info', link_text: '去看看', display: 'popup', published_at: publishedAt(popup.id) },
       ],
     })
     expect(JSON.stringify(feed)).not.toContain(unpublished.id)
