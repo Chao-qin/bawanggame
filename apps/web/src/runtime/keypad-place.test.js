@@ -88,3 +88,20 @@ test('a piece stands at its own place, as large as its keys, and grows from ther
   assert.deepEqual(scaledBox(box, 0.5, 'full'), { left: 150, top: 150, width: 100, height: 50 })
   assert.deepEqual(scaledBox(box, 0.5, 'right'), { left: 200, top: 125, width: 100, height: 50 })
 })
+
+test('floating gamepad pieces stand at the bottom corners and grow upward', () => {
+  const portrait = { width: 390, height: 844 }
+  const left = ownPlace('left', 1, portrait, inset, true)
+  const right = ownPlace('right', 0.9, portrait, inset, true)
+  assert.equal(left.left, 8)
+  assert.equal(right.left + right.width, 382)
+  assert.ok(Math.abs(left.top + left.height - 836) < 0.01)
+  assert.ok(Math.abs(right.top + right.height - 836) < 0.01)
+  assert.ok(left.width > portrait.width * 0.4, 'a thumb piece is wider than a landscape side half')
+  const box = { left: 10, top: 100, width: 100, height: 100 }
+  assert.deepEqual(scaledBox(box, 1.5, 'left', true), { left: 10, top: 50, width: 150, height: 150 })
+  assert.deepEqual(scaledBox(box, 1.5, 'right', true), { left: -40, top: 50, width: 150, height: 150 })
+  const landscape = ownPlace('right', 1, { width: 844, height: 390 }, inset, true)
+  assert.ok(landscape.top + landscape.height <= 382 + 0.01)
+  assert.ok(landscape.width <= 340)
+})

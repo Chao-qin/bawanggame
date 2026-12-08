@@ -7,7 +7,7 @@ import { KeyboardCanvas } from './KeyboardCanvas.jsx'
 import { layoutSize } from './layouts.js'
 import { TargetPicker } from './KeyPicker.jsx'
 import { keyboardBindings, withKeys } from './schemes.js'
-import { CLASSIC_KEYPAD, familyLayout, KEYBOARD_FAMILIES, keypadPieces, screenKeyOf, screenKeypad, screenTargetOf, targetLabel, withKeyTargets } from './system.js'
+import { CLASSIC_KEYPAD, familyLayout, KEYBOARD_FAMILIES, keypadLayout, screenKeyOf, screenKeypad, screenTargetOf, targetLabel, withKeyTargets } from './system.js'
 
 const PARTS = { up: '轮盘上', down: '轮盘下', left: '轮盘左', right: '轮盘右', center: '轮盘中心' }
 // The whole wheel at once.
@@ -26,7 +26,7 @@ export function ScreenKeysEditor({ family, keypad, keys, triggers, defaults, cap
   const editable = Boolean(screenKeypad(keypad))
   const drawn = editable ? keypad : KEYBOARD_FAMILIES[family].preview
   const targets = editable ? keys[keypad] : null
-  const base = useMemo(() => familyLayout(family, drawn, keypadPieces(drawn, 'portrait')[0].layout, touch, window.TouchLayout?.visualDpad), [family, drawn, touch])
+  const base = useMemo(() => familyLayout(family, drawn, keypadLayout(drawn, 'portrait'), touch, window.TouchLayout?.visualDpad), [family, drawn, touch])
   const layout = useMemo(() => withKeyTargets(base, targets, family), [base, targets, family])
   const bindings = useMemo(() => ({ ...defaults.keyboard, ...(family === 'phone' ? keyboardBindings(triggers) : null) }), [defaults, triggers, family])
   const targetOf = (unit) => screenTargetOf(family, unit, bindings)

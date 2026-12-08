@@ -2,11 +2,11 @@ import { KeypadSettingsFields, keypadOf, keypadStyleGroups, styleHint } from '..
 import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { KeyboardCanvas } from './KeyboardCanvas.jsx'
 import { layoutSize } from './layouts.js'
-import { CLASSIC_KEYPAD, KEYBOARD_FAMILIES, keypadPieces } from './system.js'
+import { CLASSIC_KEYPAD, KEYBOARD_FAMILIES, keypadLayout } from './system.js'
 
 /** A keyboard, drawn for display only (portrait, as a game shows it below the picture). */
 function KeypadPreview({ id }) {
-  const layout = keypadPieces(id, 'portrait')[0]?.layout
+  const layout = keypadLayout(id, 'portrait')
   const size = layout && layoutSize(layout)
   return <div className="keypadCardPreview" aria-hidden="true">
     {layout

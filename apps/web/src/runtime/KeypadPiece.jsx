@@ -137,7 +137,7 @@ function useLayerGeometry(layer) {
   return geometry
 }
 
-function FloatingPiece({ family, piece, part, ratio, keys = EMPTY, prefs, update, classes, opacity, control, children }) {
+function FloatingPiece({ family, piece, part, ratio, keys = EMPTY, corner = false, prefs, update, classes, opacity, control, children }) {
   const handleRef = useRef(null)
   const drag = useRef(null)
   const dragged = useRef(-Infinity)
@@ -153,8 +153,8 @@ function FloatingPiece({ family, piece, part, ratio, keys = EMPTY, prefs, update
 
   const saved = prefs.offsets[piece] || [0, 0]
   const { area } = geometry
-  const own = ownPlace(part, ratio, geometry.layer, geometry.inset)
-  const box = scaledBox(own, prefs.scale, part)
+  const own = ownPlace(part, ratio, geometry.layer, geometry.inset, corner)
+  const box = scaledBox(own, prefs.scale, part, corner)
   const move = clampMove(dragMove || [saved[0] * area.width, saved[1] * area.height], box, area, keys)
   const others = [...handles].filter(([id]) => id !== piece).map(([, rect]) => rect)
   const handle = handlePlace(move, box, geometry.clear, [...geometry.blocked, ...others])

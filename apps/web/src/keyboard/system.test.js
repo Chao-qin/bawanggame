@@ -13,7 +13,7 @@ test('controls read as what is printed on the key or the controller', () => {
   assert.deepEqual(['KeyJ', 'Digit3', 'Numpad5', 'ArrowUp', 'button:0', 'button:4', 'button:12', 'axis:1:-', 'screen:choice', 'F13'].map((control) => controlName(control)),
     ['J', '3', '小键盘 5', '↑', 'A', 'LB', '十字键上', '左摇杆上', '屏幕 左软键', 'F13'])
   assert.deepEqual(['button:0', 'axis:1:-'].map((control) => controlName(control, { standard: false })), ['手柄按钮 1', '摇杆轴 2 负向'])
-  assert.equal(['screen:a', 'screen:up', 'screen:num5', 'screen:key-w', 'screen:gone'].map((control) => controlName(control, { family: 'flash' })).join(), '屏幕 A 键,屏幕 上,屏幕 5,屏幕 W,屏幕 gone')
+  assert.equal(['screen:a', 'screen:up', 'screen:num5', 'screen:key-w', 'screen:x', 'screen:start', 'screen:gone'].map((control) => controlName(control, { family: 'flash' })).join(), '屏幕 A 键,屏幕 上,屏幕 5,屏幕 W,屏幕 X 键,屏幕 开始键,屏幕 gone')
 })
 
 test('held gamepad controls are named as the engine names them', () => {
@@ -63,7 +63,7 @@ test('a chord capture collects what is pressed until everything is let go, and i
 
 test('every screen keyboard yields its pieces: whole in portrait, halves or whole in landscape', async () => {
   const { keypadPieces, SCREEN_KEYPADS } = await import('./system.js')
-  assert.equal(SCREEN_KEYPADS.length, 8)
+  assert.equal(SCREEN_KEYPADS.length, 10)
   for (const keypad of SCREEN_KEYPADS) {
     const portrait = keypadPieces(keypad.id, 'portrait')
     assert.equal(portrait.length, 1, keypad.id)
@@ -86,6 +86,8 @@ test('a screen key means the same thing in every runtime family', async () => {
   assert.equal(phoneActionOf({ keyId: 'key-q', value: 'KeyQ' }, bindings), 'choice', 'QWERTY keys follow the key mapping')
   assert.equal(phoneActionOf({ keyId: 'key-z', value: 'KeyZ' }, bindings), null)
   assert.equal(phoneActionOf({ keyId: 'button-a', value: 'KeyA' }, bindings), 'ok', 'controller buttons have fixed meanings')
+  assert.deepEqual(['flash-a', 'flash-b', 'gamepad-x', 'gamepad-y', 'gamepad-start', 'gamepad-select'].map((keyId) => phoneActionOf({ keyId, value: 'KeyQ' }, bindings)),
+    ['ok', 'back', 'choice', 'clear', 'ret', 'star'], 'the gamepad covers both soft keys, clear, return and *')
   assert.deepEqual(['up', 'ok', 'choice', 'num7', 'star', 'ret', 'KeyJ', 'Multiply', 'Numpad0'].map((value) => flashCodeOf({ value })),
     ['ArrowUp', 'Enter', 'Space', 'Digit7', 'NumpadMultiply', 'Escape', 'KeyJ', 'NumpadMultiply', 'Numpad0'])
 })
@@ -105,6 +107,18 @@ test('「横屏左右互换」 trades the T9 halves; the default and portrait st
     { piece: 'landscape:actions', part: 'right' },
   ])
   assert.deepEqual(sides(keypadPieces('t9', 'portrait', { swap: true })), [{ piece: 'portrait:full', part: 'full' }])
+  assert.deepEqual(sides(keypadPieces('gamepad-6', 'portrait', { splitPortrait: true })), [
+    { piece: 'portrait:nav', part: 'left' },
+    { piece: 'portrait:actions', part: 'right' },
+  ])
+  assert.deepEqual(sides(keypadPieces('gamepad-6', 'portrait', { splitPortrait: true, swap: true })), [
+    { piece: 'portrait:nav', part: 'right' },
+    { piece: 'portrait:actions', part: 'left' },
+  ])
+  assert.ok(keypadPieces('gamepad-6', 'portrait', { splitPortrait: true }).every(({ corner }) => corner))
+  assert.equal(keypadPieces('gamepad-6', 'portrait').length, 1, 'the docked gamepad stays one piece')
+  assert.equal(keypadPieces('gamepad', 'portrait', { splitPortrait: true }).length, 1, 'the original gamepad never splits in portrait')
+  assert.equal(keypadPieces('gamepad-4', 'portrait', { splitPortrait: true }).length, 2)
 })
 
 test('a game\'s touch layout reorders the digits, reassigns keys and turns the wheel of the T9 keypad', async () => {
@@ -180,7 +194,27 @@ test('a Flash screen key is one control wherever it is drawn and whatever it sen
   const names = (id) => getLayout(id).keys.flatMap(keyUnits).map((unit) => screenKeyOf('flash', unit, 'Numpad0'))
   assert.deepEqual(names('flash-portrait'), ['up', 'down', 'left', 'right', 'ok', 'b', 'a'])
   assert.deepEqual(names('flash-landscape'), names('flash-portrait'))
+  assert.deepEqual(names('flash-four-portrait'), ['up', 'down', 'left', 'right', 'ok', 'a', 'b', 'x', 'y'])
+  assert.deepEqual(names('flash-six-portrait'), ['up', 'down', 'left', 'right', 'ok', 'a', 'b', 'x', 'y', 'start', 'select'])
   assert.deepEqual(names('t9-portrait').slice(0, 9), ['up', 'down', 'left', 'right', 'ok', 'a', 'b', 'ret', 'clear'])
   assert.deepEqual(names('dpad-abxy'), ['dpad-up', 'dpad-left', 'dpad-down', 'dpad-right', 'button-x', 'button-y', 'button-b', 'button-a'])
   assert.equal(screenKeyOf('phone', { id: 'flash-a' }, 'num0'), 'num0')
+})
+
+test('phone games see the soft-key meanings on every gamepad, Flash games see the codes', async () => {
+  const { familyLayout } = await import('./system.js')
+  for (const id of ['gamepad-4', 'gamepad-6']) {
+    const layout = getLayout(id === 'gamepad-4' ? 'flash-four-portrait' : 'flash-six-portrait')
+    const phone = familyLayout('phone', id, layout)
+    const legends = Object.fromEntries(phone.keys.map(({ id: keyId, secondaryLegend }) => [keyId, secondaryLegend]))
+    assert.equal(legends['gamepad-x'], '左软键')
+    assert.equal(legends['gamepad-y'], '清除')
+    if (id === 'gamepad-6') {
+      assert.equal(legends['gamepad-start'], '返回')
+      assert.equal(legends['gamepad-select'], '*')
+    }
+    assert.equal(familyLayout('flash', id, layout), layout)
+  }
+  const original = familyLayout('phone', 'gamepad', getLayout('flash-portrait'))
+  assert.deepEqual(original.keys.filter(({ id }) => ['flash-b', 'flash-a'].includes(id)).map(({ secondaryLegend }) => secondaryLegend), ['右软键', '确认'])
 })

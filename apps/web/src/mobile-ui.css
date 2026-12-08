@@ -858,6 +858,13 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   max-height: min(34vh, 300px);
   padding: 6px 10px calc(6px + var(--safe-area-bottom, 0px));
 }
+/* The four- and six-key gamepads are wider and taller than the original A/B one; the docked box follows each. */
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="gamepad-4"] .flashKeypadFull {
+  aspect-ratio: 8.6 / 4.5;
+}
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="gamepad-6"] .flashKeypadFull {
+  aspect-ratio: 8.6 / 5.2;
+}
 .flashRuntimeView[data-orientation="landscape"] { flex-direction: row; }
 .flashRuntimeView[data-orientation="landscape"] :is(.flashKeypadNav, .flashKeypadActions) {
   align-self: center;

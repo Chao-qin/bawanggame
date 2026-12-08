@@ -7,7 +7,8 @@ import { browserStorage } from '../storage.js'
 //              'classic', the original DOM keypad (custom touch layouts live there); Flash defaults to 'gamepad'
 //   visible:   whether the on-screen keypad is shown (the toolbar toggles it); a mouse device starts with the Flash
 //              keypad hidden
-//   placement: 'docked' the keypad takes its own space and the game screen fits the rest (default)
+//   placement: 'auto' (default) the four- and six-key gamepads float over the screen, every other keypad is docked
+//              'docked' the keypad takes its own space and the game screen fits the rest
 //              'floating' the game screen fills the stage and the keypad floats over it
 //   opacity:   'auto' (docked opaque, floating translucent) or a fixed opacity
 //   layout:    'auto' follows the screen; 'portrait' keypad under the screen; 'landscape' keypad halves beside it
@@ -22,7 +23,7 @@ export const KEYPAD_PREFS_EVENT = 'xiaochao:keypadprefs'
 const CANVAS_STYLES = SCREEN_KEYPADS.map((keypad) => keypad.id)
 const firstThen = (first) => Object.freeze([first, ...CANVAS_STYLES.filter((id) => id !== first)])
 
-export const PLACEMENTS = Object.freeze(['docked', 'floating'])
+export const PLACEMENTS = Object.freeze(['auto', 'docked', 'floating'])
 export const OPACITIES = Object.freeze(['auto', '1', '0.8', '0.6', '0.4'])
 export const LAYOUTS = Object.freeze(['auto', 'portrait', 'landscape'])
 export const FITS = Object.freeze(['contain', 'width', 'height'])
@@ -35,13 +36,13 @@ export const KEYPAD_FAMILIES = Object.freeze({
     styles: Object.freeze([...firstThen('t9'), 'classic']),
     // Styles whose keypad can float over the screen: every drawn keyboard, not the classic DOM keypad.
     floating: Object.freeze(CANVAS_STYLES),
-    defaults: Object.freeze({ style: 't9', visible: true, placement: 'docked', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, swap: false, offsets: Object.freeze({}) }),
+    defaults: Object.freeze({ style: 't9', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, swap: false, offsets: Object.freeze({}) }),
   }),
   flash: Object.freeze({
     storageKey: 'xiaochao.flashKeypad.v1',
     styles: firstThen('gamepad'),
     floating: Object.freeze(CANVAS_STYLES),
-    defaults: Object.freeze({ style: 'gamepad', visible: true, placement: 'docked', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, swap: false, offsets: Object.freeze({}) }),
+    defaults: Object.freeze({ style: 'gamepad', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, swap: false, offsets: Object.freeze({}) }),
     // A mouse-and-keyboard device keeps a clear screen until the player asks for the keys.
     fineVisible: false,
   }),
@@ -101,9 +102,15 @@ export const KEYPAD_RESET_EVENT = 'xiaochao:keypadreset'
 /** A floating keypad's own place and size, as a patch: what every 「恢复默认」 brings back. */
 export const DEFAULT_PLACE = Object.freeze({ offsets: Object.freeze({}), scale: 1 })
 
-/** The placement the stage actually uses: a style that cannot float is always docked. */
+// The two-thumb gamepads (the original A/B one keeps its old docked default).
+const FLOATING_PAD_STYLES = new Set(['gamepad-4', 'gamepad-6'])
+
+/** The placement the stage actually uses: a style that cannot float is always docked; with 'auto' the two-thumb
+ *  gamepads float over the picture and every other keyboard is docked. */
 export function effectivePlacement(prefs, family = 'phone') {
-  return familyOf(family).floating.includes(prefs.style) ? prefs.placement : 'docked'
+  if (!familyOf(family).floating.includes(prefs.style)) return 'docked'
+  if (prefs.placement === 'auto') return FLOATING_PAD_STYLES.has(prefs.style) ? 'floating' : 'docked'
+  return prefs.placement
 }
 
 /** The keypad opacity the stage uses: 'auto' is opaque docked and translucent floating. */
