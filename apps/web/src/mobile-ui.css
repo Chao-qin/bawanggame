@@ -235,6 +235,38 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 /* Notice bodies are plain text: line breaks are kept as written, and long links wrap instead of widening the box. */
 .noticeBody { white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm-modal .noticeBody { text-align: left; }
+/* Notice modal: a calm card, not a pair of full-width blocks. The actions are small, right-aligned and the
+   dismiss action is a plain text button; the close button and mask already offer the same escape. */
+.adm-modal .adm-modal-title { font-size: 17px; }
+.adm-modal .adm-modal-content { font-size: 14px; line-height: 1.6; color: var(--ui-muted); }
+.adm-modal .adm-modal-footer {
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--ui-border);
+}
+.adm-modal .adm-modal-footer .adm-space-item { flex: 0 0 auto; min-width: 0; }
+.adm-modal .adm-modal-button.adm-modal-button {
+  --adm-button-size: 36px;
+  --adm-button-font-size: 14px;
+  display: inline-flex;
+  width: auto;
+  min-width: 0;
+  height: 36px !important;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.adm-modal .adm-modal-button:not(.adm-modal-button-primary) {
+  border: 0;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--ui-muted);
+}
 .brand {
   display: flex;
   flex: none;
