@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile'
-import { AppstoreOutline, ArrowsAltOutline, CompassOutline, LeftOutline, MovieOutline, SetOutline, ShopbagOutline, ShrinkOutline } from 'antd-mobile-icons'
+import { ArrowsAltOutline, LeftOutline, SetOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
@@ -9,6 +9,7 @@ import { FlashPlayer } from './runtime/FlashPlayer.jsx'
 import { RuntimeFailure, RuntimeLoading } from './runtime/RuntimeStatus.jsx'
 import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
 import { RuntimeCapture, SchemeNotice } from './runtime/SchemePanel.jsx'
+import { BubbleGameIcon, FlashGameIcon, FlashStoreIcon, JavaGameIcon, JavaStoreIcon } from './components/PlatformIcons.jsx'
 import { ScreenAdjuster, usePhoneScreenPlace, useScreenPlace } from './runtime/ScreenPlace.jsx'
 import { schemeGame } from './keyboard/schemes.js'
 import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
@@ -42,7 +43,7 @@ const KeyboardTestPage = lazy(() => import('./keyboard/KeyboardTestPage.jsx').th
 const KeyboardSystemPage = lazy(() => import('./keyboard/KeyboardSystemPage.jsx').then((module) => ({ default: module.KeyboardSystemPage })))
 const AdminPage = lazy(() => import('./admin/AdminPage.jsx').then((module) => ({ default: module.AdminPage })))
 
-const TABS = [['j2me', AppstoreOutline], ['maopao', CompassOutline], ['flash', MovieOutline], ['flash-store', ShopbagOutline], ['store', ShopbagOutline]]
+const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['flash-store', FlashStoreIcon], ['store', JavaStoreIcon]]
   .map(([id, Icon]) => ({ id, label: TAB_NAMES[id], Icon }))
 
 const TAB_IDS = new Set(TABS.map((item) => item.id))

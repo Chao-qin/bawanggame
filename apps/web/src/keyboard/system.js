@@ -330,18 +330,14 @@ export function keypadUnitIds(id) {
   return unitIds.get(id)
 }
 
-// The gamepad's A / B legends name the keys a Flash game gets; on a phone they are OK and the right soft key.
-const PHONE_GAMEPAD_LEGENDS = {
-  'flash-a': '确认', 'flash-b': '右软键', 'gamepad-x': '左软键', 'gamepad-y': '清除', 'gamepad-start': '返回', 'gamepad-select': '*',
-}
-
 /** An on-screen keyboard's layout as a family's games show it, before what a scheme changes. `touch`: the game's touch
- *  layout, with TouchLayout.visualDpad. */
+ *  layout, with TouchLayout.visualDpad. The gamepad keeps its A / B / X / Y letters only: the phone meanings are in the
+ *  mapping settings, not printed under every key. */
 export function familyLayout(family, keypad, layout, touch, visualDpad) {
-  if (family !== 'phone') return layout
-  if (keypad === 't9') return withTouchLayout(layout, touch, visualDpad)
-  if (!String(keypad).startsWith('gamepad')) return layout
-  return { ...layout, keys: layout.keys.map((item) => (PHONE_GAMEPAD_LEGENDS[item.id] ? { ...item, secondaryLegend: PHONE_GAMEPAD_LEGENDS[item.id] } : item)) }
+  if (family === 'phone' && keypad === 't9') return withTouchLayout(layout, touch, visualDpad)
+  // The gamepad's action keys are their letters only: no key code or phone meaning printed underneath.
+  if (String(keypad).startsWith('gamepad')) return { ...layout, keys: layout.keys.map(({ secondaryLegend, ...item }) => item) }
+  return layout
 }
 
 /** A keyboard with the keys a scheme changed (`targets`: key id -> target): they press the target and are printed with it.
