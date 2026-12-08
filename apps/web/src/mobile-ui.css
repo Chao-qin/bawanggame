@@ -235,38 +235,54 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 /* Notice bodies are plain text: line breaks are kept as written, and long links wrap instead of widening the box. */
 .noticeBody { white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm-modal .noticeBody { text-align: left; }
-/* Notice modal: a calm card, not a pair of full-width blocks. The actions are small, right-aligned and the
-   dismiss action is a plain text button; the close button and mask already offer the same escape. */
-.adm-modal .adm-modal-title { font-size: 17px; }
-.adm-modal .adm-modal-content { font-size: 14px; line-height: 1.6; color: var(--ui-muted); }
-.adm-modal .adm-modal-footer {
-  flex-direction: row;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  padding: 10px 14px 12px;
-  border-top: 1px solid var(--ui-border);
+/* Notice modal: one calm card. The title is small and bold, the body stays quiet, and the two actions are
+   compact chips on a single right-aligned row instead of two full-width blocks. */
+.adm-modal .adm-modal-body { padding-top: 22px; }
+.adm-modal .adm-modal-title {
+  margin-bottom: 6px;
+  padding: 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
 }
-.adm-modal .adm-modal-footer .adm-space-item { flex: 0 0 auto; min-width: 0; }
-.adm-modal .adm-modal-button.adm-modal-button {
-  --adm-button-size: 36px;
-  --adm-button-font-size: 14px;
-  display: inline-flex;
-  width: auto;
-  min-width: 0;
-  height: 36px !important;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 9px;
-  font-size: 14px;
-}
-.adm-modal .adm-modal-button:not(.adm-modal-button-primary) {
-  border: 0;
-  padding: 0 8px;
-  background: transparent;
+.adm-modal .adm-modal-content {
+  padding: 0 16px;
+  font-size: 13.5px;
+  line-height: 1.65;
   color: var(--ui-muted);
 }
+.adm-modal .adm-modal-footer {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0 16px 16px;
+}
+.adm-modal .adm-modal-footer .adm-space-item { flex: 0 0 auto; min-width: 0; margin: 0; }
+.adm-modal .adm-modal-button.adm-modal-button {
+  --adm-button-size: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  height: 34px !important;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+.adm-modal .adm-modal-button:not(.adm-modal-button-primary) {
+  padding: 0 14px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+}
+.adm-modal .adm-center-popup-close { color: var(--ui-muted); }
 .brand {
   display: flex;
   flex: none;
