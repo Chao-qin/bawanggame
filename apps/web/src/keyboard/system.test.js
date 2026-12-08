@@ -215,20 +215,14 @@ test('a Flash screen key is one control wherever it is drawn and whatever it sen
   assert.equal(screenKeyOf('phone', { id: 'flash-a' }, 'num0'), 'num0')
 })
 
-test('phone games see the soft-key meanings on every gamepad, Flash games see the codes', async () => {
+test('gamepads show only their key letters in phone and Flash games', async () => {
   const { familyLayout } = await import('./system.js')
-  for (const id of ['gamepad-4', 'gamepad-6']) {
-    const layout = getLayout(id === 'gamepad-4' ? 'flash-four-portrait' : 'flash-six-portrait')
-    const phone = familyLayout('phone', id, layout)
-    const legends = Object.fromEntries(phone.keys.map(({ id: keyId, secondaryLegend }) => [keyId, secondaryLegend]))
-    assert.equal(legends['gamepad-x'], '左软键')
-    assert.equal(legends['gamepad-y'], '清除')
-    if (id === 'gamepad-6') {
-      assert.equal(legends['gamepad-start'], '返回')
-      assert.equal(legends['gamepad-select'], '*')
+  for (const [id, layoutName] of [['gamepad', 'flash-portrait'], ['gamepad-4', 'flash-four-portrait'], ['gamepad-6', 'flash-six-portrait']]) {
+    const layout = getLayout(layoutName)
+    for (const family of ['phone', 'flash']) {
+      const shown = familyLayout(family, id, layout)
+      assert.deepEqual(shown.keys.map(({ label }) => label), layout.keys.map(({ label }) => label))
+      assert.ok(!shown.keys.some((key) => 'secondaryLegend' in key))
     }
-    assert.equal(familyLayout('flash', id, layout), layout)
   }
-  const original = familyLayout('phone', 'gamepad', getLayout('flash-portrait'))
-  assert.deepEqual(original.keys.filter(({ id }) => ['flash-b', 'flash-a'].includes(id)).map(({ secondaryLegend }) => secondaryLegend), ['右软键', '确认'])
 })
