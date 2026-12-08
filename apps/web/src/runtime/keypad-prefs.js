@@ -14,8 +14,10 @@ import { browserStorage } from '../storage.js'
 //   layout:    'auto' follows the screen; 'portrait' keypad under the screen; 'landscape' keypad halves beside it
 //   fit:       how the game screen fills its box: 'contain' whole picture, 'width' fill the width, 'height' fill the
 //              height (the other axis is cropped when the picture is larger)
-//   scale:     size of the floating keypad, 0.6–1.6 (the floating keypad's menu: 大小)
-//   swap:      a split keypad's halves trade sides in landscape (directions on the right, actions on the left)
+//   scale:     default size of the floating keypad, 0.6–1.6 (the settings slider; a piece may override it)
+//   scales:    per-piece size overrides set from the piece's own menu ('portrait:nav', 'landscape:actions', …)
+//   swap:      a split keypad's halves trade sides in landscape and in a floating portrait gamepad (directions on
+//              the right, actions on the left)
 //   offsets:   where each floating keypad piece was dragged, per piece ('portrait:full', 'landscape:nav', …), as
 //              [x, y] fractions of the stage size from the piece's own place
 export const KEYPAD_PREFS_EVENT = 'xiaochao:keypadprefs'
@@ -111,7 +113,7 @@ export function normalizeKeypadPrefs(value, family = 'phone') {
 
 // Asks for it from the classic scripts of the simulator.
 export const KEYPAD_RESET_EVENT = 'xiaochao:keypadreset'
-/** A floating keypad's own place and size, as a patch: what every 「恢复默认」 brings back. */
+/** The family-wide floating place and size: the settings page's 「恢复默认」 patch. */
 export const DEFAULT_PLACE = Object.freeze({ offsets: Object.freeze({}), scales: Object.freeze({}), scale: 1 })
 
 // The two-thumb gamepads (the original A/B one keeps its old docked default). Derive from the same registry flag the
