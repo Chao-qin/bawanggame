@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold.jsx'
 import { KeypadSettingsFields, keypadOf, keypadStyleGroups, styleHint } from '../runtime/KeypadSettingsFields.jsx'
 import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { KeyboardCanvas } from './KeyboardCanvas.jsx'
@@ -54,8 +55,13 @@ export function KeypadGallery({ family }) {
     <section className="keyboardSystemSection" aria-label="键盘样式">
       <h3>键盘样式</h3>
       <p className="keyboardSystemNote">正在使用「{keypadOf(prefs.style)?.name}」。点一个键盘即可切换；方案里另外指定了键盘的，以方案为准。</p>
-      {groups.map((group) => <StyleGrid key={group.id} ids={group.styles} prefs={prefs} family={family} onPick={pick}
-        label={group.label || `${runtimeLabel}可以用的键盘`} />)}
+      {groups.map((group) => group.id === 'computer'
+        // A phone player rarely wants a 60%/TKL layout; keep them, but out of the first screen.
+        ? <Fold key={group.id} className="keypadStyleFold" title={group.label} meta={`${group.styles.length} 种`}>
+          <StyleGrid ids={group.styles} prefs={prefs} family={family} onPick={pick} />
+        </Fold>
+        : <StyleGrid key={group.id} ids={group.styles} prefs={prefs} family={family} onPick={pick}
+          label={group.label || `${runtimeLabel}可以用的键盘`} />)}
     </section>
     <p className="keyboardSystemNote">屏幕方向、画面缩放和单个游戏的键位，在游戏顶栏的「设置」里调整。</p>
   </>

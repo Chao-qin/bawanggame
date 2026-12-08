@@ -1,6 +1,8 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Button } from 'antd-mobile'
-import { DeleteOutline, LeftOutline } from 'antd-mobile-icons'
+import { DeleteOutline } from 'antd-mobile-icons'
+import { Fold } from '../components/Fold.jsx'
+import { PageBar } from '../components/PageBar.jsx'
 import { engineDefaults, useControlNames } from '../keyboard/scheme-hooks.js'
 import { isBuiltin, removeQuestion, runtimeLabel, templates } from '../keyboard/schemes.js'
 import { ControlPicker } from '../keyboard/KeyPicker.jsx'
@@ -23,10 +25,7 @@ export function SchemeListPage({ getContainer, onBack }) {
     if (await confirm(removeQuestion(item), '删除')) session.remove(item.id)
   }
   return <div className="schemeListPage">
-    <header className="schemeSubHead">
-      <Button size="small" fill="none" onClick={onBack} aria-label="返回按键映射"><LeftOutline aria-hidden="true" />返回</Button>
-      <strong>按键方案</strong>
-    </header>
+    <PageBar align="start" title="按键方案" backLabel="返回" onBack={onBack} />
     {session.error && <p className="schemeError" role="alert">{session.error}</p>}
     <section className="runtimeSheetSection">
       <h3>选择本游戏使用的方案</h3>
@@ -44,8 +43,7 @@ export function SchemeListPage({ getContainer, onBack }) {
         </div>)}
       </div>
     </section>
-    <section className="runtimeSheetSection">
-      <h3>当前方案「{scheme.name}」</h3>
+    <Fold className="runtimeSheetSection" title={`编辑当前方案「${scheme.name}」`} meta={scheme.game ? '可改名' : '共用方案'}>
       {scheme.game ? <>
         <NameField key={scheme.id} scheme={scheme} keep={session.keep} />
         <OrientationField scheme={scheme} onChange={(orientation) => session.update({ orientation })} />
@@ -53,12 +51,11 @@ export function SchemeListPage({ getContainer, onBack }) {
         <p className="inputMappingStatus">{before('所有', runtimeLabel(scheme.runtime))}共用，不能改名。要单独设置本游戏，复制一份：</p>
         <Button size="small" fill="outline" disabled={!ready} onClick={session.fork}>复制为本游戏方案</Button>
       </>}
-    </section>
-    <section className="runtimeSheetSection">
-      <h3>新建本游戏方案</h3>
+    </Fold>
+    <Fold className="runtimeSheetSection" title="新建本游戏方案" meta="从模板开始">
       <TemplateTiles templates={templates(scheme.runtime, engineDefaults(session.family))} disabled={!ready} onPick={session.create} />
       {!ready && <p className="inputMappingStatus">游戏启动后可以新建方案。</p>}
-    </section>
+    </Fold>
   </div>
 }
 
