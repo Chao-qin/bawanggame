@@ -1,4 +1,5 @@
 import { Modal, NoticeBar } from 'antd-mobile'
+import { SoundOutline } from 'antd-mobile-icons'
 import { useCallback, useEffect, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
 import { isEmbeddedHost } from '../online.js'
@@ -92,7 +93,7 @@ export function UpdateNotices({ popups: popupsAllowed = true }) {
       <Modal
         key={popup.id}
         visible
-        title={popup.title}
+        title={<span className="noticeTitle"><span className="noticeIcon" aria-hidden="true"><SoundOutline /></span>{popup.title}</span>}
         content={<Body text={popup.body} />}
         showCloseButton
         onClose={() => dismiss(popup.id)}
