@@ -28,7 +28,9 @@ export function SchemeListPage({ getContainer, onOpen }) {
   const remove = async (item) => {
     if (await confirm(removeQuestion(item), '删除')) session.remove(item.id)
   }
+  const others = session.schemes.filter((item) => item.id !== scheme.id)
   return <div className="schemeListPage">
+    {session.error && <p className="schemeError" role="alert">{session.error}</p>}
     <button type="button" className="schemeEntry" onClick={() => onOpen(scheme.id)} aria-label={`当前按键方案：${scheme.name}，查看详情`}>
       <span className="schemeEntryLabel">当前方案</span>
       <span className="schemeCardBody">
@@ -38,12 +40,10 @@ export function SchemeListPage({ getContainer, onOpen }) {
       <span className="schemeEntryAction">详情 ›</span>
     </button>
     <section className="runtimeSheetSection">
-      <h3>所有方案</h3>
-      <div className="schemePanelList" role="list" aria-label="按键方案">
-        {session.schemes.map((item) => <div className="schemeCardRow" key={item.id} role="listitem">
-          <button type="button" className="schemeCard" data-active={item.id === scheme.id || undefined}
-            aria-current={item.id === scheme.id ? 'true' : undefined} onClick={() => onOpen(item.id)}
-            aria-label={`查看方案「${item.name}」`}>
+      <h3>其他方案</h3>
+      {others.length ? <div className="schemePanelList" role="list" aria-label="按键方案">
+        {others.map((item) => <div className="schemeCardRow" key={item.id} role="listitem">
+          <button type="button" className="schemeCard" onClick={() => onOpen(item.id)} aria-label={`查看方案「${item.name}」`}>
             <span className="schemeCardBody">
               <strong>{item.name}</strong>
               <SchemeScope scheme={item} game={session.game} runtimeName={runtimeLabel(item.runtime)} />
@@ -52,7 +52,7 @@ export function SchemeListPage({ getContainer, onOpen }) {
           </button>
           {!isBuiltin(item) && <button type="button" className="schemeCardDelete" onClick={() => remove(item)} aria-label={`删除方案「${item.name}」`}><DeleteOutline aria-hidden="true" /></button>}
         </div>)}
-      </div>
+      </div> : <p className="inputMappingStatus">还没有其他方案；可以在下面新建。</p>}
     </section>
     <Fold className="runtimeSheetSection" title="新建本游戏方案" meta="从模板开始">
       <TemplateTiles templates={templates(scheme.runtime, engineDefaults(session.family))} disabled={!ready} onPick={session.create} />
@@ -87,9 +87,14 @@ export function SchemeDetailPage({ scheme, getContainer, onBack }) {
   const live = active ? session.scheme : scheme
   const triggers = active ? session.triggers : scheme.triggers || engineDefaults(session.family).triggers
   const builtin = isBuiltin(live)
-  const [deviceOpen, setDeviceOpen] = useState(false)
-  const use = () => { if (session.select(live.id)) onBack() }
+  // A gamepad or keyboard scheme starts with its device list open, as before; the user's own toggle wins afterwards.
+  const [deviceOpen, setDeviceOpen] = useState(() => session.family === 'flash' || live.keypad.visible === false)
+  // Stay on the page after switching: the same scheme is now editable, instead of sending the player back to the list.
+  const use = () => { session.select(live.id) }
   const duplicate = () => {
+    if (!active) return
+    // A shared scheme is copied into this game, not into another shared one.
+    if (!live.game) { if (session.fork()) onBack(); return }
     const result = duplicateScheme(live.id)
     if (!result.ok) { session.keep(result); return }
     if (session.select(result.scheme.id)) onBack()
@@ -121,17 +126,16 @@ export function SchemeDetailPage({ scheme, getContainer, onBack }) {
       <Fold className="runtimeSheetSection" open={deviceOpen} onToggle={setDeviceOpen} title="实体键盘和手柄"
         meta={session.family === 'phone' ? `${KEYBOARD_FAMILIES.phone.actions.length} 个动作` : '正在使用的按键'}>
         <p className="inputMappingStatus">点「+」再按实体键盘、手柄或上面画的键即可添加；设备不在手边时点「手动选」。{session.family === 'flash' && '没有设置的实体键直接输入游戏。'}</p>
-        <TriggerEditor runtime={live.runtime} triggers={triggers} names={names} capturing={session.capture?.action} disabled={!active} getContainer={getContainer}
+        <TriggerEditor runtime={live.runtime} triggers={triggers} names={names} capturing={session.capture?.action} disabled={!active || !session.ready} getContainer={getContainer}
           onCapture={session.startCapture} onRemove={(action, chord) => session.update({ triggers: removeTrigger(triggers, action, chord) })} />
       </Fold>
     </> : <section className="runtimeSheetSection">
       <h3>按键映射</h3>
       <p className="inputMappingStatus">使用这个方案后才能修改它的虚拟键盘和实体键映射。</p>
-      <Button color="primary" block onClick={use}>使用这个方案</Button>
     </section>}
     <footer className="inputMappingFooter">
       {!builtin && <Button size="small" fill="outline" color="danger" onClick={remove}>删除</Button>}
-      <Button size="small" fill="outline" onClick={duplicate}>复制</Button>
+      {active && <Button size="small" fill="outline" onClick={duplicate}>复制</Button>}
       {active && <Button size="small" fill="outline" onClick={reset}>恢复默认</Button>}
       {!active && <Button size="small" color="primary" onClick={use}>使用这个方案</Button>}
     </footer>

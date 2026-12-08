@@ -14,8 +14,11 @@ export function InputMappingPanel({ container, active }) {
   useEffect(() => { if (!active) setOpenId(null) }, [active])
   // The back key leaves a scheme's page for the list, not the whole sheet.
   useNativeBack(Boolean(openId), () => setOpenId(null), { escape: true })
-  const opened = openId && session
-    ? session.schemes.find((item) => item.id === openId) || (session.scheme.id === openId ? session.scheme : null)
+  // Only the visible tab may show a detail page: an inactive Tabs panel stays mounted, and its detail would keep
+  // hiding the sheet's header and tab bar through the :has() rules.
+  const shownId = active ? openId : null
+  const opened = shownId && session
+    ? session.schemes.find((item) => item.id === shownId) || (session.scheme.id === shownId ? session.scheme : null)
     : null
   // A scheme removed behind this page (or a game switch) drops back to the list.
   useEffect(() => { if (openId && !opened) setOpenId(null) }, [openId, opened])

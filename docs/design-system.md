@@ -44,6 +44,7 @@
 
 - 浮层根节点必须显式 `color: var(--ui-text-on-surface)`（已在 `mobile-ui.css` 统一设置）。
 - 不要依赖从宿主继承文字颜色；深色宿主上的白字会让浅色浮层出现白底白字。
+- 例外：`Hint` 使用 antd 的 dark popover（半透明黑底），文字固定白色，不跟随主题。
 - Picker 的「取消 / 确定」固定用 `--ui-accent`，标题用 `--ui-text`。
 
 ## 4. 键盘页的信息架构

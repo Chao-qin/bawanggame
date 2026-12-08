@@ -152,10 +152,11 @@ body, :root:root {
 .adm-action-sheet,
 .adm-picker,
 .adm-dialog-body,
-.adm-popover-inner,
 .adm-toast-main {
   color: var(--ui-text-on-surface);
 }
+/* The dark popover is the one overlay that does not paint the app surface; its text stays light in every theme. */
+.adm-popover.adm-popover-dark .adm-popover-inner { color: #fff; }
 .adm-picker .adm-picker-header-button { color: var(--ui-accent); }
 .adm-picker .adm-picker-header-title { color: var(--ui-text); }
 
