@@ -1,6 +1,8 @@
 // Where a floating keypad piece may be. Boxes are { left, top, width, height } in the keypad layer (the whole screen):
 //   area   the game's stage, which a piece may leave for the most part but not entirely
 //   clear  the part of the stage where a handle can be pressed: inside the safe areas, with the toolbar's boxes taken out
+import { SCALE_RANGE } from './keypad-prefs.js'
+
 export const HANDLE = Object.freeze({ width: 44, height: 44, gap: 2 })
 const KEEP = 72
 const KEY_KEEP = 40
@@ -8,30 +10,36 @@ const KEY_KEEP = 40
 const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max))
 
 /** A piece's own place, before its scale and its move: at the bottom, or at the side a half belongs to, as large as it can
- *  be. `inset`: { left, right, bottom } kept free; `ratio`: width / height of its keys. */
-export function ownPlace(part, ratio, layer, inset) {
+ *  be. `inset`: { left, right, top, bottom } kept free; `ratio`: width / height of its keys. `corner`: a two-thumb
+ *  gamepad piece stands at a bottom corner and can be wider than a landscape side half. Its width is also capped so
+ *  that the largest scale still fits between the top and bottom insets: scaling grows upward from the bottom edge. */
+export function ownPlace(part, ratio, layer, inset, corner = false) {
   const room = layer.width - inset.left - inset.right
   const half = part === 'left' || part === 'right'
-  const width = half
-    ? Math.min(layer.width * 0.28, 280, 280 * ratio, layer.height * 0.8 * ratio)
-    : Math.min(room, layer.height * 0.46 * ratio, 960)
+  const heightRoom = layer.height - (inset.top || 0) - inset.bottom
+  const width = corner
+    ? Math.min(layer.width * (layer.width > layer.height ? 0.3 : 0.46), 340, (heightRoom / SCALE_RANGE.max) * ratio)
+    : half
+      ? Math.min(layer.width * 0.28, 280, 280 * ratio, layer.height * 0.8 * ratio)
+      : Math.min(room, layer.height * 0.46 * ratio, 960)
   const height = width / ratio
   return {
     left: part === 'left' ? inset.left : part === 'right' ? layer.width - inset.right - width : inset.left + (room - width) / 2,
-    top: half ? (layer.height - height) / 2 : layer.height - inset.bottom - height,
+    top: corner || !half ? layer.height - inset.bottom - height : (layer.height - height) / 2,
     width,
     height,
   }
 }
 
-/** The piece at its own place, at its scale. It grows from the bottom or the side it stands at. */
-export function scaledBox(box, scale, part) {
+/** The piece at its own place, at its scale. It grows from the bottom or the side it stands at; a corner piece keeps
+ *  its bottom edge on the bottom, so scaling up moves its top edge up. */
+export function scaledBox(box, scale, part, corner = false) {
   const width = box.width * scale
   const height = box.height * scale
   const half = part === 'left' || part === 'right'
   return {
     left: box.left + (box.width - width) * (part === 'left' ? 0 : part === 'right' ? 1 : 0.5),
-    top: box.top + (box.height - height) * (half ? 0.5 : 1),
+    top: box.top + (box.height - height) * (corner || !half ? 1 : 0.5),
     width,
     height,
   }

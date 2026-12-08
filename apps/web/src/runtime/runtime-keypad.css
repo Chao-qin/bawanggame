@@ -171,3 +171,18 @@ body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"], [data-
   aspect-ratio: auto;
   height: min(40vh, 320px);
 }
+
+/* The four- and six-key gamepads are wider than T9; a T9-shaped box would leave a large empty band above the keys.
+   This comes after the generic non-T9 rule so its height:auto wins. */
+body.runtime-active[data-keypad-style][data-keypad-style="gamepad-4"]:not([data-keypad-style="classic"]):not([data-orientation="landscape"]) .t9KeypadFull {
+  aspect-ratio: 8.6 / 4.5;
+  height: auto;
+  min-height: 0;
+  align-self: flex-start;
+}
+body.runtime-active[data-keypad-style][data-keypad-style="gamepad-6"]:not([data-keypad-style="classic"]):not([data-orientation="landscape"]) .t9KeypadFull {
+  aspect-ratio: 8.6 / 5.8;
+  height: auto;
+  min-height: 0;
+  align-self: flex-start;
+}

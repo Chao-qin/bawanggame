@@ -220,13 +220,16 @@ const t9Landscape = [
   ...t9Digits({ x: 5.3, y: 0, width: 1.15, height: 0.9, stepX: 1.25, stepY: 0.98 }),
 ]
 
-// The Flash gamepad: a direction wheel (OK = Enter at its hub) and two action keys. `value` is the keyboard code
-// the key sends to the Flash player; the secondary legend names that key so the player can see what each button is.
+// The original gamepad: a direction wheel (OK = Enter at its hub) and A / B.
 const flashWheel = (x, y, size) => phoneKey('flash-dpad', 'OK', x, y, size, size, 'dpad', 'nav', undefined, {
   value: 'dpad', shape: 'wheel', wheel: { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', center: 'Enter' },
 })
 const flashAction = (id, label, value, legend, x, y, size) =>
   ({ ...phoneKey(id, label, x, y, size, size, 'abxy', 'actions', legend), value, radius: size / 2 })
+const padSmall = (id, label, value, legend, x, y) => ({
+  ...key(id, label, value, x, y, 1.3, 'abxy', 0, legend),
+  height: 1.2, radius: 0.25, group: 'actions',
+})
 const flashPortrait = [
   flashWheel(0.3, 0.1, 3.4),
   flashAction('flash-b', 'B', 'KeyX', 'X', 4.1, 1.75, 1.5),
@@ -238,10 +241,36 @@ const flashLandscape = [
   flashAction('flash-a', 'A', 'Space', '空格', 6.6, 0.1, 1.2),
 ]
 
+// The two new gamepads. `value` is the keyboard code the key sends to the Flash player; the secondary legend names
+// that key so the player can see what each button is. On a phone the same keys press the phone actions
+// (keyboard/system.js): A = 确认, B = 右软键, X = 左软键, Y = 清除, start = 返回, select = *.
+// The action boxes stay 0.1 units apart on each axis, so their rectangular hit areas never overlap even though the
+// keys are drawn round. The wheel is centred against the action block; a 0.3-unit gap keeps the thumbs apart.
+const flashFour = [
+  flashWheel(0, 0.45, 3.6),
+  flashAction('flash-a', 'A', 'Space', '空格', 3.9, 1.5, 1.5),
+  flashAction('flash-b', 'B', 'KeyX', 'X', 5.5, 3, 1.5),
+  flashAction('gamepad-x', 'X', 'KeyZ', 'Z', 5.5, 0, 1.5),
+  flashAction('gamepad-y', 'Y', 'KeyC', 'C', 7.1, 1.5, 1.5),
+]
+const flashSix = [
+  flashWheel(0, 1.1, 3.6),
+  flashAction('flash-a', 'A', 'Space', '空格', 3.9, 2.8, 1.5),
+  flashAction('flash-b', 'B', 'KeyX', 'X', 5.5, 4.3, 1.5),
+  flashAction('gamepad-x', 'X', 'KeyZ', 'Z', 5.5, 1.3, 1.5),
+  flashAction('gamepad-y', 'Y', 'KeyC', 'C', 7.1, 2.8, 1.5),
+  padSmall('gamepad-start', '开始', 'Enter', 'Enter', 4.9, 0),
+  padSmall('gamepad-select', '选择', 'Escape', 'Esc', 6.3, 0),
+]
+
 export const T9_PORTRAIT = 't9-portrait'
 export const T9_LANDSCAPE = 't9-landscape'
 export const FLASH_PORTRAIT = 'flash-portrait'
 export const FLASH_LANDSCAPE = 'flash-landscape'
+export const FLASH_FOUR_PORTRAIT = 'flash-four-portrait'
+export const FLASH_FOUR_LANDSCAPE = 'flash-four-landscape'
+export const FLASH_SIX_PORTRAIT = 'flash-six-portrait'
+export const FLASH_SIX_LANDSCAPE = 'flash-six-landscape'
 
 export const KEYBOARD_LAYOUTS = [
   { id: 'full-size', label: '全尺寸 104 键', type: 'physical', keys: fullSize },
@@ -254,6 +283,10 @@ export const KEYBOARD_LAYOUTS = [
   { id: T9_LANDSCAPE, label: '九宫格横屏（左方向 · 右数字）', type: 'phone', keys: t9Landscape },
   { id: FLASH_PORTRAIT, label: 'Flash 手柄（竖屏）', type: 'controller', keys: flashPortrait },
   { id: FLASH_LANDSCAPE, label: 'Flash 手柄（横屏）', type: 'controller', keys: flashLandscape },
+  { id: FLASH_FOUR_PORTRAIT, label: '四键游戏手柄（竖屏）', type: 'controller', keys: flashFour },
+  { id: FLASH_FOUR_LANDSCAPE, label: '四键游戏手柄（横屏）', type: 'controller', keys: flashFour },
+  { id: FLASH_SIX_PORTRAIT, label: '六键游戏手柄（竖屏）', type: 'controller', keys: flashSix },
+  { id: FLASH_SIX_LANDSCAPE, label: '六键游戏手柄（横屏）', type: 'controller', keys: flashSix },
 ]
 
 export const getLayout = (id) => KEYBOARD_LAYOUTS.find((layout) => layout.id === id)

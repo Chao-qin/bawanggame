@@ -2,7 +2,10 @@
 // press them. The input engine itself is runtime/j2me/input-mapping.js (window.InputMapping) and owns the default
 // bindings; the player's key schemes are in schemes.js.
 import { keyUnits } from './hit-test.js'
-import { FLASH_LANDSCAPE, FLASH_PORTRAIT, getLayout, T9_DIGIT_LEGENDS, T9_ICON, T9_LANDSCAPE, T9_PORTRAIT } from './layouts.js'
+import {
+  FLASH_FOUR_LANDSCAPE, FLASH_FOUR_PORTRAIT, FLASH_LANDSCAPE, FLASH_PORTRAIT, FLASH_SIX_LANDSCAPE, FLASH_SIX_PORTRAIT,
+  getLayout, T9_DIGIT_LEGENDS, T9_ICON, T9_LANDSCAPE, T9_PORTRAIT,
+} from './layouts.js'
 import { isNativeCode, keyName } from './native-keys.js'
 import { RUNTIME_NAMES } from '../names.js'
 
@@ -16,6 +19,8 @@ export const MAX_CHORD = 3
 export const SCREEN_KEYPADS = Object.freeze([
   { id: 't9', name: '九宫格键盘', description: '方向轮盘、软键与数字键', portrait: T9_PORTRAIT, landscape: T9_LANDSCAPE, values: 'action', split: true },
   { id: 'gamepad', name: '游戏手柄', description: '方向轮盘与 A / B 键', portrait: FLASH_PORTRAIT, landscape: FLASH_LANDSCAPE, values: 'code', split: true },
+  { id: 'gamepad-4', name: '游戏手柄 · 四键', description: '方向轮盘与 A / B / X / Y 四键', portrait: FLASH_FOUR_PORTRAIT, landscape: FLASH_FOUR_LANDSCAPE, values: 'code', split: true, splitPortrait: true, corner: true },
+  { id: 'gamepad-6', name: '游戏手柄 · 六键', description: '方向轮盘与 A / B / X / Y、开始、选择六键', portrait: FLASH_SIX_PORTRAIT, landscape: FLASH_SIX_LANDSCAPE, values: 'code', split: true, splitPortrait: true, corner: true },
   { id: 'dpad-abxy', name: '方向键 + ABXY', description: '十字方向键与 A、B、X、Y', portrait: 'dpad-abxy', landscape: 'dpad-abxy', values: 'code', split: true },
   { id: 'numpad', name: '数字小键盘', description: '0–9 与运算键', portrait: 'numpad', landscape: 'numpad', values: 'code', split: false },
   { id: '60-percent', name: '60% 键盘', description: '61 键：字母、数字与常用键', portrait: '60-percent', landscape: '60-percent', values: 'code', split: false },
@@ -35,20 +40,38 @@ function halves(layout) {
   return names.slice(0, 2).map((name) => ({ ...layout, id: `${layout.id}:${name}`, keys: layout.keys.filter((item) => item[field] === name) }))
 }
 
+/** A keyboard's whole layout for one orientation, before it is split into pieces. */
+export function keypadLayout(id, orientation) {
+  const keypad = screenKeypad(id)
+  if (!keypad) return null
+  return getLayout(orientation === 'landscape' ? keypad.landscape : keypad.portrait)
+}
+
 /** The pieces a keyboard shows in a layout: one whole keyboard, or (split, landscape) a left and a right half —
- *  traded when `swap` (「横屏左右互换」). `piece` names the piece for its saved floating position. */
-export function keypadPieces(id, orientation, { swap = false } = {}) {
+ *  traded when `swap` (「横屏左右互换」). A gamepad also splits in portrait when it floats (`splitPortrait`), so each
+ *  thumb's cluster can be placed on its own. `corner` says the floating pieces belong at the bottom corners.
+ *  `piece` names the piece for its saved floating position. */
+export function keypadPieces(id, orientation, { swap = false, splitPortrait = false } = {}) {
   const keypad = screenKeypad(id)
   if (!keypad) return []
   const landscape = orientation === 'landscape'
-  const layout = getLayout(landscape ? keypad.landscape : keypad.portrait)
-  if (!landscape) return [{ piece: 'portrait:full', part: 'full', layout }]
-  if (!keypad.split) return [{ piece: 'landscape:full', part: 'wide', layout }]
+  const layout = keypadLayout(id, orientation)
+  const corner = Boolean(keypad.corner)
+  if (!landscape) {
+    if (!splitPortrait || !keypad.splitPortrait || !keypad.split) return [{ piece: 'portrait:full', part: 'full', layout, corner }]
+    const [left, right] = halves(layout)
+    const [navSide, actionSide] = swap ? ['right', 'left'] : ['left', 'right']
+    return [
+      { piece: 'portrait:nav', part: navSide, layout: left, corner },
+      { piece: 'portrait:actions', part: actionSide, layout: right, corner },
+    ]
+  }
+  if (!keypad.split) return [{ piece: 'landscape:full', part: 'wide', layout, corner }]
   const [left, right] = halves(layout)
   const [navSide, actionSide] = swap ? ['right', 'left'] : ['left', 'right']
   return [
-    { piece: 'landscape:nav', part: navSide, layout: left },
-    { piece: 'landscape:actions', part: actionSide, layout: right },
+    { piece: 'landscape:nav', part: navSide, layout: left, corner },
+    { piece: 'landscape:actions', part: actionSide, layout: right, corner },
   ]
 }
 
@@ -246,7 +269,7 @@ export function captureChord({ family = 'phone', onDone, onChange, win = globalT
 // that key on a physical keyboard (the family's 按键映射), and controller-style buttons have a fixed meaning.
 const PHONE_BUTTON_ACTIONS = Object.freeze({
   'flash-a': 'ok', 'flash-b': 'back', 'button-a': 'ok', 'button-b': 'back', 'button-x': 'choice', 'button-y': 'clear',
-  multiply: 'star', add: 'pound',
+  'gamepad-x': 'choice', 'gamepad-y': 'clear', 'gamepad-start': 'ret', 'gamepad-select': 'star', multiply: 'star', add: 'pound',
 })
 const PHONE_ACTION_IDS = new Set(PHONE_ACTIONS.map(([id]) => id))
 
@@ -274,10 +297,11 @@ export function flashCodeOf({ value }) {
 
 // Drawn keys that are one control, whichever keyboard they are on: the gamepad's, and the phone keypad's in their place.
 export const FLASH_ROLES = Object.freeze({
-  'flash-dpad:up': 'up', 'flash-dpad:down': 'down', 'flash-dpad:left': 'left', 'flash-dpad:right': 'right', 'flash-dpad:center': 'ok', 'flash-a': 'a', 'flash-b': 'b',
+  'flash-dpad:up': 'up', 'flash-dpad:down': 'down', 'flash-dpad:left': 'left', 'flash-dpad:right': 'right', 'flash-dpad:center': 'ok',
+  'flash-a': 'a', 'flash-b': 'b', 'gamepad-x': 'x', 'gamepad-y': 'y', 'gamepad-start': 'start', 'gamepad-select': 'select',
   'dpad:up': 'up', 'dpad:down': 'down', 'dpad:left': 'left', 'dpad:right': 'right', 'dpad:center': 'ok', choice: 'a', back: 'b',
 })
-const ROLE_LABELS = { up: '上', down: '下', left: '左', right: '右', ok: 'OK', a: 'A 键', b: 'B 键' }
+const ROLE_LABELS = { up: '上', down: '下', left: '左', right: '右', ok: 'OK', a: 'A 键', b: 'B 键', x: 'X 键', y: 'Y 键', start: '开始键', select: '选择键' }
 
 /** The name a screen key has as a control, whatever it presses: a phone's action, or for Flash the key itself. */
 export const screenKeyOf = (family, unit, target) => (family === 'flash' ? FLASH_ROLES[unit.id] || unit.id : target)
@@ -307,14 +331,16 @@ export function keypadUnitIds(id) {
 }
 
 // The gamepad's A / B legends name the keys a Flash game gets; on a phone they are OK and the right soft key.
-const PHONE_GAMEPAD_LEGENDS = { 'flash-a': '确认', 'flash-b': '右软键' }
+const PHONE_GAMEPAD_LEGENDS = {
+  'flash-a': '确认', 'flash-b': '右软键', 'gamepad-x': '左软键', 'gamepad-y': '清除', 'gamepad-start': '返回', 'gamepad-select': '*',
+}
 
 /** An on-screen keyboard's layout as a family's games show it, before what a scheme changes. `touch`: the game's touch
  *  layout, with TouchLayout.visualDpad. */
 export function familyLayout(family, keypad, layout, touch, visualDpad) {
   if (family !== 'phone') return layout
   if (keypad === 't9') return withTouchLayout(layout, touch, visualDpad)
-  if (keypad !== 'gamepad') return layout
+  if (!String(keypad).startsWith('gamepad')) return layout
   return { ...layout, keys: layout.keys.map((item) => (PHONE_GAMEPAD_LEGENDS[item.id] ? { ...item, secondaryLegend: PHONE_GAMEPAD_LEGENDS[item.id] } : item)) }
 }
 

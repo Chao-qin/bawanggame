@@ -15,17 +15,18 @@ const PART_LABELS = { full: '', wide: '', left: '：左半', right: '：右半' 
  */
 export function ScreenKeypad({ style, orientation, family, prefs, update, classes, opacity, transformLayout, onPress, onRelease, control }) {
   const keypad = screenKeypad(style)
-  const pieces = useMemo(() => keypadPieces(style, orientation, { swap: prefs.swap })
+  const floating = effectivePlacement(prefs, family) === 'floating'
+  // A floating gamepad splits in portrait too, so each thumb's cluster gets its own corner and its own drag handle.
+  const pieces = useMemo(() => keypadPieces(style, orientation, { swap: prefs.swap, splitPortrait: floating })
     .map((item) => {
       const layout = transformLayout ? transformLayout(item.layout) : item.layout
       return { ...item, layout, ...keyBoxes(layout) }
-    }), [style, orientation, prefs.swap, transformLayout])
+    }), [style, orientation, prefs.swap, floating, transformLayout])
   if (!keypad) return null
-  const floating = effectivePlacement(prefs, family) === 'floating'
   // A wide keyboard has no halves for the landscape side columns: there it always floats (and can be dragged).
   return pieces.map((item) => (
     <KeypadPiece key={item.layout.id} floating={floating || item.part === 'wide'} family={family} piece={item.piece} part={item.part} ratio={item.ratio} keys={item.keys}
-      prefs={prefs} update={update} classes={classes} opacity={opacity} control={control}>
+      corner={item.corner} prefs={prefs} update={update} classes={classes} opacity={opacity} control={control}>
       <KeyboardCanvas layout={item.layout} accessibleLabel={`${keypad.name}${PART_LABELS[item.part]}`} onKeyDown={onPress} onKeyUp={onRelease} />
     </KeypadPiece>
   ))

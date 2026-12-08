@@ -30,13 +30,22 @@ export function keypadStyleGroups(family) {
 export function styleHint(family, id) {
   const keypad = keypadOf(id)
   if (!keypad) return ''
-  const where = keypad === CLASSIC_KEYPAD ? '' : keypad.split ? '横屏时分列画面两侧' : '横屏时浮在画面下方，可拖动'
-  const keys = family !== 'phone' || keypad.values !== 'code' || id === 'gamepad' ? ''
-    : id === 'dpad-abxy' ? 'A 确认、B 右软键、X 左软键、Y 清除' : '各键按「按键映射」里的键盘映射生效'
+  const where = keypad === CLASSIC_KEYPAD ? ''
+    : keypad.splitPortrait ? '浮空时左右分块，贴在画面下角'
+      : keypad.split ? '横屏时分列画面两侧' : '横屏时浮在画面下方，可拖动'
+  const keys = family !== 'phone' || keypad.values !== 'code' ? ''
+    : id === 'gamepad' ? 'A 确认、B 右软键'
+      : id === 'gamepad-4' ? 'A 确认、B 右软键、X 左软键、Y 清除'
+        : id === 'gamepad-6' ? 'A 确认、B 右软键、X 左软键、Y 清除、开始 返回、选择 *'
+          : id === 'dpad-abxy' ? 'A 确认、B 右软键、X 左软键、Y 清除' : '各键按「按键映射」里的键盘映射生效'
   return [keypad.description, where, keys].filter(Boolean).join('；')
 }
 
-const PLACEMENT_OPTIONS = [{ label: '嵌入布局', value: 'docked' }, { label: '浮空', value: 'floating' }]
+const PLACEMENT_OPTIONS = [
+  { label: '自动', value: 'auto', description: '四键/六键手柄浮空，其他键盘嵌入' },
+  { label: '嵌入布局', value: 'docked' },
+  { label: '浮空', value: 'floating' },
+]
 const OPACITY_OPTIONS = [
   { label: '自动', value: 'auto' }, { label: '100%', value: '1' }, { label: '80%', value: '0.8' }, { label: '60%', value: '0.6' }, { label: '40%', value: '0.4' },
 ]
@@ -92,21 +101,25 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
       </div>
     </Field>}
     <Field label="键盘位置" hint={!floatable ? `${CLASSIC_KEYPAD.name}只能嵌入布局` : floating ? '画面占满舞台，键盘浮在上面；按住键盘上方的拖动键，可移到屏幕任何位置' : '键盘占用自己的位置，画面不被遮挡'}>
-      <Selector columns={2} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value === 'floating' }))}
-        value={[effectivePlacement(prefs, family)]} onChange={pick(update, 'placement')} />
+      <Selector columns={3} options={PLACEMENT_OPTIONS.map((option) => ({ ...option, disabled: !floatable && option.value !== 'docked' }))}
+        value={[floatable ? prefs.placement : 'docked']} onChange={pick(update, 'placement')} />
     </Field>
-    {floats && <Field label={`浮空键盘大小 · ${scale}%`}>
+    {floats && <Field label={`浮空键盘大小 · ${scale}%`} hint="单个键盘可在拖动柄菜单里单独调整大小；拖动这里会重置逐块大小">
       <Slider min={SCALE_RANGE.min * 100} max={SCALE_RANGE.max * 100} step={SCALE_RANGE.step * 100} value={scale}
-        onChange={(value) => update({ scale: clampScale(value / 100) })} aria-label="浮空键盘大小" />
+        onChange={(value) => update({ scale: clampScale(value / 100), scales: {} })} aria-label="浮空键盘大小" />
       <Button size="small" fill="outline" onClick={() => update(DEFAULT_PLACE)}>恢复默认位置和大小</Button>
     </Field>}
     <Field label="透明度" hint={prefs.opacity === 'auto' ? `当前 ${opacity}%：嵌入时不透明，浮空时半透明` : ''}>
       <Selector columns={5} options={OPACITY_OPTIONS} value={[prefs.opacity]} onChange={pick(update, 'opacity')} />
     </Field>
-    {split && <SwitchRow label="横屏左右互换" hint={prefs.swap ? '方向键在右，其余按键在左' : '方向键在左，其余按键在右'} checked={prefs.swap}
+    {split && <SwitchRow label={screenKeypad(prefs.style)?.splitPortrait ? '左右互换' : '横屏左右互换'} hint={prefs.swap ? '方向键在右，其余按键在左' : '方向键在左，其余按键在右'} checked={prefs.swap}
       // The halves' saved positions are measured from their own side, so they start over on the other side; the
-      // portrait keypad keeps its place.
-      onChange={(value) => update({ swap: value, offsets: Object.fromEntries(Object.entries(prefs.offsets).filter(([piece]) => !piece.startsWith('landscape:'))) })} />}
+      // portrait keypad keeps its place, unless it is a gamepad whose floating pieces swap too.
+      onChange={(value) => {
+        const portraitSplit = Boolean(screenKeypad(prefs.style)?.splitPortrait)
+        update({ swap: value, offsets: Object.fromEntries(Object.entries(prefs.offsets)
+          .filter(([piece]) => !piece.startsWith('landscape:') && !(portraitSplit && piece.startsWith('portrait:')))) })
+      }} />}
   </div>
 }
 

@@ -2,11 +2,12 @@ import { KeypadSettingsFields, keypadOf, keypadStyleGroups, styleHint } from '..
 import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { KeyboardCanvas } from './KeyboardCanvas.jsx'
 import { layoutSize } from './layouts.js'
-import { CLASSIC_KEYPAD, KEYBOARD_FAMILIES, keypadPieces } from './system.js'
+import { CLASSIC_KEYPAD, familyLayout, KEYBOARD_FAMILIES, keypadLayout } from './system.js'
 
 /** A keyboard, drawn for display only (portrait, as a game shows it below the picture). */
-function KeypadPreview({ id }) {
-  const layout = keypadPieces(id, 'portrait')[0]?.layout
+function KeypadPreview({ id, family }) {
+  const raw = keypadLayout(id, 'portrait')
+  const layout = raw && familyLayout(family, id, raw)
   const size = layout && layoutSize(layout)
   return <div className="keypadCardPreview" aria-hidden="true">
     {layout
@@ -28,7 +29,7 @@ function StyleGrid({ ids, prefs, family, onPick, label }) {
         return <li key={id}>
           <button type="button" className="keypadCard" data-active={used || undefined} aria-pressed={used}
             aria-labelledby={nameId} aria-describedby={hintId} onClick={() => onPick(id)}>
-            <KeypadPreview id={id} />
+            <KeypadPreview id={id} family={family} />
             <span className="keypadCardText"><strong id={nameId}>{keypadOf(id).name}</strong><small id={hintId}>{styleHint(family, id)}</small></span>
             <span className="keypadCardState" aria-hidden="true">{used ? '使用中' : '使用'}</span>
           </button>

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { keyUnits } from './hit-test.js'
-import { cornerClearance, cornerIconLayout, FLASH_LANDSCAPE, FLASH_PORTRAIT, getLayout, KEYBOARD_LAYOUTS, layoutGroup, T9_LANDSCAPE, T9_PORTRAIT, T9_PORTRAIT_DIGITS } from './layouts.js'
+import { cornerClearance, cornerIconLayout, FLASH_FOUR_LANDSCAPE, FLASH_FOUR_PORTRAIT, FLASH_LANDSCAPE, FLASH_PORTRAIT, FLASH_SIX_LANDSCAPE, FLASH_SIX_PORTRAIT, getLayout, KEYBOARD_LAYOUTS, layoutGroup, T9_LANDSCAPE, T9_PORTRAIT, T9_PORTRAIT_DIGITS } from './layouts.js'
 
-test('exports all ten keyboard layouts with required key counts', () => {
-  assert.deepEqual(KEYBOARD_LAYOUTS.map(({ id }) => id), ['full-size', 'tkl', '75-percent', '60-percent', 'dpad-abxy', 'numpad', 't9-portrait', 't9-landscape', 'flash-portrait', 'flash-landscape'])
-  assert.deepEqual(KEYBOARD_LAYOUTS.map(({ keys }) => keys.length), [104, 87, 82, 61, 8, 17, 17, 17, 3, 3])
+test('exports every keyboard layout with required key counts', () => {
+  assert.deepEqual(KEYBOARD_LAYOUTS.map(({ id }) => id), ['full-size', 'tkl', '75-percent', '60-percent', 'dpad-abxy', 'numpad', 't9-portrait', 't9-landscape', 'flash-portrait', 'flash-landscape', 'flash-four-portrait', 'flash-four-landscape', 'flash-six-portrait', 'flash-six-landscape'])
+  assert.deepEqual(KEYBOARD_LAYOUTS.map(({ keys }) => keys.length), [104, 87, 82, 61, 8, 17, 17, 17, 3, 3, 5, 5, 7, 7])
 })
 
 const RUNTIME_ACTIONS = ['up', 'down', 'left', 'right', 'ok', 'choice', 'back', 'ret', 'clear', 'star', 'pound',
@@ -266,17 +266,53 @@ test('T9 corner icons centre on the visible sliver and stay clear of the wheel a
   }
 })
 
-test('Flash gamepad: a wheel sending arrow keys (Enter at the hub) and A / B, split into halves for landscape', () => {
+test('the original gamepad keeps its wheel and A / B', () => {
   for (const id of [FLASH_PORTRAIT, FLASH_LANDSCAPE]) {
     const layout = getLayout(id)
+    assert.equal(layout.type, 'controller')
+    assert.deepEqual(layout.keys.map(({ id: keyId }) => keyId), ['flash-dpad', 'flash-b', 'flash-a'])
     const wheel = layout.keys.find(({ shape }) => shape === 'wheel')
     assert.deepEqual(wheel.wheel, { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', center: 'Enter' })
-    assert.equal(wheel.width, wheel.height, `${id}: the wheel is round`)
-    assert.deepEqual(actionsOf(layoutGroup(layout, 'actions').keys).sort(), ['KeyX', 'Space'])
-    assert.deepEqual(layout.keys.filter(({ group }) => group === 'actions').map(({ label, secondaryLegend }) => [label, secondaryLegend]).sort(),
-      [['A', '空格'], ['B', 'X']], `${id}: each action key names the key it sends`)
+    assert.equal(wheel.width, wheel.height)
+    assert.deepEqual(layout.keys.filter(({ group }) => group === 'actions').map(({ label, value }) => [label, value]), [['B', 'KeyX'], ['A', 'Space']])
     for (const [index, a] of layout.keys.entries()) {
-      for (const b of layout.keys.slice(index + 1)) assert.ok(!overlaps(a, b), `${id}: ${a.id} overlaps ${b.id}`)
+      for (const b of layout.keys.slice(index + 1)) assert.ok(!solidOverlap(a, b), `${id}: ${a.id} overlaps ${b.id}`)
+    }
+  }
+})
+
+test('the four-key gamepad adds a non-overlapping A / B / X / Y diamond', () => {
+  for (const id of [FLASH_FOUR_PORTRAIT, FLASH_FOUR_LANDSCAPE]) {
+    const layout = getLayout(id)
+    assert.deepEqual(layout.keys.map(({ id: keyId }) => keyId), ['flash-dpad', 'flash-a', 'flash-b', 'gamepad-x', 'gamepad-y'])
+    const wheel = layout.keys.find(({ shape }) => shape === 'wheel')
+    assert.equal(wheel.width, wheel.height)
+    assert.equal(wheel.width, 3.6)
+    assert.equal(wheel.group, 'nav')
+    assert.deepEqual(layout.keys.filter(({ group }) => group === 'actions').map(({ value }) => value), ['Space', 'KeyX', 'KeyZ', 'KeyC'])
+    assert.deepEqual(layout.keys.filter(({ group }) => group === 'actions').map(({ label }) => label), ['A', 'B', 'X', 'Y'])
+    for (const action of layout.keys.filter(({ group }) => group === 'actions')) assert.equal(action.radius, action.width / 2)
+    for (const [index, a] of layout.keys.entries()) {
+      for (const b of layout.keys.slice(index + 1)) assert.ok(!solidOverlap(a, b), `${id}: ${a.id} overlaps ${b.id}`)
+    }
+  }
+})
+
+test('the six-key gamepad adds start and select above the diamond', () => {
+  for (const id of [FLASH_SIX_PORTRAIT, FLASH_SIX_LANDSCAPE]) {
+    const layout = getLayout(id)
+    assert.deepEqual(layout.keys.map(({ id: keyId }) => keyId), ['flash-dpad', 'flash-a', 'flash-b', 'gamepad-x', 'gamepad-y', 'gamepad-start', 'gamepad-select'])
+    const actions = layout.keys.filter(({ group }) => group === 'actions')
+    assert.equal(actions.length, 6)
+    assert.deepEqual(actions.map(({ value }) => value), ['Space', 'KeyX', 'KeyZ', 'KeyC', 'Enter', 'Escape'])
+    const start = actions.find(({ id: keyId }) => keyId === 'gamepad-start')
+    const select = actions.find(({ id: keyId }) => keyId === 'gamepad-select')
+    assert.deepEqual([start.label, start.width, start.height], ['开始', 1.3, 1.2])
+    assert.deepEqual([select.label, select.width, select.height], ['选择', 1.3, 1.2])
+    assert.ok(start.y + start.height < layout.keys.find(({ id: keyId }) => keyId === 'gamepad-x').y, `${id}: start clears X`)
+    assert.ok(select.x >= start.x + start.width, `${id}: start and select do not overlap`)
+    for (const [index, a] of layout.keys.entries()) {
+      for (const b of layout.keys.slice(index + 1)) assert.ok(!solidOverlap(a, b), `${id}: ${a.id} overlaps ${b.id}`)
     }
   }
 })
