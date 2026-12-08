@@ -3,21 +3,25 @@ import { Button } from 'antd-mobile'
 import { DeleteOutline } from 'antd-mobile-icons'
 import { Fold } from '../components/Fold.jsx'
 import { PageBar } from '../components/PageBar.jsx'
-import { engineDefaults, useControlNames } from '../keyboard/scheme-hooks.js'
-import { isBuiltin, removeQuestion, runtimeLabel, templates } from '../keyboard/schemes.js'
-import { ControlPicker } from '../keyboard/KeyPicker.jsx'
-import { NameField, OrientationField } from '../keyboard/SchemeFields.jsx'
 import { useConfirm } from '../components/use-confirm.js'
+import { engineDefaults, useControlNames } from '../keyboard/scheme-hooks.js'
+import { duplicateScheme, isBuiltin, removeQuestion, removeTrigger, RESET_NOTE, runtimeLabel, templates } from '../keyboard/schemes.js'
+import { NameField, OrientationField } from '../keyboard/SchemeFields.jsx'
+import { ScreenKeysEditor } from '../keyboard/ScreenKeysEditor.jsx'
+import { ControlPicker } from '../keyboard/KeyPicker.jsx'
+import { CaptureHud, SchemeScope, TemplateTiles, TriggerEditor } from '../keyboard/TriggerEditor.jsx'
+import { KEYBOARD_FAMILIES, targetLabel } from '../keyboard/system.js'
 import { before } from '../names.js'
-import { targetLabel } from '../keyboard/system.js'
-import { CaptureHud, SchemeScope, TemplateTiles } from '../keyboard/TriggerEditor.jsx'
+import { DEFAULT_PLACE, effectiveOpacity } from './keypad-prefs.js'
+import { keypadOf } from './KeypadSettingsFields.jsx'
 import { useKeypadPrefs } from './RuntimeKeypad.jsx'
 import { SchemeContext } from './scheme-session.js'
 
 const NOTICE_MS = 1800
 
-/** 设置 → 按键映射 → 按键方案, the tab's second page: the schemes this game can use (switch, rename, delete) and new ones. */
-export function SchemeListPage({ getContainer, onBack }) {
+/** What the player sees first in 设置 → 按键方案: the scheme in use as a bar, then every scheme this game can use, then
+ *  the templates to make another. Tapping a row opens that scheme's own page. */
+export function SchemeListPage({ getContainer, onOpen }) {
   const session = useContext(SchemeContext)
   const { scheme, ready } = session
   const confirm = useConfirm(true, getContainer)
@@ -25,37 +29,112 @@ export function SchemeListPage({ getContainer, onBack }) {
     if (await confirm(removeQuestion(item), '删除')) session.remove(item.id)
   }
   return <div className="schemeListPage">
-    <PageBar align="start" title="按键方案" backLabel="返回" onBack={onBack} />
-    {session.error && <p className="schemeError" role="alert">{session.error}</p>}
+    <button type="button" className="schemeEntry" onClick={() => onOpen(scheme.id)} aria-label={`当前按键方案：${scheme.name}，查看详情`}>
+      <span className="schemeEntryLabel">当前方案</span>
+      <span className="schemeCardBody">
+        <strong>{scheme.name}</strong>
+        <SchemeScope scheme={scheme} game={session.game} runtimeName={runtimeLabel(scheme.runtime)} />
+      </span>
+      <span className="schemeEntryAction">详情 ›</span>
+    </button>
     <section className="runtimeSheetSection">
-      <h3>选择本游戏使用的方案</h3>
-      <div className="schemePanelList" role="radiogroup" aria-label="切换方案">
-        {session.schemes.map((item) => <div className="schemeCardRow" key={item.id}>
-          <label className="schemeCard" data-active={item.id === scheme.id || undefined}>
-            <input className="schemeRadio" type="radio" name="runtime-scheme" checked={item.id === scheme.id} onChange={() => session.select(item.id)} />
+      <h3>所有方案</h3>
+      <div className="schemePanelList" role="list" aria-label="按键方案">
+        {session.schemes.map((item) => <div className="schemeCardRow" key={item.id} role="listitem">
+          <button type="button" className="schemeCard" data-active={item.id === scheme.id || undefined}
+            aria-current={item.id === scheme.id ? 'true' : undefined} onClick={() => onOpen(item.id)}
+            aria-label={`查看方案「${item.name}」`}>
             <span className="schemeCardBody">
               <strong>{item.name}</strong>
               <SchemeScope scheme={item} game={session.game} runtimeName={runtimeLabel(item.runtime)} />
             </span>
             <span className="schemeLamp" aria-hidden="true" />
-          </label>
+          </button>
           {!isBuiltin(item) && <button type="button" className="schemeCardDelete" onClick={() => remove(item)} aria-label={`删除方案「${item.name}」`}><DeleteOutline aria-hidden="true" /></button>}
         </div>)}
       </div>
     </section>
-    <Fold className="runtimeSheetSection" title={`编辑当前方案「${scheme.name}」`} meta={scheme.game ? '可改名' : '共用方案'}>
-      {scheme.game ? <>
-        <NameField key={scheme.id} scheme={scheme} keep={session.keep} />
-        <OrientationField scheme={scheme} onChange={(orientation) => session.update({ orientation })} />
-      </> : <>
-        <p className="inputMappingStatus">{before('所有', runtimeLabel(scheme.runtime))}共用，不能改名。要单独设置本游戏，复制一份：</p>
-        <Button size="small" fill="outline" disabled={!ready} onClick={session.fork}>复制为本游戏方案</Button>
-      </>}
-    </Fold>
     <Fold className="runtimeSheetSection" title="新建本游戏方案" meta="从模板开始">
       <TemplateTiles templates={templates(scheme.runtime, engineDefaults(session.family))} disabled={!ready} onPick={session.create} />
       {!ready && <p className="inputMappingStatus">游戏启动后可以新建方案。</p>}
     </Fold>
+  </div>
+}
+
+/** Size and opacity are stored once per screen keyboard, not per scheme; say so and show the values that apply now. */
+function DisplaySummary({ family, scheme }) {
+  const [prefs] = useKeypadPrefs(family)
+  const opacity = Math.round(effectiveOpacity(prefs, family) * 100)
+  const scale = Math.round(prefs.scale * 100)
+  const style = scheme.keypad.style ? keypadOf(scheme.keypad.style) : null
+  return <dl className="schemeSummary">
+    <div><dt>生效范围</dt><dd>{scheme.game ? `只在「${scheme.gameName || scheme.game}」` : before('所有', runtimeLabel(scheme.runtime))}{scheme.orientation ? ` · ${scheme.orientation === 'portrait' ? '竖屏' : '横屏'}` : ''}</dd></div>
+    <div><dt>键盘样式</dt><dd>{style ? style.name : `跟随设置（${keypadOf(prefs.style)?.name || '未选择'}）`}</dd></div>
+    <div><dt>显示</dt><dd>{scheme.keypad.visible == null ? '跟随设置' : scheme.keypad.visible ? '总是显示' : '隐藏'}</dd></div>
+    <div><dt>大小</dt><dd>{scale}%<small>浮空键盘生效，在「屏幕键盘」统一调整</small></dd></div>
+    <div><dt>透明度</dt><dd>{prefs.opacity === 'auto' ? `自动（当前 ${opacity}%）` : `${opacity}%`}<small>嵌入时不透明，浮空时按这个值</small></dd></div>
+  </dl>
+}
+
+/** One scheme's page: whether it is the one in use, what it applies to and with which keyboard, then its key mapping
+ *  (on-screen and physical). Another scheme can be switched to here; its keys are edited after it is in use. */
+export function SchemeDetailPage({ scheme, getContainer, onBack }) {
+  const session = useContext(SchemeContext)
+  const names = useControlNames(session.family)
+  const [prefs, updatePrefs] = useKeypadPrefs(session.family)
+  const confirm = useConfirm(true, getContainer)
+  const active = session.scheme.id === scheme.id
+  const live = active ? session.scheme : scheme
+  const triggers = active ? session.triggers : scheme.triggers || engineDefaults(session.family).triggers
+  const builtin = isBuiltin(live)
+  const [deviceOpen, setDeviceOpen] = useState(false)
+  const use = () => { if (session.select(live.id)) onBack() }
+  const duplicate = () => {
+    const result = duplicateScheme(live.id)
+    if (!result.ok) { session.keep(result); return }
+    if (session.select(result.scheme.id)) onBack()
+  }
+  const remove = async () => {
+    if (!await confirm(removeQuestion(live), '删除')) return
+    onBack()
+    session.remove(live.id)
+  }
+  const reset = async () => {
+    if (await confirm(`「${live.name}」恢复成默认？${RESET_NOTE}`, '恢复') && session.reset()) updatePrefs(DEFAULT_PLACE)
+  }
+  return <div className="schemeListPage schemeDetailPage">
+    <PageBar align="start" title={live.name} backLabel="返回" onBack={onBack} />
+    {session.error && <p className="schemeError" role="alert">{session.error}</p>}
+    <p className="schemeStatus"><span>{active ? '正在使用这个方案。' : '还没有在使用这个方案。'}</span><small>{live.game ? '只在本游戏内生效' : '所有同类型游戏共用'}</small></p>
+    <DisplaySummary family={session.family} scheme={live} />
+    {active ? <>
+      {live.game && <Fold className="runtimeSheetSection" title="方案名称和横竖屏" meta="本游戏方案">
+        <NameField key={live.id} scheme={live} keep={session.keep} />
+        <OrientationField scheme={live} onChange={(orientation) => session.update({ orientation })} />
+      </Fold>}
+      <section className="runtimeSheetSection">
+        <h3>虚拟键盘映射</h3>
+        <p className="inputMappingStatus">点一个键，改它发送给游戏的键。</p>
+        <ScreenKeysEditor family={session.family} keypad={prefs.style} keys={live.keys} triggers={triggers} defaults={engineDefaults(session.family)}
+          onChange={(keys) => session.update({ keys })} getContainer={getContainer} />
+      </section>
+      <Fold className="runtimeSheetSection" open={deviceOpen} onToggle={setDeviceOpen} title="实体键盘和手柄"
+        meta={session.family === 'phone' ? `${KEYBOARD_FAMILIES.phone.actions.length} 个动作` : '正在使用的按键'}>
+        <p className="inputMappingStatus">点「+」再按实体键盘、手柄或上面画的键即可添加；设备不在手边时点「手动选」。{session.family === 'flash' && '没有设置的实体键直接输入游戏。'}</p>
+        <TriggerEditor runtime={live.runtime} triggers={triggers} names={names} capturing={session.capture?.action} disabled={!active} getContainer={getContainer}
+          onCapture={session.startCapture} onRemove={(action, chord) => session.update({ triggers: removeTrigger(triggers, action, chord) })} />
+      </Fold>
+    </> : <section className="runtimeSheetSection">
+      <h3>按键映射</h3>
+      <p className="inputMappingStatus">使用这个方案后才能修改它的虚拟键盘和实体键映射。</p>
+      <Button color="primary" block onClick={use}>使用这个方案</Button>
+    </section>}
+    <footer className="inputMappingFooter">
+      {!builtin && <Button size="small" fill="outline" color="danger" onClick={remove}>删除</Button>}
+      <Button size="small" fill="outline" onClick={duplicate}>复制</Button>
+      {active && <Button size="small" fill="outline" onClick={reset}>恢复默认</Button>}
+      {!active && <Button size="small" color="primary" onClick={use}>使用这个方案</Button>}
+    </footer>
   </div>
 }
 

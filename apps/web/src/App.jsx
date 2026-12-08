@@ -744,7 +744,7 @@ export default function App() {
         <div className="headerBar">
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
           <div className="headerActions" role="group" aria-label="快捷操作">
-            <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="键盘：按键映射、屏幕键盘与手柄">
+            <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="键盘：按键方案、屏幕键盘与实体手柄">
               <KeyboardIcon /><span>键盘</span>
             </Button>
             <InstallShortcutButton active={Boolean(lobbyTab)} />

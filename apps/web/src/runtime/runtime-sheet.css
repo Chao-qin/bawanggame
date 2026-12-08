@@ -137,3 +137,19 @@ body.viewport-landscape .schemeNotice { top: max(64px, var(--safe-area-top, 0px)
 .schemeNotice .schemeLamp { flex: none; border-color: var(--ui-accent); background: var(--ui-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--ui-accent) 70%, transparent); }
 .schemeNotice > span[data-failed] { border-color: var(--ui-danger); border-radius: var(--ui-radius-md); }
 .schemeNotice > span[data-failed] .schemeLamp { border-color: var(--ui-danger); background: var(--ui-danger); box-shadow: none; }
+
+/* 按键方案 → one scheme: what it applies to and with which keyboard, before the mapping itself. */
+.schemeDetailPage { display: grid; gap: 12px; }
+.schemeSummary {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+}
+.schemeSummary > div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+.schemeSummary dt { color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
+.schemeSummary dd { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.schemeSummary small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 12px; line-height: 1.45; }
