@@ -499,7 +499,7 @@
         return;
       }
       var target = event.target;
-      if (target && target.closest && target.closest("input, textarea, select, [contenteditable=true], #panel, #btroom, #files, #mrp-dialog, .runtimeSheet, .exitConfirm, .keyPickerPopup, .keypadMenu, .adm-dialog")) return;
+      if (target && target.closest && target.closest("input, textarea, select, [contenteditable=true], #panel, #btroom, #files, #mrp-dialog, .runtimeSheet, .exitConfirm, .keyPickerPopup, .keypadMenu, .keypadActionSheet, .adm-action-sheet, .adm-dialog")) return;
       if (keyDown[source]) {
         if (!passedOn[source]) swallow(event);
         return;

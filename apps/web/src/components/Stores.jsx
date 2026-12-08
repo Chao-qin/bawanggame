@@ -12,6 +12,7 @@ import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
 import { StoreGameEntry } from './GameEntry.jsx'
 import { ListHeading, ListView, SearchField, StatusBanner } from './ListView.jsx'
+import { PickerSelect } from './PickerSelect.jsx'
 import { Sheet } from './Sheet.jsx'
 
 /** A store's search and page, remembered, and the part of its catalogue they ask for. */
@@ -180,6 +181,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
 }
 
 const CATEGORIES = [['1', '角色'], ['2', '动作'], ['3', '益智'], ['4', '策略'], ['5', '射击'], ['7', '冒险'], ['8', '赛车'], ['9', '棋牌'], ['10', '养成'], ['11', '经营'], ['12', '飞行'], ['13', '格斗'], ['14', '体育']]
+const CATEGORY_OPTIONS = [{ value: '', label: '全部分类' }, ...CATEGORIES.map(([value, label]) => ({ value, label }))]
 
 // The server's answers (apps/server/src/java) a player can do something about.
 const DOWNLOAD_ERRORS = { game_not_found: '游戏已下架', download_not_found: '游戏没有可用的下载', jar_too_large: '游戏文件太大' }
@@ -256,10 +258,8 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
 
   return <StorePage id="store" text="从在线目录挑选经典 Java 游戏，加入本机库。" refresher={refresher} store={store} installed={{ error: installedError, refresh: readInstalled }} message={message}
     filterKey={category} onClearFilters={() => chooseCategory('')}
-    filters={<select className="categorySelect" value={category} onChange={(event) => chooseCategory(event.target.value)} aria-label="游戏分类">
-      <option value="">全部分类</option>
-      {CATEGORIES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-    </select>}>
+    filters={<PickerSelect className="categorySelect" value={category} options={CATEGORY_OPTIONS} onChange={chooseCategory}
+      title="选择分类" aria-label="游戏分类" />}>
     {(game) => <StoreGameEntry key={game.id}
       cover={{ src: game.iconUrl, fallback: game.name }} title={game.name} metadata={`${game.plays.toLocaleString()} 次下载`}
       action={{ onClick: () => download(game), disabled: busy !== '', label: addLabel(busy === String(game.id), isInstalled(game)) }} />}

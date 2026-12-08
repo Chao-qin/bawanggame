@@ -1,5 +1,6 @@
-import { useContext, useEffect, useRef } from 'react'
+import { useContext } from 'react'
 import { Button, Selector, Slider, Switch } from 'antd-mobile'
+import { PickerSelect } from '../components/PickerSelect.jsx'
 import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
 import { clampScale, DEFAULT_PLACE, effectiveOpacity, effectivePlacement, KEYPAD_FAMILIES, SCALE_RANGE } from './keypad-prefs.js'
 import { before } from '../names.js'
@@ -123,20 +124,77 @@ export function DisplaySettingsFields({ family = 'phone', runtime }) {
   </div>
 }
 
+const DPAD_OPTIONS = [
+  { value: 'standard', label: '标准' },
+  { value: 'mirror', label: '左右镜像' },
+  { value: 'rotate-cw', label: '顺时针 90°' },
+  { value: 'rotate-ccw', label: '逆时针 90°' },
+]
+const SIDES_OPTIONS = [
+  { value: 'swapped', label: '导航键左 / 数字键右' },
+  { value: 'standard', label: '数字键左 / 导航键右' },
+]
+const ACTION_LABELS = {
+  up: '↑', down: '↓', left: '←', right: '→', ok: '确认', choice: '软键 1', back: '软键 2', ret: '返回', clear: '清除',
+}
+const numberLabel = (value) => (value === 'star' ? '*' : value === 'pound' ? '#' : value)
+const actionLabel = (action) => ACTION_LABELS[action] || numberLabel(action.replace(/^num/, ''))
+
 /** The running game's own touch layout (runtime/j2me/touch-layout.js): D-pad direction, digit order and what each
  *  key presses. It applies to the T9 and classic keypads; the classic keypad also keeps its landscape sides here. */
-export function TouchLayoutFields({ style, active }) {
-  const host = useRef(null)
-  const ready = Boolean(useTouchLayout())
+export function TouchLayoutFields({ style, active, getContainer }) {
+  const layout = useTouchLayout()
   const applies = TOUCH_LAYOUT_STYLES.includes(style)
-  useEffect(() => {
-    const node = host.current
-    const adapter = window.__XIAOCHAO_TOUCH_LAYOUT_ADAPTER__
-    if (!active || !applies || !ready || !node || !adapter || !window.TouchLayout) return undefined
-    node.replaceChildren(window.TouchLayout.renderControls(adapter, { sides: style === CLASSIC_KEYPAD.id }))
-    return () => node.replaceChildren()
-  }, [active, applies, ready, style])
+  if (!active) return null
   if (!applies) return <p className="inputMappingStatus">当前键盘没有可调的键位。换成{screenKeypad('t9').name}或{CLASSIC_KEYPAD.name}后，可以调整方向键朝向、数字键顺序和每个键的功能。</p>
-  if (!ready) return <p className="inputMappingStatus">游戏启动后可以调整键位。</p>
-  return <div ref={host} className="touchLayoutEditor" />
+  const adapter = window.__XIAOCHAO_TOUCH_LAYOUT_ADAPTER__
+  const touchLayout = window.TouchLayout
+  if (!layout || !adapter || !touchLayout) return <p className="inputMappingStatus">游戏启动后可以调整键位。</p>
+  const save = (patch) => adapter.save({ ...layout, ...patch })
+  const saveNumber = (index, value) => {
+    const numbers = layout.numbers.slice()
+    const other = numbers.indexOf(value)
+    if (other >= 0 && other !== index) numbers[other] = numbers[index]
+    numbers[index] = value
+    save({ numbers })
+  }
+  const saveAction = (slot, value) => save({ actions: { ...layout.actions, [slot]: value } })
+  const reset = () => {
+    adapter.reset()
+    // A floating keypad goes back to its own place too (runtime/keypad-prefs.js KEYPAD_RESET_EVENT).
+    window.dispatchEvent(new CustomEvent('xiaochao:keypadreset'))
+  }
+  const numberOptions = touchLayout.numbers.map((value) => ({ value, label: numberLabel(value) }))
+  const actionOptions = touchLayout.actions.map((value) => ({ value, label: actionLabel(value) }))
+  return <div className="touchLayoutEditor">
+    <div className="touchLayoutGrid">
+      <div className="touchLayoutField">
+        <span>方向键</span>
+        <PickerSelect value={layout.dpad} options={DPAD_OPTIONS} onChange={(value) => save({ dpad: value })}
+          title="方向键" aria-label="方向键" getContainer={getContainer} />
+      </div>
+      {style === CLASSIC_KEYPAD.id && <div className="touchLayoutField">
+        <span>横屏两侧</span>
+        <PickerSelect value={layout.sides} options={SIDES_OPTIONS} onChange={(value) => save({ sides: value })}
+          title="横屏两侧" aria-label="横屏两侧" getContainer={getContainer} />
+      </div>}
+    </div>
+    <p className="touchLayoutNote">数字键保持 3×4 网格。选择某个槽位时，已占用的数字会自动交换。</p>
+    <div className="touchLayoutNumbers">
+      {layout.numbers.map((number, index) => <div className="touchLayoutSlot" key={index}>
+        <span>槽位 {index + 1}</span>
+        <PickerSelect value={number} options={numberOptions} onChange={(value) => saveNumber(index, value)}
+          title={`数字键槽位 ${index + 1}`} aria-label={`数字键槽位 ${index + 1}`} getContainer={getContainer} />
+      </div>)}
+    </div>
+    <div className="touchLayoutActions">
+      {touchLayout.slots.map((slot) => <div className="touchLayoutAction" key={slot}>
+        <span>{actionLabel(slot)}</span>
+        <PickerSelect value={layout.actions[slot] || slot} options={actionOptions} onChange={(value) => saveAction(slot, value)}
+          title={`「${actionLabel(slot)}」的功能`} aria-label={`${actionLabel(slot)} 的功能`} getContainer={getContainer} />
+      </div>)}
+    </div>
+    <Button size="small" fill="outline" onClick={reset}>恢复默认触摸布局</Button>
+    <p className="touchLayoutNote">浮空键盘的位置和大小同类游戏共用，一并回到默认。</p>
+  </div>
 }

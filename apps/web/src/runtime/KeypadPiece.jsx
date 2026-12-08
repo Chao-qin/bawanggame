@@ -1,71 +1,39 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ActionSheet } from 'antd-mobile'
 import { clampScale, DEFAULT_PLACE, effectiveOpacity, SCALE_RANGE } from './keypad-prefs.js'
 import { useNativeBack } from '../native-back.js'
 import { clampMove, HANDLE, handlePlace, ownPlace, scaledBox } from './keypad-place.js'
 import { observeResize } from './observe-resize.js'
+import { useActionSheetKeys } from '../components/use-action-sheet-keys.js'
 
 // Asks the player to open its 设置 sheet on a tab ('keypad' 键盘, 'mapping' 按键映射); Player in App.jsx listens.
 export const RUNTIME_SHEET_EVENT = 'xiaochao:runtimesheet'
 const OPACITY_STEPS = [0.4, 0.6, 0.8, 1]
 const DRAG_THRESHOLD = 6
 
-// The app's laid-out viewport (responsive.js), which stays right while orientation.js turns the page.
-function viewportSize() {
-  const style = getComputedStyle(document.documentElement)
-  return {
-    width: parseFloat(style.getPropertyValue('--viewport-width')) || window.innerWidth,
-    height: parseFloat(style.getPropertyValue('--viewport-height')) || window.innerHeight,
-  }
-}
-
-// A menu's own keys: the arrows move in it, Tab leaves it.
-function menuKeys(event, onClose) {
-  const items = [...event.currentTarget.querySelectorAll('button:not(:disabled)')]
-  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
-  if (event.key === 'Tab') onClose()
-  else if (step) items[(items.indexOf(document.activeElement) + step + items.length) % items.length]?.focus()
-  else return
-  event.preventDefault()
-}
-
 function KeypadMenu({ anchor, prefs, family, update, onClose }) {
-  const menuRef = useRef(null)
-  const [position, setPosition] = useState(null)
-  useLayoutEffect(() => {
-    const menu = menuRef.current
-    if (!anchor || !menu) return
-    const rect = anchor.getBoundingClientRect()
-    const viewport = viewportSize()
-    const width = menu.offsetWidth
-    const height = menu.offsetHeight
-    const inside = (value, size, limit) => Math.max(8, Math.min(value, limit - size - 8))
-    let left = inside(rect.right - width, width, viewport.width)
-    let top = rect.bottom + 6
-    // Above when there is no room below; beside the handle, never over it, when there is none there either.
-    if (top + height > viewport.height - 8) top = rect.top - height - 6
-    if (top < 8) {
-      top = inside(rect.top, height, viewport.height)
-      left = rect.left - width - 6 >= 8 ? rect.left - width - 6 : inside(rect.right + 6, width, viewport.width)
-    }
-    setPosition({ left, top })
-  }, [anchor])
-  useEffect(() => {
-    const onDown = (event) => {
-      if (menuRef.current?.contains(event.target) || anchor?.contains(event.target)) return
-      onClose()
-    }
-    document.addEventListener('pointerdown', onDown, true)
-    return () => document.removeEventListener('pointerdown', onDown, true)
-  }, [anchor, onClose])
   useNativeBack(true, onClose, { escape: true })
-  // Once it has its place: it cannot take the focus before it is shown.
-  useEffect(() => { if (position) menuRef.current.focus({ preventScroll: true }) }, [position])
+  useActionSheetKeys({
+    open: true,
+    popupClass: 'keypadActionSheet',
+    label: '键盘菜单',
+    actions: [
+      { role: 'menuitem' },
+      { role: 'menuitem' },
+      { role: 'menuitem' },
+      { role: 'menuitem' },
+      { role: 'menuitem' },
+    ],
+    initialIndex: 0,
+    onClose,
+  })
+  // An action that opens the settings sheet passes the focus on; anything else gives it back to the game.
+  const openingSheet = useRef(false)
   useEffect(() => {
     // Back to what it was opened from, or to the game, which reads keys only while it has the focus.
     return () => {
-      const active = document.activeElement
-      if (active && active !== document.body && !active.closest('.keypadMenu')) return
+      if (openingSheet.current) return
       (document.querySelector('.player ruffle-player') || anchor)?.focus({ preventScroll: true })
     }
   }, [anchor])
@@ -77,32 +45,42 @@ function KeypadMenu({ anchor, prefs, family, update, onClose }) {
     update({ opacity: String(next) })
   }
   const openSheet = (name) => {
+    openingSheet.current = true
     onClose()
     window.dispatchEvent(new CustomEvent(RUNTIME_SHEET_EVENT, { detail: { name } }))
   }
   const container = anchor?.closest('.player')?.querySelector('.runtime-overlay-root') || document.body
-  return createPortal(<div ref={menuRef} className="keypadMenu" role="menu" aria-label="键盘菜单" tabIndex={-1} onKeyDown={(event) => menuKeys(event, onClose)}
-    style={position ? { left: position.left, top: position.top } : { visibility: 'hidden' }}
-    onPointerDown={(event) => event.stopPropagation()}>
-    <p className="keypadMenuHint">按住键盘上方的拖动键，可移到屏幕任何位置</p>
-    <div className="keypadMenuRow">
-      <span>大小</span>
-      <button type="button" aria-label="缩小键盘" disabled={prefs.scale <= SCALE_RANGE.min} onClick={() => update({ scale: clampScale(prefs.scale - SCALE_RANGE.step) })}>−</button>
-      <output aria-live="polite">{Math.round(prefs.scale * 100)}%</output>
-      <button type="button" aria-label="放大键盘" disabled={prefs.scale >= SCALE_RANGE.max} onClick={() => update({ scale: clampScale(prefs.scale + SCALE_RANGE.step) })}>+</button>
-    </div>
-    <div className="keypadMenuRow">
-      <span>透明度</span>
-      <button type="button" aria-label="更透明" disabled={opacity <= OPACITY_STEPS[0]} onClick={() => stepOpacity(-1)}>−</button>
-      <output aria-live="polite">{Math.round(opacity * 100)}%</output>
-      <button type="button" aria-label="更不透明" disabled={opacity >= 1} onClick={() => stepOpacity(1)}>+</button>
-    </div>
-    <button type="button" role="menuitem" className="keypadMenuItem" onClick={() => update(DEFAULT_PLACE)}>恢复默认位置和大小</button>
-    <button type="button" role="menuitem" className="keypadMenuItem" onClick={() => { onClose(); update({ placement: 'docked' }) }}>固定到布局中（取消浮空）</button>
-    <button type="button" role="menuitem" className="keypadMenuItem" onClick={() => { onClose(); update({ visible: false }) }}>隐藏键盘</button>
-    <button type="button" role="menuitem" className="keypadMenuItem" onClick={() => openSheet('keypad')}>更多键盘设置…</button>
-    <button type="button" role="menuitem" className="keypadMenuItem" onClick={() => openSheet('mapping')}>按键映射…</button>
-  </div>, container)
+  return <ActionSheet
+    visible
+    getContainer={container}
+    popupClassName="keypadActionSheet"
+    extra={<div className="keypadMenuExtra">
+      <p className="keypadMenuHint">按住键盘上方的拖动键，可移到屏幕任何位置</p>
+      <div className="keypadMenuRow">
+        <span>大小</span>
+        <button type="button" aria-label="缩小键盘" disabled={prefs.scale <= SCALE_RANGE.min} onClick={() => update({ scale: clampScale(prefs.scale - SCALE_RANGE.step) })}>−</button>
+        <output aria-live="polite">{Math.round(prefs.scale * 100)}%</output>
+        <button type="button" aria-label="放大键盘" disabled={prefs.scale >= SCALE_RANGE.max} onClick={() => update({ scale: clampScale(prefs.scale + SCALE_RANGE.step) })}>+</button>
+      </div>
+      <div className="keypadMenuRow">
+        <span>透明度</span>
+        <button type="button" aria-label="更透明" disabled={opacity <= OPACITY_STEPS[0]} onClick={() => stepOpacity(-1)}>−</button>
+        <output aria-live="polite">{Math.round(opacity * 100)}%</output>
+        <button type="button" aria-label="更不透明" disabled={opacity >= 1} onClick={() => stepOpacity(1)}>+</button>
+      </div>
+    </div>}
+    actions={[
+      { key: 'reset', text: '恢复默认位置和大小', onClick: () => update(DEFAULT_PLACE) },
+      { key: 'dock', text: '固定到布局中（取消浮空）', onClick: () => { onClose(); update({ placement: 'docked' }) } },
+      { key: 'hide', text: '隐藏键盘', onClick: () => { onClose(); update({ visible: false }) } },
+      { key: 'keypad', text: '更多键盘设置…', onClick: () => openSheet('keypad') },
+      { key: 'mapping', text: '按键映射…', onClick: () => openSheet('mapping') },
+    ]}
+    cancelText="取消"
+    closeOnMaskClick
+    onClose={onClose}
+    onMaskClick={onClose}
+  />
 }
 
 /**

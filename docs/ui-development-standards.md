@@ -73,6 +73,24 @@ choice directly), not `matchMedia` itself.
   Error paths about storage, downloads and permissions are part of this rule.
 - External links leave the app for the system browser; the app's own routes stay inside it.
 
+### Dropdowns And Choice Menus
+
+- A choice among many options uses the component library, not a native `<select>`: `components/PickerSelect.jsx`
+  (antd-mobile `Picker`) for a value in a form or filter, an antd-mobile `ActionSheet` for a menu of commands or
+  themes. Native selects bring the operating system's popup, ignore the app theme and cannot be styled.
+- `dropdowns.test.js` rejects a native select in `apps/web/src`; `verify:dropdowns` checks the store category, the
+  theme sheet and, with `VERIFY_J2ME_FILE`, the runtime touch layout, floating keypad menu and simulator settings.
+- antd-mobile renders ActionSheet actions as anchors without `href`, so they are not keyboard-focusable on their own.
+  A sheet of choices passes `components/use-action-sheet-keys.js`: name the sheet as a dialog, make every action
+  focusable, expose the current choice (`role="menuitemradio"` + `aria-checked`) or commands (`role="menuitem"`),
+  focus the current/first action on open, support ArrowUp/Down/Home/End, Enter and Space, and restore focus on close.
+- Keep the selected value visible on the trigger and keep the existing save/filter handler as the only owner of the
+  choice; a dropdown change must not add a second source of truth.
+- A bottom sheet that can be taller than the viewport (for example the floating keypad menu in landscape) caps its
+  visible `.adm-popup-body` to the visual viewport and top safe area and scrolls the `.adm-action-sheet` content; do
+  not let content start above the viewport or become unreachable. Width/radius rules target `.adm-popup-body`, never
+  the 0×0 `.adm-popup` wrapper.
+
 ## Responsive Layout
 
 - Design against available width, visual height, orientation, and safe-area insets, not named device models.
