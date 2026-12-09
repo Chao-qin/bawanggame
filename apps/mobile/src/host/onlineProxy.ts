@@ -4,7 +4,7 @@
 // the static web root and the page reads it back from the local server.
 import { flashCatalogPath, flashCatalogQuery, parseFlashArchiveCatalog, parseFlashArchiveDetail } from '../../../server/src/flash/flashCatalog'
 import {
-  allowedStoreUrl, isZipHeader, JAVA_DEFAULT_BASE, parseStoreCatalog, parseStoreDetail, storeCatalogQuery,
+  allowedStoreUrl, isZipHeader, JAVA_DEFAULT_BASE, parseStoreCatalog, parseStoreDetail, parseStoreScreenshot, storeCatalogQuery,
   storeCatalogUrl, storeDetailUrl, storeHosts, storeJarName, validStoreId,
 } from '../../../server/src/java/javaCatalog'
 
@@ -113,6 +113,13 @@ export async function handleOnlineRequest(path: string, deps: OnlineDeps): Promi
       return json(200, { source: JAVA_DEFAULT_BASE, siteUrl: JAVA_DEFAULT_BASE, ...catalog })
     }
     if (url.pathname === '/__52java/download') return await javaDownload(deps, url.searchParams.get('id'))
+    if (url.pathname === '/__52java/screenshot') {
+      const id = url.searchParams.get('id')
+      if (!validStoreId(id)) return json(400, { error: 'invalid_game_id' })
+      const detailUrl = storeDetailUrl(JAVA_DEFAULT_BASE, id)
+      const iconUrl = await text(deps, detailUrl, 4000).then((html) => parseStoreScreenshot(html, detailUrl), () => null)
+      return json(200, { iconUrl })
+    }
     if (url.pathname === '/__52java/open') return json(200, { url: JAVA_DEFAULT_BASE })
     if (url.pathname === '/__flash/catalog') {
       const html = await text(deps, FLASH_HOMES_BASE + flashCatalogPath(flashCatalogQuery(url.searchParams)), 15_000)

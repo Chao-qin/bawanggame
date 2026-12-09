@@ -261,7 +261,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
     filters={<PickerSelect className="categorySelect" value={category} options={CATEGORY_OPTIONS} onChange={chooseCategory}
       title="选择分类" aria-label="游戏分类" />}>
     {(game) => <StoreGameEntry key={game.id}
-      cover={{ src: game.iconUrl, fallback: game.name }} title={game.name} metadata={`${game.plays.toLocaleString()} 次下载`}
+      cover={{ src: game.iconUrl, lookup: '/__52java/screenshot?id=' + encodeURIComponent(game.id), fallback: game.name }} title={game.name} metadata={`${game.plays.toLocaleString()} 次下载`}
       action={{ onClick: () => download(game), disabled: busy !== '', label: addLabel(busy === String(game.id), isInstalled(game)) }} />}
   </StorePage>
 }

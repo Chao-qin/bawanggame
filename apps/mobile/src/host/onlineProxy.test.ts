@@ -43,6 +43,18 @@ const CATALOG = '<div id="results"><a href="game.php?id=12">仙剑</a> (3) 共 2
 const DETAIL = '<div class="results"><h2>仙剑</h2></div><a href="download.php?id=12&amp;xid=3">下载</a>'
 
 describe('handleOnlineRequest', () => {
+  it('looks up the first screenshot without downloading a game', async () => {
+    const { value, requested, written } = deps({
+      'https://java.52emu.cn/game.php?id=12': { body: '<div class="shots"><img src="http://images.7723.cn/first.jpg"><img src="/second.jpg"></div>' },
+    })
+    expect(await handleOnlineRequest('/__52java/screenshot?id=12', value)).toEqual({
+      status: 200, body: { iconUrl: 'https://images.7723.cn/first.jpg' },
+    })
+    expect(await handleOnlineRequest('/__52java/screenshot?id=13', value)).toEqual({ status: 200, body: { iconUrl: null } })
+    expect(requested).toEqual(['https://java.52emu.cn/game.php?id=12', 'https://java.52emu.cn/game.php?id=13'])
+    expect(written).toEqual({})
+  })
+
   it('answers the 52java catalog with the desktop proxy JSON shape', async () => {
     const { value } = deps({ 'https://java.52emu.cn/index.php?q=all&p=2': { body: CATALOG } })
     const result = await handleOnlineRequest('/__52java/catalog?page=2', value)

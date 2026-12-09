@@ -17,6 +17,10 @@ describe('module routes', () => {
   beforeAll(async () => {
     upstream = createServer((req, res) => {
       upstreamPaths.push(req.url ?? '')
+      if (req.url === '/game.php?id=12') {
+        res.writeHead(200).end('<div class="shots"><img src="http://images.7723.cn/first.jpg"><img src="/second.jpg"></div>')
+        return
+      }
       res.writeHead(500).end()
     })
     upstream.listen(0, '127.0.0.1')
@@ -63,6 +67,18 @@ describe('module routes', () => {
     const unknown = await fetch(`${base}/__52java/unknown`)
     expect(unknown.status).toBe(404)
     expect(await unknown.text()).toBe('Not found')
+  })
+
+  it('returns optional artwork separately from the catalog and reuses a screenshot lookup', async () => {
+    const path = `${base}/__52java/screenshot`
+    const response = await fetch(path + '?id=12')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('access-control-allow-origin')).toBe('*')
+    expect(await response.json()).toEqual({ iconUrl: 'https://images.7723.cn/first.jpg' })
+    expect(await (await fetch(path + '?id=12')).json()).toEqual({ iconUrl: 'https://images.7723.cn/first.jpg' })
+    expect(upstreamPaths.filter(path => path === '/game.php?id=12')).toHaveLength(1)
+    expect(await (await fetch(path + '?id=13')).json()).toEqual({ iconUrl: null })
+    expect((await fetch(path + '?id=bad')).status).toBe(400)
   })
 
   it('routes Flash catalog and detail requests and upper-cases the game code', async () => {

@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { allowedStoreUrl, isZipHeader, parseStoreCatalog, parseStoreDetail, storeCatalogQuery, storeCatalogUrl, storeHosts, storeJarName } from '../src/java/javaCatalog.js'
+import { allowedStoreUrl, isZipHeader, parseStoreCatalog, parseStoreDetail, parseStoreScreenshot, storeCatalogQuery, storeCatalogUrl, storeHosts, storeJarName } from '../src/java/javaCatalog.js'
 
 const BASE = 'https://java.52emu.cn'
+
+describe('52emu screenshot resolution', () => {
+  const detail = new URL('/game.php?id=1335', BASE)
+  const gallery = (images: string) => `<div class="shots"><div class="title"><h3>游戏截图</h3></div><ul><li>${images}</li></ul></div>`
+
+  it('takes the first screenshot and ignores images outside the gallery', () => {
+    const html = '<img src="/logo.png">' + gallery('<img src="http://images.7723.cn/game.jpg?a=1&amp;b=2"><img src="/other.jpg">')
+    expect(parseStoreScreenshot(html, detail)).toBe('https://images.7723.cn/game.jpg?a=1&b=2')
+    expect(parseStoreScreenshot(gallery('<img src="/game.png">'), detail)).toBe(BASE + '/game.png')
+  })
+
+  it('returns no artwork for missing or unsupported first screenshots', () => {
+    expect(parseStoreScreenshot(gallery('') + '<img src="/ad.jpg">', detail)).toBeNull()
+    expect(parseStoreScreenshot(gallery('<img src="https://example.org/unknown.jpg"><img src="/game.jpg">'), detail)).toBeNull()
+    expect(parseStoreScreenshot(gallery('<img src="data:image/svg+xml,ignored">'), detail)).toBeNull()
+  })
+})
 
 describe('52emu catalog parsing', () => {
   it('reads games, page count and total from the results block', () => {

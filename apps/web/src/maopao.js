@@ -3,12 +3,14 @@
 // (bundled: true); the rest have bundled: false and load from the public vmrp mirror, which allows cross-origin
 // reads. A catalog without the flag (the desktop server's full vendor checkout) has every game locally.
 import { shownText } from './names.js'
+import artwork from './mrp-artwork.json' with { type: 'json' }
 
 export const MRP_CATALOG_URL = '/maopao/hall/manifest.json'
 export const MRP_REMOTE_BASE = 'https://vmrp.github.io/public/mrps/'
 const LOCAL_BASE = '/maopao/public/mrps/'
 
 export function normalizeMrpEntry(entry) {
+  const image = Object.hasOwn(artwork, entry.file) ? artwork[entry.file] : null
   return {
     kind: 'maopao',
     file: entry.file,
@@ -16,7 +18,7 @@ export function normalizeMrpEntry(entry) {
     vendor: shownText(entry.vendor),
     desc: shownText(entry.desc),
     size: entry.size || 0,
-    iconUrl: typeof entry.iconUrl === 'string' ? entry.iconUrl : null,
+    iconUrl: typeof entry.iconUrl === 'string' ? entry.iconUrl : image ? '/mrp-artwork/' + image : null,
     bundled: entry.bundled !== false,
     compat: typeof entry.compat === 'string' ? entry.compat : null,
     local: false,

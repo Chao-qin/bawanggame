@@ -66,6 +66,34 @@ export function storeDetailUrl(base: string, id: string) {
   return url
 }
 
+/** The first screenshot in the detail gallery. Upstream still emits HTTP links to its HTTPS image CDN. */
+export function parseStoreScreenshot(html: string, detailUrl: URL): string | null {
+  const markup = html.replace(/<!--[\s\S]*?-->/g, '')
+  const gallery = /<div\b[^>]*\sclass=["'][^"']*\bshots\b[^"']*["'][^>]*>/i.exec(markup)
+  if (!gallery) return null
+  let depth = 1
+  for (const tag of markup.slice(gallery.index + gallery[0].length).matchAll(/<\/?div\b[^>]*>|<img\b[^>]*>/gi)) {
+    if (/^<\/div/i.test(tag[0])) {
+      if (--depth === 0) break
+    } else if (/^<div/i.test(tag[0])) {
+      depth++
+    } else {
+      const src = /\ssrc=["']([^"']+)["']/i.exec(tag[0])?.[1]
+      if (!src) return null
+      try {
+        const source = new URL(src.replace(/&amp;/gi, '&'), detailUrl)
+        const url = source.hostname === 'images.7723.cn' && source.protocol === 'http:'
+          ? new URL(source.href.replace(/^http:/, 'https:'))
+          : source
+        const cdn = url.hostname === 'images.7723.cn'
+        if (url.protocol !== 'https:' || url.username || url.password || (cdn ? url.port : url.origin !== detailUrl.origin)) return null
+        return url.href
+      } catch { return null }
+    }
+  }
+  return null
+}
+
 /** The game title and its download link on a game detail page, or the error the proxy answers with. */
 export function parseStoreDetail(html: string, id: string, base: string): { game: StoreGame; downloadUrl: URL } | { error: 'game_not_found' | 'download_not_found' } {
   const titleMarkup = html.match(/<div\s+class=["']results["'][^>]*>\s*<h2>([\s\S]*?)<\/h2>/i)?.[1] ?? ''
