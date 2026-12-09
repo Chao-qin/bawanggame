@@ -1,6 +1,7 @@
 import { Button, Card } from 'antd-mobile'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { mrpBadges } from '../maopao.js'
+import { onlineFetch } from '../online.js'
 
 function initialFor(value) {
   return (value || '?').trim().charAt(0).toUpperCase()
@@ -9,10 +10,38 @@ function initialFor(value) {
 /** Where a library's game is kept. */
 export const placeLabel = (game) => (game.local ? '本机已安装' : game.kind === 'j2me' ? '服务器提供' : game.kind === 'flash' ? '内置' : '')
 
-export function GameArtwork({ src, name, className = '' }) {
+export function GameArtwork({ src, lookup, name, className = '' }) {
   const [failed, setFailed] = useState(null)
-  return <span className={`gameArtwork ${className}`} aria-hidden="true">
-    {src && src !== failed ? <img src={src} alt="" onError={() => setFailed(src)} /> : initialFor(name)}
+  const [result, setResult] = useState(null)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (src || !lookup) return
+    const controller = new AbortController()
+    async function load() {
+      try {
+        const response = await onlineFetch(lookup, controller.signal)
+        if (!response.ok) return
+        const { iconUrl } = await response.json()
+        if (!controller.signal.aborted && typeof iconUrl === 'string') setResult({ lookup, iconUrl })
+      } catch { /* A missing screenshot leaves the existing artwork placeholder. */ }
+    }
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || controller.signal.aborted) return
+      observer.disconnect()
+      void load()
+    }) : null
+    if (observer) observer.observe(ref.current)
+    else void load()
+    return () => {
+      observer?.disconnect()
+      controller.abort()
+    }
+  }, [src, lookup])
+  const image = src || (result?.lookup === lookup ? result?.iconUrl : null)
+  return <span ref={ref} className={`gameArtwork ${className}`} aria-hidden="true">
+    {image && image !== failed
+      ? <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy={lookup ? 'no-referrer' : undefined} onError={() => setFailed(image)} />
+      : initialFor(name)}
   </span>
 }
 
@@ -48,7 +77,7 @@ export function RecentGameEntry({ game, onOpen }) {
 
 export function StoreGameEntry({ title, metadata, action, cover }) {
   return <Card className="storeCard" bodyClassName="storeCardBody">
-    <GameArtwork className="flashCover" src={cover.src} name={cover.fallback} />
+    <GameArtwork className="flashCover" src={cover.src} lookup={cover.lookup} name={cover.fallback} />
     <div className="storeInfo">
       <h3 className="storeInfoTitle">{title}</h3>
       <p className="storeInfoMeta">{metadata}</p>

@@ -1,7 +1,7 @@
 import { All, Controller, Inject, Injectable, Module, Options, Req, Res } from '@nestjs/common'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { requestUrl, sendJson } from '../common/http-response.js'
-import { allowedStoreUrl, isZipHeader, JAVA_DEFAULT_BASE, parseStoreCatalog, parseStoreDetail, storeCatalogQuery, storeCatalogUrl, storeDetailUrl, storeHosts, storeJarName, validStoreId, type StoreCatalog, type StoreCatalogQuery, type StoreGame } from './javaCatalog.js'
+import { allowedStoreUrl, isZipHeader, JAVA_DEFAULT_BASE, parseStoreCatalog, parseStoreDetail, parseStoreScreenshot, storeCatalogQuery, storeCatalogUrl, storeDetailUrl, storeHosts, storeJarName, validStoreId, type StoreCatalog, type StoreCatalogQuery, type StoreGame } from './javaCatalog.js'
 
 @Injectable()
 export class JavaService {
@@ -9,6 +9,7 @@ export class JavaService {
   private readonly hosts = storeHosts(this.base)
   private readonly maxBytes = Number(process.env['52JAVA_MAX_BYTES'] ?? 64 * 1024 * 1024)
   private readonly cache = new Map<string, { expires: number; value: StoreCatalog }>()
+  private readonly screenshots = new Map<string, { expires: number; value: Promise<string | null> }>()
 
   async catalog(options: StoreCatalogQuery): Promise<StoreCatalog> {
     const key = `${options.page}:${options.query}:${options.category}`
@@ -19,6 +20,25 @@ export class JavaService {
     const value = parseStoreCatalog(await response.text(), options.page)
     this.cache.set(key, { expires: Date.now() + 60_000, value })
     return value
+  }
+
+  screenshot(id: string) {
+    const cached = this.screenshots.get(id)
+    if (cached && cached.expires > Date.now()) return cached.value
+    if (this.screenshots.size >= 512 && !cached) this.screenshots.delete(this.screenshots.keys().next().value!)
+    const url = storeDetailUrl(this.base, id)
+    const entry = {
+      expires: Date.now() + 60_000,
+      value: this.fetchScreenshot(url).catch(() => null),
+    }
+    this.screenshots.set(id, entry)
+    return entry.value
+  }
+
+  private async fetchScreenshot(url: URL) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(4000), redirect: 'error' })
+    if (!response.ok) return null
+    return parseStoreScreenshot(await response.text(), url)
   }
 
   async download(res: ServerResponse, id: string) {
@@ -117,6 +137,13 @@ class JavaController {
     const id = requestUrl(req).searchParams.get('id')
     if (!id) return sendJson(res, 400, { error: 'missing_id' })
     await this.java.download(res, id)
+  }
+
+  @All('screenshot')
+  async screenshot(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
+    const id = requestUrl(req).searchParams.get('id')
+    if (!validStoreId(id)) return sendJson(res, 400, { error: 'invalid_game_id' })
+    sendJson(res, 200, { iconUrl: await this.java.screenshot(id) })
   }
 
   @All('open')
