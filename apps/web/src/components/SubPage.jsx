@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { ActionBarContext } from './ActionBar.jsx'
 import { useNativeBack } from '../native-back.js'
 import { PageBar } from './PageBar.jsx'
 import './sub-page.css'
@@ -13,6 +14,7 @@ export function SubPage({ title, actions, tabs, hidden = false, scrollKey, onBac
   const page = useRef(null)
   const scroll = useRef({ key: scrollKey, top: 0 })
   const focused = useRef(null)
+  const [actionsHost, setActionsHost] = useState(null)
   useNativeBack(!hidden, onBack)
   useLayoutEffect(() => {
     if (hidden) return
@@ -25,7 +27,7 @@ export function SubPage({ title, actions, tabs, hidden = false, scrollKey, onBac
     const target = last?.isConnected && page.current.contains(last) ? last : body.current
     target.focus({ preventScroll: true })
   }, [hidden, scrollKey])
-  return <section ref={page} className="subPage" hidden={hidden} aria-label={title} onFocus={(event) => { if (page.current.contains(event.target)) focused.current = event.target }}>
+  return <ActionBarContext.Provider value={actionsHost}><section ref={page} className="subPage" hidden={hidden} aria-label={title} onFocus={(event) => { if (page.current.contains(event.target)) focused.current = event.target }}>
     <PageBar title={title} onBack={onBack} actions={actions} />
     {tabs && <div className="subPageTabs">{tabs}</div>}
     <main ref={body} className="subPageBody" tabIndex={-1}
@@ -33,5 +35,6 @@ export function SubPage({ title, actions, tabs, hidden = false, scrollKey, onBac
       onScroll={(event) => { if (event.target === body.current && body.current.clientHeight) scroll.current.top = body.current.scrollTop }}>
       <div className="subPageColumn">{children}</div>
     </main>
-  </section>
+    <div className="uiActionBarHost" ref={setActionsHost} />
+  </section></ActionBarContext.Provider>
 }

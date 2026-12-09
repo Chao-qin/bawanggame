@@ -74,7 +74,8 @@ export default defineConfig({
   ],
   server: {
     host: '0.0.0.0',
-    port: 5173,
+    port: Number(process.env.WEB_PORT || 5173),
+    strictPort: true,
     proxy: {
       ...Object.fromEntries(proxyTargets.filter((p) => p !== '/dasong').map((p) => [p, apiTarget])),
       '/dasong': {target: 'http://127.0.0.1:8091', changeOrigin: true, rewrite: (path) => path.replace(/^\/dasong/, '')},

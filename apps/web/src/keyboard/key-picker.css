@@ -56,7 +56,7 @@ body.runtime-active .keyPickerPopup, body.runtime-active .keyPickerPopup * { tou
 
 /* ---- The drawn keyboard: dark on every theme, on its own console. ---- */
 .screenKeys { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.screenKeysConsole { padding: 12px; border-radius: 22px; background: radial-gradient(120% 140% at 50% 0%, #1b2638, #0b1018 70%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 24px rgb(0 0 0 / 0.22); }
+.screenKeysConsole { padding: var(--ui-space-3); border-radius: var(--ui-radius-sm); background: #101722; border: 1px solid var(--ui-border); }
 .screenKeysBoard { width: min(100%, calc(min(52vh, 380px) * var(--keypad-ratio)), 460px); aspect-ratio: var(--keypad-ratio); margin-inline: auto; cursor: pointer; }
 /* A finger that swipes over the keys scrolls the page; a capture needs the keys held. */
 .screenKeysBoard .keyboardCanvas { width: 100%; height: 100%; touch-action: pan-y; }
@@ -67,13 +67,18 @@ body.runtime-active .keyPickerPopup, body.runtime-active .keyPickerPopup * { tou
 .screenKeysConsole[data-wide] .keyboardCanvas { touch-action: pan-x pan-y; }
 .screenKeysConsole[data-capturing] .keyboardCanvas { touch-action: none; }
 body.runtime-active .runtimeSheet .screenKeysConsole[data-wide], body.runtime-active .runtimeSheet .screenKeysConsole[data-wide] * { touch-action: pan-x pan-y !important; }
-.screenKeysSelect { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.screenKeysSelect .adm-button { min-width: 72px; min-height: 44px; }
 .screenKeysChanged { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
 .screenKeysChanged > li { display: flex; align-items: center; }
 .screenKeysChanged button:first-child { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px 0 0; border: 0; background: transparent; color: var(--ui-muted); font: inherit; }
 .screenKeysChanged i { font-style: normal; }
 .screenKeysChanged .keyCap:last-child { --cap: var(--ui-accent-soft); color: var(--ui-accent); }
+.screenKeysLegend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 0 var(--ui-space-4); margin: 0; padding: 0; list-style: none; }
+.screenKeysLegend button { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ui-space-1); width: 100%; min-height: var(--ui-control-min-height); padding: var(--ui-space-2) 0; border: 0; border-bottom: 1px solid var(--ui-border); background: transparent; color: var(--ui-text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.screenKeysLegend button > * { overflow-wrap: anywhere; }
+.screenKeysLegend small { grid-column: 1 / -1; color: var(--ui-muted); font-size: 11px; }
+.screenKeysLegend button:focus-visible { outline: 2px solid var(--ui-focus); }
+.keyInputMapping { display: grid; gap: var(--ui-space-2); padding-bottom: var(--ui-space-3); border-bottom: 1px solid var(--ui-border); }
+.keyInputMapping h3 { margin: 0; font-size: var(--ui-section-title-size); }
 .screenKeysChanged button:focus-visible { outline: 2px solid var(--ui-focus); border-radius: 10px; }
 @media (max-height: 480px) {
   .screenKeysConsole:not([data-wide]) .screenKeysBoard { width: min(100%, calc(56vh * var(--keypad-ratio))); }

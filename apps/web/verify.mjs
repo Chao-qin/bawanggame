@@ -842,7 +842,7 @@ try {
     await sleep(100)
     await evaluate(`document.querySelector('.runtimeToolbar [aria-label="设置"]').click(); true`)
     await sleep(700)
-    for (const tab of ['屏幕键盘', '按键映射', '画面', '模拟器']) {
+    for (const tab of ['操作方案', '画面', '模拟器']) {
       await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '${tab}').click(); true`)
       await sleep(400)
       const sheet = await evaluate(`(() => { const sheet = ${visibleSheet}; const r = sheet.getBoundingClientRect(); return { title: sheet.querySelector('.runtimeSheetHeader strong')?.textContent, tab: sheet.querySelector('.adm-tabs-tab-active')?.textContent.trim(), width: r.width, height: r.height, viewport: innerWidth, settings: !!sheet.querySelector('.panel-box') } })()`)
@@ -860,7 +860,7 @@ try {
     await sleep(150)
     await evaluate(`document.querySelector('.runtimeToolbar [aria-label="设置"]').click(); true`)
     await sleep(400)
-    await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '屏幕键盘').click(); true`)
+    await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '操作方案').click(); true`)
     await sleep(400)
     const sheetBox = await evaluate(`(() => { const sheet = [...document.querySelectorAll('.runtimeSettingsTabs > .adm-tabs-content')].find((node) => node.getBoundingClientRect().height > 0); const r = sheet.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, overflow: sheet.scrollHeight - sheet.clientHeight, touchAction: getComputedStyle(sheet).touchAction } })()`)
     const frameBox = inRuntimeFrame ? await (async () => { inRuntimeFrame = false; const box = await evaluate(`(() => { const r = document.querySelector('.runtimeFrame').getBoundingClientRect(); return { x: r.left, y: r.top } })()`); inRuntimeFrame = true; return box })() : { x: 0, y: 0 }

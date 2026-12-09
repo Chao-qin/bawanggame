@@ -74,8 +74,7 @@ function KeypadMenu({ anchor, prefs, family, update, onClose, scale, onScale, on
       { key: 'reset', text: '恢复这个键盘的位置和大小', onClick: onReset },
       { key: 'dock', text: '固定到布局中（取消浮空）', onClick: () => { onClose(); update({ placement: 'docked' }) } },
       { key: 'hide', text: '隐藏键盘', onClick: () => { onClose(); update({ visible: false }) } },
-      { key: 'keypad', text: '更多键盘设置…', onClick: () => openSheet('keypad') },
-      { key: 'mapping', text: '按键映射…', onClick: () => openSheet('mapping') },
+      { key: 'operations', text: '操作方案设置…', onClick: () => openSheet('mapping') },
     ]}
     cancelText="取消"
     closeOnMaskClick

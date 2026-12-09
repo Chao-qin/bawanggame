@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Popup } from 'antd-mobile'
+import { ActionBarContext } from '../components/ActionBar.jsx'
 import { useNativeBack } from '../native-back.js'
 import './runtime-sheet.css'
 
@@ -12,6 +13,7 @@ import './runtime-sheet.css'
  */
 export function RuntimeSheet({ visible, onClose, title, getContainer, children, forceRender = false }) {
   const panel = useRef(null)
+  const [actionsHost, setActionsHost] = useState(null)
   useNativeBack(visible, onClose, { escape: true })
   useEffect(() => {
     if (visible && !panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true })
@@ -28,12 +30,13 @@ export function RuntimeSheet({ visible, onClose, title, getContainer, children, 
     bodyClassName="runtimeSheet"
     afterShow={() => { if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true }) }}
   >
-    <section ref={panel} className="runtimeSheetPanel" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} data-open={visible}>
+    <ActionBarContext.Provider value={actionsHost}><section ref={panel} className="runtimeSheetPanel" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} data-open={visible}>
       <header className="runtimeSheetHeader">
         <strong>{title}</strong>
         <Button size="small" fill="none" onClick={onClose}>关闭</Button>
       </header>
       {children}
-    </section>
+    <div className="uiActionBarHost" ref={setActionsHost} />
+    </section></ActionBarContext.Provider>
   </Popup>
 }

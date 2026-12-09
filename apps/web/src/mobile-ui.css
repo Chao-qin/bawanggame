@@ -17,6 +17,11 @@
   --ui-control-min-height: 44px;
   --ui-line-body: 1.6;
   --ui-text-on-surface: var(--ui-text);
+  --ui-section-gap: 24px;
+  --ui-section-title-size: 15px;
+  --ui-field-gap: 8px;
+  --ui-action-padding: 8px;
+  --ui-menu-width: 560px;
 }
 /* The palettes (theme.js, brand/README.md). Every text colour meets AA on every ground it is used on (theme.test.js). */
 /* 夜潮 */
@@ -835,6 +840,8 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
   will-change: transform;
 }
 .runtimeSheetPanel { display: flex; flex-direction: column; min-height: 0; }
+.runtimeSheetPanel > .uiActionBarHost { flex: none; }
+.uiActionBarHost { flex: none; }
 .runtimeSheetHeader, .inputMappingFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .runtimeSheetHeader strong { font-size: 16px; }
 /* J2ME game settings: panel.js renders into the sheet; its own drawer chrome is not needed there, and its colours follow
@@ -876,7 +883,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 :is(.runtimeSheet, .keyboardSystem) .adm-selector-item-description { color: var(--ui-muted); }
 .runtimeSheetSection { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
 .runtimeSheetSection > h3 { margin: 0; color: var(--ui-accent); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
-.runtimeSheetField { display: grid; gap: 6px; }
+.runtimeSheetField { display: grid; gap: var(--ui-field-gap); min-width: 0; }
 .runtimeSheetField .inputMappingStatus small, .runtimeSheetSwitch small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 12px; }
 .runtimeSheetSwitch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
 .inputMappingStatus { color: var(--ui-muted); font-size: 13px; }
@@ -1125,10 +1132,8 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ui-space-3);
-  padding: var(--ui-space-3);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-surface);
+  padding-block: var(--ui-space-4);
+  border-top: 1px solid var(--ui-border);
 }
 .keyboardSystemSection > h3 { margin: 0; font-size: 16px; }
 /* A floating keypad piece's handle (runtime/KeypadPiece.jsx) drags it and opens the keypad menu. It is in the keypad

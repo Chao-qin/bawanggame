@@ -1,0 +1,4 @@
+.uiActionBar { flex: none; border-top: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-text); }
+.uiActionBar > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ui-space-2); max-width: var(--ui-content-width); margin-inline: auto; padding: var(--ui-action-padding) max(var(--ui-space-4), var(--safe-area-right, 0px)) max(var(--ui-action-padding), var(--safe-area-bottom, 0px)) max(var(--ui-space-4), var(--safe-area-left, 0px)); }
+.uiActionBar .adm-button { min-height: var(--ui-control-min-height); font-size: 14px; }
+.uiActionBar .adm-button:first-child:not(:last-child) { margin-right: auto; }

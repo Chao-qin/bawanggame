@@ -55,9 +55,9 @@ function ActionRow({ action, label, triggers, names, capturing, disabled, runtim
  * keyboard: its rows are the ones in use, and more are added by picking them. A phone's keys are grouped; its digits
  * fold away until wanted.
  */
-export function TriggerEditor({ runtime, triggers, names, capturing = '', disabled = false, onCapture, onRemove, getContainer }) {
+export function TriggerEditor({ runtime, triggers, names, capturing = '', disabled = false, onCapture, onRemove, getContainer, targetFilter = null }) {
   const family = familyForRuntime(runtime)
-  const targets = triggerTargets(runtime, triggers)
+  const targets = targetFilter || triggerTargets(runtime, triggers)
   const [adding, setAdding] = useState(false)
   const groups = family.actions
     ? (() => {
@@ -82,7 +82,7 @@ export function TriggerEditor({ runtime, triggers, names, capturing = '', disabl
       {group.label && <h4>{group.label}</h4>}
       {rows(group.items)}
     </section>)}
-  {!family.actions && <>
+  {!family.actions && !targetFilter && <>
     {!targets.length && <p className="inputMappingStatus">还没有设置。手柄按键不起作用，实体键盘直接输入游戏。</p>}
     <button type="button" className="triggerMore" disabled={disabled} onClick={() => setAdding(true)}>＋ 添加一个游戏按键</button>
     <TargetPicker open={adding} title="游戏里的哪个键？" hint="选好之后，再按实体键盘或手柄上用来按它的键。" family={family.id} names={names} onClose={() => setAdding(false)} getContainer={getContainer}

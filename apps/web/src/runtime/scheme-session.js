@@ -29,6 +29,7 @@ export function useSchemeSession(game, orientation) {
     }
     return {
       family,
+      forcePinned: true,
       game: gameId,
       scheme,
       triggers,

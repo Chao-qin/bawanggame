@@ -336,7 +336,7 @@ try {
       }
     })()`)
     check('DROP-8 floating keypad menu is an ActionSheet with steppers and commands',
-      menu.visible && menu.steppers.length === 2 && ['恢复默认位置和大小', '固定到布局中（取消浮空）', '隐藏键盘', '更多键盘设置…', '按键映射…'].every((text) => menu.actions.includes(text)), menu)
+      menu.visible && menu.steppers.length === 2 && ['恢复默认位置和大小', '固定到布局中（取消浮空）', '隐藏键盘', '操作方案设置…'].every((text) => menu.actions.includes(text)), menu)
     check('DROP-8K keypad menu is an accessible, keyboard-focusable command list',
       menu.role === 'dialog' && menu.label === '键盘菜单' && menu.focusInSheet && menu.focusedText === '恢复默认位置和大小' &&
       menu.commandRoles.every((role) => role === 'menuitem') && menu.cancelRole === 'menuitem' &&

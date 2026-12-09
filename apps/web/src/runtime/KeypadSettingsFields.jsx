@@ -1,5 +1,6 @@
 import { useContext } from 'react'
-import { Button, Selector, Slider, Switch } from 'antd-mobile'
+import { Button, Segmented, Selector, Slider, Switch } from 'antd-mobile'
+import { ChoiceSelect } from '../components/ChoiceSelect.jsx'
 import { Hint } from '../components/Hint.jsx'
 import { PickerSelect } from '../components/PickerSelect.jsx'
 import { useKeypadPrefs, useTouchLayout } from './RuntimeKeypad.jsx'
@@ -79,8 +80,8 @@ const pick = (update, key) => ([value]) => value && update({ [key]: value })
 
 /** The on-screen keyboard of one runtime family — shown, style, placement, size, opacity and landscape sides — shared
  *  by the 「键盘」 page and a game's 设置 → 键盘; saved once for every game of the family. `styles`: whether the keyboard is chosen here too. */
-export function KeypadSettingsFields({ family = 'phone', styles = true }) {
-  const [prefs, update] = useKeypadPrefs(family)
+export function KeypadSettingsFields({ family = 'phone', styles = true, session = null, schemeOverrides = false, getContainer }) {
+  const [prefs, update] = useKeypadPrefs(family, session)
   const floatable = KEYPAD_FAMILIES[family].floating.includes(prefs.style)
   const floating = effectivePlacement(prefs, family) === 'floating'
   const split = Boolean(screenKeypad(prefs.style)?.split)
@@ -88,18 +89,26 @@ export function KeypadSettingsFields({ family = 'phone', styles = true }) {
   const floats = floating || screenKeypad(prefs.style)?.split === false
   const opacity = Math.round(effectiveOpacity(prefs, family) * 100)
   const scale = Math.round(prefs.scale * 100)
-  const scheme = useContext(SchemeContext)?.scheme
-  const pinned = (key, hint) => (scheme?.keypad[key] == null ? hint : `由方案「${scheme.name}」决定，修改会存到这个方案里`)
+  const context = useContext(SchemeContext)
+  const scheme = session?.scheme || context?.scheme
+  const pinned = (key, hint) => (schemeOverrides || session?.forcePinned || scheme?.keypad[key] != null
+    ? `由方案「${scheme.name}」决定，修改会存到这个方案里` : hint)
   const styleGroups = keypadStyleGroups(family)
   return <div className="keypadFields">
-    <SwitchRow label="显示屏幕键盘" hint={pinned('visible', '顶栏的键盘按钮也可以随时显示或隐藏')} checked={prefs.visible} onChange={(value) => update({ visible: value })} />
+    {schemeOverrides
+      ? <Field label="屏幕键盘" hint={pinned('visible', '')}>
+        <Segmented block options={[{ label: '跟随设置', value: 'auto' }, { label: '显示', value: 'show' }, { label: '隐藏', value: 'hide' }]}
+          value={scheme?.keypad.visible == null ? 'auto' : scheme.keypad.visible ? 'show' : 'hide'}
+          onChange={(value) => update({ visible: value === 'auto' ? null : value === 'show' })} />
+      </Field>
+      : <SwitchRow label="显示屏幕键盘" hint={pinned('visible', '顶栏的键盘按钮也可以随时显示或隐藏')} checked={prefs.visible} onChange={(value) => update({ visible: value })} />}
     {styles && <Field label="键盘样式" hint={pinned('style', styleHint(family, prefs.style))}>
-      <div className="keypadStyleSheetGroups">
-        {styleGroups.map((group) => <div className="keypadStyleSheetGroup" key={group.id}>
-          {group.label && <h4>{group.label}</h4>}
-          <Selector columns={3} options={styleOptions(group.styles)} value={[prefs.style]} onChange={pick(update, 'style')} />
-        </div>)}
-      </div>
+      <ChoiceSelect title="键盘样式" getContainer={getContainer} value={schemeOverrides ? scheme?.keypad.style || 'auto' : prefs.style}
+        groups={[
+          ...(schemeOverrides ? [{ id: 'follow', label: '默认', options: [{ label: `跟随设置 · ${keypadOf(prefs.style)?.name || '系统默认'}`, value: 'auto' }] }] : []),
+          ...styleGroups.map((group) => ({ id: group.id, label: group.label || '键盘', options: styleOptions(group.styles) })),
+        ]}
+        onChange={(value) => update({ style: value === 'auto' ? null : value })} />
     </Field>}
     <Field label="键盘位置" hint={!floatable
       ? `${CLASSIC_KEYPAD.name}只能嵌入布局`
