@@ -18,6 +18,7 @@ async function bootstrap() {
     .flat()
     .find((item) => item && item.family === 'IPv4' && !item.internal)?.address
   logger.log(`http://localhost:${PORT}`)
+  if (process.env.WEB_DEV_URL) logger.log(`Web UI: ${process.env.WEB_DEV_URL}`)
   if (lanAddress) logger.log(`http://${lanAddress}:${PORT}`)
 }
 

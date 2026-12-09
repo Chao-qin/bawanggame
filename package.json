@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "packageManager": "pnpm@10.20.0",
   "scripts": {
-    "dev": "pnpm --parallel --filter @xiaochao/web --filter @xiaochao/server dev",
+    "dev": "WEB_PORT=${WEB_PORT:-5173} WEB_DEV_URL=http://127.0.0.1:${WEB_PORT:-5173} pnpm --parallel --filter @xiaochao/web --filter @xiaochao/server dev",
     "build": "pnpm --filter @xiaochao/web build",
     "start": "pnpm --filter @xiaochao/server start",
     "test": "pnpm --filter @xiaochao/server test --maxWorkers=4 --minWorkers=1 && pnpm test:web",

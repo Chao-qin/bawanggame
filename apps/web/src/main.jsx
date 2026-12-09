@@ -54,7 +54,7 @@ localJars.onerror = render
 document.head.appendChild(localJars)
 
 // 清理旧版本缓存，避免旧的 /app 页面或过期运行时继续被浏览器提供。
-if (!runtimeFrame && 'serviceWorker' in navigator && location.port !== '5173') {
+if (!runtimeFrame && !import.meta.env.DEV && 'serviceWorker' in navigator) {
   clearLegacyBrowserState().catch(() => {})
   // The app's resources are on the device already; kept across its updates, a copy would only be an old one.
   if (!isEmbeddedHost()) window.addEventListener('load', () => {

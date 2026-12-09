@@ -98,6 +98,16 @@ export class AssetsService {
 class AssetsController {
   constructor(@Inject(AssetsService) private readonly assets: AssetsService) {}
 
+  @All('/')
+  async serveHome(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
+    if (process.env.WEB_DEV_URL) {
+      const url = requestUrl(req)
+      res.writeHead(302, { Location: `${process.env.WEB_DEV_URL}${url.search}` }).end()
+      return
+    }
+    await this.assets.send(req, res)
+  }
+
   @All('*')
   async serve(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
     await this.assets.send(req, res)
