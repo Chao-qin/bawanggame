@@ -24,6 +24,6 @@ export function InputMappingPanel({ container, active }) {
   useEffect(() => { if (openId && !opened) setOpenId(null) }, [openId, opened])
   if (!session) return null
   return opened
-    ? <SchemeDetailPage scheme={opened} getContainer={container} onBack={() => setOpenId(null)} />
+    ? <SchemeDetailPage scheme={opened} getContainer={container} pageActive={active && Boolean(shownId)} onBack={() => setOpenId(null)} />
     : <SchemeListPage getContainer={container} onOpen={setOpenId} />
 }

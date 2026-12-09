@@ -63,7 +63,7 @@ export function SchemeManager({ filter, onFilter, error, onOpen, onNew }) {
   const of = (runtime) => schemes.filter((scheme) => scheme.runtime === runtime)
   return <div className="schemeManager">
     {error && <p className="schemeError" role="alert">{error}</p>}
-    <p className="keyboardSystemNote">一套方案就是一组按键映射。可以按游戏类型、单个游戏、横竖屏各存一套；点开方案可以改名、复制、设为默认或删除，游戏里在「设置 → 按键映射」随时切换。</p>
+    <p className="keyboardSystemNote">每套方案保存屏幕键盘和实体按键。可按游戏类型、单个游戏或横竖屏分别设置；游戏里在「设置 → 操作方案」切换。</p>
     <div className="schemeFilter" role="group" aria-label="按游戏类型筛选">
       {[['all', '全部', schemes.length], ...RUNTIMES.map(([id, label]) => [id, label, of(id).length])].map(([id, label, count]) => (
         <button type="button" key={id} aria-pressed={filter === id} onClick={() => onFilter(id)}>{label}<small>{count}</small></button>

@@ -109,7 +109,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const keypadFamily = phoneRuntime ? 'phone' : game.kind === 'flash' ? 'flash' : null
   // The one 设置 sheet: the open tab, or null while closed. It reopens on the tab last shown.
   const [sheetTab, setSheetTab] = useState(null)
-  const [lastSheetTab, setLastSheetTab] = useState(keypadFamily ? 'keypad' : 'emulator')
+  const [lastSheetTab, setLastSheetTab] = useState(keypadFamily ? 'mapping' : 'emulator')
   const openSheet = useCallback((tab) => {
     setSheetTab(tab)
     setLastSheetTab(tab)
@@ -131,9 +131,9 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     setAdjustingScreen(false)
   }, [])
   const hasSettings = Boolean(keypadFamily) || game.kind === 'j2me'
-  // The toolbar shows or hides the keypad at any time; the same choice as 设置 → 键盘 → 显示屏幕键盘.
+  // The toolbar shows or hides the keypad at any time; this is the current scheme's screen keyboard setting.
   const schemes = useSchemeSession(game, runtimeOrientation)
-  const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs(keypadFamily || 'phone', schemes)
+  const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs(keypadFamily || 'phone', schemes && { ...schemes, forcePinned: true })
   const toolbarCollapsed = toolbarChoice?.room === toolbarRoom ? toolbarChoice.collapsed : toolbarRoom !== 'portrait'
   const [toolbarDock, setToolbarDock] = useState({ side: 'left', y: 0.25 })
   const toolbarDrag = useRef(null)
@@ -264,9 +264,9 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     if (requestedOrientation) requestOrientation(requestedOrientation)
   }, [requestedOrientation])
   useEffect(() => () => requestOrientation('auto'), [])
-  // The floating keypad's menu opens the 设置 sheet on its keyboard or mapping tab.
+  // Both floating keypad menu entries open the unified operations tab.
   useEffect(() => {
-    const open = (event) => { if (event.detail?.name === 'keypad' || event.detail?.name === 'mapping') openSheet(event.detail.name) }
+    const open = (event) => { if (event.detail?.name === 'keypad' || event.detail?.name === 'mapping') openSheet('mapping') }
     window.addEventListener(RUNTIME_SHEET_EVENT, open)
     return () => window.removeEventListener(RUNTIME_SHEET_EVENT, open)
   }, [openSheet])
@@ -744,8 +744,8 @@ export default function App() {
         <div className="headerBar">
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
           <div className="headerActions" role="group" aria-label="快捷操作">
-            <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="键盘：按键方案、屏幕键盘与实体手柄">
-              <KeyboardIcon /><span>键盘</span>
+            <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="操作：按键方案、屏幕键盘与实体手柄">
+              <KeyboardIcon /><span>操作</span>
             </Button>
             <InstallShortcutButton active={Boolean(lobbyTab)} />
             <ThemeMenu active={Boolean(lobbyTab)} />

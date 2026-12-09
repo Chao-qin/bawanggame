@@ -1,9 +1,8 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Picker, Tabs } from 'antd-mobile'
 import { RuntimeSheet } from './RuntimeSheet.jsx'
-import { DisplaySettingsFields, KeypadSettingsFields, TouchLayoutFields } from './KeypadSettingsFields.jsx'
+import { DisplaySettingsFields } from './KeypadSettingsFields.jsx'
 import { InputMappingPanel } from './InputMappingPanel.jsx'
-import { useKeypadPrefs } from './RuntimeKeypad.jsx'
 import { SchemeContext } from './scheme-session.js'
 import { ScreenPlaceFields } from './ScreenPlace.jsx'
 
@@ -53,18 +52,10 @@ function EmulatorSettings({ active, ready, onClose, getContainer }) {
  *  steps aside while a key capture runs, so the keys on the screen can be pressed. `screen`: the game's 画面方案
  *  (useScreenPlace); `onAdjustScreen` closes the sheet for 「调整画面」. */
 export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, emulatorReady, screen, onAdjustScreen }) {
-  const [prefs] = useKeypadPrefs(family || 'phone')
   const session = useContext(SchemeContext)
   return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
     <Tabs className="runtimeSettingsTabs" activeKey={tab} onChange={onTabChange}>
-      {family && <Tabs.Tab key="keypad" title="屏幕键盘">
-        <KeypadSettingsFields family={family} />
-        {family === 'phone' && <section className="runtimeSheetSection">
-          <h3>本游戏键位</h3>
-          <TouchLayoutFields style={prefs.style} active={visible && tab === 'keypad'} getContainer={getContainer} />
-        </section>}
-      </Tabs.Tab>}
-      {family && <Tabs.Tab key="mapping" title="按键方案">
+      {family && <Tabs.Tab key="mapping" title="操作方案">
         {session && <InputMappingPanel container={getContainer} active={visible && tab === 'mapping'} />}
       </Tabs.Tab>}
       {family && <Tabs.Tab key="display" title="画面">

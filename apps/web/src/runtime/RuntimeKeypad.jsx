@@ -11,7 +11,7 @@ import './runtime-keypad.css'
  *  the choice, and changing it there changes the scheme. `session`: for the player, which provides the context. */
 export function useKeypadPrefs(family = 'phone', session = null) {
   const context = useContext(SchemeContext)
-  const { scheme, update: updateScheme } = session || context || {}
+  const { scheme, update: updateScheme, forcePinned = false } = session || context || {}
   const pinned = scheme?.keypad
   const [prefs, setPrefs] = useState(() => readKeypadPrefs(undefined, family))
   useEffect(() => {
@@ -32,14 +32,21 @@ export function useKeypadPrefs(family = 'phone', session = null) {
   const update = useCallback((patch) => {
     const keypad = {}
     const own = { ...patch }
+    const builtin = scheme?.id === `builtin:${scheme?.runtime}`
     for (const key of ['visible', 'style']) {
-      if (!(key in own) || pinned?.[key] == null) continue
+      if (builtin && key in own) {
+        if (pinned?.[key] != null) {
+          keypad[key] = null
+        }
+        continue
+      }
+      if (!(key in own) || (!forcePinned && pinned?.[key] == null)) continue
       keypad[key] = own[key]
       delete own[key]
     }
-    if (Object.keys(keypad).length) updateScheme({ keypad: { ...pinned, ...keypad } })
+    if (Object.keys(keypad).length && !updateScheme({ keypad: { ...pinned, ...keypad } })) return
     if (Object.keys(own).length) setPrefs(writeKeypadPrefs(own, { family }))
-  }, [family, pinned, updateScheme])
+  }, [family, forcePinned, pinned, scheme?.id, scheme?.runtime, updateScheme])
   return [shown, update]
 }
 

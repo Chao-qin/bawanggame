@@ -1,31 +1,10 @@
-/* A section that folds away (components/Fold.jsx): antd-mobile Collapse, without the list chrome. */
-.uiFold.adm-collapse { background: transparent; }
-.uiFold .adm-list,
-.uiFold .adm-list-body { border: 0; background: transparent; }
-.uiFold .adm-list-body { border-radius: 0; }
-.uiFold .adm-list-item { padding: 0; background: transparent; }
-.uiFold .adm-list-item-content { padding: 0; border: 0; }
-.uiFold .adm-list-item-content-main { padding: 0; }
-.uiFold .adm-collapse-panel-header { min-height: 44px; }
-.uiFold .adm-list-item-content-arrow { display: flex; align-items: center; }
-.uiFoldToggle {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.uiFoldToggle:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 8px; }
-.uiFoldToggle small { color: var(--ui-muted); font-size: 12px; }
-.uiFoldAction { color: var(--ui-accent); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.uiFoldBody { padding-top: 6px; }
-.uiFold .adm-collapse-panel-content { color: inherit; }
-.uiFold .adm-collapse-panel-content-inner > .adm-list-item { padding: 0; }
-.uiFold .adm-collapse-panel-content-inner .adm-list-item-content { padding: 0; border: 0; }
+.uiFoldToggle { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-3); width: 100%; min-height: var(--ui-control-min-height); padding: var(--ui-space-2) 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.uiFoldHeading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ui-space-1) var(--ui-space-2); min-width: 0; }
+.uiFoldTitle { font-size: var(--ui-section-title-size); font-weight: 600; line-height: var(--ui-line-body); overflow-wrap: anywhere; }
+.uiFoldHeading small { color: var(--ui-muted); font-size: 12px; line-height: var(--ui-line-body); }
+.uiFoldAction { display: inline-flex; flex: none; align-items: center; gap: var(--ui-space-1); color: var(--ui-accent); font-size: 13px; white-space: nowrap; }
+.uiFoldAction svg { transition: transform var(--ui-motion-fast) var(--ui-ease-standard); }
+.uiFoldToggle[aria-expanded="true"] .uiFoldAction svg { transform: rotate(180deg); }
+.uiFoldToggle:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: var(--ui-radius-sm); }
+.uiFoldBody { padding-top: var(--ui-space-2); }
+.uiFoldBody[hidden] { display: none; }

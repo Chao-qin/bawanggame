@@ -4,7 +4,6 @@ import { SubPage } from '../components/SubPage.jsx'
 import { explain } from '../readable.js'
 import { loadClassic } from '../runtime/loadScript.js'
 import { GamepadPanel } from './GamepadPanel.jsx'
-import { KeypadGallery } from './KeypadGallery.jsx'
 import { useSchemesVersion } from './scheme-hooks.js'
 import { NewSchemeSheet, SchemeManager } from './SchemeManager.jsx'
 import { SchemePage } from './SchemePage.jsx'
@@ -33,19 +32,15 @@ function useEngineDefaults() {
   return { ...state, retry: () => setAttempt((value) => value + 1) }
 }
 
-// Three things, not three names for the same thing: a scheme says when it applies, the screen keyboard says what is
-// drawn over the picture, and the physical gamepad is hardware (connection and rumble), not an on-screen style.
-const VIEW_OPTIONS = [{ label: '按键方案', value: 'schemes' }, { label: '屏幕键盘', value: 'keypad' }, { label: '实体手柄', value: 'gamepad' }]
+// A scheme groups screen and physical inputs for a runtime; connected gamepads remain a hardware view.
+const VIEW_OPTIONS = [{ label: '操作方案', value: 'schemes' }, { label: '实体手柄', value: 'gamepad' }]
 // Short enough for a 320px screen: 「Java 游戏、冒泡游戏」 becomes 「Java、冒泡」.
-const FAMILY_OPTIONS = Object.values(KEYBOARD_FAMILIES).map(({ id, runtimeLabel }) => ({ label: runtimeLabel.replace(/ ?游戏/g, ''), value: id }))
-
-/** 「键盘」: every key scheme, every on-screen keyboard, and the gamepad. `scheme`: the id of the one open in a page of its
+/** 「操作」: every input scheme and connected gamepad. `scheme`: the id of the one open in a page of its
  *  own, over this one. Display and per-game touch layouts live in a game's 设置. */
 export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
   const engine = useEngineDefaults()
   useSchemesVersion()
   const [view, setView] = useState('schemes')
-  const [family, setFamily] = useState('phone')
   const [newRuntime, setNewRuntime] = useState(null)
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
@@ -67,21 +62,17 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
   useEffect(() => setNewRuntime(null), [openId, view])
   useEffect(() => setError(''), [openId])
   return <>
-    <SubPage title="键盘" hidden={Boolean(openId)} scrollKey={`${view}|${family}|${view === 'schemes' ? filter : ''}`} onBack={onBack}
+    <SubPage title="操作" hidden={Boolean(openId)} scrollKey={`${view}|${view === 'schemes' ? filter : ''}`} onBack={onBack}
       actions={view === 'schemes' && ready && <Button className="subPageAction" fill="none" onClick={() => setNewRuntime(filter === 'all' ? 'j2me' : filter)}>新建方案</Button>}
       tabs={<div className="keyboardSystem"><Segmented block options={VIEW_OPTIONS} value={view} onChange={setView} /></div>}>
       <div className="keyboardSystem">
         {view === 'schemes' && (ready ? <SchemeManager filter={filter} onFilter={setFilter} error={error} onOpen={onOpen} onNew={setNewRuntime} /> : waiting)}
-        {view === 'keypad' && <>
-          <Segmented block options={FAMILY_OPTIONS} value={family} onChange={setFamily} />
-          <KeypadGallery key={family} family={family} />
-        </>}
         {view === 'gamepad' && <GamepadPanel />}
       </div>
     </SubPage>
     {openId && (opened && ready
       ? <SchemePage key={opened.id} scheme={opened} defaults={engine.families} error={error} keep={keep} onBack={onBack} onOpen={onOpen} onRemove={() => { removed.current = opened.id }} />
-      : <SubPage title="按键映射" onBack={onBack}>{opened ? waiting : missing}</SubPage>)}
+      : <SubPage title="操作方案" onBack={onBack}>{opened ? waiting : missing}</SubPage>)}
     {ready && <NewSchemeSheet runtime={newRuntime} defaults={engine.families} onClose={() => setNewRuntime(null)} onCreated={(scheme) => {
       setNewRuntime(null)
       // A scheme made for one game takes over from whatever that game used, as it does when created in the game; a

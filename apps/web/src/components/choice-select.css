@@ -1,0 +1,9 @@
+.choicePopup.adm-popup { z-index: 1005; }
+.choicePopup .optionSheet { max-width: var(--ui-menu-width); }
+.choiceMenu { display: grid; gap: var(--ui-section-gap); padding-block: var(--ui-space-3); }
+.choiceCategory { display: grid; gap: var(--ui-space-1); }
+.choiceCategory h3 { margin: 0 0 var(--ui-space-1); color: var(--ui-muted); font-size: 12px; font-weight: 600; }
+.choiceCategory .adm-radio { min-height: var(--ui-control-min-height); padding: var(--ui-space-2); border-radius: var(--ui-radius-sm); }
+.choiceCategory .adm-radio-checked { background: var(--ui-accent-soft); }
+.choiceCategory .adm-radio-content { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.choiceCategory small { display: block; color: var(--ui-muted); font-size: 12px; line-height: var(--ui-line-body); }
