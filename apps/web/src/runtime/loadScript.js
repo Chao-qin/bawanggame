@@ -2,7 +2,7 @@ const entries = new Map()
 let nextSessionId = 1
 // The service worker serves runtime files cache-first, so this must change whenever any of them does:
 // bumping it is what makes a returning browser fetch the fixed bundle instead of its cached one.
-const RUNTIME_VERSION = '20261210-1'
+const RUNTIME_VERSION = '20261211-1'
 const DEFAULT_TIMEOUT_MS = 45_000
 
 export function versioned(src) {
