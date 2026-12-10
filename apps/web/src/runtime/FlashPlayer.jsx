@@ -10,6 +10,7 @@ import { FlashKeypad } from './FlashKeypad.jsx'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashPlayerBox } from './flash-player-box.js'
+import { shouldBlurImeFocus } from './flash-ime.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
 import { INPUT_ENGINE_URL, screenKeypad } from '../keyboard/system.js'
 
@@ -49,6 +50,49 @@ function watchFailures(element, onFailure) {
   return observer
 }
 
+// Ruffle focuses its hidden `#virtual-keyboard` input whenever the movie asks for text input, and the
+// system IME follows that focus. A gamepad press or an on-screen key reaches the movie as a keyboard
+// event, which some games treat as text input, so the IME opens mid-game. The input is declared
+// `inputmode="none"` and only allows the IME after a real tap on the picture; a focus that did not
+// follow one is also handed back to the player (the Android IME reads the mode when focus arrives).
+function guardVirtualKeyboard(player, covered) {
+  const root = player?.shadowRoot
+  const keyboard = () => root?.querySelector('#virtual-keyboard')
+  if (!root || !keyboard() || root.__xiaochaoKeyboardGuard) return
+  root.__xiaochaoKeyboardGuard = true
+  let pointerAt = null
+  let blurredAt = null
+  let restoreTimer = 0
+  // Ruffle may replace the element while loading, so always reach for the current one.
+  const allowIme = (on) => keyboard()?.setAttribute('inputmode', on ? 'text' : 'none')
+  allowIme(false)
+  const onFocusOut = (event) => { if (event.target === keyboard()) allowIme(false) }
+  const onPointerDown = () => {
+    pointerAt = performance.now()
+    allowIme(true)
+    // A tap that was not for a text field must not keep the IME allowed for the next key.
+    clearTimeout(restoreTimer)
+    restoreTimer = setTimeout(() => { if (root.activeElement !== keyboard()) allowIme(false) }, 1500)
+  }
+  const onFocusIn = (event) => {
+    if (event.target !== keyboard()) return
+    if (!shouldBlurImeFocus({ covered: covered?.current, pointerAt, blurredAt, now: performance.now() })) return
+    blurredAt = performance.now()
+    keyboard()?.blur()
+    player.focus({ preventScroll: true })
+  }
+  root.addEventListener('focusout', onFocusOut, true)
+  player.addEventListener('pointerdown', onPointerDown, true)
+  root.addEventListener('focusin', onFocusIn, true)
+  // The player can leave while the tap window is still open; the timer must not outlive it.
+  root.__xiaochaoKeyboardGuardCleanup = () => {
+    clearTimeout(restoreTimer)
+    root.removeEventListener('focusout', onFocusOut, true)
+    player.removeEventListener('pointerdown', onPointerDown, true)
+    root.removeEventListener('focusin', onFocusIn, true)
+  }
+}
+
 const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'japaneseGothicMono', 'japaneseMincho']
 
 /** `covered`: a sheet or question is open over the game and has the keyboard. `screenPlace`: the 画面方案 (screen-place.js). */
@@ -60,6 +104,9 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
   const [canReturn, setCanReturn] = useState(false)
   const [movie, setMovie] = useState(null)
   const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs('flash')
+  // Read by the virtual-keyboard guard, which outlives one render.
+  const coveredRef = useRef(covered)
+  coveredRef.current = covered
   const layout = effectiveLayout(keypadPrefs, useViewportOrientation())
 
   // The app body carries the layout while Flash plays, so the toolbar and stage follow the same rule as the phone
@@ -103,6 +150,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
       session.invalidate()
       resetInput()
       failures?.disconnect()
+      player?.shadowRoot?.__xiaochaoKeyboardGuardCleanup?.()
       player?.remove()
       player = null
       if (objectUrl) {
@@ -171,6 +219,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
         // load()'s own rejection, which knows more, comes first.
         failures = watchFailures(player, (details) => setTimeout(() => fail(new Error('web game player failed', { cause: details }))))
         setPlayerElement(player)
+        guardVirtualKeyboard(player, coveredRef)
         player.addEventListener('pointerdown', () => player.focus({ preventScroll: true }))
         // The element from the event: cleanup clears `player`, and the event can still arrive after an exit.
         player.addEventListener('loadedmetadata', (event) => {
@@ -234,6 +283,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     if (loading || covered || !playerElement) return undefined
     let frame = 0
     const ask = () => {
+      guardVirtualKeyboard(playerElement, coveredRef)
       const active = document.activeElement
       if (active && active !== document.body && active !== playerElement && !active.closest('[hidden], .adm-popup')
         && !(closed && active.closest('.runtimeToolbar [aria-haspopup]'))) return

@@ -13,7 +13,9 @@
 
 ## 方案
 
-在 `runtime/mrp/mrp-runtime.js` 中，在加载 WASM 前尝试预创建 Canvas 2D 上下文，使用 `alpha: false` 和 `desynchronized: true`，并关闭像素画布的平滑插值。Emscripten 随后取得同一个上下文；如果浏览器忽略这些选项，仍回退到普通 2D 上下文，不阻止游戏启动。
+在 `runtime/mrp/mrp-runtime.js` 中，在加载 WASM 前尝试预创建 Canvas 2D 上下文，使用 `alpha: false`，并关闭像素画布的平滑插值。Emscripten 随后取得同一个上下文；如果浏览器忽略这些选项，仍回退到普通 2D 上下文，不阻止游戏启动。
+
+> 2026-12-10 回退：不再使用 `desynchronized: true`。部分 Android WebView 会把该低延迟提示实现为合成分量不呈现，导致游戏加载完成后黑屏；低延迟收益不足以换取黑屏风险。见 PR #111 的 MRP 黑屏排查记录。
 
 运行时日志通过 URL 查询参数 `mrpDebug=1` 显式开启。默认把 `Module.print` 和 `Module.printErr` 设为空函数；开启调试时恢复到 `console.log` 和 `console.error`，方便定位兼容性问题。
 
