@@ -852,7 +852,9 @@ try {
     }
     await evaluate(`${visibleSheet}.querySelector('.runtimeSheetHeader button').click(); true`)
     await sleep(500)
-    // A sheet taller than a landscape screen scrolls with a finger inside the runtime frame.
+    // A sheet taller than a landscape screen scrolls with a finger inside the runtime frame. The scheme detail page
+    // is the long React content: 操作方案 itself may now fit the landscape screen, which legitimately leaves nothing
+    // to scroll, and the simulator panel's own scroller is owned by panel.js.
     await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true })
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
     await sleep(300)
@@ -861,6 +863,9 @@ try {
     await evaluate(`document.querySelector('.runtimeToolbar [aria-label="设置"]').click(); true`)
     await sleep(400)
     await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '操作方案').click(); true`)
+    await sleep(400)
+    await evaluate(`[...${visibleSheet}.querySelectorAll('button')].find((node) => node.textContent.includes('详情')).click(); true`)
+    await sleep(400)
     await sleep(400)
     const sheetBox = await evaluate(`(() => { const sheet = [...document.querySelectorAll('.runtimeSettingsTabs > .adm-tabs-content')].find((node) => node.getBoundingClientRect().height > 0); const r = sheet.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, overflow: sheet.scrollHeight - sheet.clientHeight, touchAction: getComputedStyle(sheet).touchAction } })()`)
     const frameBox = inRuntimeFrame ? await (async () => { inRuntimeFrame = false; const box = await evaluate(`(() => { const r = document.querySelector('.runtimeFrame').getBoundingClientRect(); return { x: r.left, y: r.top } })()`); inRuntimeFrame = true; return box })() : { x: 0, y: 0 }
