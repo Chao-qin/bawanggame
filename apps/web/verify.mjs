@@ -845,9 +845,9 @@ try {
     for (const tab of ['操作方案', '画面', '模拟器']) {
       await evaluate(`[...${visibleSheet}.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '${tab}').click(); true`)
       await sleep(400)
-      const sheet = await evaluate(`(() => { const sheet = ${visibleSheet}; const r = sheet.getBoundingClientRect(); return { title: sheet.querySelector('.runtimeSheetHeader strong')?.textContent, tab: sheet.querySelector('.adm-tabs-tab-active')?.textContent.trim(), width: r.width, height: r.height, viewport: innerWidth, settings: !!sheet.querySelector('.panel-box') } })()`)
+      const sheet = await evaluate(`(() => { const sheet = ${visibleSheet}; const r = sheet.getBoundingClientRect(); const header = sheet.querySelector('.runtimeSheetHeader')?.getBoundingClientRect().height || 0; const tabs = sheet.querySelector('.adm-tabs-header')?.getBoundingClientRect().height || 0; return { title: sheet.querySelector('.runtimeSheetHeader strong')?.textContent, tab: sheet.querySelector('.adm-tabs-tab-active')?.textContent.trim(), width: r.width, height: r.height, viewport: innerWidth, header, tabs, settings: !!sheet.querySelector('.panel-box') } })()`)
       console.log('Sheet', JSON.stringify(sheet))
-      requireCheck(sheet.title === '设置' && sheet.tab === tab && Math.abs(sheet.width - sheet.viewport) <= 1 && sheet.height > 120, `设置 → ${tab} sheet collapsed or wrong`)
+      requireCheck(sheet.title === '设置' && sheet.tab === tab && Math.abs(sheet.width - sheet.viewport) <= 1 && sheet.height >= sheet.header + sheet.tabs + 80, `设置 → ${tab} sheet collapsed or wrong`)
       if (tab === '模拟器') requireCheck(sheet.settings, 'game settings content missing from its sheet')
     }
     await evaluate(`${visibleSheet}.querySelector('.runtimeSheetHeader button').click(); true`)
