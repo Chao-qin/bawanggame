@@ -525,6 +525,8 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   font-weight: 800;
 }
 .gameArtwork img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.gameArtwork.artworkFill { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.storeCard .gameArtwork img, .gameArtwork.artworkFill img { object-fit: cover; }
 /* 游戏图标只做展示：长按不弹「保存图片/识图」，点击落到外层按钮。 */
 .gameArtwork img { -webkit-user-drag: none; pointer-events: none; }
 .gameEntryInfo { display: grid; flex: 1 1 auto; min-width: 0; gap: 4px; }
