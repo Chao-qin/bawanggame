@@ -57,6 +57,7 @@ __pycache__/
 *.py[cod]
 
 # Local deployment/tool metadata
+.artwork-scan/
 .workbuddy/
 .wbapp_*.genie
 .opencode/
