@@ -51,6 +51,23 @@ class ReadAssetsTest(unittest.TestCase):
                              [('icon.bmp', b'hello'), ('title.bmp', b'world!')])
 
 
+class ResolveAssetTest(unittest.TestCase):
+    ASSETS = [('icon.bmp', b'first'), ('.bmp', b'first-dot'), ('.bmp', b'second-dot')]
+
+    def test_string_selects_first_matching_name(self):
+        self.assertEqual(mrp_artwork.resolve_asset(self.ASSETS, 'icon.bmp'), b'first')
+        self.assertEqual(mrp_artwork.resolve_asset(self.ASSETS, '.bmp'), b'first-dot')
+
+    def test_mapping_selects_exact_table_entry(self):
+        self.assertEqual(mrp_artwork.resolve_asset(self.ASSETS, {'asset': '.bmp', 'index': 2}), b'second-dot')
+        self.assertEqual(mrp_artwork.resolve_asset(self.ASSETS, {'asset': '.bmp', 'index': 1}), b'first-dot')
+
+    def test_mapping_rejects_mismatched_or_missing_entry(self):
+        self.assertIsNone(mrp_artwork.resolve_asset(self.ASSETS, {'asset': 'icon.bmp', 'index': 2}))
+        self.assertIsNone(mrp_artwork.resolve_asset(self.ASSETS, {'asset': '.bmp', 'index': 9}))
+        self.assertIsNone(mrp_artwork.resolve_asset(self.ASSETS, {'asset': '.bmp'}))
+
+
 class ContainerTest(unittest.TestCase):
     def test_pna(self):
         pixels = solid(12, 12)

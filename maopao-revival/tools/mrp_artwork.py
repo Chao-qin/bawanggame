@@ -104,6 +104,30 @@ def read_mrp_name(path: str | Path) -> str:
     return data[28:52].split(b'\0')[0].decode('gbk', 'replace').strip() or Path(path).stem
 
 
+def resolve_asset(assets: list[tuple[str, bytes]], spec: object) -> bytes | None:
+    """Resolve an entry from artwork-sources.json.
+
+    A string keeps the legacy behaviour of selecting the first asset with that
+    name. A mapping with `asset` and `index` selects one exact table entry,
+    which is needed when a package repeats a name such as `.bmp`.
+    """
+    if isinstance(spec, str):
+        for name, payload in assets:
+            if name.lower() == spec.lower():
+                return payload
+        return None
+    if not isinstance(spec, dict):
+        return None
+    index = spec.get('index')
+    name = spec.get('asset')
+    if not isinstance(index, int) or not 0 <= index < len(assets):
+        return None
+    actual, payload = assets[index]
+    if not isinstance(name, str) or actual.lower() != name.lower():
+        return None
+    return payload
+
+
 def unwrap_gzip(payload: bytes, limit: int = MAX_DECOMPRESSED) -> bytes | None:
     if not payload.startswith(b'\x1f\x8b'):
         return payload

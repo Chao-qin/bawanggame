@@ -73,7 +73,7 @@ MRP 没有统一的图标字段，很多包也不使用 `icon.bmp`/`cover.bmp` �
 python3 maopao-revival/tools/scan_artwork.py
 ```
 
-它会把未被 `artwork-sources.json` 覆盖的游戏全部扫一遍，按内容解码图片、排除跨游戏重复的平台/发行商 Logo，并把候选写成 `.artwork-scan/candidates.json`、`.artwork-scan/suggestions.json` 和带编号的联系表 `.artwork-scan/sheets/`。人工看完联系表后，把确认的 `游戏文件 → 资源名` 加进 `tools/artwork-sources.json`，再运行 `gen_artwork.py` 生成缩略图。扫描结果和联系表属于临时产物，不提交。
+它会把未被 `artwork-sources.json` 覆盖的游戏全部扫一遍，按内容解码图片、排除跨游戏重复的平台/发行商 Logo，并把候选写成 `.artwork-scan/candidates.json`、`.artwork-scan/suggestions.json` 和带编号的联系表 `.artwork-scan/sheets/`。人工看完联系表后，把确认的 `游戏文件 → 资源名` 加进 `tools/artwork-sources.json`，再运行 `gen_artwork.py` 生成缩略图。若一个包里出现多个同名资源，`suggestions.json` 会给出 `{"asset": "...", "index": N}` 对象，原样复制即可精确定位；字符串形式仍按旧行为取第一个同名资源。扫描结果和联系表属于临时产物，不提交。
 
 解码器的单元测试：
 

@@ -63,7 +63,7 @@ def score(name: str, image: Image.Image, exact: bool, stored_size: int) -> int:
     return result
 
 
-def inspect(asset: str, payload: bytes) -> dict | None:
+def inspect(index: int, asset: str, payload: bytes) -> dict | None:
     extension = Path(asset).suffix.lower()
     if extension not in IMAGE_EXTENSIONS:
         return None
@@ -85,6 +85,7 @@ def inspect(asset: str, payload: bytes) -> dict | None:
             return None
     value = mrp_artwork.dhash(decoded.image)
     return {
+        'index': index,
         'asset': asset,
         'width': width,
         'height': height,
@@ -132,28 +133,39 @@ def render_sheets(report: dict, mrps: Path, output: Path, include_covered: bool)
     tile = 120
     columns = 10
     per_sheet = 100
+    background = (26, 26, 28)
     sheets = []
     directory = output / 'sheets'
     directory.mkdir(parents=True, exist_ok=True)
+    for stale in directory.glob('sheet-*.jpg'):
+        stale.unlink()
     for start in range(0, len(rows), per_sheet):
         chunk = rows[start:start + per_sheet]
         sheet_rows = math.ceil(len(chunk) / columns)
-        sheet = Image.new('RGB', (columns * tile, sheet_rows * (tile + 20)), (26, 26, 28))
+        sheet = Image.new('RGB', (columns * tile, sheet_rows * (tile + 20)), background)
         draw = ImageDraw.Draw(sheet)
         for index, game in enumerate(chunk):
             chosen = game['chosen']
             x = (index % columns) * tile
             y = (index // columns) * (tile + 20)
-            assets = dict(mrp_artwork.read_mrp_assets(mrps / game['file']))
-            payload = assets.get(chosen['asset'])
+            try:
+                assets = mrp_artwork.read_mrp_assets(mrps / game['file'])
+                payload = mrp_artwork.resolve_asset(assets, chosen)
+            except OSError:
+                payload = None
             decoded = mrp_artwork.decode_asset(chosen['asset'], payload) if payload else None
             if decoded is not None:
                 thumb = decoded.image.copy()
                 thumb.thumbnail((tile - 6, tile - 6))
-                sheet.paste(thumb.convert('RGB'), (x + (tile - thumb.width) // 2, y + (tile - thumb.height) // 2))
+                # Composite transparent pixels over the sheet background instead of
+                # letting convert('RGB') expose the magenta transparent colour.
+                canvas = Image.new('RGBA', thumb.size, background + (255,))
+                canvas.alpha_composite(thumb)
+                sheet.paste(canvas.convert('RGB'), (x + (tile - thumb.width) // 2, y + (tile - thumb.height) // 2))
+            label = chosen['asset'] + (f"#{chosen['index']}" if chosen.get('duplicateName') else '')
             draw.text((x + 2, y + tile + 2), f"{start + index} {game['file'][:19]}", fill=(255, 255, 255))
             draw.text((x + 2, y + tile + 11),
-                      f"{chosen['asset'][:17]} {chosen['width']}x{chosen['height']} s{chosen['score']}",
+                      f"{label[:17]} {chosen['width']}x{chosen['height']} s{chosen['score']}",
                       fill=(150, 220, 150) if game['confidence'] == 'high' else (220, 210, 150))
         path = directory / f'sheet-{start // per_sheet + 1:02d}.jpg'
         sheet.save(path, quality=88)
@@ -184,16 +196,25 @@ def main() -> int:
 
     records: dict[str, list[dict]] = {}
     names: dict[str, str] = {}
+    failures: dict[str, str] = {}
     for index, (path, covered) in enumerate(scanned, 1):
         if index % 100 == 0:
             print(f'scanned {index}/{len(scanned)} packages', file=sys.stderr)
+        try:
+            assets = mrp_artwork.read_mrp_assets(path)
+            name = mrp_artwork.read_mrp_name(path)
+        except OSError as error:
+            failures[path.name] = str(error)
+            continue
+        name_counts = collections.Counter(asset.lower() for asset, _ in assets)
         rows = []
-        for asset, payload in mrp_artwork.read_mrp_assets(path):
-            row = inspect(asset, payload)
+        for asset_index, (asset, payload) in enumerate(assets):
+            row = inspect(asset_index, asset, payload)
             if row:
+                row['duplicateName'] = name_counts[asset.lower()] > 1
                 rows.append(row)
         records[path.name] = rows
-        names[path.name] = mrp_artwork.read_mrp_name(path)
+        names[path.name] = name
 
     # A bitmap shared by three or more unrelated packages is branding, not artwork.
     hash_games = collections.defaultdict(set)
@@ -228,18 +249,22 @@ def main() -> int:
         }
         summary[level] += 1
         if level == 'high':
-            suggestions[filename] = chosen['asset']
+            # A repeated asset name cannot be reproduced by name alone.
+            suggestions[filename] = (chosen['asset'] if not chosen.get('duplicateName')
+                                     else {'asset': chosen['asset'], 'index': chosen['index']})
 
     report = {
         'mrps': str(args.mrps),
         'summary': {
             'packages': len(records),
+            'failed': len(failures),
             'withCandidate': sum(1 for game in games.values() if game['chosen']),
             'high': summary['high'],
             'medium': summary['medium'],
             'low': summary['low'],
             'none': summary['none'],
         },
+        'failures': failures,
         'games': games,
     }
     args.out.mkdir(parents=True, exist_ok=True)

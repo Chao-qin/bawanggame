@@ -24,12 +24,14 @@ def main():
     if not args.mrps.is_dir():
         parser.error(f'MRP directory does not exist: {args.mrps}')
     art = {}
-    for filename, asset in sorted(json.loads(SOURCES.read_text(encoding='utf-8')).items()):
+    for filename, spec in sorted(json.loads(SOURCES.read_text(encoding='utf-8')).items()):
+        asset = spec if isinstance(spec, str) else spec.get('asset', '')
         try:
-            assets = {name.lower(): payload for name, payload in mrp_artwork.read_mrp_assets(args.mrps / filename)}
+            assets = mrp_artwork.read_mrp_assets(args.mrps / filename)
         except OSError as error:
             parser.error(str(error))
-        decoded = mrp_artwork.decode_asset(asset, assets[asset.lower()]) if asset.lower() in assets else None
+        payload = mrp_artwork.resolve_asset(assets, spec)
+        decoded = mrp_artwork.decode_asset(asset, payload) if payload else None
         icon = decoded.image if decoded else None
         if icon is None or not icon.getbbox():
             parser.error(f'Cannot decode {filename}: {asset}')
