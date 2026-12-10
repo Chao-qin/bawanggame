@@ -125,12 +125,13 @@
 
   /* ---------- 画布等比缩放 ---------- */
   var canvas = document.getElementById('canvas');
-  // Create the context before Emscripten starts. WebView can then reuse the
-  // low-latency context instead of negotiating a default one on first frame.
+  // Create the opaque context before Emscripten starts, so WebView does not negotiate a default one on
+  // the first frame.
   try {
+    // `desynchronized` lets some Android WebViews hand us a buffer the compositor never presents,
+    // leaving the game black after it loads. The low-latency hint is not worth that.
     var canvasContext = canvas && canvas.getContext('2d', {
-      alpha: false,
-      desynchronized: true
+      alpha: false
     });
     if (canvasContext && 'imageSmoothingEnabled' in canvasContext) {
       canvasContext.imageSmoothingEnabled = false;

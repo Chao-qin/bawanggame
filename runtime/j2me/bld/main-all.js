@@ -7571,9 +7571,10 @@ if (typeof module !== "undefined" && module.exports) {
       }
     }
   }, waitForRegistration:function(cb) {
-    if (this.pendingPollCallback) {
-      throw new Error("There can only be one waiter.");
-    }
+    // A game can restart its MIDlet while the previous push-registry thread is still suspended in
+    // poll0. That waiter will never resume, and refusing the new one throws out of the native, which
+    // the runtime reports as a Java exception and the registry retries immediately: a busy loop of
+    // thousands of exceptions a second. Take the new waiter over instead.
     this.pendingPollCallback = cb;
     this.notify();
   }, addConnection:function(connection) {

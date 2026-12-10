@@ -18,6 +18,7 @@
 - Modify: `runtime/mrp/mrp-runtime.js:104-126`
 
 - [x] Add a guarded `canvas.getContext('2d', { alpha: false, desynchronized: true })` call before `window.Module` is created.
+  - 2026-12-10: the `desynchronized` option was removed again after Android WebViews showed a black game after load; only `alpha: false` remains.
 - [x] Set `imageSmoothingEnabled = false` when the context exposes that property.
 - [x] Keep the existing Canvas element and dimensions unchanged; if context creation throws, continue with Emscripten's normal fallback.
 

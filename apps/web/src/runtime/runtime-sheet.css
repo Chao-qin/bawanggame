@@ -108,7 +108,8 @@
 
 /* Deleting is beside the card, not in it: the card is one radio button. */
 .schemeCardRow { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: stretch; gap: 4px; }
-.schemeCardDelete { width: 44px; border: 0; border-radius: var(--ui-radius-md); background: transparent; color: var(--ui-muted); font-size: 18px; transition: color var(--ui-motion-base) var(--ui-ease-standard), background-color var(--ui-motion-base) var(--ui-ease-standard); }
+/* The icon is a block-level SVG, so a block button leaves it at the left edge; center it in the 44px tap target. */
+.schemeCardDelete { display: grid; place-items: center; width: 44px; padding: 0; border: 0; border-radius: var(--ui-radius-md); background: transparent; color: var(--ui-muted); font-size: 18px; transition: color var(--ui-motion-base) var(--ui-ease-standard), background-color var(--ui-motion-base) var(--ui-ease-standard); }
 @media (hover: hover) and (pointer: fine) {
   .schemeCardDelete:hover { background: color-mix(in srgb, var(--ui-danger) 12%, transparent); color: var(--ui-danger); }
 }
