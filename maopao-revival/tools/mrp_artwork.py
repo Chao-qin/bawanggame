@@ -185,10 +185,12 @@ def _decode_standard(raw: bytes) -> Image.Image | None:
         return None
     try:
         with Image.open(io.BytesIO(raw)) as image:
-            image.load()
             width, height = image.size
+            # Check the declared size before decoding so a crafted header
+            # cannot force a large allocation.
             if not (12 <= min(width, height) and max(width, height) <= MAX_SIDE):
                 return None
+            image.load()
             return image.convert('RGBA')
     except (OSError, ValueError, Image.DecompressionBombError):
         return None
