@@ -10,38 +10,63 @@ function initialFor(value) {
 /** Where a library's game is kept. */
 export const placeLabel = (game) => (game.local ? '本机已安装' : game.kind === 'j2me' ? '服务器提供' : game.kind === 'flash' ? '内置' : '')
 
-export function GameArtwork({ src, lookup, name, className = '' }) {
+export function GameArtwork({ src, name, className = '' }) {
   const [failed, setFailed] = useState(null)
-  const [result, setResult] = useState(null)
+  return <span className={`gameArtwork ${className}`} aria-hidden="true">
+    {src && src !== failed
+      ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
+      : initialFor(name)}
+  </span>
+}
+
+/** Show the first screenshot only once the original image has actually decoded. */
+function StoreScreenshot({ lookup, name }) {
   const ref = useRef(null)
   useEffect(() => {
-    if (src || !lookup) return
+    const slot = ref.current
     const controller = new AbortController()
+    let image
+    let timer
+    const cancel = () => {
+      controller.abort()
+      if (image && !image.isConnected) image.removeAttribute('src')
+    }
     async function load() {
+      timer = setTimeout(cancel, 10_000)
       try {
         const response = await onlineFetch(lookup, controller.signal)
         if (!response.ok) return
         const { iconUrl } = await response.json()
-        if (!controller.signal.aborted && typeof iconUrl === 'string') setResult({ lookup, iconUrl })
-      } catch { /* A missing screenshot leaves the existing artwork placeholder. */ }
+        if (controller.signal.aborted || !iconUrl) return
+        const url = new URL(iconUrl)
+        if (url.protocol !== 'https:') return
+        // A detached image keeps expected upstream failures out of the document's resource error reporting.
+        image = new Image()
+        image.alt = ''
+        image.referrerPolicy = 'no-referrer'
+        image.src = url.href
+        await image.decode()
+        if (!controller.signal.aborted) slot.append(image)
+      } catch { /* No decodable screenshot: keep the initial. */ }
+      finally { clearTimeout(timer) }
     }
     const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting) || controller.signal.aborted) return
       observer.disconnect()
       void load()
     }) : null
-    if (observer) observer.observe(ref.current)
+    if (observer) observer.observe(slot)
     else void load()
     return () => {
       observer?.disconnect()
-      controller.abort()
+      clearTimeout(timer)
+      cancel()
+      image?.remove()
     }
-  }, [src, lookup])
-  const image = src || (result?.lookup === lookup ? result?.iconUrl : null)
-  return <span ref={ref} className={`gameArtwork ${className}`} aria-hidden="true">
-    {image && image !== failed
-      ? <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy={lookup ? 'no-referrer' : undefined} onError={() => setFailed(image)} />
-      : initialFor(name)}
+  }, [lookup])
+  return <span className="gameArtwork flashCover" aria-hidden="true">
+    <span ref={ref} className="storeScreenshot" />
+    <span className="storeScreenshotFallback">{initialFor(name)}</span>
   </span>
 }
 
@@ -77,7 +102,9 @@ export function RecentGameEntry({ game, onOpen }) {
 
 export function StoreGameEntry({ title, metadata, action, cover }) {
   return <Card className="storeCard" bodyClassName="storeCardBody">
-    <GameArtwork className="flashCover" src={cover.src} lookup={cover.lookup} name={cover.fallback} />
+    {cover.lookup && !cover.src
+      ? <StoreScreenshot key={cover.lookup} lookup={cover.lookup} name={cover.fallback} />
+      : <GameArtwork className="flashCover" src={cover.src} name={cover.fallback} />}
     <div className="storeInfo">
       <h3 className="storeInfoTitle">{title}</h3>
       <p className="storeInfoMeta">{metadata}</p>
