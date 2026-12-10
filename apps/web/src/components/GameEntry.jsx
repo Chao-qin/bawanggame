@@ -7,6 +7,8 @@ function initialFor(value) {
   return (value || '?').trim().charAt(0).toUpperCase()
 }
 
+const libraryArtworkClass = (game) => game.kind === 'maopao' ? 'cardIcon artworkFill' : 'cardIcon'
+
 /** Where a library's game is kept. */
 export const placeLabel = (game) => (game.local ? '本机已安装' : game.kind === 'j2me' ? '服务器提供' : game.kind === 'flash' ? '内置' : '')
 
@@ -81,7 +83,7 @@ export function LibraryGameEntry({ game, onOpen, selected, selecting, disabled }
     title={game.name}
   >
     {selected && <span className="cardCheck" aria-hidden="true">✓</span>}
-    <GameArtwork src={game.iconUrl} name={game.name} className="cardIcon" />
+    <GameArtwork src={game.iconUrl} name={game.name} className={libraryArtworkClass(game)} />
     <span className="gameEntryInfo">
       <span className="cardName">{game.name}</span>
       <span className="cardMeta">{[game.vendor, formatSize(game.size), placeLabel(game), ...(game.kind === 'maopao' ? mrpBadges(game) : [])].filter(Boolean).join(' · ') || '\u00a0'}</span>
@@ -92,7 +94,7 @@ export function LibraryGameEntry({ game, onOpen, selected, selecting, disabled }
 export function RecentGameEntry({ game, onOpen }) {
   const plays = game.plays != null ? game.plays + ' 次游玩' : ''
   return <button type="button" className="miniCard" onClick={() => onOpen(game)} title={game.name}>
-    <GameArtwork src={game.iconUrl} name={game.name} className="cardIcon" />
+    <GameArtwork src={game.iconUrl} name={game.name} className={libraryArtworkClass(game)} />
     <span className="gameEntryInfo">
       <span className="cardName">{game.name}</span>
       {plays && <span className="cardMeta">{plays}</span>}

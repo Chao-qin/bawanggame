@@ -63,6 +63,6 @@ docs/                调研报告 + 证据截图
 vmrp GPL-3.0；`.mrp` 游戏为专有作品，仅限个人本地怀旧研究，不得再分发。
 ## 商城图片
 
-Web 和 Android 读同一批缩略图。图源是当前 vmrp 镜像中的 MRP 游戏包，优先提取应用图标，再尝试可识别的封面或标题画面。重复的引擎标识和人工检查发现的素材拼图不加入目录。
+Web 和 Android 使用同一批缩略图，来源是当前 vmrp 镜像的 MRP 游戏包。经过目视核对的图标、封面和标题画面记录在 `tools/artwork-sources.json`。提取脚本支持常规图片、RGB565 位图和游戏包中使用 `.png` 扩展名的调色板位图。
 
 需要更新图片时，安装 Python 的 Pillow，然后在仓库根目录运行 `python3 maopao-revival/tools/gen_artwork.py`。脚本读取现有目录，只更新 Web 源图片和对应索引，不复制游戏包。没有可用图片的游戏继续显示名称首字。
