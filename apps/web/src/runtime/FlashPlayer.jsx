@@ -10,7 +10,7 @@ import { FlashKeypad } from './FlashKeypad.jsx'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashPlayerBox } from './flash-player-box.js'
-import { shouldBlurImeFocus } from './flash-ime.js'
+import { IME_BLUR_COOLDOWN_MS, IME_TAP_WINDOW_MS, shouldBlurImeFocus, tapAllowsIme } from './flash-ime.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
 import { INPUT_ENGINE_URL, screenKeypad } from '../keyboard/system.js'
 
@@ -62,22 +62,39 @@ function guardVirtualKeyboard(player, covered) {
   root.__xiaochaoKeyboardGuard = true
   let pointerAt = null
   let blurredAt = null
+  let blurredForTapAt = null
   let restoreTimer = 0
   // Ruffle may replace the element while loading, so always reach for the current one.
   const allowIme = (on) => keyboard()?.setAttribute('inputmode', on ? 'text' : 'none')
   allowIme(false)
-  const onFocusOut = (event) => { if (event.target === keyboard()) allowIme(false) }
+  const onFocusOut = (event) => {
+    if (event.target !== keyboard()) return
+    allowIme(false)
+    // A tap that focused the player can blur a text field it was typing in. Only that blur is the one
+    // the re-requested focus may re-arm; a later key-derived focus must still be handed back.
+    if (tapAllowsIme({ covered: covered?.current, pointerAt, now: performance.now() })) blurredForTapAt = performance.now()
+  }
   const onPointerDown = () => {
     pointerAt = performance.now()
     allowIme(true)
     // A tap that was not for a text field must not keep the IME allowed for the next key.
     clearTimeout(restoreTimer)
-    restoreTimer = setTimeout(() => { if (root.activeElement !== keyboard()) allowIme(false) }, 1500)
+    restoreTimer = setTimeout(() => { if (root.activeElement !== keyboard()) allowIme(false) }, IME_TAP_WINDOW_MS)
   }
   const onFocusIn = (event) => {
     if (event.target !== keyboard()) return
-    if (!shouldBlurImeFocus({ covered: covered?.current, pointerAt, blurredAt, now: performance.now() })) return
-    blurredAt = performance.now()
+    const now = performance.now()
+    if (!shouldBlurImeFocus({ covered: covered?.current, pointerAt, blurredAt, now })) {
+      // The player's own pointerdown focus blurs the input and its focusout clears the mode; the movie
+      // then asks for it again. Re-assert text input only for that immediate re-request, not for a key
+      // that arrives later in the tap window.
+      if (blurredForTapAt != null && now - blurredForTapAt < IME_BLUR_COOLDOWN_MS && tapAllowsIme({ covered: covered?.current, pointerAt, now })) {
+        allowIme(true)
+        blurredForTapAt = null
+      }
+      return
+    }
+    blurredAt = now
     keyboard()?.blur()
     player.focus({ preventScroll: true })
   }
