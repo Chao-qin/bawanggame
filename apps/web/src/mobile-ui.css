@@ -926,6 +926,7 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .flashCover img, .flashCover span { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flashCover img { z-index: 1; }
 .flashCover span { display: grid; place-items: center; }
+.storeScreenshot:not(:empty) + .storeScreenshotFallback { visibility: hidden; }
 /* Flash stage: the same contract as the phone runtimes (runtime-keypad.css). Docked keys take their own space —
    under the screen in portrait, the two side columns in landscape — and the Ruffle screen fits the rest; floating
    keys sit translucent over a full-stage screen. data-orientation follows the one runtime orientation rule
