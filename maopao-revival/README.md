@@ -63,6 +63,20 @@ docs/                调研报告 + 证据截图
 vmrp GPL-3.0；`.mrp` 游戏为专有作品，仅限个人本地怀旧研究，不得再分发。
 ## 商城图片
 
-Web 和 Android 使用同一批缩略图，来源是当前 vmrp 镜像的 MRP 游戏包。经过目视核对的图标、封面和标题画面记录在 `tools/artwork-sources.json`。提取脚本支持常规图片、RGB565 位图和游戏包中使用 `.png` 扩展名的调色板位图。
+Web 和 Android 使用同一批缩略图，来源是当前 vmrp 镜像的 MRP 游戏包。经过目视核对的图标、封面和标题画面记录在 `tools/artwork-sources.json`。提取脚本支持常规图片、gzip 包装的 RGB565 位图、`.bmp256` 调色板 BMP、`.pna`/`.slg` 小容器，以及游戏包中使用 `.png` 扩展名的调色板位图。
 
 需要更新图片时，安装 Python 的 Pillow，然后在仓库根目录运行 `python3 maopao-revival/tools/gen_artwork.py`。脚本读取现有目录，只更新 Web 源图片和对应索引，不复制游戏包。没有可用图片的游戏继续显示名称首字。
+
+MRP 没有统一的图标字段，很多包也不使用 `icon.bmp`/`cover.bmp` 这类固定名字。要扩大覆盖面时先运行扫描器：
+
+```bash
+python3 maopao-revival/tools/scan_artwork.py
+```
+
+它会把未被 `artwork-sources.json` 覆盖的游戏全部扫一遍，按内容解码图片、排除跨游戏重复的平台/发行商 Logo，并把候选写成 `.artwork-scan/candidates.json`、`.artwork-scan/suggestions.json` 和带编号的联系表 `.artwork-scan/sheets/`。人工看完联系表后，把确认的 `游戏文件 → 资源名` 加进 `tools/artwork-sources.json`，再运行 `gen_artwork.py` 生成缩略图。若一个包里出现多个同名资源，`suggestions.json` 会给出 `{"asset": "...", "index": N}` 对象，原样复制即可精确定位；字符串形式仍按旧行为取第一个同名资源。扫描结果和联系表属于临时产物，不提交。
+
+解码器的单元测试：
+
+```bash
+python3 -m unittest maopao-revival/tools/test_mrp_artwork.py
+```
