@@ -14823,7 +14823,10 @@ document.body.classList.toggle("fixed-screen", !!config.screen);
 MIDP.updatePhysicalScreenSize();
 MIDP.updateCanvas();
 
-window.onload = function() {
+// One explicit entry point for booting the game: the player calls it when the runtime scripts are
+// ready, and the browser's own load event calls it too. start() is idempotent, so whichever arrives
+// first starts exactly one VM.
+function startRuntime() {
   Promise.all(loadingPromises).then(start, function(reason) {
     console.error(reason);
     runtimeLoadFailed = true;
@@ -14844,6 +14847,8 @@ window.onload = function() {
     Promise.reject(reason);
     document.getElementById("download-bar").style.display = "none";
   });
-};
+}
+window.__XIAOCHAO_START_RUNTIME__ = startRuntime;
+window.onload = startRuntime;
 var profiler =undefined;
 //# sourceMappingURL=main-all.js.map

@@ -99,7 +99,12 @@ export function J2MEPlayer({ game, onExit, onReady }) {
         window.__XIAOCHAO_REQUEST_EXIT = requestExit
         window.showExitScreen = requestExit
         ensureActive()
-        if (typeof window.onload === 'function') window.onload(new Event('load'))
+        // One explicit start entry point; the browser's own load event calls the same function. A runtime
+        // bundle from an older cache does not define it, which would otherwise leave the splash screen up.
+        if (typeof window.__XIAOCHAO_START_RUNTIME__ !== 'function') {
+          throw new Error('运行时未提供启动入口，请重新加载。')
+        }
+        window.__XIAOCHAO_START_RUNTIME__()
         ensureActive()
         callbacks.current.onReady?.()
         setLoading(false)
