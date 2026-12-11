@@ -262,9 +262,9 @@ function chooseMIDlet(done) {
 }
 // ---- end MIDlet chooser ----
 
-// The app also calls `window.onload` after the runtime scripts are ready, and the browser's own load
-// event can still arrive afterwards. Starting twice runs two MIDlet managers: the game then alternates
-// between its title and menu screens.
+// The player calls startRuntime explicitly and the browser's own load event calls it too. Only the
+// first call may start the VM: a second one would run a second MIDlet manager, and the game would
+// alternate between its title and menu screens.
 var started = false;
 function start() {
   if (started) {
@@ -294,7 +294,10 @@ document.body.classList.toggle("fixed-screen", !!config.screen);
 MIDP.updatePhysicalScreenSize();
 MIDP.updateCanvas();
 
-window.onload = function() {
+// One explicit entry point for booting the game: the player calls it when the runtime scripts are
+// ready, and the browser's own load event calls it too. start() is idempotent, so whichever arrives
+// first starts exactly one VM.
+function startRuntime() {
   Promise.all(loadingPromises).then(start, function(reason) {
     console.error(reason);
     runtimeLoadFailed = true;
@@ -315,5 +318,7 @@ window.onload = function() {
     Promise.reject(reason);
     document.getElementById("download-bar").style.display = "none";
   });
-};
+}
+window.__XIAOCHAO_START_RUNTIME__ = startRuntime;
+window.onload = startRuntime;
 var profiler =undefined;
