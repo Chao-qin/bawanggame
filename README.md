@@ -105,6 +105,7 @@ The React Native app continues to package its local site through `pnpm mobile:pr
 | `TURN=0` | do not start the built-in coturn |
 | `ALLOW_PRIVATE=1` | allow the proxy to connect to the local network |
 | `PYTHON` | interpreter used by `start.sh` |
+| `SITE_URL` | public origin used in `/robots.txt` and `/sitemap.xml` (for example `https://games.example`); defaults to the request origin, then Render's `RENDER_EXTERNAL_URL` |
 
 ## Bluetooth multiplayer
 

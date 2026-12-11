@@ -12,9 +12,16 @@ describe('module routes', () => {
   let upstreamBase: string
   let base: string
   const upstreamPaths: string[] = []
-  const savedEnv = { java: process.env['52JAVA_BASE_URL'], flash: process.env.FLASH_HOMES_BASE_URL }
+  const savedEnv = {
+    java: process.env['52JAVA_BASE_URL'],
+    flash: process.env.FLASH_HOMES_BASE_URL,
+    site: process.env.SITE_URL,
+    render: process.env.RENDER_EXTERNAL_URL,
+  }
 
   beforeAll(async () => {
+    delete process.env.SITE_URL
+    delete process.env.RENDER_EXTERNAL_URL
     upstream = createServer((req, res) => {
       upstreamPaths.push(req.url ?? '')
       if (req.url === '/game.php?id=12') {
@@ -40,7 +47,12 @@ describe('module routes', () => {
   afterAll(async () => {
     await app?.close()
     await new Promise<void>(resolve => upstream.close(() => resolve()))
-    for (const [key, value] of [['52JAVA_BASE_URL', savedEnv.java], ['FLASH_HOMES_BASE_URL', savedEnv.flash]] as const) {
+    for (const [key, value] of [
+      ['52JAVA_BASE_URL', savedEnv.java],
+      ['FLASH_HOMES_BASE_URL', savedEnv.flash],
+      ['SITE_URL', savedEnv.site],
+      ['RENDER_EXTERNAL_URL', savedEnv.render],
+    ] as const) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
     }
@@ -116,7 +128,60 @@ describe('module routes', () => {
     const shell = await fetch(`${base}/`)
     expect(shell.status).toBe(200)
     expect(shell.headers.get('content-type')).toBe('text/html; charset=utf-8')
-    await shell.arrayBuffer()
+    const html = await shell.text()
+    expect(html).toContain('<link rel="canonical" href="/" />')
+    expect(html).toContain('property="og:title"')
+    expect(html).toContain('application/ld+json')
     expect((await fetch(`${base}/%2E%2E%2Fpackage.json`)).status).toBe(404)
+  })
+
+  it('serves robots.txt and sitemap.xml for the request origin', async () => {
+    const robots = await fetch(`${base}/robots.txt`)
+    expect(robots.status).toBe(200)
+    expect(robots.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+    const robotsText = await robots.text()
+    expect(robotsText).toContain('User-agent: *')
+    expect(robotsText).toContain(`Sitemap: ${base}/sitemap.xml`)
+    expect(robotsText).toContain('Disallow: /api/')
+
+    const sitemap = await fetch(`${base}/sitemap.xml`)
+    expect(sitemap.status).toBe(200)
+    expect(sitemap.headers.get('content-type')).toBe('application/xml; charset=utf-8')
+    const xml = await sitemap.text()
+    expect(xml).toContain(`<loc>${base}/</loc>`)
+    expect(xml).not.toContain('#/')
+
+    const head = await fetch(`${base}/robots.txt`, { method: 'HEAD' })
+    expect(head.status).toBe(200)
+    expect(await head.text()).toBe('')
+  })
+
+  it('uses SITE_URL ahead of the request origin and rejects non-read methods', async () => {
+    process.env.SITE_URL = 'https://games.example/base'
+    try {
+      expect(await (await fetch(`${base}/robots.txt`)).text()).toContain('Sitemap: https://games.example/sitemap.xml')
+      expect(await (await fetch(`${base}/sitemap.xml`)).text()).toContain('<loc>https://games.example/</loc>')
+      expect((await fetch(`${base}/robots.txt`, { method: 'POST' })).status).toBe(405)
+    } finally {
+      delete process.env.SITE_URL
+    }
+  })
+
+  it('ignores a SITE_URL that is not http or https', async () => {
+    process.env.SITE_URL = 'ftp://games.example'
+    try {
+      expect(await (await fetch(`${base}/sitemap.xml`)).text()).toContain(`<loc>${base}/</loc>`)
+    } finally {
+      delete process.env.SITE_URL
+    }
+  })
+
+  it('falls back to RENDER_EXTERNAL_URL when SITE_URL is unset', async () => {
+    process.env.RENDER_EXTERNAL_URL = 'https://render.example/app'
+    try {
+      expect(await (await fetch(`${base}/sitemap.xml`)).text()).toContain('<loc>https://render.example/</loc>')
+    } finally {
+      delete process.env.RENDER_EXTERNAL_URL
+    }
   })
 })

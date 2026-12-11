@@ -55,10 +55,39 @@
     <meta name="apple-mobile-web-app-title" content="小潮霸王" />
     <!-- UC 系内核（夸克）的应用模式：关闭浏览器自带的长按菜单和手势；其他浏览器忽略。 -->
     <meta name="browsermode" content="application" />
-    <meta name="description" content="老游戏，正当潮：Java、冒泡与 Flash 游戏" />
-    <title>小潮霸王</title>
+    <meta name="description" content="小潮霸王是老手机游戏在线游戏厅：在浏览器和手机上直接玩 Java、冒泡与 Flash 游戏，无需安装，支持存档、按键和联机。" />
+    <meta name="robots" content="index,follow" />
+    <!-- 站内页面都走客户端哈希路由（#/...），对搜索引擎而言仍是同一个文档，所以 canonical 固定为站点根路径。 -->
+    <link rel="canonical" href="/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="小潮霸王" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="小潮霸王 - 在线玩 Java、冒泡与 Flash 老游戏" />
+    <meta property="og:description" content="老手机游戏在线游戏厅：在浏览器和手机上直接玩 Java、冒泡与 Flash 游戏，无需安装。" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="小潮霸王 - 在线玩 Java、冒泡与 Flash 老游戏" />
+    <meta name="twitter:description" content="老手机游戏在线游戏厅：在浏览器和手机上直接玩 Java、冒泡与 Flash 游戏，无需安装。" />
+    <title>小潮霸王 - 在线玩 Java、冒泡与 Flash 老游戏</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "小潮霸王",
+        "alternateName": "bawanggame",
+        "description": "老手机游戏在线游戏厅：在浏览器和手机上直接玩 Java、冒泡与 Flash 游戏。",
+        "inLanguage": "zh-CN",
+        "sameAs": ["https://github.com/Chao-qin/bawanggame"]
+      }
+    </script>
   </head>
   <body>
+    <noscript>
+      <main style="max-width: 42rem; margin: 4rem auto; padding: 0 1.25rem; font-family: system-ui, sans-serif; line-height: 1.7;">
+        <h1>小潮霸王</h1>
+        <p>老游戏，正当潮：在浏览器和手机上重温 Java、冒泡与 Flash 游戏。</p>
+        <p>游戏大厅需要 JavaScript。请启用 JavaScript 后重新打开本页。</p>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

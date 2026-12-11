@@ -69,6 +69,7 @@ docker compose up --build -d --wait
 | `TURN=0` | не запускать свой coturn |
 | `ALLOW_PRIVATE=1` | разрешить прокси соединения в локальную сеть |
 | `PYTHON` | интерпретатор для `start.sh` |
+| `SITE_URL` | публичный origin для `/robots.txt` и `/sitemap.xml` (например `https://games.example`); по умолчанию origin запроса, затем `RENDER_EXTERNAL_URL` Render |
 
 ## Bluetooth-мультиплеер
 
