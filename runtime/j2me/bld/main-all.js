@@ -14791,9 +14791,9 @@ function chooseMIDlet(done) {
 }
 // ---- end MIDlet chooser ----
 
-// The app also calls `window.onload` after the runtime scripts are ready, and the browser's own load
-// event can still arrive afterwards. Starting twice runs two MIDlet managers: the game then alternates
-// between its title and menu screens.
+// The player calls startRuntime explicitly and the browser's own load event calls it too. Only the
+// first call may start the VM: a second one would run a second MIDlet manager, and the game would
+// alternate between its title and menu screens.
 var started = false;
 function start() {
   if (started) {
