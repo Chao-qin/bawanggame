@@ -116,7 +116,42 @@ describe('module routes', () => {
     const shell = await fetch(`${base}/`)
     expect(shell.status).toBe(200)
     expect(shell.headers.get('content-type')).toBe('text/html; charset=utf-8')
-    await shell.arrayBuffer()
+    const html = await shell.text()
+    expect(html).toContain('<link rel="canonical" href="/" />')
+    expect(html).toContain('property="og:title"')
+    expect(html).toContain('application/ld+json')
     expect((await fetch(`${base}/%2E%2E%2Fpackage.json`)).status).toBe(404)
+  })
+
+  it('serves robots.txt and sitemap.xml for the request origin', async () => {
+    const robots = await fetch(`${base}/robots.txt`)
+    expect(robots.status).toBe(200)
+    expect(robots.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+    const robotsText = await robots.text()
+    expect(robotsText).toContain('User-agent: *')
+    expect(robotsText).toContain(`Sitemap: ${base}/sitemap.xml`)
+    expect(robotsText).toContain('Disallow: /api/')
+
+    const sitemap = await fetch(`${base}/sitemap.xml`)
+    expect(sitemap.status).toBe(200)
+    expect(sitemap.headers.get('content-type')).toBe('application/xml; charset=utf-8')
+    const xml = await sitemap.text()
+    expect(xml).toContain(`<loc>${base}/</loc>`)
+    expect(xml).not.toContain('#/')
+
+    const head = await fetch(`${base}/robots.txt`, { method: 'HEAD' })
+    expect(head.status).toBe(200)
+    expect(await head.text()).toBe('')
+  })
+
+  it('uses SITE_URL ahead of the request origin and rejects non-read methods', async () => {
+    process.env.SITE_URL = 'https://games.example/base'
+    try {
+      expect(await (await fetch(`${base}/robots.txt`)).text()).toContain('Sitemap: https://games.example/sitemap.xml')
+      expect(await (await fetch(`${base}/sitemap.xml`)).text()).toContain('<loc>https://games.example/</loc>')
+      expect((await fetch(`${base}/robots.txt`, { method: 'POST' })).status).toBe(405)
+    } finally {
+      delete process.env.SITE_URL
+    }
   })
 })

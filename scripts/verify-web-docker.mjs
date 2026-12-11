@@ -31,6 +31,14 @@ try {
   }
 
   const html = await (await request('/')).text()
+  assert.match(html, /<link rel="canonical" href="\/" \/>/)
+  assert.match(html, /property="og:title"/)
+  const robots = await request('/robots.txt')
+  assert.match(robots.headers.get('content-type') || '', /^text\/plain/)
+  assert.match(await robots.text(), /Sitemap: http:\/\/[^\s]+\/sitemap\.xml/)
+  const sitemap = await request('/sitemap.xml')
+  assert.match(sitemap.headers.get('content-type') || '', /^application\/xml/)
+  assert.match(await sitemap.text(), /<loc>http:\/\/[^\s]+\/<\/loc>/)
   const entry = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
   assert.ok(entry, 'The homepage references the built JavaScript')
   await (await request(entry)).arrayBuffer()
