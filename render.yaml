@@ -8,3 +8,6 @@ services:
         sync: false
       - key: TURN_SECRET
         sync: false
+      # Optional custom public origin; when unset the service uses Render's RENDER_EXTERNAL_URL.
+      - key: SITE_URL
+        sync: false

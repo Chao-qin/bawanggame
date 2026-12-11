@@ -12,10 +12,11 @@ const jarPath = new URL('../games/jar/' + filename, import.meta.url)
 const jar = Buffer.from('UEsDBBQAAAAAANy+c10F55o+LgAAAC4AAAAUAAAATUVUQS1JTkYvTUFOSUZFU1QuTUZNYW5pZmVzdC1WZXJzaW9uOiAxLjAKTUlEbGV0LU5hbWU6IFNtb2tlIEphdmEKUEsBAhQDFAAAAAAA3L5zXQXnmj4uAAAALgAAABQAAAAAAAAAAAAAAIABAAAAAE1FVEEtSU5GL01BTklGRVNULk1GUEsFBgAAAAABAAEAQgAAAGAAAAAAAA==', 'base64')
 let fixtureCreated = false
 
-function compose(args, stdio = 'inherit') {
+function compose(args, stdio = 'inherit', extraEnv = {}) {
   return execFileSync('docker', ['compose', '-p', project, '-f', 'compose.yaml', ...args], {
     cwd: root,
-    env: { ...process.env, WEB_BIND: '127.0.0.1', WEB_PORT: '0' },
+    // SITE_URL is cleared so the default run asserts the request-origin path; the override test sets it explicitly.
+    env: { ...process.env, WEB_BIND: '127.0.0.1', WEB_PORT: '0', SITE_URL: '', ...extraEnv },
     encoding: 'utf8',
     stdio,
   })
@@ -23,7 +24,7 @@ function compose(args, stdio = 'inherit') {
 
 try {
   compose(['up', '--build', '-d', '--wait', '--wait-timeout', '60'])
-  const base = 'http://' + compose(['port', 'web', '8080'], 'pipe').trim()
+  let base = 'http://' + compose(['port', 'web', '8080'], 'pipe').trim()
   async function request(path, options = {}, status = 200) {
     const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(10000), ...options })
     assert.equal(response.status, status, path)
@@ -39,6 +40,13 @@ try {
   const sitemap = await request('/sitemap.xml')
   assert.match(sitemap.headers.get('content-type') || '', /^application\/xml/)
   assert.match(await sitemap.text(), /<loc>http:\/\/[^\s]+\/<\/loc>/)
+
+  // Compose must forward SITE_URL into the container; recreate with it set and check both generated files.
+  compose(['up', '-d', '--wait', '--wait-timeout', '60'], 'inherit', { SITE_URL: 'https://smoke.example' })
+  base = 'http://' + compose(['port', 'web', '8080'], 'pipe').trim()
+  assert.match(await (await request('/robots.txt')).text(), /Sitemap: https:\/\/smoke\.example\/sitemap\.xml/)
+  assert.match(await (await request('/sitemap.xml')).text(), /<loc>https:\/\/smoke\.example\/<\/loc>/)
+
   const entry = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
   assert.ok(entry, 'The homepage references the built JavaScript')
   await (await request(entry)).arrayBuffer()

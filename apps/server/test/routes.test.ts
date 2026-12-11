@@ -12,9 +12,16 @@ describe('module routes', () => {
   let upstreamBase: string
   let base: string
   const upstreamPaths: string[] = []
-  const savedEnv = { java: process.env['52JAVA_BASE_URL'], flash: process.env.FLASH_HOMES_BASE_URL }
+  const savedEnv = {
+    java: process.env['52JAVA_BASE_URL'],
+    flash: process.env.FLASH_HOMES_BASE_URL,
+    site: process.env.SITE_URL,
+    render: process.env.RENDER_EXTERNAL_URL,
+  }
 
   beforeAll(async () => {
+    delete process.env.SITE_URL
+    delete process.env.RENDER_EXTERNAL_URL
     upstream = createServer((req, res) => {
       upstreamPaths.push(req.url ?? '')
       if (req.url === '/game.php?id=12') {
@@ -40,7 +47,12 @@ describe('module routes', () => {
   afterAll(async () => {
     await app?.close()
     await new Promise<void>(resolve => upstream.close(() => resolve()))
-    for (const [key, value] of [['52JAVA_BASE_URL', savedEnv.java], ['FLASH_HOMES_BASE_URL', savedEnv.flash]] as const) {
+    for (const [key, value] of [
+      ['52JAVA_BASE_URL', savedEnv.java],
+      ['FLASH_HOMES_BASE_URL', savedEnv.flash],
+      ['SITE_URL', savedEnv.site],
+      ['RENDER_EXTERNAL_URL', savedEnv.render],
+    ] as const) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
     }
@@ -152,6 +164,24 @@ describe('module routes', () => {
       expect((await fetch(`${base}/robots.txt`, { method: 'POST' })).status).toBe(405)
     } finally {
       delete process.env.SITE_URL
+    }
+  })
+
+  it('ignores a SITE_URL that is not http or https', async () => {
+    process.env.SITE_URL = 'ftp://games.example'
+    try {
+      expect(await (await fetch(`${base}/sitemap.xml`)).text()).toContain(`<loc>${base}/</loc>`)
+    } finally {
+      delete process.env.SITE_URL
+    }
+  })
+
+  it('falls back to RENDER_EXTERNAL_URL when SITE_URL is unset', async () => {
+    process.env.RENDER_EXTERNAL_URL = 'https://render.example/app'
+    try {
+      expect(await (await fetch(`${base}/sitemap.xml`)).text()).toContain('<loc>https://render.example/</loc>')
+    } finally {
+      delete process.env.RENDER_EXTERNAL_URL
     }
   })
 })

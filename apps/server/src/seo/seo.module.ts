@@ -1,16 +1,29 @@
 import { All, Controller, Module, Req, Res } from '@nestjs/common'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { isLoopbackPeer } from '../common/http-response.js'
 
 // Host headers are echoed into robots.txt/sitemap.xml, so only characters that can appear in a host:port (including
-// bracketed IPv6 addresses) are accepted. The origin also comes from HTTPS behind the proxy only when nginx says so.
+// bracketed IPv6 addresses) are accepted. The scheme may come from the proxy, but only from a loopback peer.
 const HOST = /^[A-Za-z0-9.\-:[\]]+$/
 
-function siteOrigin(req: IncomingMessage) {
-  const configured = process.env.SITE_URL?.trim()
-  if (configured) {
-    try { return new URL(configured).origin } catch { /* fall through to the request */ }
+function configuredOrigin() {
+  // Render exposes the service's public origin; a custom domain is set explicitly through SITE_URL.
+  const configured = process.env.SITE_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim()
+  if (!configured) return null
+  try {
+    const url = new URL(configured)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null
+  } catch {
+    return null
   }
-  const forwarded = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]?.trim()
+}
+
+function siteOrigin(req: IncomingMessage) {
+  const configured = configuredOrigin()
+  if (configured) return configured
+  const forwarded = isLoopbackPeer(req)
+    ? String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]?.trim()
+    : ''
   const proto = forwarded === 'https' || forwarded === 'http'
     ? forwarded
     : (req.socket as { encrypted?: boolean }).encrypted ? 'https' : 'http'
