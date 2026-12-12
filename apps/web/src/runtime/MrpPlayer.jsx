@@ -8,17 +8,21 @@ import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
 import { resolveMrpFileUrl } from '../maopao.js'
 
-export function MrpPlayer({ game, onReady }) {
+export function MrpPlayer({ game, onExit, onReady }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const callbacks = useRef({ onReady })
-  callbacks.current = { onReady }
+  const callbacks = useRef({ onExit, onReady })
+  callbacks.current = { onExit, onReady }
   useEffect(() => {
     if (!claimRuntimeDocument('mrp')) {
       setLoading(false)
       setError(RUNTIME_ALREADY_BOOTED)
       return undefined
     }
+    // The game's own exitApp lands in Emscripten's quit hook (mrp-runtime.js); hand it to the player,
+    // like the j2me runtime's showExitScreen. Without this the wasm throws through the frame loop and
+    // the page freezes on a dead canvas.
+    window.__XIAOCHAO_REQUEST_EXIT = () => callbacks.current.onExit?.()
     document.body.classList.add('runtime-active')
     window.__XIAOCHAO_RUNTIME_MRP = game.file
     const styles = ['/style/main.css', '/style/feedback.css']
@@ -55,6 +59,7 @@ export function MrpPlayer({ game, onReady }) {
       window.__XIAOCHAO_RUNTIME_MRP = ''
       window.__XIAOCHAO_RUNTIME_MRP_URL = ''
       if (window.__XIAOCHAO_RUNTIME_SESSION__ === session) delete window.__XIAOCHAO_RUNTIME_SESSION__
+      if (window.__XIAOCHAO_REQUEST_EXIT) delete window.__XIAOCHAO_REQUEST_EXIT
       cleanupRuntimeArtifacts()
     }
   }, [game.file])

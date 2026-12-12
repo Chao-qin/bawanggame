@@ -20,6 +20,9 @@
 /* The full-width divider antd-mobile draws under the tab bar cut the sheet in two. The active tab's own underline
    (.adm-tabs-tab-line) already marks the selection, so only the header border goes. */
 .runtimeSettingsTabs > .adm-tabs-header { flex: none; border-bottom: 0; padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px)); }
+/* Without the line the tab row and the scrolling body need another edge: a soft shadow says the body slides
+   under the header, the same way the toolbar rows do. Uniform across tabs, so every sheet reads the same. */
+.runtimeSettingsTabs > .adm-tabs-header { box-shadow: 0 7px 12px -8px color-mix(in srgb, var(--ui-text) 26%, transparent); }
 .runtimeSettingsTabs .adm-tabs-tab { display: grid; align-items: center; min-height: 44px; padding: 0; }
 /* 设置 → 屏幕键盘: the same three style groups as the lobby, compact for the sheet. */
 .keypadStyleSheetGroups { display: grid; gap: var(--ui-space-2); }
@@ -31,6 +34,9 @@
 .runtimeSheetPanel .adm-slider-thumb { display: flex; align-items: center; justify-content: center; }
 .runtimeSheetPanel .adm-slider-thumb::after { content: ''; width: 10px; height: 3px; border-radius: 2px; background: var(--ui-accent); }
 .runtimeSettingsTabs > .adm-tabs-content > * + * { margin-top: 12px; }
+/* The first section of a tab must not draw its divider right under the tab bar: the header border was removed
+   on purpose, and the active tab's underline is the separator. Other tabs start without a line; 画面 did. */
+.runtimeSettingsTabs > .adm-tabs-content > .runtimeSheetSection:first-child { border-top: 0; padding-top: 0; }
 /* What could not be saved is said wherever the sheet is scrolled to. */
 :is(.runtimeSettingsTabs > .adm-tabs-content, .schemeListPage) > .schemeError { position: sticky; z-index: 3; top: 0; background: var(--ui-surface); }
 .runtimeSheetPanel:focus { outline: none; }

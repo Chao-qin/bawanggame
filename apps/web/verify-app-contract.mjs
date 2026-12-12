@@ -143,10 +143,10 @@ try {
   await send('DOM.enable')
   await send('CSS.enable')
 
-  // ENTRY-4: the browser keeps its PWA affordances.
+  // ENTRY-4: the browser keeps its PWA affordances. The add-shortcut entry is hidden for now, replaced by the app download.
   await mobilePage()
   const browserActions = await evaluate(HEADER_ACTION_NAMES)
-  check('ENTRY-4 browser keeps the install shortcut', browserActions.includes('添加到桌面'), browserActions)
+  check('ENTRY-4 browser keeps the app download entry, not the shortcut', browserActions.includes('下载手机 App') && !browserActions.includes('添加到桌面'), browserActions)
 
   // STATE-1: a switch right after a flick still restores the tab's place. The position must still be unrecorded
   // when the click starts: reset to 0 and let that scroll event settle, then set the new position and click in one
@@ -210,7 +210,7 @@ try {
     actions: ${HEADER_ACTION_NAMES},
     desktop: document.body.innerText.includes('桌面版网站'),
   })`)
-  check('ENTRY-1 packaged host has no install shortcut or desktop notice', !packaged.actions.includes('添加到桌面') && !packaged.desktop, packaged)
+  check('ENTRY-1 packaged host has no install shortcut, app download or desktop notice', !packaged.actions.includes('添加到桌面') && !packaged.actions.includes('下载手机 App') && !packaged.desktop, packaged)
 
   // ENTRY-1 (discriminative): emulate a phone browsing with 「桌面版网站」 — a narrow screen laid out much wider
   // than it, with a coarse pointer — so the notice does have a reason to render. It appears in the browser host and
@@ -227,7 +227,7 @@ try {
     notice: document.body.innerText.includes('桌面版网站'),
     actions: ${HEADER_ACTION_NAMES},
   })`)
-  check('ENTRY-1 packaged host hides the desktop-site notice even in desktop mode', !packagedDesktopMode.notice && !packagedDesktopMode.actions.includes('添加到桌面'), packagedDesktopMode)
+  check('ENTRY-1 packaged host hides the desktop-site notice even in desktop mode', !packagedDesktopMode.notice && !packagedDesktopMode.actions.includes('添加到桌面') && !packagedDesktopMode.actions.includes('下载手机 App'), packagedDesktopMode)
 
   // Fine pointer: hover works and the touch-only press state does not.
   await load('#/library/j2me', { touch: false })
