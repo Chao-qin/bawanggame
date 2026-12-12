@@ -6,7 +6,7 @@ import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
 import { FLASH_GAMES } from '../games.js'
 import { filterGames } from '../list.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
-import { backupFileName, downloadText, exportGames, importGames } from '../local-backup.js'
+import { backupFileName, exportGames, importGames, saveText } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
 import { explain } from '../readable.js'
@@ -217,8 +217,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     setNotice(null)
     try {
       const text = await exportGames(kind)
-      downloadText(text, backupFileName(kind))
-      setNotice({ text: `已导出 ${localGames.length} 款本机游戏。重装应用或清除站点数据后，可用「添加」导入这个备份文件。` })
+      const saved = await saveText(text, backupFileName(kind))
+      setNotice({ text: `${saved.path ? `已导出 ${localGames.length} 款本机游戏到 ${saved.path}。` : `已导出 ${localGames.length} 款本机游戏。`}重装应用或清除站点数据后，可用「添加」导入这个备份文件。` })
     } catch (error) {
       setNotice({ text: `备份失败：${explain(error, '本机存储不可用', 'backup')}`, failed: true })
     } finally {

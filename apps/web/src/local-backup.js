@@ -116,7 +116,15 @@ export function backupFileName(kind, at = Date.now()) {
   return `xiaochao-${kind}-games-${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}.json`
 }
 
-export function downloadText(text, fileName) {
+/** Saves the backup: a browser downloads it; the app writes it to Android's public Downloads (or shares it on iOS),
+ *  because a WebView's own download would be dropped. Resolves to the path the app used, if it used one. */
+export async function saveText(text, fileName) {
+  const host = globalThis.__XIAOCHAO_RN_HOST__
+  if (host && typeof host.request === 'function' && Array.isArray(host.capabilities) && host.capabilities.includes('files.share')) {
+    const result = await host.request('files.share', { name: fileName, text }, 60_000)
+    if (!result?.ok) throw new Error('无法保存备份文件，请检查应用的文件权限')
+    return result
+  }
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   const anchor = document.createElement('a')
   anchor.href = url
@@ -125,4 +133,5 @@ export function downloadText(text, fileName) {
   anchor.click()
   anchor.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return { ok: true }
 }
