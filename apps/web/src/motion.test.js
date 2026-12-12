@@ -37,3 +37,36 @@ test('component styles take every duration and easing from the motion tokens', (
     }
   }
 })
+
+// antd-mobile opens its overlays with @react-spring/web, which writes a new inline value every frame: `transform` on the
+// popup body (and the sheets' bodyClassName aliases), `scale`/`opacity` on the center-popup wrap, `opacity` on the mask
+// (and the maskClassName aliases). A CSS `transition`/`animation` on one of those properties re-interpolates every spring
+// write, so the sheet trails the spring and creeps after it settles — the unnatural open and close. The site-wide rule:
+// leave these primitives to the spring; `will-change` (a compositor layer) is fine, moving them in CSS is not. Descendants
+// of a primitive are ours to animate, so only the rule's subject element is checked.
+const SPRING_MOVE = ['adm-popup-body', 'adm-center-popup-wrap', 'runtimeSheet', 'optionSheet']
+const SPRING_FADE = ['adm-mask', 'runtimeSheetMask', 'optionBackdrop']
+const SPRING_PROPERTY = /(^|[\s,])(transform|scale|opacity|all)([\s,]|$)/
+
+test('CSS leaves the react-spring overlay primitives to the spring', () => {
+  for (const url of stylesheets()) {
+    const css = readFileSync(url, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const [, selectorList, block] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const selector of selectorList.split(',')) {
+        const subject = selector.replace(/:[a-z-]+\([^)]*\)/g, '').split(/[\s>+~]+/).filter(Boolean).pop() || ''
+        const classes = [...subject.matchAll(/\.([\w-]+)/g)].map((m) => m[1])
+        const moved = classes.some((c) => SPRING_MOVE.includes(c)) ? 'transform/scale' : null
+        const faded = classes.some((c) => SPRING_FADE.includes(c)) ? 'opacity' : null
+        if (!moved && !faded) continue
+        for (const [, kind, suffix, value] of block.matchAll(/(transition|animation)(-name|-property)?\s*:\s*([^;{}]+)/g)) {
+          const declaration = `${kind}${suffix ?? ''}: ${value.trim()}`
+          if (kind === 'animation') {
+            assert.match(value, /^none\b/, `${url.pathname} animates the react-spring element "${selector.trim()}": ${declaration}`)
+            continue
+          }
+          assert.doesNotMatch(value, SPRING_PROPERTY, `${url.pathname} transitions ${moved ?? faded} on the react-spring element "${selector.trim()}": ${declaration}`)
+        }
+      }
+    }
+  }
+})
