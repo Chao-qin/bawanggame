@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppState, BackHandler, Image, Linking, NativeModules, Platform, Pressable, StatusBar, Text, View, Vibration } from 'react-native'
+import { AppState, BackHandler, DeviceEventEmitter, findNodeHandle, Image, Linking, NativeModules, Platform, Pressable, requireNativeComponent, StatusBar, Text, View, Vibration } from 'react-native'
 import { WebView } from 'react-native-webview'
 import type { WebViewErrorEvent, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes'
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,7 +15,9 @@ import { styles } from './src/host/styles'
 import { MIN_WEBVIEW_CHROME, openWebViewUpdate, outdatedWebViewVersion } from './src/host/webviewEngine'
 
 const MAX_START_ATTEMPTS = 2
-const BrowserView = WebView as any
+const GeckoBrowserView = Platform.OS === 'android'
+  ? requireNativeComponent<{ url: string; initialScript: string; style?: object }>('XiaochaoGeckoBrowser')
+  : null
 // Downloads are written into the served web root, which only Android copies to writable storage (assetServer.ts);
 // rotation needs the native module.
 const hostCapabilities: HostCapability[] = [
@@ -36,6 +38,15 @@ function AppContent() {
   const [outdatedWebView, setOutdatedWebView] = useState<number | null>(null)
   // 「知道了」 holds until the app restarts; every page load announces itself again (app.ready).
   const webViewWarningDismissed = useRef(false)
+
+  const injectJavaScript = useCallback((script: string) => {
+    if (Platform.OS === 'android') {
+      const viewTag = findNodeHandle(webViewRef.current)
+      if (viewTag != null) NativeModules.XiaochaoGeckoBrowser?.injectJavaScript(viewTag, script)
+      return
+    }
+    webViewRef.current?.injectJavaScript(script)
+  }, [])
 
   const start = useCallback(async () => {
     setError('')
@@ -58,12 +69,12 @@ function AppContent() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') webViewRef.current?.injectJavaScript("window.__XIAOCHAO_RN_HOST__?.send('network.state', {active:true}); true;")
+      if (state === 'active') injectJavaScript("window.__XIAOCHAO_RN_HOST__?.send('network.state', {active:true}); true;")
       // The page counts play time only while the app is in front (web analytics.js); a backgrounded WebView may keep the page visible.
-      if (state === 'active' || state === 'background') webViewRef.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('xiaochao:hostactive', { detail: ${state === 'active'} })); true;`)
+      if (state === 'active' || state === 'background') injectJavaScript(`window.dispatchEvent(new CustomEvent('xiaochao:hostactive', { detail: ${state === 'active'} })); true;`)
     })
     return () => subscription.remove()
-  }, [origin])
+  }, [injectJavaScript, origin])
 
   const syncInsets = useCallback(() => {
     if (!webViewRef.current) return
@@ -74,8 +85,8 @@ function AppContent() {
       bottom: insets.bottom,
       left: insets.left,
     })
-    webViewRef.current.injectJavaScript(`window.__XIAOCHAO_RN_HOST__?.setInsets(${payload}); true;`)
-  }, [insets.top, insets.right, insets.bottom, insets.left])
+    injectJavaScript(`window.__XIAOCHAO_RN_HOST__?.setInsets(${payload}); true;`)
+  }, [injectJavaScript, insets.top, insets.right, insets.bottom, insets.left])
 
   useEffect(() => {
     if (origin) syncInsets()
@@ -83,20 +94,20 @@ function AppContent() {
 
   const handleBack = useCallback(() => {
     if (!webViewRef.current) return false
-    webViewRef.current.injectJavaScript('window.__XIAOCHAO_NATIVE_BACK__?.(); true;')
+    injectJavaScript('window.__XIAOCHAO_NATIVE_BACK__?.(); true;')
     return true
-  }, [])
+  }, [injectJavaScript])
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', handleBack)
     return () => subscription.remove()
   }, [handleBack])
 
-  const handleMessage = (event: WebViewMessageEvent) => {
-    const message = parseHostMessage(event.nativeEvent.data)
+  const handleMessageData = useCallback((raw: string) => {
+    const message = parseHostMessage(raw)
     if (!message) return
     if (message.type === 'app.ready') {
-      if (!webViewWarningDismissed.current) setOutdatedWebView(outdatedWebViewVersion((message.payload as { userAgent?: unknown } | undefined)?.userAgent))
+      if (Platform.OS === 'ios' && !webViewWarningDismissed.current) setOutdatedWebView(outdatedWebViewVersion((message.payload as { userAgent?: unknown } | undefined)?.userAgent))
       return
     }
     if (message.type === 'notices.dismissed' || message.type === 'notices.read') {
@@ -111,7 +122,7 @@ function AppContent() {
     if (dispatchOrientationMessage(message, NativeModules.XiaochaoOrientation)) return
     if (message.type === 'online.fetch' && message.id) {
       const id = message.id
-      const reply = (result: OnlineResult) => webViewRef.current?.injectJavaScript(resolveRequestScript(id, result))
+      const reply = (result: OnlineResult) => injectJavaScript(resolveRequestScript(id, result))
       const path = (message.payload as { path?: unknown } | undefined)?.path
       const root = webRoot()
       if (typeof path !== 'string' || !root) {
@@ -125,16 +136,29 @@ function AppContent() {
     if (message.type === 'navigation.back' && typeof message.payload === 'object' && message.payload !== null && 'handled' in message.payload && message.payload.handled === false) {
       BackHandler.exitApp()
     }
-  }
+  }, [injectJavaScript])
 
-  const handleWebError = (_event: WebViewErrorEvent) => {
+  const handleMessage = (event: WebViewMessageEvent) => handleMessageData(event.nativeEvent.data)
+
+  const handleWebError = useCallback((_event: WebViewErrorEvent) => {
     if (attempt + 1 < MAX_START_ATTEMPTS) {
       setAttempt((value) => value + 1)
       start().catch(() => {})
     } else {
       setError('模拟器页面加载失败，请重试。')
     }
-  }
+  }, [attempt, start])
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return
+    const subscription = DeviceEventEmitter.addListener('xiaochaoGeckoBrowserEvent', (event: { viewTag: number; type: string; payload?: { data?: string; success?: boolean; message?: string } }) => {
+      if (event.viewTag !== findNodeHandle(webViewRef.current)) return
+      if (event.type === 'message' && typeof event.payload?.data === 'string') handleMessageData(event.payload.data)
+      if (event.type === 'load' && event.payload?.success) { syncInsets(); setAttempt(0) }
+      if (event.type === 'error') handleWebError({} as WebViewErrorEvent)
+    })
+    return () => subscription.remove()
+  }, [handleMessageData, handleWebError, origin, syncInsets])
 
   const handleNavigation = (_state: WebViewNavigation) => {
     // The bundled page is the only allowed origin; game links stay in the WebView.
@@ -152,7 +176,12 @@ function AppContent() {
         <StatusBar barStyle="light-content" />
         <View style={styles.root}>
           {origin && !error ? (
-            <BrowserView
+            Platform.OS === 'android' && GeckoBrowserView ? <GeckoBrowserView
+              ref={webViewRef}
+              url={origin}
+              initialScript={bridgeScript}
+              style={styles.webView}
+            /> : <WebView
               ref={webViewRef}
               source={{ uri: origin }}
               style={styles.webView}

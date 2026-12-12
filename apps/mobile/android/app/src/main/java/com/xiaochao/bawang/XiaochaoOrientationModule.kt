@@ -8,6 +8,9 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
+import com.facebook.react.uimanager.ViewManager
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.modules.core.DeviceEventManagerModule
 
 /** Turns the activity when the player picks portrait or landscape; "auto" follows the rotation sensor again. */
 class XiaochaoOrientationModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
@@ -31,7 +34,14 @@ class XiaochaoOrientationModule(context: ReactApplicationContext) : ReactContext
 
 class XiaochaoHostPackage : BaseReactPackage() {
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
-    if (name == XiaochaoOrientationModule.NAME) XiaochaoOrientationModule(reactContext) else null
+    when (name) {
+      XiaochaoOrientationModule.NAME -> XiaochaoOrientationModule(reactContext)
+      XiaochaoGeckoBrowserModule.NAME -> XiaochaoGeckoBrowserModule(reactContext)
+      else -> null
+    }
+
+  override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<in Nothing, in Nothing>> =
+    listOf(XiaochaoGeckoBrowserViewManager(reactContext))
 
   override fun getReactModuleInfoProvider(): ReactModuleInfoProvider = ReactModuleInfoProvider {
     mapOf(
@@ -42,6 +52,14 @@ class XiaochaoHostPackage : BaseReactPackage() {
         false, // needsEagerInit
         false, // isCxxModule
         false, // isTurboModule: a legacy module served through the interop layer
+      ),
+      XiaochaoGeckoBrowserModule.NAME to ReactModuleInfo(
+        XiaochaoGeckoBrowserModule.NAME,
+        XiaochaoGeckoBrowserModule::class.java.name,
+        false,
+        false,
+        false,
+        false,
       ),
     )
   }

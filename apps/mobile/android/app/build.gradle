@@ -135,6 +135,7 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("org.mozilla.geckoview:geckoview:146.0.20251217121356")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
