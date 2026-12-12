@@ -98,6 +98,76 @@ class ContainerTest(unittest.TestCase):
         self.assertEqual(decoded.image.getpixel((0, 0))[:3], (255, 0, 0))
         self.assertEqual(decoded.image.getpixel((1, 0))[:3], (0, 0, 255))
 
+    def test_be_rgb565_png(self):
+        payload = struct.pack('>HH', 16, 12) + solid(16, 12)
+        decoded = mrp_artwork.decode_asset('menu.png', payload)
+        self.assertIsNotNone(decoded)
+        self.assertEqual((decoded.width, decoded.height), (16, 12))
+        self.assertEqual(decoded.kind, 'be-rgb565')
+
+    def test_asbm_b16(self):
+        payload = b'ASBM' + struct.pack('<HHHHII', 16, 14, 12, 16, 0, 0) + solid(14, 12)
+        decoded = mrp_artwork.decode_asset('cover.b16', payload)
+        self.assertIsNotNone(decoded)
+        self.assertEqual((decoded.width, decoded.height), (14, 12))
+        self.assertEqual(decoded.kind, 'asbm')
+
+    def test_img_ffff(self):
+        payload = b'\xff\xff' + struct.pack('<HH', 14, 12) + solid(14, 12)
+        decoded = mrp_artwork.decode_asset('cover.img', payload)
+        self.assertIsNotNone(decoded)
+        self.assertEqual((decoded.width, decoded.height), (14, 12))
+        self.assertEqual(decoded.kind, 'img-ffff')
+
+    def test_palette_img(self):
+        palette = struct.pack('<3H', rgb565(255, 0, 0), rgb565(0, 255, 0), rgb565(0, 0, 255))
+        payload = bytes([1, 12, 12]) + bytes([0, 1, 2] * 48) + bytes([3]) + palette
+        decoded = mrp_artwork.decode_asset('cover.img', payload)
+        self.assertIsNotNone(decoded)
+        self.assertEqual((decoded.width, decoded.height), (12, 12))
+        self.assertEqual(decoded.kind, 'palette-img')
+        self.assertEqual(decoded.image.getpixel((0, 0))[:3], (255, 0, 0))
+        self.assertEqual(decoded.image.getpixel((1, 0))[:3], (0, 255, 0))
+
+    def test_single_frame_imgs(self):
+        palette = struct.pack('<2H', 0xF800, 0x001F)
+        payload = b'\x03\x01' + struct.pack('<I', 2) + palette + bytes([0, 1] * 72)
+        decoded = mrp_artwork.decode_asset('title.imgs', gzip.compress(payload))
+        self.assertEqual(decoded.image.size, (12, 12))
+        self.assertEqual(decoded.image.getpixel((1, 0)), (0, 0, 255, 255))
+        self.assertIsNone(mrp_artwork.decode_asset('title.imgs', payload[:-1] + b'\x02'))
+
+    def test_tiled_tmp_places_tiles_in_row_order(self):
+        first_tile = b'\x10\x10\x00' + solid(16, 16, 0xF800)
+        other_tile = b'\x10\x10\x01' + solid(16, 16, 0x001F)
+        first_row = first_tile * 15
+        payload = struct.pack('<H', 300) + first_row + other_tile * 285
+        decoded = mrp_artwork.decode_asset('menu.tmp', payload)
+        self.assertEqual(decoded.image.size, (240, 320))
+        self.assertEqual(decoded.image.getpixel((239, 15)), (255, 0, 0, 255))
+        self.assertEqual(decoded.image.getpixel((0, 16)), (0, 0, 255, 255))
+        self.assertIsNone(mrp_artwork.decode_asset('menu.tmp', payload[:-1]))
+
+    def test_p2_pic(self):
+        header = b'P2\x00\x00' + struct.pack('<9H', 1, 12, 0, 0, 0xffff, 0, 0, 0, 0)
+        header += struct.pack('<5H', 16, 12, 0, 0, 20)
+        payload = header + solid(16, 12)
+        decoded = mrp_artwork.decode_asset('mm01.pic', payload)
+        self.assertIsNotNone(decoded)
+        self.assertEqual((decoded.width, decoded.height), (16, 12))
+        self.assertEqual(decoded.kind, 'p2-pic')
+
+    def test_palette_pic(self):
+        palette = [0xf81f, rgb565(255, 0, 0)] + [0] * 254
+        indices = bytes([0, 1] * 96)
+        payload = struct.pack('<HH', 16, 12) + struct.pack('<256H', *palette) + indices
+        decoded = mrp_artwork.decode_asset('title.pic', gzip.compress(payload))
+        self.assertIsNotNone(decoded)
+        self.assertEqual((decoded.width, decoded.height), (16, 12))
+        self.assertEqual(decoded.kind, 'palette-pic')
+        self.assertEqual(decoded.image.getpixel((0, 0))[3], 0)
+        self.assertEqual(decoded.image.getpixel((1, 0))[:3], (255, 0, 0))
+
 
 class Raw565Test(unittest.TestCase):
     def test_square_dimensions_are_exact(self):
