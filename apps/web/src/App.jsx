@@ -16,7 +16,7 @@ import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
 import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
-import { InstallShortcutButton } from './components/InstallShortcutButton.jsx'
+import { DownloadAppButton } from './components/DownloadAppButton.jsx'
 import { NoticeCenter, UpdateNotices, useUpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
@@ -752,7 +752,7 @@ export default function App() {
             <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="操作：按键方案、屏幕键盘与实体手柄">
               <KeyboardIcon />
             </Button>
-            <InstallShortcutButton active={Boolean(lobbyTab)} />
+            <DownloadAppButton />
             <ThemeMenu active={Boolean(lobbyTab)} />
             <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
           </div>
