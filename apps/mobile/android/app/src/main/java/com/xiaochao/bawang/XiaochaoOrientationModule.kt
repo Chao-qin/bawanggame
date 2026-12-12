@@ -9,8 +9,6 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.facebook.react.uimanager.ViewManager
-import com.facebook.react.bridge.Arguments
-import com.facebook.react.modules.core.DeviceEventManagerModule
 
 /** Turns the activity when the player picks portrait or landscape; "auto" follows the rotation sensor again. */
 class XiaochaoOrientationModule(context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {

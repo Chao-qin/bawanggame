@@ -60,23 +60,25 @@ class XiaochaoGeckoBrowserView(context: Context, attrs: AttributeSet? = null) : 
     }
     session.progressDelegate = object : GeckoSession.ProgressDelegate {
       override fun onPageStop(session: GeckoSession, success: Boolean) {
-        emit("load", mapOf("success" to success))
+        // A failed main-frame load must reach the host retry path (the old WebView onError),
+        // otherwise Gecko shows its own error page and MAX_START_ATTEMPTS never runs.
+        if (success) emit("load", mapOf("success" to true))
+        else emit("error", mapOf("message" to "page load failed"))
       }
     }
     session.contentDelegate = object : GeckoSession.ContentDelegate {
       override fun onCrash(session: GeckoSession) {
         emit("error", mapOf("message" to "GeckoView content process crashed"))
-        session.reload()
       }
 
       override fun onKill(session: GeckoSession) {
         emit("error", mapOf("message" to "GeckoView content process was killed"))
-        session.reload()
       }
     }
 
     runtime().webExtensionController.ensureBuiltIn(EXTENSION_LOCATION, EXTENSION_ID)
       .accept({ extension ->
+        if (browserSession !== session) return@accept  // view disposed/re-opened while the install was pending
         if (extension == null) {
           emit("error", mapOf("message" to "Could not install GeckoView bridge"))
           return@accept
