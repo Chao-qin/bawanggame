@@ -683,8 +683,8 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
 /* The landscape stage is inset by the toolbar strip, and the boot/failure layer only covers the stage. The strip then
    shows the player's own tide beside the loading screen: a strip at the left of the turned phone at launch. While a
    runtime is starting or has failed, the whole player surface is the stage, so the overlay reads as one screen. */
-.player:has(.runtimeBoot)::after,
-.player:has(.runtimeFailure)::after {
+.player.runtimeStarting::after,
+.player.runtimeFailed::after {
   position: absolute;
   z-index: 139;
   inset: 0;

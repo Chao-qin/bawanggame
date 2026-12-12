@@ -71,7 +71,7 @@ choice directly), not `matchMedia` itself.
 - When the page is turned by 90° (`html[data-forced-rotation='cw']`), the sheet's vertical axis is the screen's
   horizontal one. `rotated-scroll.js` takes that drag for popup scrollers; do not add a component-local touch
   scroller or assume `scrollTop` follows a vertical screen drag. `verify:runtime-sheets` covers both orientations.
-- A runtime boot or failure layer paints the whole player surface (`mobile-ui.css` `.player:has(.runtimeBoot)::after`),
+- A runtime boot or failure layer paints the whole player surface (`mobile-ui.css` `.player.runtimeStarting::after`),
   not only the inset `.playerStage`: in landscape the toolbar strip would otherwise show the stage's tide beside the
   overlay at launch.
 

@@ -26,7 +26,7 @@
 
 ### 2. 启动时左侧竖条
 
-`.playerStage` 在横屏被 `--runtime-toolbar-strip` 让出一条 56px 的工具栏区，而启动/失败遮罩只覆盖 stage。遮罩旁边的 strip 显示播放器底图，形成接缝。修复：`mobile-ui.css` 在 `.player:has(.runtimeBoot)` / `.player:has(.runtimeFailure)` 时用 `::after` 把整个播放器表面涂成 `--ui-stage`，遮罩和工具栏仍在其上。
+`.playerStage` 在横屏被 `--runtime-toolbar-strip` 让出一条 56px 的工具栏区，而启动/失败遮罩只覆盖 stage。遮罩旁边的 strip 显示播放器底图，形成接缝。修复：`RuntimeStatus.jsx` 给播放器加 `runtimeStarting` / `runtimeFailed` 时，`mobile-ui.css` 用 `::after` 把整个播放器表面涂成 `--ui-stage`，遮罩和工具栏仍在其上。
 
 ### 3. 游戏自己退出不再确认
 

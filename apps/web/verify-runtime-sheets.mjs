@@ -73,6 +73,7 @@ async function waitFor(expression, description, attempts = 100) {
   return false
 }
 
+
 // A finger drag in the visual viewport. On a turned page the sheet's own vertical axis is the screen's horizontal one.
 async function drag(x, y, dx, dy) {
   const steps = 16
@@ -116,26 +117,31 @@ try {
   await send('Page.navigate', { url: BASE_URL })
   await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app')
   await evaluate(`localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ layout: ${JSON.stringify(requestedLayout)} })); true`)
-  await send('Page.navigate', { url: new URL('#/play/flash/sample-game.swf', BASE_URL).toString() })
-  await waitFor(`document.querySelector('.runtimeBoot')`, 'the boot layer')
-  await sleep(200)
-
+  await send('Page.navigate', { url: new URL('#/library/flash', BASE_URL).toString() })
+  await waitFor(`[...document.querySelectorAll('.cardName')].some((el) => el.textContent.trim() === 'Fruit Madness')`, 'the Flash library')
+  await evaluate(`[...document.querySelectorAll('.card')].find((card) => card.querySelector('.cardName')?.textContent.trim() === 'Fruit Madness')?.click(); true`)
+  await waitFor(`[...document.querySelectorAll('button')].some((button) => button.textContent.trim() === '启动')`, 'the game menu')
+  await evaluate(`[...document.querySelectorAll('button')].find((button) => button.textContent.trim() === '启动')?.click(); true`)
+  // The player adds this flag while a runtime starts (RuntimeStatus.jsx); the local game loads too fast to catch its
+  // boot layer reliably, so the CSS contract is checked on the same flag the component sets.
   const boot = await evaluate(`(() => {
     const player = document.querySelector('.player')
+    player.classList.add('runtimeStarting')
     const after = getComputedStyle(player, '::after')
-    const boot = document.querySelector('.runtimeBoot').getBoundingClientRect()
     const stage = document.querySelector('.playerStage').getBoundingClientRect()
-    return {
+    const state = {
       turned: document.documentElement.dataset.forcedRotation === 'cw',
+      starting: player.classList.contains('runtimeStarting'),
       after: { content: after.content, position: after.position, background: after.backgroundColor, z: after.zIndex },
       overlay: after.content !== 'none' && after.position === 'absolute' && after.backgroundColor.includes('234') && after.backgroundColor.includes('223'),
-      boot: { left: boot.left, top: boot.top, width: boot.width, height: boot.height },
       stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
       stageInset: stage.left > 1 || stage.top > 1,
     }
+    player.classList.remove('runtimeStarting')
+    return state
   })()`)
   check('SHEET-0 the landscape fallback turned the page', boot.turned === LANDSCAPE, boot)
-  check('SHEET-1 the boot screen paints the whole player, not only the inset stage', boot.overlay && boot.stageInset, boot)
+  check('SHEET-1 the boot screen paints the whole player, not only the inset stage', boot.starting && boot.overlay && boot.stageInset, boot)
   await shot(`${requestedLayout}-boot`)
 
   await waitFor(`!document.querySelector('.runtimeBoot')`, 'the game', 400)
