@@ -60,6 +60,10 @@ yarn-error.log
 /web/
 !/web/.gitkeep
 /android/app/src/main/assets/
+!/android/app/src/main/assets/
+/android/app/src/main/assets/*
+!/android/app/src/main/assets/gecko/
+!/android/app/src/main/assets/gecko/**
 
 # Ruby / CocoaPods
 **/Pods/
