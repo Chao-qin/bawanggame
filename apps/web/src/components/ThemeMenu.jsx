@@ -32,7 +32,7 @@ export function ThemeMenu({ active }) {
   useEffect(() => { if (!active) setOpen(false) }, [active])
   return <>
     <Button ref={button} className="headerAction" fill="none" aria-haspopup="dialog" aria-expanded={open} aria-label="主题" onClick={() => setOpen(true)}>
-      <ThemeIcon /><span>主题</span>
+      <ThemeIcon />
     </Button>
     <ActionSheet
       visible={open}

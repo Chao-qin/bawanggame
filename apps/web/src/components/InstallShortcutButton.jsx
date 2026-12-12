@@ -50,7 +50,7 @@ export function InstallShortcutButton({ active }) {
   return (
     <>
       <Button className="headerAction installShortcut" fill="none" onClick={install} aria-label="添加到桌面">
-        <AddCircleOutline /><span>桌面</span>
+        <AddCircleOutline aria-hidden="true" />
       </Button>
       <Popup visible={messageVisible} onMaskClick={() => setMessageVisible(false)} onClose={() => setMessageVisible(false)} position="bottom">
         <div className="installShortcutMessage">
