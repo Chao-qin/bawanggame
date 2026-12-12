@@ -20,18 +20,18 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.AllowOrDeny
-import java.util.ArrayDeque
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ConcurrentHashMap
 
 private const val EXTENSION_ID = "xiaochao-bridge@local"
 private const val EXTENSION_LOCATION = "resource://android/assets/gecko/"
 
 class XiaochaoGeckoBrowserView(context: Context, attrs: AttributeSet? = null) : GeckoView(context, attrs) {
-  private var browserSession: GeckoSession? = null
+  @Volatile private var browserSession: GeckoSession? = null
   private var lastUrl: String? = null
   private var initialScript: String = ""
-  private var bridgePort: WebExtension.Port? = null
-  private val pendingScripts = ArrayDeque<String>()
+  @Volatile private var bridgePort: WebExtension.Port? = null
+  private val pendingScripts = ConcurrentLinkedQueue<String>()
 
   fun load(url: String?, script: String?) {
     if (url != null) lastUrl = url
@@ -52,8 +52,12 @@ class XiaochaoGeckoBrowserView(context: Context, attrs: AttributeSet? = null) : 
         val isAppOrigin = uri.scheme == "http" &&
           (uri.host == "localhost" || uri.host == "127.0.0.1")
         if (isAppOrigin) return GeckoResult.fromValue(AllowOrDeny.ALLOW)
-        runCatching {
-          context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // Only hand off real web links to the system browser; deny other schemes (tel/mailto/about/data/file)
+        // without firing an intent, matching the old Android originWhitelist block-and-stay behavior.
+        if (uri.scheme == "http" || uri.scheme == "https") {
+          runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          }
         }
         return GeckoResult.fromValue(AllowOrDeny.DENY)
       }
@@ -101,8 +105,10 @@ class XiaochaoGeckoBrowserView(context: Context, attrs: AttributeSet? = null) : 
               }
             })
             port.postMessage(JSONObject().put("kind", "eval").put("script", initialScript))
-            while (pendingScripts.isNotEmpty()) {
-              port.postMessage(JSONObject().put("kind", "eval").put("script", pendingScripts.removeFirst()))
+            var queued = pendingScripts.poll()
+            while (queued != null) {
+              port.postMessage(JSONObject().put("kind", "eval").put("script", queued))
+              queued = pendingScripts.poll()
             }
           }
         }, "xiaochao")
@@ -114,7 +120,7 @@ class XiaochaoGeckoBrowserView(context: Context, attrs: AttributeSet? = null) : 
 
   fun inject(script: String) {
     val port = bridgePort
-    if (port == null) pendingScripts.addLast(script)
+    if (port == null) pendingScripts.add(script)
     else port.postMessage(JSONObject().put("kind", "eval").put("script", script))
   }
 
