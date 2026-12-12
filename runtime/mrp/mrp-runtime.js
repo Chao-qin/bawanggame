@@ -455,16 +455,21 @@
   }
 
   function saveSnapshot(name, auto) {
-    var files = [], size = 0;
+    var files = [], size = 0, truncated = false;
     saveWalk('/', []).forEach(function (path) {
       var data;
       try { data = FS.readFile(path); } catch (e) { return; }
-      if (!data || !data.length || size + data.length > SAVE_MAX_BYTES) return;
+      if (!data || !data.length) return;
+      if (size + data.length > SAVE_MAX_BYTES) {
+        truncated = true;
+        return;
+      }
       size += data.length;
       files.push({ path: path, data: data });
     });
     return {
-      key: saveGame + '\n' + name, game: saveGame, name: name, auto: !!auto, at: Date.now(), size: size, files: files
+      key: saveGame + '\n' + name, game: saveGame, name: name, auto: !!auto, at: Date.now(), size: size, files: files,
+      truncated: truncated
     };
   }
 
@@ -493,7 +498,7 @@
     savingAuto = true;
     dirty = false;
     var slot = saveSnapshot(autoName, true);
-    if (!slot.files.length) return Promise.resolve();
+    if (!slot.files.length || slot.truncated) return Promise.resolve();
     return saveRun('readwrite', function (store) { return store.put(slot); }).then(function () {
       return saveList().then(saveKeepAuto);
     }).catch(function () {
@@ -583,6 +588,7 @@
       return saveName(requested).then(function (chosen) {
         var slot = saveSnapshot(chosen, false);
         if (!slot.files.length) throw new Error('游戏还没有写入存档数据，先玩到游戏内存档后再试');
+        if (slot.truncated) throw new Error('游戏数据超过 32 MB，无法完整存档');
         return saveRun('readwrite', function (store) { return store.put(slot); }).then(function () { return chosen; });
       });
     },
