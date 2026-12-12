@@ -174,7 +174,15 @@ class XiaochaoGeckoBrowserViewManager(private val appContext: ReactApplicationCo
   override fun getName(): String = "XiaochaoGeckoBrowser"
 
   override fun createViewInstance(context: ThemedReactContext): XiaochaoGeckoBrowserView =
-    XiaochaoGeckoBrowserView(context).also(XiaochaoGeckoBrowserView::register)
+    XiaochaoGeckoBrowserView(context)
+
+  // RN assigns the view id after createViewInstance returns, so register here (id is set by
+  // now); registering in createViewInstance would key every view under View.NO_ID and make
+  // every injectJavaScript lookup a silent no-op.
+  override fun onAfterUpdateTransaction(view: XiaochaoGeckoBrowserView) {
+    super.onAfterUpdateTransaction(view)
+    XiaochaoGeckoBrowserView.register(view)
+  }
 
   @ReactProp(name = "url")
   fun setUrl(view: XiaochaoGeckoBrowserView, url: String?) {

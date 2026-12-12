@@ -3,15 +3,13 @@
   const HOST_MESSAGE = '__XIAOCHAO_GECKO_TO_PAGE__'
   const port = browser.runtime.connectNative('xiaochao')
 
-  function runInPage(script) {
-    const element = document.createElement('script')
-    element.textContent = script
-    ;(document.documentElement || document).appendChild(element)
-    element.remove()
-  }
-
+  // Define the page-side shim once. The content script runs at document_start on every
+  // navigation, so re-installation across navigations is automatic. No MutationObserver:
+  // appending the <script> is itself a childList mutation on documentElement, so an
+  // observer on childList re-fires on its own append and starves the main thread.
   function installPageBridge() {
-    runInPage(`(function () {
+    const element = document.createElement('script')
+    element.textContent = `(function () {
       if (window.ReactNativeWebView) return;
       window.ReactNativeWebView = {
         postMessage: function (raw) {
@@ -22,13 +20,12 @@
         if (event.source !== window || !event.data || event.data.marker !== '${HOST_MESSAGE}') return;
         window.eval(event.data.script);
       });
-    })();`)
+    })();`
+    ;(document.documentElement || document).appendChild(element)
+    element.remove()
   }
 
   installPageBridge()
-  const bridgeObserver = new MutationObserver(installPageBridge)
-  if (document.documentElement) bridgeObserver.observe(document.documentElement, { childList: true })
-  else document.addEventListener('DOMContentLoaded', () => bridgeObserver.observe(document.documentElement, { childList: true }), { once: true })
 
   window.addEventListener('message', (event) => {
     if (event.source !== window || !event.data || event.data.marker !== PAGE_MESSAGE) return
