@@ -98,22 +98,24 @@ export async function refreshNotices(url, storage, fetcher = fetch) {
  */
 export function selectNotices(feed, { embedded, appVersion, dismissed = [] }) {
   const hidden = new Set(dismissed)
+  const entries = []
   const popups = []
   const release = feed?.release
-  if (release && !hidden.has(release.id)) {
+  if (release && (!embedded || (appVersion && compareVersions(release.version, appVersion) > 0))) {
     const download = release.download_url || APK_DOWNLOAD_URL
-    if (!embedded) popups.push({ id: release.id, kind: 'release', title: release.title, body: release.body, link: { url: download, text: '下载手机 App' } })
-    else if (appVersion && compareVersions(release.version, appVersion) > 0) {
-      popups.push({ id: release.id, kind: 'release', title: release.title, body: release.body, link: { url: download, text: '下载新版安装包' } })
-    }
+    const entry = { id: release.id, kind: 'release', title: release.title, body: release.body, link: { url: download, text: embedded ? '下载新版安装包' : '下载手机 App' } }
+    entries.push(entry)
+    if (!hidden.has(entry.id)) popups.push(entry)
   }
   const banners = []
   for (const item of feed?.notices || []) {
+    const entry = { id: item.id, kind: 'announcement', title: item.title, body: item.body, link: item.url ? { url: item.url, text: item.link_text || DEFAULT_LINK_TEXT } : null }
+    entries.push(entry)
     if (hidden.has(item.id)) continue
     if (item.display === 'banner') banners.push(item)
-    else popups.push({ id: item.id, kind: 'announcement', title: item.title, body: item.body, link: item.url ? { url: item.url, text: item.link_text || DEFAULT_LINK_TEXT } : null })
+    else popups.push(entry)
   }
-  return { popups, banners }
+  return { entries, popups, banners }
 }
 
 /** Adds a dismissed ID, keeping only the most recent MAX_DISMISSED. */

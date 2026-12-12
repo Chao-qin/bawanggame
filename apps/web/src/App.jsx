@@ -17,7 +17,7 @@ import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
 import { InstallShortcutButton } from './components/InstallShortcutButton.jsx'
-import { UpdateNotices } from './components/UpdateNotices.jsx'
+import { NoticeCenter, UpdateNotices, useUpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
 import { ThemeMenu } from './components/ThemeMenu.jsx'
@@ -737,6 +737,11 @@ export default function App() {
   }, [navigate, route.scheme, tab])
   const openScheme = useCallback((id) => navigate(routePath({ type: 'keyboard', scheme: id })), [navigate])
   const subPageLoading = (title) => <SubPage title={title} onBack={closeSubPage}><StatusBanner tone="loading">加载中</StatusBanner></SubPage>
+  // Refresh again when leaving the admin page, where notices may have just been published.
+  const notices = useUpdateNotices(!adminPage)
+  const [noticeCenterOpen, setNoticeCenterOpen] = useState(false)
+  const showNoticeCenter = Boolean(lobbyTab && noticeCenterOpen)
+  useEffect(() => { if (!lobbyTab) setNoticeCenterOpen(false) }, [lobbyTab])
 
   return <>
     <div className="appShell" hidden={!lobbyTab}>
@@ -745,18 +750,18 @@ export default function App() {
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
           <div className="headerActions" role="group" aria-label="快捷操作">
             <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="操作：按键方案、屏幕键盘与实体手柄">
-              <KeyboardIcon /><span>操作</span>
+              <KeyboardIcon />
             </Button>
             <InstallShortcutButton active={Boolean(lobbyTab)} />
             <ThemeMenu active={Boolean(lobbyTab)} />
+            <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
           </div>
         </div>
         <PrimaryNavigation items={TABS} activeId={tab} onSelect={switchTab} />
       </header>
       <main ref={mainRef} className="main" tabIndex={-1} onScroll={keepScroll}>
           <DesktopSiteNotice />
-          {/* Not on the admin page; returning to the lobby mounts it again and fetches what was just published. */}
-          {!adminPage && <UpdateNotices popups={Boolean(lobbyTab)} />}
+          {!adminPage && <UpdateNotices notices={notices} popups={Boolean(lobbyTab) && !showNoticeCenter} />}
           {TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {
             const page = { active: id === lobbyTab, localVersion, onLocalChange, refresher }
             return <RefreshablePane key={id} hidden={id !== tab} onRefresh={() => refresher.current[id]?.() ?? true}>
