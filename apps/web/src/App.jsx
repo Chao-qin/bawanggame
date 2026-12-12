@@ -370,6 +370,11 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         })
       } catch (_) {} finally { window.clearTimeout(timer) }
     }
+    if (game.kind === 'maopao' && window.MrpSaves?.flush) {
+      try {
+        await Promise.race([Promise.resolve(window.MrpSaves.flush()), new Promise((resolve) => setTimeout(resolve, 1500))])
+      } catch {}
+    }
     try { window.__XIAOCHAO_J2ME_CTX && window.__XIAOCHAO_J2ME_CTX.runtime.stop() } catch (_) {}
     try { runtimeCleanupRef.current() } catch (_) {}
     if (fullscreenElement()) exitFullscreen().catch(() => {})

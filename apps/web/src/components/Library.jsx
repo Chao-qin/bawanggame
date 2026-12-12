@@ -218,7 +218,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     try {
       const text = await exportGames(kind)
       const saved = await saveText(text, backupFileName(kind))
-      setNotice({ text: `${saved.path ? `已导出 ${localGames.length} 款本机游戏到 ${saved.path}。` : `已导出 ${localGames.length} 款本机游戏。`}重装应用或清除站点数据后，可用「添加」导入这个备份文件。` })
+      const where = saved.uri ? '，请到刚才选择的位置查看' : saved.path ? `到 ${saved.path}` : ''
+      setNotice({ text: `已导出 ${localGames.length} 款本机游戏${where}。重装应用或清除站点数据后，可用「添加」导入这个备份文件。` })
     } catch (error) {
       setNotice({ text: `备份失败：${explain(error, '本机存储不可用', 'backup')}`, failed: true })
     } finally {

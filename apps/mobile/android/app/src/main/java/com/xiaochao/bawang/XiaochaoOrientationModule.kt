@@ -35,6 +35,7 @@ class XiaochaoHostPackage : BaseReactPackage() {
     when (name) {
       XiaochaoOrientationModule.NAME -> XiaochaoOrientationModule(reactContext)
       XiaochaoGeckoBrowserModule.NAME -> XiaochaoGeckoBrowserModule(reactContext)
+      XiaochaoFileSaverModule.NAME -> XiaochaoFileSaverModule(reactContext)
       else -> null
     }
 
@@ -54,6 +55,14 @@ class XiaochaoHostPackage : BaseReactPackage() {
       XiaochaoGeckoBrowserModule.NAME to ReactModuleInfo(
         XiaochaoGeckoBrowserModule.NAME,
         XiaochaoGeckoBrowserModule::class.java.name,
+        false,
+        false,
+        false,
+        false,
+      ),
+      XiaochaoFileSaverModule.NAME to ReactModuleInfo(
+        XiaochaoFileSaverModule.NAME,
+        XiaochaoFileSaverModule::class.java.name,
         false,
         false,
         false,

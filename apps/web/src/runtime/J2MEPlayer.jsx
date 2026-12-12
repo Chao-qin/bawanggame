@@ -35,7 +35,24 @@ export function J2MEPlayer({ game, onExit, onReady }) {
       setError(RUNTIME_ALREADY_BOOTED)
       return undefined
     }
-    const requestExit = () => callbacks.current.onExit?.()
+    // A game's own 退出游戏 leaves at once, but its memory-card files and record stores must reach storage first: the
+    // frame is removed right after this, and an iframe's beforeunload does not run on removal.
+    const requestExit = () => {
+      let settled = false
+      const leave = () => {
+        if (settled) return
+        settled = true
+        callbacks.current.onExit?.()
+      }
+      try {
+        if (window.myflushAll) {
+          window.myflushAll(leave)
+          setTimeout(leave, 1500)
+          return
+        }
+      } catch (_) {}
+      leave()
+    }
     document.body.classList.add('runtime-active')
     window.__XIAOCHAO_RUNTIME__ = true
     // The catalog may provide an already escaped filename; main-all.js performs

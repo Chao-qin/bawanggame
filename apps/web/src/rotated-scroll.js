@@ -39,7 +39,8 @@ export function installTurnedScroll(view = globalThis) {
     const delta = event.touches[0].clientY - drag.y
     if (!drag.moved && Math.abs(delta) < 6) return
     drag.moved = true
-    drag.scroller.scrollTop = drag.top + delta
+    // The finger carries the content: a physical drag that moves the turned list down (layout +Y) lowers scrollTop.
+    drag.scroller.scrollTop = drag.top - delta
     // The browser's own gesture is not this scroller's; stop it dragging something else along.
     if (event.cancelable) event.preventDefault()
   }

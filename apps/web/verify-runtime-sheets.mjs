@@ -176,11 +176,12 @@ try {
     if (document.documentElement.dataset.forcedRotation === 'cw') return { x: 390 - (box.top + box.height / 2), y: box.left + box.width / 2 }
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
   })()`)
-  await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop = 0; true`)
-  if (LANDSCAPE) await drag(point.x, point.y, -220, 0)
+  await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop = 100; true`)
+  // A turned sheet scrolls down when the finger moves right (its own down is the screen's right). Portrait: up.
+  if (LANDSCAPE) await drag(point.x, point.y, 220, 0)
   else await drag(point.x, point.y, 0, -220)
   const scrolled = await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop`)
-  check('SHEET-4 a finger scrolls the sheet on the turned page', scrolled > 20, { scrolled, point })
+  check('SHEET-4 a finger scrolls the sheet with the content, on the turned page too', scrolled > 100, { scrolled, point })
   await shot(`${requestedLayout}-sheet-scrolled`)
 } catch (error) {
   console.error(error)

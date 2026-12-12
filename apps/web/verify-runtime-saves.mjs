@@ -148,6 +148,12 @@ try {
   const flashLoaded = await evaluate(`({ value: localStorage.getItem(${JSON.stringify(key)}), boot: Boolean(document.querySelector('.runtimeBoot')) })`)
   check('SAVE-2 Flash restores the area and restarts the movie', flashLoaded.value === 'OLD', flashLoaded)
   await shot('flash-save')
+  await waitFor(`document.querySelector('ruffle-player') && !document.querySelector('.runtimeBoot')`, 'the remounted Flash game', 400)
+  await sleep(500)
+  await openSettings()
+  await openSavesTab()
+  const reusable = await evaluate(`(() => { const button = document.querySelector('.emulatorSaveNew button'); return button ? !button.disabled : false })()`)
+  check('SAVE-2B the Flash save panel is usable again after a load', reusable === true)
 
   // ---- Local game backup: export, clear, import ----
   await navigate('')
@@ -201,14 +207,31 @@ try {
     await evaluate(`(${FRAME}).__XIAOCHAO_REQUEST_EXIT?.()`)
     const left = await waitFor(`location.hash.startsWith('#/library') || document.querySelector('.appShell:not([hidden])')`, 'the lobby', 400).catch(() => false)
     check('EXIT-1 a Java game\'s own exit leaves at once, with no confirmation', left && !(await evaluate(`Boolean((${FRAME})?.document?.querySelector('.exitConfirm'))`)), { left })
+    await navigate(`#/play/j2me/${encodeURIComponent(J2ME_FILE)}`)
+    await waitFor(`${FRAME}?.Saves`, 'the Java runtime again', 600)
+    await evaluate(`(${FRAME}).fs.create('/MemoryCard/verify-exit.txt', new Blob(['Z'])); true`)
+    await evaluate(`(${FRAME}).__XIAOCHAO_REQUEST_EXIT?.()`)
+    const leftAfterFlush = await waitFor(`location.hash.startsWith('#/library') || document.querySelector('.appShell:not([hidden])')`, 'the lobby after the Java flush', 400).catch(() => false)
+    await navigate(`#/play/j2me/${encodeURIComponent(J2ME_FILE)}`)
+    await waitFor(`${FRAME}?.Saves`, 'the Java runtime after the flush', 600)
+    const flushed = await evaluate(`(() => { try { return (${FRAME}).fs.exists('/MemoryCard/verify-exit.txt') } catch { return false } })()`)
+    check('SAVE-8 a Java game flushes its card files when it exits itself', leftAfterFlush && flushed === true, { leftAfterFlush, flushed })
   } else {
-    console.log('SKIP SAVE-3/4: set VERIFY_J2ME_FILE to a catalog JAR')
+    console.log('SKIP SAVE-3/4/8: set VERIFY_J2ME_FILE to a catalog JAR')
   }
 
   // ---- MRP: the virtual file system slot and its automatic backup (optional fixture) ----
   if (MRP_FILE) {
     await navigate(`#/play/maopao/${encodeURIComponent(MRP_FILE)}`)
     await waitFor(`${FRAME}?.MrpSaves`, 'the MRP runtime', 800)
+    // An empty snapshot (a directory, no files yet) must not latch the automatic backup off.
+    const autoBefore = await evaluate(`(${FRAME}).MrpSaves.list().then((rows) => rows.find((slot) => slot.auto)?.at || 0)`)
+    await evaluate(`(${FRAME}).FS.mkdir('/mythroad/verify-empty'); true`)
+    await sleep(2200)
+    await evaluate(`(${FRAME}).FS.writeFile('/mythroad/after-empty.txt', new TextEncoder().encode('S')); true`)
+    await sleep(3000)
+    const autoAfter = await evaluate(`(${FRAME}).MrpSaves.list().then((rows) => rows.find((slot) => slot.auto)?.at || 0)`)
+    check('SAVE-5A an empty snapshot does not switch the automatic backup off', autoAfter > autoBefore, { autoBefore, autoAfter })
     await evaluate(`(${FRAME}).FS.writeFile('/mythroad/verify.txt', new TextEncoder().encode('A')); true`)
     await sleep(2500)
     await openSettings(FRAME)
@@ -230,6 +253,14 @@ try {
     await waitFor(`${FRAME}?.MrpSaves`, 'the MRP runtime again', 800)
     const auto = await waitFor(`(() => { const w = ${FRAME}; try { return new TextDecoder().decode(w.FS.readFile('/mythroad/auto-verify.txt')) === 'B' } catch { return false } })()`, 'the automatic backup', 800).catch(() => false)
     check('SAVE-7 MRP keeps progress without a slot: the automatic backup restores the file', auto === true)
+    // Leaving immediately after a write must flush before the frame is removed.
+    await evaluate(`(${FRAME}).FS.writeFile('/mythroad/exit-verify.txt', new TextEncoder().encode('E')); true`)
+    await evaluate(`(${FRAME}).__XIAOCHAO_REQUEST_EXIT?.()`)
+    const leftAfterFlush = await waitFor(`location.hash.startsWith('#/library') || document.querySelector('.appShell:not([hidden])')`, 'the lobby after the MRP flush', 400).catch(() => false)
+    await navigate(`#/play/maopao/${encodeURIComponent(MRP_FILE)}`)
+    await waitFor(`${FRAME}?.MrpSaves`, 'the MRP runtime after the flush', 800)
+    const flushed = await waitFor(`(() => { const w = ${FRAME}; try { return new TextDecoder().decode(w.FS.readFile('/mythroad/exit-verify.txt')) === 'E' } catch { return false } })()`, 'the flushed MRP file', 800).catch(() => false)
+    check('SAVE-9 MRP flushes its automatic backup when the game exits itself', leftAfterFlush && flushed === true, { leftAfterFlush, flushed })
     await evaluate(`(${FRAME}).__XIAOCHAO_REQUEST_EXIT?.()`)
     const mrpLeft = await waitFor(`location.hash.startsWith('#/library') || document.querySelector('.appShell:not([hidden])')`, 'the lobby after MRP', 400).catch(() => false)
     check('EXIT-2 a Maopao game\'s own exit leaves at once, with no confirmation', mrpLeft && !(await evaluate(`Boolean((${FRAME})?.document?.querySelector('.exitConfirm'))`)), { mrpLeft })

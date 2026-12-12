@@ -131,20 +131,33 @@ function AppContent() {
         reply({ ok: false, error: 'empty' })
         return
       }
-      // Android keeps the file in the public Downloads folder, which survives reinstalling the app. iOS has no such
-      // folder for a sandboxed app, so the share sheet lets the player put it in Files/Drive.
-      const path = `${Platform.OS === 'android' ? RNFS.DownloadDirectoryPath : RNFS.CachesDirectoryPath}/${name}`
-      RNFS.writeFile(path, text, 'utf8').then(async () => {
-        if (Platform.OS !== 'android') await Share.share({ url: `file://${path}`, title: name })
-        reply({ ok: true, path })
-      }).catch((cause: unknown) => {
-        // Android 10+ may refuse a direct write to Downloads. A small backup still reaches a share target as text.
-        if (text.length <= 500_000) {
-          Share.share({ message: text, title: name }).then(() => reply({ ok: true, shared: true }), () => reply({ ok: false, error: String(cause) }))
-        } else {
-          reply({ ok: false, error: String(cause) })
-        }
-      })
+      // Android 10+ cannot write to public Downloads by path. The system document picker asks the player where to put
+      // the file (Downloads, Drive, SD card) and the result survives reinstalling the app.
+      const fallback = () => {
+        const path = `${Platform.OS === 'android' ? RNFS.DownloadDirectoryPath : RNFS.CachesDirectoryPath}/${name}`
+        RNFS.writeFile(path, text, 'utf8').then(async () => {
+          if (Platform.OS !== 'android') await Share.share({ url: `file://${path}`, title: name })
+          reply({ ok: true, path })
+        }).catch((cause: unknown) => {
+          // A path write can still be refused. The share sheet is the last channel; large text may be rejected by the
+          // platform, and that is reported rather than losing the error.
+          Share.share({ message: text, title: name }).then(
+            () => reply({ ok: true, shared: true }),
+            () => reply({ ok: false, error: String(cause) }),
+          )
+        })
+      }
+      if (Platform.OS === 'android' && NativeModules.XiaochaoFileSaver?.save) {
+        NativeModules.XiaochaoFileSaver.save(name, text).then(
+          (uri: string) => reply({ ok: true, uri }),
+          (cause: { code?: string } | undefined) => {
+            if (cause?.code === 'cancelled') reply({ ok: false, error: 'cancelled' })
+            else fallback()
+          },
+        )
+        return
+      }
+      fallback()
       return
     }
     if (dispatchOrientationMessage(message, NativeModules.XiaochaoOrientation)) return

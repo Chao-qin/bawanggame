@@ -122,6 +122,7 @@ export async function saveText(text, fileName) {
   const host = globalThis.__XIAOCHAO_RN_HOST__
   if (host && typeof host.request === 'function' && Array.isArray(host.capabilities) && host.capabilities.includes('files.share')) {
     const result = await host.request('files.share', { name: fileName, text }, 60_000)
+    if (result?.error === 'cancelled') throw new Error('已取消保存')
     if (!result?.ok) throw new Error('无法保存备份文件，请检查应用的文件权限')
     return result
   }

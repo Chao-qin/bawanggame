@@ -57,9 +57,20 @@ function run(mode, operation) {
 
 const hostOf = (location) => String(location?.hostname || '').trim()
 
-/** Whether the key is one game's Ruffle save: this page's host and, when given, the game's SWF file name. */
+/** A local SWF is loaded from a blob: URL, whose Ruffle keys do not start with the page host; its record id is in the
+ *  key's path instead. A catalog SWF's key carries its file name. Both spellings, encoded and decoded, count. */
+function scopesOf(scope) {
+  const raw = String(scope || '')
+  const values = new Set([raw])
+  try { values.add(encodeURIComponent(raw)) } catch {}
+  try { values.add(decodeURIComponent(raw)) } catch {}
+  return [...values].filter(Boolean)
+}
+
+/** Whether the key is one game's Ruffle save: this page's host (no game given), or the game's SWF file/record id. */
 function inArea(key, host, scope) {
-  return key.startsWith(`${host}/`) && (!scope || key.includes(scope))
+  if (!scope) return key.startsWith(`${host}/`)
+  return scopesOf(scope).some((part) => key.includes(part))
 }
 
 /** The game's Ruffle save area: every localStorage key the player would list for this page's host (and SWF). */

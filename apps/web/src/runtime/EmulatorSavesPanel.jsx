@@ -106,6 +106,7 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
         await api.restore(slot.key)
       }
       onClose?.()
+      setBusy('')
       restartRuntime()
     } catch (error) {
       setNotice({ text: error?.message || '读取失败', failed: true })
@@ -139,6 +140,7 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
   const supported = flash || Boolean(RUNTIME_SAVES[runtime])
   const ready = supported && (flash || Boolean(api))
   if (!supported) return <p className="emulatorSavesNote">这个游戏类型没有模拟器存档。</p>
+  if (flash && game.local) return <p className="emulatorSavesNote">本机导入的 Flash 游戏由浏览器的临时地址加载，本地存档没有稳定的名字，模拟器存档槽不适用。重装前可用游戏库的「备份」保留游戏本体。</p>
   return <div className="emulatorSaves">
     <section className="runtimeSheetSection">
       <h3>保存当前进度</h3>

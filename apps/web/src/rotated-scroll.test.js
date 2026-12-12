@@ -50,16 +50,16 @@ test('a drag on a turned page scrolls the sheet, and only while the page is turn
   }
   touch('touchstart', 100)
   touch('touchmove', 130)
-  assert.equal(scroller.scrollTop, 70, 'a drag across the turned sheet scrolls it by the same distance')
+  assert.equal(scroller.scrollTop, 10, 'a drag across the turned sheet moves the content with the finger')
   assert.equal(prevented, 1)
   touch('touchmove', 102)
-  assert.equal(scroller.scrollTop, 42, 'a small correction follows the finger, not the last position')
+  assert.equal(scroller.scrollTop, 38, 'a small correction follows the finger, not the last position')
   touch('touchend', 0)
 
   doc.documentElement.dataset.forcedRotation = undefined
   touch('touchstart', 100)
   touch('touchmove', 200)
-  assert.equal(scroller.scrollTop, 42, 'an upright page keeps the browser’s own scrolling')
+  assert.equal(scroller.scrollTop, 38, 'an upright page keeps the browser’s own scrolling')
   cleanup()
   assert.equal(listeners.size, 0)
 })

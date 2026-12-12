@@ -20,9 +20,26 @@ export function MrpPlayer({ game, onExit, onReady }) {
       return undefined
     }
     // The game's own exitApp lands in Emscripten's quit hook (mrp-runtime.js); hand it to the player,
-    // like the j2me runtime's showExitScreen. Without this the wasm throws through the frame loop and
-    // the page freezes on a dead canvas.
-    window.__XIAOCHAO_REQUEST_EXIT = () => callbacks.current.onExit?.()
+    // like the j2me runtime's showExitScreen. The frame is about to be removed, so the last writes are flushed first:
+    // an automatic save must commit before the document (and its IndexedDB transaction) goes away.
+    const requestExit = () => {
+      let settled = false
+      const leave = () => {
+        if (settled) return
+        settled = true
+        callbacks.current.onExit?.()
+      }
+      try {
+        const flush = window.MrpSaves?.flush?.()
+        if (flush && typeof flush.then === 'function') flush.then(leave, leave)
+        else leave()
+      } catch (_) {
+        leave()
+      }
+      // A blocked or unavailable store must not trap the player in a dead game.
+      setTimeout(leave, 1500)
+    }
+    window.__XIAOCHAO_REQUEST_EXIT = requestExit
     document.body.classList.add('runtime-active')
     window.__XIAOCHAO_RUNTIME_MRP = game.file
     const styles = ['/style/main.css', '/style/feedback.css']

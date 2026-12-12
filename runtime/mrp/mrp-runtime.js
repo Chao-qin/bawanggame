@@ -397,7 +397,7 @@
   var pendingKey = 'mrp.saves.pending.' + saveGame;
   var autoName = '自动备份';
   var preloaded = {};
-  var saveDb = null, savingAuto = false, dirty = false, autoTimer = 0, hooks = false;
+  var saveDb = null, savingAuto = false, dirty = false, autoTimer = 0, hooks = false, autoRun = Promise.resolve();
   ['/mythroad/dsm_gm.mrp', '/mythroad/mpc.mrp', '/mythroad/ydqtwo.mrp', '/mythroad/plugins/netpay.mrp',
     '/mythroad/plugins/flaengine.mrp', '/mythroad/plugins/ose/brwcore.mrp', '/mythroad/system/gb12.uc2',
     '/mythroad/system/gb16.uc2', '/cfunction.ext'].forEach(function (path) { preloaded[path] = true; });
@@ -494,18 +494,47 @@
   }
 
   function saveAuto() {
-    if (savingAuto || !dirty || !FS) return Promise.resolve();
+    if (savingAuto) return autoRun;
+    if (!dirty || !FS) return Promise.resolve();
     savingAuto = true;
     dirty = false;
-    var slot = saveSnapshot(autoName, true);
-    if (!slot.files.length || slot.truncated) return Promise.resolve();
-    return saveRun('readwrite', function (store) { return store.put(slot); }).then(function () {
+    var slot;
+    try {
+      slot = saveSnapshot(autoName, true);
+    } catch (e) {
+      savingAuto = false;
+      dirty = true;
+      return Promise.resolve();
+    }
+    if (!slot.files.length || slot.truncated) {
+      savingAuto = false;
+      return Promise.resolve();
+    }
+    autoRun = saveRun('readwrite', function (store) { return store.put(slot); }).then(function () {
       return saveList().then(saveKeepAuto);
     }).catch(function () {
       dirty = true;
     }).finally(function () {
       savingAuto = false;
     });
+    return autoRun;
+  }
+
+  // Leaving the game may remove the frame before the debounce fires: the exit path awaits this flush.
+  function saveFlush() {
+    if (autoTimer) {
+      clearTimeout(autoTimer);
+      autoTimer = 0;
+    }
+    dirty = true;
+    var attempts = 0;
+    function next() {
+      if (attempts++ > 2) return Promise.resolve();
+      return saveAuto().then(function () {
+        return dirty && !savingAuto ? next() : null;
+      });
+    }
+    return next();
   }
 
   function saveSchedule() {
@@ -598,7 +627,8 @@
       try { localStorage.setItem(pendingKey, key); } catch (e) { return Promise.reject(new Error('本机存储不可用')); }
       return Promise.resolve();
     },
-    pending: function () { try { return localStorage.getItem(pendingKey); } catch (e) { return null; } }
+    pending: function () { try { return localStorage.getItem(pendingKey); } catch (e) { return null; } },
+    flush: saveFlush
   };
   window.MrpSaves = MrpSaves;
 
