@@ -1,6 +1,6 @@
 {
   "name": "@xiaochao/mobile",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "android": "pnpm prepare-web && react-native run-android",
