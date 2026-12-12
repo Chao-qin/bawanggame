@@ -58,7 +58,6 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
   }
 
   const refresh = () => {
-    setNotice(null)
     list().then((rows) => {
       if (!alive.current) return
       setSlots((rows || []).map((slot) => (flash ? slot : { ...slot, size: Number(api?.size?.(slot)) || slot.size || 0 })))

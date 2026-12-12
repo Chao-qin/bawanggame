@@ -281,7 +281,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
         <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
         {installable && (
-          <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple onChange={handleUpload} disabled={busy || selectMode || removing}>
+          <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple data-library={kind} onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
           </FilePicker>
         )}
