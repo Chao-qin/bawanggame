@@ -1,0 +1,128 @@
+// Backup for the games installed on this device. They live in the page's own storage, which a browser keeps across app
+// updates but the operating system clears when the app is reinstalled (or the user clears site data). This file is the
+// way back: one JSON holding the games themselves; the user can keep it anywhere and restore it after a reinstall.
+// Save slots are not games: Java slots have their own export in the emulator and the unified 存档 page has the rest.
+import { add as addFlash, list as listLocalFlash } from './localFlash.js'
+
+export const BACKUP_FORMAT = 'xiaochao.local-games'
+export const BACKUP_VERSION = 1
+const MAX_JSON_BYTES = 256 * 1024 * 1024
+
+function bytesToBase64(bytes) {
+  let binary = ''
+  for (let index = 0; index < bytes.length; index += 32768) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 32768))
+  }
+  return btoa(binary)
+}
+
+function base64ToBytes(text) {
+  const binary = atob(String(text || ''))
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  return bytes
+}
+
+async function blobToBase64(blob) {
+  if (!(blob instanceof Blob)) throw new Error('游戏数据已损坏')
+  return bytesToBase64(new Uint8Array(await blob.arrayBuffer()))
+}
+
+/** The installed games of one library tab, as the text of a backup file. */
+export async function exportGames(kind, { localJars = globalThis.LocalJars, listFlash = listLocalFlash } = {}) {
+  if (kind === 'j2me') {
+    if (!localJars || typeof localJars.list !== 'function') throw new Error('本机存储不可用')
+    const records = await localJars.list()
+    const games = []
+    for (const record of records || []) {
+      if (!record?.file || !(record.data instanceof Blob)) continue
+      games.push({
+        file: record.file,
+        name: record.name || record.file,
+        vendor: record.vendor || '',
+        version: record.version || '',
+        suiteName: record.suiteName || '',
+        data: await blobToBase64(record.data),
+      })
+    }
+    return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, kind, at: Date.now(), games })
+  }
+  if (kind === 'flash') {
+    const { records } = await listFlash()
+    const games = []
+    for (const record of records || []) {
+      games.push({
+        file: record.id,
+        name: record.name,
+        description: record.description || '',
+        source: record.source,
+        sourceUrl: record.sourceUrl || '',
+        dedupeKey: record.dedupeKey,
+        data: await blobToBase64(record.data),
+      })
+    }
+    return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, kind, at: Date.now(), games })
+  }
+  throw new Error('这个分类没有本机游戏')
+}
+
+/** Reads a backup and installs what is missing; a game already installed counts as a duplicate, not a failure. */
+export async function importGames(kind, text, { localJars = globalThis.LocalJars, addFlashGame = addFlash } = {}) {
+  if (String(text || '').length > MAX_JSON_BYTES) throw new Error('备份文件过大')
+  let backup
+  try {
+    backup = JSON.parse(String(text || ''))
+  } catch {
+    throw new Error('不是小潮霸王的游戏备份')
+  }
+  if (!backup || backup.format !== BACKUP_FORMAT || backup.version !== BACKUP_VERSION || backup.kind !== kind || !Array.isArray(backup.games)) {
+    throw new Error('这个备份不属于当前分类')
+  }
+  let added = 0
+  let duplicates = 0
+  const failed = []
+  for (const game of backup.games) {
+    try {
+      const bytes = base64ToBytes(game.data)
+      if (!bytes.length) throw new Error('空文件')
+      const name = String(game.name || game.file || 'game')
+      if (kind === 'j2me') {
+        if (!localJars || typeof localJars.add !== 'function') throw new Error('本机存储不可用')
+        const file = String(game.file || name)
+        const typed = file.toLowerCase().endsWith('.jar') ? file : `${file}.jar`
+        await localJars.add(new File([bytes], typed, { type: 'application/java-archive' }))
+      } else {
+        await addFlashGame({
+          name,
+          description: game.description || '',
+          source: ['file', 'remote', 'bundled'].includes(game.source) ? game.source : 'file',
+          sourceUrl: game.sourceUrl || '',
+          blob: new File([bytes], String(game.file || `${name}.swf`), { type: 'application/x-shockwave-flash' }),
+          dedupeKey: game.dedupeKey || `backup:${game.file || name}`,
+        })
+      }
+      added += 1
+    } catch (error) {
+      if (error?.code === 'already_exists' || /已安装过/.test(error?.message || '')) duplicates += 1
+      else failed.push(`${game.name || game.file || '?'}：${error?.message || '导入失败'}`)
+    }
+  }
+  return { added, duplicates, failed, total: backup.games.length }
+}
+
+export function backupFileName(kind, at = Date.now()) {
+  const date = new Date(at)
+  const two = (value) => String(value).padStart(2, '0')
+  return `xiaochao-${kind}-games-${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}.json`
+}
+
+export function downloadText(text, fileName) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}

@@ -5,6 +5,7 @@ import { DisplaySettingsFields } from './KeypadSettingsFields.jsx'
 import { InputMappingPanel } from './InputMappingPanel.jsx'
 import { SchemeContext } from './scheme-session.js'
 import { ScreenPlaceFields } from './ScreenPlace.jsx'
+import { EmulatorSavesPanel } from './EmulatorSavesPanel.jsx'
 
 /** The classic J2ME settings. panel.js still builds them; while this tab is shown it renders into the host
  *  (window.__XIAOCHAO_SETTINGS_HOST__), and closing from inside the panel closes the sheet. */
@@ -51,7 +52,7 @@ function EmulatorSettings({ active, ready, onClose, getContainer }) {
 /** The player's one 设置 sheet: screen keyboard, key mapping, display and, for J2ME, the emulator's own settings. It
  *  steps aside while a key capture runs, so the keys on the screen can be pressed. `screen`: the game's 画面方案
  *  (useScreenPlace); `onAdjustScreen` closes the sheet for 「调整画面」. */
-export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, emulatorReady, screen, onAdjustScreen }) {
+export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, game, emulatorReady, screen, onAdjustScreen }) {
   const session = useContext(SchemeContext)
   return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
     <Tabs className="runtimeSettingsTabs" activeKey={tab} onChange={onTabChange}>
@@ -67,6 +68,9 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
       </Tabs.Tab>}
       {runtime === 'j2me' && <Tabs.Tab key="emulator" title="模拟器">
         <EmulatorSettings active={visible && tab === 'emulator'} ready={emulatorReady} onClose={onClose} getContainer={getContainer} />
+      </Tabs.Tab>}
+      {game && <Tabs.Tab key="saves" title="存档">
+        <EmulatorSavesPanel runtime={runtime} game={game} onClose={onClose} />
       </Tabs.Tab>}
     </Tabs>
   </RuntimeSheet>

@@ -386,6 +386,216 @@
     if (window.toast) toast('游戏启动失败', false);
   };
 
+  /* ---------- 模拟器存档：文件系统快照（MrpSaves） ----------
+   * 冒泡游戏把进度写在 vmrp 的虚拟文件系统里，页面一关就没了。一个存档槽是这套文件系统的一份快照（不含预载的
+   * 游戏本体、平台库和字库），保存在独立的 IndexedDB 中；读档在下一次启动、游戏开始运行之前写回。除此之外，
+   * 游戏写文件后会自动保存到「自动备份」槽，下次打开同一游戏先恢复它，所以不建槽也不会丢进度。 */
+  var SAVE_DB = 'xiaochao.mrp-saves';
+  var SAVE_KEEP = 1;
+  var SAVE_MAX_BYTES = 32 * 1024 * 1024;
+  var saveGame = 'mrp:' + (mrpFile || f || 'default');
+  var pendingKey = 'mrp.saves.pending.' + saveGame;
+  var autoName = '自动备份';
+  var preloaded = {};
+  var saveDb = null, savingAuto = false, dirty = false, autoTimer = 0, hooks = false;
+  ['/mythroad/dsm_gm.mrp', '/mythroad/mpc.mrp', '/mythroad/ydqtwo.mrp', '/mythroad/plugins/netpay.mrp',
+    '/mythroad/plugins/flaengine.mrp', '/mythroad/plugins/ose/brwcore.mrp', '/mythroad/system/gb12.uc2',
+    '/mythroad/system/gb16.uc2', '/cfunction.ext'].forEach(function (path) { preloaded[path] = true; });
+  var skippedDirs = { '/dev': true, '/proc': true, '/tmp': true };
+
+  function saveOpen() {
+    if (saveDb) return saveDb;
+    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('本机存储不可用'));
+    var opening = new Promise(function (resolve, reject) {
+      var request = indexedDB.open(SAVE_DB, 1);
+      request.onupgradeneeded = function () {
+        var store = request.result.objectStoreNames.contains('slots')
+          ? request.transaction.objectStore('slots')
+          : request.result.createObjectStore('slots', { keyPath: 'key' });
+        if (!store.indexNames.contains('game')) store.createIndex('game', 'game');
+      };
+      request.onsuccess = function () {
+        var db = request.result;
+        db.onversionchange = function () { db.close(); if (saveDb === opening) saveDb = null; };
+        resolve(db);
+      };
+      request.onerror = function () { reject(request.error || new Error('无法打开本机存档')); };
+      request.onblocked = function () { reject(new Error('本机存档正被其他页面占用')); };
+    });
+    saveDb = opening;
+    opening.catch(function () { if (saveDb === opening) saveDb = null; });
+    return opening;
+  }
+
+  function saveRun(mode, fn) {
+    return saveOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('slots', mode), request = fn(tx.objectStore('slots'));
+        tx.oncomplete = function () { resolve(request && request.result); };
+        tx.onerror = tx.onabort = function () { reject(tx.error || new Error('存档操作失败')); };
+      });
+    });
+  }
+
+  function saveWalk(dir, out) {
+    if (!FS || !FS.readdir) return out;
+    var names;
+    try { names = FS.readdir(dir); } catch (e) { return out; }
+    names.forEach(function (name) {
+      if (name === '.' || name === '..') return;
+      var path = (dir === '/' ? '' : dir) + '/' + name;
+      if (path !== '/' && skippedDirs[path]) return;
+      var stat;
+      try { stat = FS.stat(path); } catch (e) { return; }
+      if (!stat) return;
+      if (FS.isDir(stat.mode)) saveWalk(path, out);
+      else if (!preloaded[path]) out.push(path);
+    });
+    return out;
+  }
+
+  function saveSnapshot(name, auto) {
+    var files = [], size = 0;
+    saveWalk('/', []).forEach(function (path) {
+      var data;
+      try { data = FS.readFile(path); } catch (e) { return; }
+      if (!data || !data.length || size + data.length > SAVE_MAX_BYTES) return;
+      size += data.length;
+      files.push({ path: path, data: data });
+    });
+    return {
+      key: saveGame + '\n' + name, game: saveGame, name: name, auto: !!auto, at: Date.now(), size: size, files: files
+    };
+  }
+
+  function saveList() {
+    return saveRun('readonly', function (store) { return store.index('game').getAll(saveGame); }).then(function (slots) {
+      return (slots || []).filter(function (slot) { return slot && slot.files; }).sort(function (a, b) { return b.at - a.at; });
+    });
+  }
+
+  function saveKeepAuto(slots) {
+    return Promise.all(slots.filter(function (slot) { return slot.auto; }).slice(SAVE_KEEP).map(function (slot) {
+      return saveRun('readwrite', function (store) { return store.delete(slot.key); });
+    }));
+  }
+
+  function saveName(name) {
+    return saveList().then(function (slots) {
+      var taken = slots.map(function (slot) { return slot.name; }), n = name;
+      for (var i = 2; taken.indexOf(n) >= 0; i += 1) n = name + ' (' + i + ')';
+      return n;
+    });
+  }
+
+  function saveAuto() {
+    if (savingAuto || !dirty || !FS) return Promise.resolve();
+    savingAuto = true;
+    dirty = false;
+    var slot = saveSnapshot(autoName, true);
+    if (!slot.files.length) return Promise.resolve();
+    return saveRun('readwrite', function (store) { return store.put(slot); }).then(function () {
+      return saveList().then(saveKeepAuto);
+    }).catch(function () {
+      dirty = true;
+    }).finally(function () {
+      savingAuto = false;
+    });
+  }
+
+  function saveSchedule() {
+    if (!hooks) return;
+    dirty = true;
+    if (autoTimer) return;
+    autoTimer = setTimeout(function () {
+      autoTimer = 0;
+      saveAuto();
+    }, 1500);
+  }
+
+  function mkdirp(path) {
+    var parts = path.split('/').filter(Boolean), at = '';
+    parts.slice(0, -1).forEach(function (part) {
+      at += '/' + part;
+      try { if (!FS.stat(at)) FS.mkdir(at); } catch (e) {
+        try { FS.mkdir(at); } catch (_) {}
+      }
+    });
+  }
+
+  function saveApply(slot) {
+    if (!slot || !slot.files) return;
+    savingAuto = true;
+    try {
+      slot.files.forEach(function (file) {
+        if (!file.path || !file.data) return;
+        mkdirp(file.path);
+        try { FS.writeFile(file.path, file.data); } catch (e) {}
+      });
+    } finally {
+      dirty = false;
+      savingAuto = false;
+    }
+  }
+
+  function saveApplyPending() {
+    var wanted = null;
+    try { wanted = localStorage.getItem(pendingKey); } catch (e) {}
+    var read = wanted
+      ? saveRun('readonly', function (store) { return store.get(wanted); })
+      : saveList().then(function (slots) { return slots.find(function (slot) { return slot.auto; }) || null; });
+    return read.then(function (slot) {
+      if (wanted) {
+        try { localStorage.removeItem(pendingKey); } catch (e) {}
+      }
+      if (slot) saveApply(slot);
+      // After an explicit restore the automatic slot is this state too, or the next ordinary start would go back to
+      // the progress before the restore.
+      return Boolean(wanted);
+    });
+  }
+
+  function saveHook() {
+    if (hooks || !FS) return;
+    hooks = true;
+    ['write', 'close', 'unlink', 'rename', 'mkdir', 'rmdir', 'truncate'].forEach(function (name) {
+      var original = FS[name];
+      if (typeof original !== 'function') return;
+      FS[name] = function () {
+        var result = original.apply(FS, arguments);
+        saveSchedule();
+        return result;
+      };
+    });
+    try {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') saveAuto();
+      });
+      window.addEventListener('pagehide', saveAuto);
+    } catch (e) {}
+  }
+
+  var MrpSaves = {
+    list: saveList,
+    save: function (name) {
+      if (!FS) return Promise.reject(new Error('游戏还没有启动完成，稍后再试'));
+      var requested = String(name || '').trim() || autoName;
+      return saveName(requested).then(function (chosen) {
+        var slot = saveSnapshot(chosen, false);
+        if (!slot.files.length) throw new Error('游戏还没有写入存档数据，先玩到游戏内存档后再试');
+        return saveRun('readwrite', function (store) { return store.put(slot); }).then(function () { return chosen; });
+      });
+    },
+    remove: function (key) { return saveRun('readwrite', function (store) { return store.delete(key); }); },
+    // A restore is applied by the next start, before the game runs (preRun), so the running game cannot overwrite it.
+    restore: function (key) {
+      try { localStorage.setItem(pendingKey, key); } catch (e) { return Promise.reject(new Error('本机存储不可用')); }
+      return Promise.resolve();
+    },
+    pending: function () { try { return localStorage.getItem(pendingKey); } catch (e) { return null; } }
+  };
+  window.MrpSaves = MrpSaves;
+
   if (!f) {
     loadingText.textContent = '没有指定要打开的游戏';
   } else {
@@ -414,6 +624,19 @@
           FS.createPreloadedFile(parent, name, FS_ROOT + v, true, true);
         }
       });
+      // The save area goes back before the game runs; the game must not overwrite it meanwhile. IndexedDB is
+      // asynchronous, so the runtime's run dependency holds main() until the slot has been written.
+      var restored = saveApplyPending().catch(function (e) {
+        if (window.console) console.warn('mrp save restore failed', e);
+        return false;
+      }).then(function (explicit) {
+        saveHook();
+        if (explicit) saveSchedule();
+      });
+      if (typeof Module.addRunDependency === 'function' && typeof Module.removeRunDependency === 'function') {
+        Module.addRunDependency('mrp-saves');
+        restored.then(function () { Module.removeRunDependency('mrp-saves'); });
+      }
     });
     Module.setStatus('正在下载…');
   }
