@@ -25,7 +25,7 @@ import mrp_artwork
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = Path(__file__).with_name('artwork-sources.json')
-IMAGE_EXTENSIONS = frozenset({'', '.bmp', '.bmp256', '.png', '.gif', '.jpg', '.jpeg', '.webp', '.pna', '.slg'})
+IMAGE_EXTENSIONS = frozenset({'', '.bmp', '.bmp256', '.png', '.gif', '.jpg', '.jpeg', '.webp', '.pna', '.slg', '.b16', '.img', '.imgs', '.pic', '.fmp', '.tmp'})
 COVER_KEYWORDS = (
     ('cover', 45), ('title', 42), ('logo', 40), ('splash', 40), ('start', 38),
     ('welcome', 36), ('icon', 35), ('main', 30), ('menu', 28), ('face', 26),
@@ -79,9 +79,8 @@ def inspect(index: int, asset: str, payload: bytes) -> dict | None:
     if metrics['std'] < 7 or metrics['alpha'] < 0.05:
         return None
     if decoded.kind == 'raw565':
-        if metrics['ratio'] < 0.45:
-            return None
-        if not decoded.exact_size and metrics['ratio'] < 0.6:
+        min_ratio = 0.18 if decoded.exact_size else 0.6
+        if metrics['ratio'] < min_ratio:
             return None
     value = mrp_artwork.dhash(decoded.image)
     return {
