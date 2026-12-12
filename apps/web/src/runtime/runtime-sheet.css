@@ -31,6 +31,9 @@
 .runtimeSheetPanel .adm-slider-thumb { display: flex; align-items: center; justify-content: center; }
 .runtimeSheetPanel .adm-slider-thumb::after { content: ''; width: 10px; height: 3px; border-radius: 2px; background: var(--ui-accent); }
 .runtimeSettingsTabs > .adm-tabs-content > * + * { margin-top: 12px; }
+/* The first section of a tab must not draw its divider right under the tab bar: the header border was removed
+   on purpose, and the active tab's underline is the separator. Other tabs start without a line; 画面 did. */
+.runtimeSettingsTabs > .adm-tabs-content > .runtimeSheetSection:first-child { border-top: 0; padding-top: 0; }
 /* What could not be saved is said wherever the sheet is scrolled to. */
 :is(.runtimeSettingsTabs > .adm-tabs-content, .schemeListPage) > .schemeError { position: sticky; z-index: 3; top: 0; background: var(--ui-surface); }
 .runtimeSheetPanel:focus { outline: none; }

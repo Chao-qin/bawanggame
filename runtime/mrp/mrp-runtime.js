@@ -343,6 +343,15 @@
   var mrpDebug = new URLSearchParams(window.location.search).get('mrpDebug') === '1';
   window.Module = {
     preRun: [],
+    // The game's exitApp reaches Emscripten's exit() -> quit. The default quit throws ExitStatus through
+    // whatever frame/event callback was running: the main loop dies, window.onerror paints 「启动失败」
+    // over a frozen canvas, and the player is stuck in the game screen. Hand the exit to the React shell
+    // instead (same channel as the j2me runtime's showExitScreen) and stop the loop quietly.
+    quit: function (status) {
+      try { Module.pauseMainLoop && Module.pauseMainLoop(); } catch (_) {}
+      var requestExit = window.__XIAOCHAO_REQUEST_EXIT;
+      if (requestExit) requestExit();
+    },
     postRun: [
       function () {
         loading.classList.add('hide');
