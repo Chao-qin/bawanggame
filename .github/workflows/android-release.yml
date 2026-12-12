@@ -60,9 +60,14 @@ jobs:
             echo "Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD in repository Actions secrets." >&2
             exit 1
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"; then
+            echo "ANDROID_KEYSTORE_BASE64 is not valid base64." >&2
+            exit 1
+          fi
+          export RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          java scripts/verify-android-keystore.java
           {
-            echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"
+            echo "RELEASE_KEYSTORE_FILE=$RELEASE_KEYSTORE_FILE"
             echo "RELEASE_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
             echo "RELEASE_KEY_ALIAS=$ANDROID_KEY_ALIAS"
             echo "RELEASE_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
