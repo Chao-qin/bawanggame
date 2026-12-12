@@ -402,7 +402,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         </div>}
       </div>
       <div ref={stageRef} className="playerStage">
-        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} />}
+        {/* A game's own 退出游戏 is the player's decision: it leaves at once. The toolbar's back asks first. */}
+        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} />}
         {adjustingScreen && <ScreenAdjuster place={screenPlace} error={screen.error} onPreview={setScreenDraft} onDone={finishAdjusting}
           box={() => playerRef.current?.querySelector('#display-container, .flashRuffleHost')}
           onSave={(place) => {
