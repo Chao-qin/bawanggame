@@ -1,20 +1,22 @@
-import { Modal, NoticeBar } from 'antd-mobile'
+import { Button, Modal, NoticeBar } from 'antd-mobile'
 import { GiftOutline, SoundOutline } from 'antd-mobile-icons'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
 import { isEmbeddedHost } from '../online.js'
 import { cachedNotices, CHECK_INTERVAL_MS, hostDismissed, mergeDismissed, refreshNotices, rememberDismissed, resolveNoticesUrl, saveHostDismissed, selectNotices } from '../updates.js'
 import { browserStorage } from '../storage.js'
+import { StatusBanner } from './ListView.jsx'
+import { Sheet } from './Sheet.jsx'
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || ''
 const DISMISSED_KEY = 'xiaochao-dismissed-notices'
+const READ_KEY = 'xiaochao-read-notices'
 
-function readJson(key, fallback) {
-  try { return JSON.parse(browserStorage().getItem(key)) ?? fallback } catch { return fallback }
-}
-
-function writeJson(key, value) {
-  try { browserStorage().setItem(key, JSON.stringify(value)) } catch {}
+function readIds(key) {
+  try {
+    const ids = JSON.parse(browserStorage().getItem(key))
+    return Array.isArray(ids) ? ids : []
+  } catch { return [] }
 }
 
 // A plain link click, not window.open: the APK's WebView hands target=_blank navigations to the system browser.
@@ -28,47 +30,149 @@ function openExternal(url) {
 
 const Body = ({ text }) => (text ? <div className="noticeBody">{text}</div> : null)
 
-/**
- * New-version and announcement popups (one at a time) and banner announcements. `popups` is false while a game or
- * a full-screen page covers the lobby: the queue waits instead of popping up over it.
- */
-export function UpdateNotices({ popups: popupsAllowed = true }) {
+function useNoticeIds(key, hostIds, saveHost) {
+  const [ids, setIds] = useState(() => mergeDismissed(hostIds, readIds(key)))
+  const latest = useRef(ids)
+  const remember = (id) => {
+    const next = rememberDismissed(mergeDismissed(latest.current, readIds(key)), id)
+    latest.current = next
+    setIds(next)
+    try { browserStorage().setItem(key, JSON.stringify(next)) } catch {}
+    saveHost(next)
+  }
+  useEffect(() => {
+    const sync = (event) => {
+      if (event.key !== key) return
+      const next = mergeDismissed(latest.current, readIds(key))
+      latest.current = next
+      setIds(next)
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [key])
+  return [ids, remember]
+}
+
+export function useUpdateNotices(enabled) {
+  const host = window.__XIAOCHAO_RN_HOST__
+  const embedded = isEmbeddedHost()
+  const url = resolveNoticesUrl(import.meta.env.VITE_NOTICES_URL, embedded)
   const [feed, setFeed] = useState(() => cachedNotices(browserStorage()))
-  // The page's own list is the newer one within an APK launch, so it goes last.
-  const [dismissed, setDismissed] = useState(() => {
-    const stored = readJson(DISMISSED_KEY, [])
-    return mergeDismissed(hostDismissed(window.__XIAOCHAO_RN_HOST__), Array.isArray(stored) ? stored : [])
-  })
+  const [status, setStatus] = useState(url ? 'loading' : 'idle')
+  const [dismissed, dismiss] = useNoticeIds(DISMISSED_KEY, hostDismissed(host), ids => saveHostDismissed(host, ids))
+  const [read, rememberRead] = useNoticeIds(READ_KEY, Array.isArray(host?.readNotices) ? host.readNotices : [], ids => host?.send?.('notices.read', { ids }))
+  const refresh = useRef(null)
 
   useEffect(() => {
-    const url = resolveNoticesUrl(import.meta.env.VITE_NOTICES_URL, isEmbeddedHost())
-    if (!url) return undefined
+    if (!url || !enabled) return undefined
     let alive = true
+    let pending = false
     let lastCheck = 0
-    // A failed check keeps the cached result on screen; the next one is at the regular interval.
-    const check = () => {
+    const check = async () => {
+      if (pending) return
+      pending = true
       lastCheck = Date.now()
-      refreshNotices(url, browserStorage()).then((value) => { if (value && alive) setFeed(value) })
+      setStatus('loading')
+      const value = await refreshNotices(url, browserStorage())
+      pending = false
+      if (!alive) return
+      if (value) setFeed(value)
+      setStatus(value ? 'idle' : 'error')
     }
+    refresh.current = check
     // Only while the page is in the foreground; coming back after the interval has passed checks right away.
     const tick = () => { if (document.visibilityState === 'visible') check() }
     const resumed = () => { if (document.visibilityState === 'visible' && Date.now() - lastCheck >= CHECK_INTERVAL_MS) check() }
     check()
     const timer = setInterval(tick, CHECK_INTERVAL_MS)
     document.addEventListener('visibilitychange', resumed)
-    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', resumed) }
-  }, [])
+    return () => {
+      alive = false
+      refresh.current = null
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', resumed)
+    }
+  }, [enabled, url])
 
-  const dismiss = useCallback((id) => {
-    setDismissed((current) => {
-      const next = rememberDismissed(current, id)
-      writeJson(DISMISSED_KEY, next)
-      saveHostDismissed(window.__XIAOCHAO_RN_HOST__, next)
-      return next
-    })
-  }, [])
+  const { entries, popups, banners } = selectNotices(feed, { embedded, appVersion: APP_VERSION, dismissed })
+  const seen = new Set([...dismissed, ...read])
+  const markRead = (id) => {
+    if (popups.some(item => item.id === id)) dismiss(id)
+    else if (!seen.has(id)) rememberRead(id)
+  }
+  return { entries, popups, banners, seen, dismiss, markRead, status, retry: () => refresh.current?.() }
+}
 
-  const { popups, banners } = selectNotices(feed, { embedded: isEmbeddedHost(), appVersion: APP_VERSION, dismissed })
+export function NoticeCenter({ notices, open, onOpenChange }) {
+  const { entries, seen, status, markRead, retry } = notices
+  const [selectedId, setSelectedId] = useState(null)
+  const selected = open ? entries.find(item => item.id === selectedId) : null
+  const detailHeading = useRef(null)
+  const opener = useRef(null)
+  const unread = entries.filter(item => !seen.has(item.id)).length
+
+  useLayoutEffect(() => {
+    if (selected) detailHeading.current?.focus()
+    else if (open) opener.current?.focus()
+  }, [open, selected?.id])
+
+  const close = () => {
+    if (selected) setSelectedId(null)
+    else {
+      opener.current = null
+      onOpenChange(false)
+    }
+  }
+
+  return <>
+    <Button
+      className="headerAction"
+      fill="none"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={unread ? `公告，${unread} 条未读` : '公告'}
+      onClick={(event) => {
+        event.currentTarget.focus()
+        opener.current = null
+        setSelectedId(null)
+        onOpenChange(true)
+      }}
+    >
+      <SoundOutline aria-hidden="true" />
+      {unread > 0 && <span className="headerNoticeBadge" aria-hidden="true">{unread}</span>}
+    </Button>
+    <Sheet open={open} label="公告" onClose={close}>
+      <header className="optionHead">
+        <h2 className="noticeCenterTitle">{selected ? '公告详情' : '公告'}</h2>
+        <Button fill="none" onClick={close}>{selected ? '返回列表' : '关闭'}</Button>
+      </header>
+      <div hidden={Boolean(selected)}>
+        {entries.length > 0 ? <ul className="noticeCenterList">
+          {entries.map(item => <li key={item.id}>
+            <Button fill="none" block onClick={(event) => {
+              opener.current = event.currentTarget
+              markRead(item.id)
+              setSelectedId(item.id)
+            }}>
+              <span>{item.title}</span>
+              {!seen.has(item.id) && <small className="noticeUnread">未读</small>}
+            </Button>
+          </li>)}
+        </ul> : status === 'loading' ? <StatusBanner tone="loading">正在加载公告</StatusBanner>
+          : status === 'error' ? <StatusBanner tone="error" onRetry={retry}>公告加载失败</StatusBanner>
+            : <p className="noticeCenterEmpty">暂无公告</p>}
+      </div>
+      {selected && <article className="noticeCenterDetail">
+        <h3 ref={detailHeading} tabIndex={-1}>{selected.title}</h3>
+        <Body text={selected.body} />
+        {selected.link && <Button fill="outline" onClick={() => openExternal(selected.link.url)}>{selected.link.text}</Button>}
+      </article>}
+    </Sheet>
+  </>
+}
+
+export function UpdateNotices({ notices, popups: popupsAllowed }) {
+  const { popups, banners, dismiss, markRead } = notices
   const popup = popupsAllowed ? popups[0] : null
   useNativeBack(Boolean(popup), () => dismiss(popup.id))
 
@@ -83,7 +187,7 @@ export function UpdateNotices({ popups: popupsAllowed = true }) {
             closeable
             onClose={() => dismiss(item.id)}
             content={<><strong>{item.title}</strong><Body text={item.body} /></>}
-            extra={item.url ? <a href={item.url} target="_blank" rel="noreferrer">查看</a> : null}
+            extra={item.url ? <a href={item.url} target="_blank" rel="noreferrer" onClick={() => markRead(item.id)}>查看</a> : null}
           />
         ))}
       </div>

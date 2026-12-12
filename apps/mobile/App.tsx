@@ -24,6 +24,7 @@ const hostCapabilities: HostCapability[] = [
 ]
 const deviceIdReady = loadDeviceId(RNFS, `${RNFS.DocumentDirectoryPath}/device-id`)
 const closedNotices = dismissedNotices(RNFS, `${RNFS.DocumentDirectoryPath}/dismissed-notices.json`)
+const readNotices = dismissedNotices(RNFS, `${RNFS.DocumentDirectoryPath}/read-notices.json`)
 
 function AppContent() {
   const webViewRef = useRef<any>(null)
@@ -40,8 +41,8 @@ function AppContent() {
     setError('')
     setOrigin(null)
     try {
-      const [nextOrigin, deviceId, dismissed] = await Promise.all([startAssetServer(), deviceIdReady, closedNotices.load()])
-      setBridgeScript(injectedBridge(hostCapabilities, { deviceId, platform: Platform.OS }, { dismissedNotices: dismissed }))
+      const [nextOrigin, deviceId, dismissed, read] = await Promise.all([startAssetServer(), deviceIdReady, closedNotices.load(), readNotices.load()])
+      setBridgeScript(injectedBridge(hostCapabilities, { deviceId, platform: Platform.OS }, { dismissedNotices: dismissed, readNotices: read }))
       // The origin stays the same across launches (fixedPort.ts): the page itself must come from this version of the app,
       // not from the WebView's cache.
       setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}`)
@@ -98,8 +99,9 @@ function AppContent() {
       if (!webViewWarningDismissed.current) setOutdatedWebView(outdatedWebViewVersion((message.payload as { userAgent?: unknown } | undefined)?.userAgent))
       return
     }
-    if (message.type === 'notices.dismissed') {
-      closedNotices.save((message.payload as { ids?: unknown } | undefined)?.ids).catch(() => {})
+    if (message.type === 'notices.dismissed' || message.type === 'notices.read') {
+      const store = message.type === 'notices.dismissed' ? closedNotices : readNotices
+      store.save((message.payload as { ids?: unknown } | undefined)?.ids).catch(() => {})
       return
     }
     if (message.type === 'haptic') {

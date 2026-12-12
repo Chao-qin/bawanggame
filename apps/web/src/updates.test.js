@@ -103,6 +103,17 @@ test('dismissed notices stay hidden, and only the most recent 50 IDs are kept', 
   assert.deepEqual(rememberDismissed(['x', 'y'], 'x'), ['y', 'x'])
 })
 
+test('the announcement list keeps dismissed entries in feed order for later reading', () => {
+  const options = { embedded: false, appVersion: '1.2.0', dismissed: ['r1', 'a', 'b'] }
+  const { entries, popups, banners } = selectNotices(feed, options)
+  assert.deepEqual(entries.map(item => item.id), ['r1', 'a', 'b', 'c'])
+  assert.deepEqual(entries[1].link, { url: 'https://example.com/a', text: '查看详情' })
+  assert.equal(entries[2].kind, 'announcement')
+  assert.deepEqual(popups.map(item => item.id), ['c'])
+  assert.deepEqual(banners, [])
+  assert.deepEqual(selectNotices(feed, { ...options, embedded: true }).entries.map(item => item.id), ['a', 'b', 'c'])
+})
+
 test('in the APK, IDs closed in an earlier launch come from the app and every close is posted back to it', () => {
   // A new launch: the page's storage (a new port) is empty, the app injected what was closed before.
   const sent = []
@@ -124,7 +135,7 @@ test('in the APK, IDs closed in an earlier launch come from the app and every cl
 })
 
 test('nothing to show without a feed', () => {
-  assert.deepEqual(selectNotices(null, { embedded: true, appVersion: '1.0.0' }), { popups: [], banners: [] })
+  assert.deepEqual(selectNotices(null, { embedded: true, appVersion: '1.0.0' }), { entries: [], popups: [], banners: [] })
 })
 
 test('fetches the feed without caching', async () => {

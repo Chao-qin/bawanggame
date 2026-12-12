@@ -12,6 +12,7 @@ const BASE_URL = process.env.VERIFY_BASE_URL || 'http://127.0.0.1:8080/'
 const PROFILE = `/tmp/xiaochao-app-contract-${process.pid}`
 const TOUCH = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }
 const DESKTOP = { width: 390, height: 844, deviceScaleFactor: 2, mobile: false }
+const HEADER_ACTION_NAMES = `[...document.querySelectorAll('.headerActions .headerAction')].map((button) => button.getAttribute('aria-label') || '')`
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 fs.rmSync(PROFILE, { recursive: true, force: true })
@@ -144,8 +145,8 @@ try {
 
   // ENTRY-4: the browser keeps its PWA affordances.
   await mobilePage()
-  const browserActions = await evaluate(`[...document.querySelectorAll('.headerActions .headerAction')].map((b) => b.textContent.trim())`)
-  check('ENTRY-4 browser keeps the install shortcut', browserActions.some((label) => label.includes('桌面')), browserActions)
+  const browserActions = await evaluate(HEADER_ACTION_NAMES)
+  check('ENTRY-4 browser keeps the install shortcut', browserActions.includes('添加到桌面'), browserActions)
 
   // STATE-1: a switch right after a flick still restores the tab's place. The position must still be unrecorded
   // when the click starts: reset to 0 and let that scroll event settle, then set the new position and click in one
@@ -206,10 +207,10 @@ try {
   // ENTRY-1: the packaged host shows no browser affordance.
   await load('#/library/j2me', { query: '?host=rn' })
   const packaged = await evaluate(`({
-    actions: [...document.querySelectorAll('.headerActions .headerAction')].map((b) => b.textContent.trim()),
+    actions: ${HEADER_ACTION_NAMES},
     desktop: document.body.innerText.includes('桌面版网站'),
   })`)
-  check('ENTRY-1 packaged host has no install shortcut or desktop notice', !packaged.actions.some((label) => label.includes('桌面')) && !packaged.desktop, packaged)
+  check('ENTRY-1 packaged host has no install shortcut or desktop notice', !packaged.actions.includes('添加到桌面') && !packaged.desktop, packaged)
 
   // ENTRY-1 (discriminative): emulate a phone browsing with 「桌面版网站」 — a narrow screen laid out much wider
   // than it, with a coarse pointer — so the notice does have a reason to render. It appears in the browser host and
@@ -224,9 +225,9 @@ try {
   await load('#/library/j2me', { ...desktopSite, query: '?host=rn' })
   const packagedDesktopMode = await evaluate(`({
     notice: document.body.innerText.includes('桌面版网站'),
-    actions: [...document.querySelectorAll('.headerActions .headerAction')].map((b) => b.textContent.trim()),
+    actions: ${HEADER_ACTION_NAMES},
   })`)
-  check('ENTRY-1 packaged host hides the desktop-site notice even in desktop mode', !packagedDesktopMode.notice && !packagedDesktopMode.actions.some((label) => label.includes('桌面')), packagedDesktopMode)
+  check('ENTRY-1 packaged host hides the desktop-site notice even in desktop mode', !packagedDesktopMode.notice && !packagedDesktopMode.actions.includes('添加到桌面'), packagedDesktopMode)
 
   // Fine pointer: hover works and the touch-only press state does not.
   await load('#/library/j2me', { touch: false })

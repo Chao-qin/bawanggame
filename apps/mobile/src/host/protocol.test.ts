@@ -56,12 +56,12 @@ describe('injected bridge requests', () => {
     jest.useRealTimers()
   })
 
-  it('hands the page the notices it closed in earlier launches', () => {
+  it('hands the page separate lists for notices closed and read in earlier launches', () => {
     const window: Record<string, unknown> = { location: { href: 'http://127.0.0.1/', hash: '' }, dispatchEvent: () => true }
     // eslint-disable-next-line no-new-func
-    new Function('window', 'CustomEvent', injectedBridge([], undefined, { dismissedNotices: ['r1', 'a'] }))(window, class {})
-    expect((window.__XIAOCHAO_RN_HOST__ as { dismissedNotices: string[] }).dismissedNotices).toEqual(['r1', 'a'])
-    expect((loadBridge() as unknown as { dismissedNotices: string[] }).dismissedNotices).toEqual([])
+    new Function('window', 'CustomEvent', injectedBridge([], undefined, { dismissedNotices: ['r1', 'a'], readNotices: ['b'] }))(window, class {})
+    expect(window.__XIAOCHAO_RN_HOST__).toMatchObject({ dismissedNotices: ['r1', 'a'], readNotices: ['b'] })
+    expect(loadBridge()).toMatchObject({ dismissedNotices: [], readNotices: [] })
   })
 
   it('rejects at once when there is no native host to post to', async () => {

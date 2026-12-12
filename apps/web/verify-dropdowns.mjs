@@ -189,7 +189,7 @@ try {
 
   // Theme menu: an antd-mobile action sheet with every theme, driven by real keys.
   const triggerFocused = await evaluate(`(() => {
-    const trigger = [...document.querySelectorAll('.headerActions .headerAction')].find((el) => el.textContent.includes('主题'))
+    const trigger = document.querySelector('.headerActions [aria-label="主题"]')
     trigger?.focus()
     return document.activeElement === trigger
   })()`)
@@ -227,13 +227,13 @@ try {
   await pressKey('Enter')
   // destroyOnClose removes the popup after its exit animation; wait for that, not just for the state flag.
   await waitFor(`!document.querySelector('.adm-popup.themeActionSheet')`, 'the theme sheet to close', 50)
-  const theme = await evaluate(`({ applied: document.documentElement.dataset.appTheme, stored: localStorage.getItem('xiaochao.theme.v1'), focus: document.activeElement?.textContent?.trim() })`)
+  const theme = await evaluate(`({ applied: document.documentElement.dataset.appTheme, stored: localStorage.getItem('xiaochao.theme.v1'), focus: document.activeElement?.getAttribute('aria-label') })`)
   check('DROP-5 keyboard choosing a theme applies it, closes the sheet and returns focus',
     theme.stored === 'dark' && theme.applied === 'dark' && theme.focus === '主题', { focusedAfterArrow: themeFocusedAfterArrow, theme })
 
   // At a desktop width the visible sheet body is the 420px centred one the design asks for (not the 0×0 wrapper).
   await viewport(1365, 768, false)
-  await evaluate(`[...document.querySelectorAll('.headerActions .headerAction')].find((el) => el.textContent.includes('主题')).click(); true`)
+  await evaluate(`document.querySelector('.headerActions [aria-label="主题"]').click(); true`)
   await waitFor(`document.querySelector('.adm-popup.themeActionSheet .adm-popup-body')`, 'the theme sheet at desktop width', 60)
   await sleep(500)
   const wideSheet = await evaluate(`(() => {
@@ -249,7 +249,7 @@ try {
   // Tab leaves the sheet, as the old menu did, and gives the focus back to the trigger.
   await pressKey('Tab')
   await waitFor(`!document.querySelector('.adm-popup.themeActionSheet')`, 'the theme sheet to close on Tab', 50)
-  const tabClosed = await evaluate(`document.activeElement?.textContent?.trim()`)
+  const tabClosed = await evaluate(`document.activeElement?.getAttribute('aria-label')`)
   check('DROP-5T Tab closes the theme sheet and returns focus to the trigger', tabClosed === '主题', { focus: tabClosed })
   await viewport(TOUCH.width, TOUCH.height, true)
   await sleep(500)

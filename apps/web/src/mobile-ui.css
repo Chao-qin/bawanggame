@@ -260,6 +260,21 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .updateNotices a { color: inherit; font-weight: 600; }
 /* Notice bodies are plain text: line breaks are kept as written, and long links wrap instead of widening the box. */
 .noticeBody { white-space: pre-wrap; overflow-wrap: anywhere; }
+.noticeCenterTitle { flex: 1; font-size: 16px; font-weight: 600; }
+.noticeCenterList { display: grid; gap: 8px; }
+.noticeCenterList .adm-button {
+  min-height: var(--ui-control-size);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  text-align: left;
+}
+.noticeCenterList .adm-button > span { display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.noticeUnread { flex: none; color: var(--ui-danger); font-size: 12px; }
+.noticeCenterEmpty { padding: 16px 0 24px; color: var(--ui-muted); text-align: center; }
+.noticeCenterDetail { display: grid; justify-items: start; gap: 12px; overflow-wrap: anywhere; }
+.noticeCenterDetail h3 { font-size: 16px; font-weight: 600; }
+.noticeCenterDetail .noticeBody { color: var(--ui-muted); line-height: var(--ui-line-body); }
 .adm-modal .noticeBody { text-align: left; }
 /* Notice modal: an announcement badge, a left-aligned title, and one full-width primary action with the
    dismiss action as a soft chip beside it. */
@@ -1047,7 +1062,6 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   .gameGrid, .storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Header actions: 键盘 | 桌面 | 主题 as one control, icon beside the label; on phones the label goes below the icon. */
 .headerActions {
   position: relative;
   display: flex;
@@ -1061,9 +1075,9 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   --text-color: var(--ui-text);
   --border-radius: 0;
   flex: none;
-  min-width: 46px;
+  width: var(--ui-control-size);
   min-height: var(--ui-control-size);
-  padding: 0 12px;
+  padding: 0;
 }
 .headerActions .headerAction.headerAction:first-of-type { border-radius: 11px 0 0 11px; }
 .headerActions .headerAction.headerAction:last-of-type { border-radius: 0 11px 11px 0; }
@@ -1074,21 +1088,36 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
   background: var(--ui-border);
   content: "";
 }
-.headerAction > span { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
-.headerAction svg { width: 18px; height: 18px; font-size: 18px; }
+.headerAction > span { display: grid; place-items: center; }
+.headerAction svg { width: 20px; height: 20px; font-size: 20px; }
+.headerNoticeBadge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding-inline: 3px;
+  border-radius: 99px;
+  background: var(--ui-danger);
+  color: var(--ui-background);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
 .headerActions .headerAction:is([aria-pressed="true"], [aria-expanded="true"]) { --text-color: var(--ui-accent); background: var(--ui-accent-soft); }
 @media (hover: none) {
   .headerActions .headerAction:active { --text-color: var(--ui-accent); background: var(--ui-accent-soft); }
 }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
-  .headerActions .headerAction.headerAction { padding: 0 8px; }
-  .headerAction > span { flex-direction: column; gap: 3px; font-size: 10px; }
-}
-@media (max-width: 359px) {
-  .headerBar { gap: 0 8px; }
-  .brand { gap: 8px; }
-  .brand h1 .brandWordmark { height: 20px; }
-  .headerActions .headerAction.headerAction { min-width: var(--ui-control-size); padding: 0 4px; }
+@media (max-width: 374px) {
+  .headerBar {
+    gap: 0 8px;
+    padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px));
+  }
+  .brand { gap: 6px; }
+  .brand .brandMark { width: 28px; height: 28px; }
+  .brand h1 .brandWordmark { height: 19px; }
 }
 
 /* 「主题」 menu (components/ThemeMenu.jsx): an antd-mobile action sheet, centred on a wide screen. The popupClassName
