@@ -11,6 +11,7 @@ import { isRuntimeFrame } from './App.jsx'
 import { createApplicationRouter } from './router.jsx'
 import { installSelectionGuard } from './selection-guard.js'
 import { installOrientationController } from './orientation.js'
+import { installTurnedScroll } from './rotated-scroll.js'
 import { installAnalytics } from './analytics.js'
 import { isEmbeddedHost } from './online.js'
 import { installErrorReporting } from './error-reporting.js'
@@ -29,6 +30,8 @@ installErrorReporting()
 installRumble(window)
 // The J2ME / MRP frame turns itself (its own #root) and reaches the app host through the parent's bridge.
 installOrientationController()
+// While the page is turned, a sheet's scroller takes the finger itself; see rotated-scroll.js.
+installTurnedScroll()
 const router = createApplicationRouter(runtimeFrame)
 
 function render() {

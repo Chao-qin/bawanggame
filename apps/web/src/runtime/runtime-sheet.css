@@ -56,6 +56,29 @@
 
 .runtimeSheet .adm-button-fill-outline { --background-color: var(--ui-raised); --border-color: var(--ui-border); --border-radius: var(--ui-radius-sm); font-weight: 600; }
 
+/* ---- 设置 → 存档: emulator-level slots for every runtime (RuntimeSettingsSheet, EmulatorSavesPanel.jsx) ---- */
+.emulatorSaves { display: grid; gap: 12px; }
+.emulatorSavesNote { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.emulatorSaveNew { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.emulatorSaveNew .field {
+  --font-size: 16px;
+  --color: var(--ui-text);
+  --placeholder-color: var(--ui-muted);
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-raised);
+}
+.emulatorSaveRow { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--ui-border); }
+.emulatorSaveInfo { display: grid; min-width: 0; gap: 2px; }
+.emulatorSaveInfo strong { font-size: 14px; }
+.emulatorSaveInfo small { color: var(--ui-muted); font-size: 12px; }
+.emulatorSaveActions { display: flex; gap: 8px; }
+.emulatorSaveActions .adm-button { flex: 1; min-height: 40px; }
+.emulatorSavesNotice { margin: 0; color: var(--ui-accent); font-size: 13px; }
+.emulatorSavesNotice.failed { color: var(--ui-danger); }
+
 /* ---- 设置 → 按键映射: the scheme in use, as the way to the 按键方案 page, and that page ---- */
 .schemeEntry {
   display: grid;

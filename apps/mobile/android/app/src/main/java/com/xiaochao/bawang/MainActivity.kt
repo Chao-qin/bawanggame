@@ -18,6 +18,11 @@ class MainActivity : ReactActivity() {
     applyImmersiveWindow()
   }
 
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+    if (XiaochaoFileSaverModule.handleActivityResult(requestCode, resultCode, data)) return
+    super.onActivityResult(requestCode, resultCode, data)
+  }
+
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     if (hasFocus) applyImmersiveWindow()

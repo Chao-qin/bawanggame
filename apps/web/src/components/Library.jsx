@@ -6,6 +6,7 @@ import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
 import { FLASH_GAMES } from '../games.js'
 import { filterGames } from '../list.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
+import { backupFileName, exportGames, importGames, saveText } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
 import { explain } from '../readable.js'
@@ -20,7 +21,7 @@ import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './L
 const HISTORY_ROW_SIZE = 12
 // The libraries games can be added to, from which files and from which store.
 const INSTALL_FILES = { j2me: '.jar', flash: '.swf' }
-const INSTALL_ACCEPT = { j2me: '.jar', flash: '.swf,application/x-shockwave-flash' }
+const INSTALL_ACCEPT = { j2me: '.jar,.json,application/json', flash: '.swf,.json,application/x-shockwave-flash,application/json' }
 const STORE_OF = { j2me: 'store', flash: 'flash-store' }
 /** Where a page puts actions that stay below the list (App.jsx). */
 export const SHELL_ACTIONS_ID = 'app-shell-actions'
@@ -210,10 +211,53 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const searching = query.trim()
   const paging = usePaging(games, searching, kind)
 
+  async function backupLocalGames() {
+    if (busy || !localGames.length) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const text = await exportGames(kind)
+      const saved = await saveText(text, backupFileName(kind))
+      const where = saved.uri ? '，请到刚才选择的位置查看' : saved.shared ? '，已交给系统分享，请确认保存完成' : saved.path ? `到 ${saved.path}` : ''
+      setNotice({ text: `已导出 ${localGames.length} 款本机游戏${where}。重装应用或清除站点数据后，可用「添加」导入这个备份文件。` })
+    } catch (error) {
+      if (error?.message === '已取消保存') setNotice({ text: '已取消保存' })
+      else setNotice({ text: `备份失败：${explain(error, '本机存储不可用', 'backup')}`, failed: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
     e.target.value = ''
     if (!files.length) return
+    // A backup is one JSON file; game files are added as before. They are never mixed in one pick.
+    const backups = files.filter((file) => /\.json$/i.test(file.name))
+    if (backups.length) {
+      if (files.length > 1) {
+        setNotice({ text: '备份文件请单独导入', failed: true })
+        return
+      }
+      if (!installable) {
+        setNotice({ text: '这个分类没有本机游戏备份', failed: true })
+        return
+      }
+      setBusy(true)
+      setNotice(null)
+      backups[0].text()
+        .then((text) => importGames(kind, text))
+        .then(({ added, duplicates, failed: failures }) => {
+          setNotice({
+            text: [`已恢复 ${added} 款`, duplicates && `${duplicates} 款已安装过`, failures.length && `${failures.length} 款失败（${failures.slice(0, 2).join('；')}）`].filter(Boolean).join('，'),
+            failed: failures.length > 0,
+          })
+          if (added) onLocalChange()
+        })
+        .catch((error) => setNotice({ text: `恢复失败：${explain(error, '不是有效的游戏备份', 'restore')}`, failed: true }))
+        .finally(() => setBusy(false))
+      return
+    }
     setBusy(true)
     setNotice(null)
     const source = kind === 'flash' ? localFlash : local
@@ -234,11 +278,12 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       <ListHeading title={TAB_NAMES[kind]}
         count={loading ? '加载中' : failed.length && !all.length ? '加载失败' : `${searching ? `找到 ${games.length} 款 · ` : ''}共 ${all.length} 款`}>
         <Button size="small" fill="outline" disabled={loading} onClick={refresh}>刷新</Button>
+        {installable && <Button size="small" fill="outline" disabled={loading || busy || !localGames.length || selectMode || removing} onClick={backupLocalGames}>备份</Button>}
       </ListHeading>
       <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
         <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
         {installable && (
-          <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple onChange={handleUpload} disabled={busy || selectMode || removing}>
+          <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple data-library={kind} onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
           </FilePicker>
         )}
@@ -257,7 +302,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         empty={searching
           ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
           : installable
-            ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件，${before('或到', TAB_NAMES[STORE_OF[kind]])}下载。`, action: { label: before('去', TAB_NAMES[STORE_OF[kind]]), onClick: () => onOpenStore(STORE_OF[kind]) } }
+            ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件或之前的备份（.json），${before('或到', TAB_NAMES[STORE_OF[kind]])}下载。`, action: { label: before('去', TAB_NAMES[STORE_OF[kind]]), onClick: () => onOpenStore(STORE_OF[kind]) } }
             : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
         {(g) => (
           <LibraryGameEntry

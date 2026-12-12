@@ -613,6 +613,12 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .statusError { color: var(--ui-danger); }
 
 .sheetPopup.adm-popup { touch-action: pan-y !important; }
+/* antd-mobile puts `touch-action: none` inline on the 0×0 wrapper of every top/bottom popup. It is still above the
+   sheet body in the tree, so it was the wrapper that stopped a sheet's own scroller from taking a finger, not the
+   scroller. A popup pans vertically. While orientation.js turns the page (#root's transform), the sheet's vertical
+   axis is the screen's horizontal one: both axes are allowed, and rotated-scroll.js takes the drag. */
+.adm-popup { touch-action: pan-y !important; }
+html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !important; }
 .adm-popup .optionSheet {
   right: 0;
   left: 0;
@@ -674,6 +680,18 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   pointer-events: none;
 }
 .flashRuffleHost ruffle-player { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-text) 16%, transparent), 0 14px 36px rgb(0 0 0 / 0.3); }
+/* The landscape stage is inset by the toolbar strip, and the boot/failure layer only covers the stage. The strip then
+   shows the player's own tide beside the loading screen: a strip at the left of the turned phone at launch. While a
+   runtime is starting or has failed, the whole player surface is the stage, so the overlay reads as one screen. */
+.player.runtimeStarting::after,
+.player.runtimeFailed::after {
+  position: absolute;
+  z-index: 139;
+  inset: 0;
+  background: var(--ui-stage);
+  content: "";
+  pointer-events: none;
+}
 
 /* Runtime player layout, every runtime (J2ME, MRP, Flash). Out of fullscreen the stage stays inside the safe area on
    every side (status bar, cutout, the system navigation), and the toolbar's room comes on top of that: a row above the

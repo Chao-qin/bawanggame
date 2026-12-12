@@ -1,0 +1,63 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { BACKUP_FORMAT, exportGames, importGames } from './local-backup.js'
+
+const jar = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'application/java-archive' })
+
+test('a Java backup carries the installed games and restores them', async () => {
+  const added = []
+  const jars = {
+    list: async () => [{ file: 'game.jar', name: '游戏', vendor: '厂商', version: '1.0', data: jar, icon: null }],
+    add: async (file) => { added.push({ name: file.name, size: file.size }) },
+  }
+  const text = await exportGames('j2me', { localJars: jars })
+  const backup = JSON.parse(text)
+  assert.equal(backup.format, BACKUP_FORMAT)
+  assert.equal(backup.kind, 'j2me')
+  assert.equal(backup.games.length, 1)
+  assert.equal(backup.games[0].file, 'game.jar')
+  const result = await importGames('j2me', text, { localJars: jars })
+  assert.deepEqual(result, { added: 1, duplicates: 0, failed: [], total: 1 })
+  assert.deepEqual(added, [{ name: 'game.jar', size: 4 }])
+})
+
+test('a Flash backup preserves the source key and counts an installed game as duplicate', async () => {
+  const added = []
+  const flash = {
+    list: async () => ({
+      records: [{ id: 'abc', name: 'Flash 游戏', description: '说明', source: 'remote', sourceUrl: 'https://example.test/a.swf', dedupeKey: 'url:https://example.test/a.swf', data: new Blob([new Uint8Array([5, 6])]) }],
+    }),
+  }
+  const text = await exportGames('flash', { listFlash: flash.list })
+  const result = await importGames('flash', text, {
+    addFlashGame: async (record) => {
+      if (added.length) throw Object.assign(new Error('该游戏已安装过'), { code: 'already_exists' })
+      added.push(record)
+    },
+  })
+  assert.equal(result.added, 1)
+  assert.equal(result.duplicates, 0)
+  assert.equal(added[0].dedupeKey, 'url:https://example.test/a.swf')
+  assert.equal(added[0].source, 'remote')
+  assert.equal(result.total, 1)
+})
+
+test('another kind or a malformed file is refused', async () => {
+  await assert.rejects(() => importGames('flash', 'not json'), /不是小潮霸王的游戏备份/)
+  const javaBackup = JSON.stringify({ format: BACKUP_FORMAT, version: 1, kind: 'j2me', games: [] })
+  await assert.rejects(() => importGames('flash', javaBackup), /不属于当前分类/)
+})
+
+test('one bad game does not stop the others and is reported', async () => {
+  const text = JSON.stringify({
+    format: BACKUP_FORMAT, version: 1, kind: 'j2me', games: [
+      { file: 'a.jar', name: 'A', data: '' },
+      { file: 'b.jar', name: 'B', data: btoa(String.fromCharCode(7)) },
+    ],
+  })
+  const added = []
+  const result = await importGames('j2me', text, { localJars: { add: async (file) => { added.push(file.name) } } })
+  assert.equal(result.added, 1)
+  assert.equal(result.failed.length, 1)
+  assert.deepEqual(added, ['b.jar'])
+})

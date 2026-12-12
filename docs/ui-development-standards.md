@@ -64,6 +64,16 @@ choice directly), not `matchMedia` itself.
 - Gestures already blocked at the root (`mobile-ui.css`, `selection-guard.js`): text selection, long-press menus,
   double-tap and pinch zoom, overscroll stretch, text auto-sizing and tap highlight. Do not reintroduce them in a
   component.
+- A bottom or top popup body is a scroller only when its wrapper allows the pan. antd-mobile writes
+  `touch-action: none` inline on every `.adm-popup` wrapper; `mobile-ui.css` overrides it to `pan-y` (both axes when
+  `orientation.js` turns the page). A new popup must not set `touch-action: none` on the wrapper or on an ancestor of
+  a scroller.
+- When the page is turned by 90° (`html[data-forced-rotation='cw']`), the sheet's vertical axis is the screen's
+  horizontal one. `rotated-scroll.js` takes that drag for popup scrollers; do not add a component-local touch
+  scroller or assume `scrollTop` follows a vertical screen drag. `verify:runtime-sheets` covers both orientations.
+- A runtime boot or failure layer paints the whole player surface (`mobile-ui.css` `.player.runtimeStarting::after`),
+  not only the inset `.playerStage`: in landscape the toolbar strip would otherwise show the stage's tide beside the
+  overlay at launch.
 
 ### Packaged App
 
@@ -123,6 +133,7 @@ choice directly), not `matchMedia` itself.
 - [ ] The packaged app shows no browser or PWA affordances and no browser-only copy.
 - [ ] Tab and page scroll positions survive switching away and back.
 - [ ] Runtime game surface preserves its ratio through orientation and fullscreen changes.
+- [ ] Every popup scroller takes a finger in both device orientations, and a boot/failure layer covers the whole player.
 - [ ] Browser and embedded WebView consume the same responsive contract and current assets.
 - [ ] Routes, storage, game launch, input mapping, exit, and cleanup behavior remain intact.
 - [ ] Verification claims match the actual browser, WebView, emulator, and device evidence.

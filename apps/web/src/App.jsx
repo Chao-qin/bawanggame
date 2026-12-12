@@ -98,6 +98,16 @@ function exitFullscreen() {
 
 function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const [confirming, setConfirming] = useState(false)
+  // A save slot was read: a frame reloads its document (the slot is applied at start), the Flash player remounts.
+  const [runtimeEpoch, setRuntimeEpoch] = useState(0)
+  useEffect(() => {
+    const reload = () => {
+      if (isRuntimeFrame()) window.location.reload()
+      else setRuntimeEpoch((value) => value + 1)
+    }
+    window.addEventListener('xiaochao:runtime-reload', reload)
+    return () => window.removeEventListener('xiaochao:runtime-reload', reload)
+  }, [])
   const [isFullscreen, setIsFullscreen] = useState(() => Boolean(fullscreenElement()))
   const runtimeOrientation = useRuntimeOrientation()
   const [runtimeReadyFor, setRuntimeReadyFor] = useState('')
@@ -360,6 +370,11 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         })
       } catch (_) {} finally { window.clearTimeout(timer) }
     }
+    if (game.kind === 'maopao' && window.MrpSaves?.flush) {
+      try {
+        await Promise.race([Promise.resolve(window.MrpSaves.flush()), new Promise((resolve) => setTimeout(resolve, 1500))])
+      } catch {}
+    }
     try { window.__XIAOCHAO_J2ME_CTX && window.__XIAOCHAO_J2ME_CTX.runtime.stop() } catch (_) {}
     try { runtimeCleanupRef.current() } catch (_) {}
     if (fullscreenElement()) exitFullscreen().catch(() => {})
@@ -402,7 +417,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         </div>}
       </div>
       <div ref={stageRef} className="playerStage">
-        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onExit={requestBack} onReady={() => setRuntimeReadyFor(game.file)} />}
+        {/* A game's own 退出游戏 is the player's decision: it leaves at once. The toolbar's back asks first. */}
+        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer key={`flash:${runtimeEpoch}`} game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : <MrpPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} />}
         {adjustingScreen && <ScreenAdjuster place={screenPlace} error={screen.error} onPreview={setScreenDraft} onDone={finishAdjusting}
           box={() => playerRef.current?.querySelector('#display-container, .flashRuffleHost')}
           onSave={(place) => {
@@ -414,7 +430,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       <div className="runtime-overlay-root" />
       {/* While closed it keeps the last tab, so the content does not blank out during the closing slide. */}
       {hasSettings && <RuntimeSettingsSheet visible={Boolean(sheetTab)} tab={sheetTab || lastSheetTab} onTabChange={openSheet} onClose={closeSheet}
-        getContainer={popupContainer} family={keypadFamily} runtime={game.kind} emulatorReady={settingsReady} screen={screen} onAdjustScreen={adjustScreen} />}
+        getContainer={popupContainer} family={keypadFamily} runtime={game.kind} game={game} emulatorReady={settingsReady} screen={screen} onAdjustScreen={adjustScreen} />}
       {schemes && <>
         <SchemeNotice />
         <RuntimeCapture container={popupContainer} />

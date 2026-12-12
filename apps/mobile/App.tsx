@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AppState, BackHandler, DeviceEventEmitter, findNodeHandle, Image, Linking, NativeModules, Platform, Pressable, requireNativeComponent, StatusBar, Text, View, Vibration } from 'react-native'
+import { AppState, BackHandler, DeviceEventEmitter, findNodeHandle, Image, Linking, NativeModules, Platform, Pressable, requireNativeComponent, Share, StatusBar, Text, View, Vibration } from 'react-native'
 import { WebView } from 'react-native-webview'
 import type { WebViewErrorEvent, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes'
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -23,6 +23,7 @@ const GeckoBrowserView = Platform.OS === 'android'
 const hostCapabilities: HostCapability[] = [
   ...(Platform.OS === 'android' ? ['online.fetch' as const] : []),
   ...(NativeModules.XiaochaoOrientation ? ['orientation.lock' as const] : []),
+  'files.share' as const,
 ]
 const deviceIdReady = loadDeviceId(RNFS, `${RNFS.DocumentDirectoryPath}/device-id`)
 const closedNotices = dismissedNotices(RNFS, `${RNFS.DocumentDirectoryPath}/dismissed-notices.json`)
@@ -117,6 +118,46 @@ function AppContent() {
     }
     if (message.type === 'haptic') {
       dispatchHapticMessage(message, Vibration)
+      return
+    }
+    if (message.type === 'files.share' && message.id) {
+      const id = message.id
+      const payload = message.payload as { name?: unknown; text?: unknown } | undefined
+      const text = typeof payload?.text === 'string' ? payload.text : ''
+      const proposed = typeof payload?.name === 'string' ? payload.name : ''
+      const name = /^[\w.-]{1,80}$/.test(proposed) ? proposed : 'xiaochao-backup.json'
+      const reply = (result: unknown) => injectJavaScript(resolveRequestScript(id, result))
+      if (!text) {
+        reply({ ok: false, error: 'empty' })
+        return
+      }
+      // Android 10+ cannot write to public Downloads by path. The system document picker asks the player where to put
+      // the file (Downloads, Drive, SD card) and the result survives reinstalling the app.
+      const fallback = () => {
+        const path = `${Platform.OS === 'android' ? RNFS.DownloadDirectoryPath : RNFS.CachesDirectoryPath}/${name}`
+        RNFS.writeFile(path, text, 'utf8').then(async () => {
+          if (Platform.OS !== 'android') await Share.share({ url: `file://${path}`, title: name })
+          reply({ ok: true, path })
+        }).catch((cause: unknown) => {
+          // A path write can still be refused. The share sheet is the last channel; large text may be rejected by the
+          // platform, and that is reported rather than losing the error.
+          Share.share({ message: text, title: name }).then(
+            () => reply({ ok: true, shared: true }),
+            () => reply({ ok: false, error: String(cause) }),
+          )
+        })
+      }
+      if (Platform.OS === 'android' && NativeModules.XiaochaoFileSaver?.save) {
+        NativeModules.XiaochaoFileSaver.save(name, text).then(
+          (uri: string) => reply({ ok: true, uri }),
+          (cause: { code?: string } | undefined) => {
+            if (cause?.code === 'cancelled') reply({ ok: false, error: 'cancelled' })
+            else fallback()
+          },
+        )
+        return
+      }
+      fallback()
       return
     }
     if (dispatchOrientationMessage(message, NativeModules.XiaochaoOrientation)) return
