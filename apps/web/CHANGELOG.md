@@ -1,5 +1,13 @@
 # @xiaochao/web
 
+## 1.1.1
+
+### Patch Changes
+
+- 9d398ef: 顶栏暂时隐藏「添加到桌面」快捷方式入口，换成「下载手机 App」图标，点击直接下载最新安装包；打包 App 内两者都不显示。
+- 18d7864: 修复冒泡游戏里选「退出」后画面卡死、无法离开游戏的问题：游戏退出请求现在会交给播放器，走退出确认回到大厅。设置面板「画面」tab 不再在 tab 行下画多余分割线，与「操作方案」「模拟器」一致。
+- a6d65e7: 修复游戏内底部弹层（设置等）打开、关闭「不自然」：去掉叠加在 antd-mobile react-spring 动画之上的 CSS `transition`——弹层位移与遮罩淡入不再被二次插值拖尾，交还给 spring 自身的缓动；`will-change` 合成层保留。同时移除设置弹层标签栏下方那条通栏横线，选中项自身的下划线仍保留。新增回归测试，禁止再对 react-spring 驱动的弹层基元（popup body / center-popup wrap / mask）用 CSS 过渡或动画移动其 transform/scale/opacity。
+
 ## 1.1.0
 
 ### Minor Changes
