@@ -277,7 +277,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       <ListHeading title={TAB_NAMES[kind]}
         count={loading ? '加载中' : failed.length && !all.length ? '加载失败' : `${searching ? `找到 ${games.length} 款 · ` : ''}共 ${all.length} 款`}>
         <Button size="small" fill="outline" disabled={loading} onClick={refresh}>刷新</Button>
-        {installable && <Button size="small" fill="outline" disabled={loading || busy || !localGames.length} onClick={backupLocalGames}>备份</Button>}
+        {installable && <Button size="small" fill="outline" disabled={loading || busy || !localGames.length || selectMode || removing} onClick={backupLocalGames}>备份</Button>}
       </ListHeading>
       <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
         <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
