@@ -103,7 +103,7 @@ export async function importGames(kind, text, { localJars = globalThis.LocalJars
       }
       added += 1
     } catch (error) {
-      if (error?.code === 'already_exists' || /已安装过/.test(error?.message || '')) duplicates += 1
+      if (error?.code === 'already_exists' || error?.code === 'already_installed' || /已安装过/.test(error?.message || '')) duplicates += 1
       else failed.push(`${game.name || game.file || '?'}：${error?.message || '导入失败'}`)
     }
   }

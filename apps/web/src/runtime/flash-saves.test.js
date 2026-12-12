@@ -69,13 +69,15 @@ test('a slot for one game only replaces that game’s keys', () => {
   assert.equal(storage.map.get('xiaochao-tab'), 'j2me')
 })
 
-test('a locally installed SWF is scoped by its record id even when Ruffle keys come from its blob URL', () => {
+test('a scoped save area stays on this host and matches a whole path segment', () => {
   const storage = enumerable({
-    'http://127.0.0.1:8080/verify-id/test': 'A',
-    '127.0.0.1/flash/other.swf/test': 'B',
+    '127.0.0.1/flash/game.swf/test': 'A',
+    '127.0.0.1/flash/my-game.swf/test': 'B',
+    'other/flash/game.swf/test': 'C',
   })
-  assert.deepEqual(readSaveArea(storage, location, 'verify-id'), { 'http://127.0.0.1:8080/verify-id/test': 'A' })
-  assert.equal(writeSaveArea(storage, location, { 'http://127.0.0.1:8080/verify-id/test': 'C' }, 'verify-id'), true)
-  assert.equal(storage.map.get('http://127.0.0.1:8080/verify-id/test'), 'C')
-  assert.equal(storage.map.get('127.0.0.1/flash/other.swf/test'), 'B')
+  assert.deepEqual(readSaveArea(storage, location, 'game.swf'), { '127.0.0.1/flash/game.swf/test': 'A' })
+  assert.equal(writeSaveArea(storage, location, { '127.0.0.1/flash/game.swf/test': 'D' }, 'game.swf'), true)
+  assert.equal(storage.map.get('127.0.0.1/flash/game.swf/test'), 'D')
+  assert.equal(storage.map.get('127.0.0.1/flash/my-game.swf/test'), 'B')
+  assert.equal(storage.map.get('other/flash/game.swf/test'), 'C')
 })

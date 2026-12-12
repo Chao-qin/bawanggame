@@ -7,7 +7,7 @@ import { flashSaveStamp, listFlashSaves, removeFlashSaves, restoreFlashSaves, sa
  *  game, because all three runtimes apply the area at start. `runtime`: j2me, maopao or flash. */
 const RUNTIME_SAVES = { j2me: 'Saves', maopao: 'MrpSaves' }
 const POLL_MS = 200
-const POLL_TRIES = 50
+const POLL_TRIES = 150
 
 const stamp = (at) => flashSaveStamp(at)
 
@@ -145,6 +145,7 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
     <section className="runtimeSheetSection">
       <h3>保存当前进度</h3>
       <p className="emulatorSavesNote">存档记录模拟器里的游戏数据（存档记录、虚拟文件系统或 Flash 本地存档），读取后会重新启动游戏。</p>
+      <p className="emulatorSavesNote">存档槽保存在本机，卸载或清除站点数据会一起清空；重装前请先用游戏库的「备份」保留游戏本体。</p>
       <div className="emulatorSaveNew">
         <Input className="field" value={name} onChange={setName} placeholder={`存档 ${stamp(Date.now())}`} maxLength={40} clearable />
         <Button color="primary" disabled={!ready || Boolean(busy)} loading={busy === 'save'} onClick={save}>保存</Button>

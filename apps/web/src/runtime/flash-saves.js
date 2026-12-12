@@ -67,10 +67,13 @@ function scopesOf(scope) {
   return [...values].filter(Boolean)
 }
 
-/** Whether the key is one game's Ruffle save: this page's host (no game given), or the game's SWF file/record id. */
+/** Whether the key is one game's Ruffle save: this page's host, and the game's SWF file name as a whole path segment
+ *  (a substring would let game.swf capture my-game.swf). */
 function inArea(key, host, scope) {
-  if (!scope) return key.startsWith(`${host}/`)
-  return scopesOf(scope).some((part) => key.includes(part))
+  if (!key.startsWith(`${host}/`)) return false
+  if (!scope) return true
+  const segments = key.split('/')
+  return scopesOf(scope).some((part) => segments.includes(part))
 }
 
 /** The game's Ruffle save area: every localStorage key the player would list for this page's host (and SWF). */
