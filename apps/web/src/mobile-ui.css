@@ -843,17 +843,17 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .adm-mask.runtimeSheetMask { z-index: 1000; }
 .adm-popup:has(.runtimeSheet) { z-index: 1001; }
 
-/* The sheets sit over a canvas that repaints every frame. antd-mobile's default `transition: all` re-evaluates every
-   animatable property on each of those frames, so only the properties that animate transition, and the mask and the
-   sheet body get their own compositor layer. Never on the .adm-popup wrapper itself: it is a 0×0 box, and a
+/* antd-mobile opens these sheets with @react-spring/web, which writes a new inline value every frame: `transform` on
+   the sheet body, `opacity` on the mask. A CSS `transition` on the same property re-interpolates each of those writes,
+   so the sheet trails the spring and keeps creeping after it has settled — the unnatural open and close. The spring is
+   the whole animation, so it is left alone here. What keeps the sheet off the repainting canvas is its own compositor
+   layer (`will-change`), not a transition, so that stays. Never on the .adm-popup wrapper itself: it is a 0×0 box, and a
    transform there makes it the containing block of the fixed sheet body, which then collapses to a sliver. */
 .adm-mask.runtimeSheetMask {
-  transition: opacity var(--ui-motion-base) var(--ui-ease-standard);
   will-change: opacity;
   backface-visibility: hidden;
 }
 .adm-popup .runtimeSheet {
-  transition: transform var(--ui-motion-base) var(--ui-ease-standard);
   will-change: transform;
 }
 .runtimeSheetPanel { display: flex; flex-direction: column; min-height: 0; }
