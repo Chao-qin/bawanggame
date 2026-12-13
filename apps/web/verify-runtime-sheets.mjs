@@ -293,6 +293,25 @@ try {
       return top
     })()`)
     check('SHEET-7 a retargeted touch on a popup without a scroller leaves the sheet below still', sheltered === 100, { sheltered })
+
+    // A WebView that never delivers touch events still delivers pointer events; the 80 ms pointer fallback drives it.
+    const pointerOnly = await evaluate(`(async () => {
+      const content = document.querySelector('.runtimeSettingsTabs > .adm-tabs-content')
+      content.scrollTop = 100
+      const box = content.getBoundingClientRect()
+      const layoutX = box.left + box.width / 2
+      const layoutY = box.top + box.height / 2
+      const physicalX = innerWidth - layoutY
+      const physicalY = layoutX
+      const target = document.elementFromPoint(layoutX, layoutY)
+      const fire = (type, x, y) => target.dispatchEvent(new PointerEvent(type, { pointerId: 55, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true }))
+      fire('pointerdown', physicalX, physicalY)
+      await new Promise((resolve) => setTimeout(resolve, 120))
+      fire('pointermove', physicalX + 60, physicalY)
+      fire('pointerup', physicalX + 60, physicalY)
+      return content.scrollTop
+    })()`)
+    check('SHEET-8 a pointer-only browser still scrolls the sheet', pointerOnly > 100, { pointerOnly })
   }
   await shot(`${requestedLayout}-sheet-scrolled`)
 } catch (error) {
