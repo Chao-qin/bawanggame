@@ -76,6 +76,7 @@ choice directly), not `matchMedia` itself.
   `clientX/clientY` even though the window-level remap ran. `orientation.js` also stashes the mapped points on the
   event (`__xiaochaoLayoutTouches`), which is stable for the whole dispatch; `rotated-scroll.js` reads that first,
   falls back to `screenX` (some WebViews report it as a constant 0), and only then to the remapped `clientY`.
+- A turned popup's drag has a pointer-event fallback (`rotated-scroll.js`): after 80 ms without a usable touchstart, or when the touch produced no scroller, a `PointerEvent` with the same finger drives the scroller. Keep the touch path primary so taps, pickers and horizontal lists keep their own gestures, and derive an unmapped raw touch axis from `innerWidth - clientX`.
 - Some browsers retarget touches in fullscreen to the fullscreen element (`#root`) instead of the sheet. `orientation.js` maps those events too and `rotated-scroll.js` falls back to the mapped point and then to the last open popup's scroller; a fullscreen-specific touch fix must keep that path.
 - A runtime boot layer paints the whole player surface (`mobile-ui.css` `body.runtimeStarting .player::after`) and the
   toolbar is hidden while it does; a failed runtime keeps its toolbar, because for J2ME/MRP that toolbar's back is
