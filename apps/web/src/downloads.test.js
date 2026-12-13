@@ -179,6 +179,86 @@ test('another tab leaves a live download alone and adopts it only once it is sta
   assert.equal(adopted[0].live, false)
 })
 
+test('restoring a complete job finishes it without asking the server for bytes past the end', async () => {
+  const all = bytes('0123456789')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'game:complete', url: '/jar/complete.jar', label: 'C', total: all.length, loaded: all.length, status: 'downloading', client: 'test-tab', createdAt: now, updatedAt: now })
+  await store.append('game:complete', 0, new Blob([all.slice(0, 4)]))
+  await store.append('game:complete', 4, new Blob([all.slice(4)]))
+  let calls = 0
+  const queue = manager(store, async () => { calls += 1; throw new Error('must not fetch') })
+  const restored = await queue.restore()
+  assert.equal(restored[0].loaded, all.length)
+  const { blob, job } = await queue.start({ id: 'game:complete', url: '/jar/complete.jar', label: 'C' })
+  assert.equal(await blob.text(), '0123456789')
+  assert.equal(job.status, 'done')
+  assert.equal(calls, 0)
+})
+
+test('another tab cannot start a job that is still live elsewhere', async () => {
+  const store = createMemoryStore()
+  const first = gatedFetch(bytes('abcdefghij'))
+  const owner = manager(store, first.fetchImpl, 'tab-a')
+  owner.start({ id: 'game:busy', url: '/jar/busy.jar' }).catch(() => {})
+  await waitFor(() => first.started === 1)
+  first.release()
+  await waitFor(() => owner.list()[0]?.loaded === 4)
+
+  let secondCalls = 0
+  const other = manager(store, async () => { secondCalls += 1; throw new Error('must not fetch') }, 'tab-b')
+  await assert.rejects(other.start({ id: 'game:busy', url: '/jar/busy.jar' }), (error) => error.code === 'busy_elsewhere')
+  assert.equal(secondCalls, 0)
+})
+
+test('an unusable IndexedDB store falls back to memory and says resume is unavailable', async () => {
+  const unavailable = () => {
+    const error = new Error('storage')
+    error.code = 'storage_unavailable'
+    throw error
+  }
+  const broken = {
+    persistent: true,
+    list: async () => unavailable(),
+    get: async () => unavailable(),
+    put: async () => unavailable(),
+    remove: async () => unavailable(),
+    append: async () => unavailable(),
+    clear: async () => unavailable(),
+    size: async () => unavailable(),
+    blob: async () => unavailable(),
+  }
+  const fetcher = gatedFetch(bytes('abcdefghij'))
+  const queue = createDownloads({ store: broken, fetchImpl: fetcher.fetchImpl, now: () => Date.now(), clientId: 'tab' })
+  assert.equal(queue.persistent, true)
+  const promise = queue.start({ id: 'game:fallback', url: '/jar/fallback.jar', label: 'F' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  fetcher.release()
+  fetcher.release()
+  const { blob } = await promise
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(queue.persistent, false)
+})
+
+test('a start during an in-flight pause re-queues instead of hanging', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(all, { chunk: 4 })
+  const queue = manager(store, fetcher.fetchImpl)
+  const promise = queue.start({ id: 'game:race', url: '/jar/race.jar', label: 'R' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  await waitFor(() => queue.list()[0]?.loaded === 4)
+  queue.pause('game:race')
+  queue.start({ id: 'game:race', url: '/jar/race.jar', label: 'R' }).catch(() => {})
+  await waitFor(() => fetcher.started === 2)
+  fetcher.release()
+  fetcher.release()
+  const { blob } = await promise
+  assert.equal(await blob.text(), 'abcdefghij')
+})
+
 test('a server that ignores Range answers 200 and the download restarts visibly', async () => {
   const all = bytes('abcdefghij')
   const store = createMemoryStore()

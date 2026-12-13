@@ -156,19 +156,21 @@ export function J2MEPlayer({ game, onExit, onReady }) {
         setLoading(false)
       } catch (e) {
         if (alive && session.active) {
-          reportError(e, { kind: 'runtime', context: 'j2me:startup' })
+          // A cancel from the download tray is the player's choice, not a runtime error worth reporting.
+          if (e?.code !== 'cancelled') reportError(e, { kind: 'runtime', context: 'j2me:startup' })
           session.invalidate()
           cleanupRuntimeArtifacts()
           setLoading(false)
-          setError(readable(e, '模拟器无法启动，请重新加载。'))
+          setError(e?.code === 'cancelled' ? '下载已取消，请重新加载。' : readable(e, '模拟器无法启动，请重新加载。'))
         }
       }
     })()
     return () => {
       alive = false
       session.invalidate()
-      prefetch.abort()
+      // The queue keeps its chunks for a later resume; leaving the game does not throw them away.
       delete window.__XIAOCHAO_PREFETCH__
+      if (window.__XIAOCHAO_DOWNLOADS__ === bridge) delete window.__XIAOCHAO_DOWNLOADS__
       try { window.myflushAll && window.myflushAll() } catch (_) {}
       try { window.__XIAOCHAO_J2ME_CTX && window.__XIAOCHAO_J2ME_CTX.runtime.stop() } catch (_) {}
       document.body.classList.remove('runtime-active')

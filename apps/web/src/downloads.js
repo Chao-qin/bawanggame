@@ -112,6 +112,11 @@ export function createIndexedDbStore() {
     async put(job) {
       await run('readwrite', (tx) => tx.objectStore(JOBS).put({ ...job }))
     },
+    async get(id) {
+      const db = await database()
+      const tx = db.transaction(JOBS, 'readonly')
+      return requestValue(tx.objectStore(JOBS).get(id))
+    },
     async remove(id) {
       await run('readwrite', (tx) => {
         tx.objectStore(JOBS).delete(id)
@@ -166,6 +171,7 @@ export function createMemoryStore() {
     persistent: false,
     async list() { return [...jobs.values()].map((job) => ({ ...job })) },
     async put(job) { jobs.set(job.id, { ...job }) },
+    async get(id) { return jobs.has(id) ? { ...jobs.get(id) } : undefined },
     async remove(id) { jobs.delete(id); chunks.delete(id) },
     async append(jobId, offset, data) {
       const list = chunks.get(jobId) || []
@@ -213,7 +219,7 @@ function sessionClient() {
  * The queue. Everything is injected so the state machine is testable without a browser:
  * `store` implements the methods of createMemoryStore; `fetchImpl` is window.fetch.
  */
-export function createDownloads({ store, fetchImpl = (...args) => fetch(...args), now = () => Date.now(), ttl = INTERRUPTED_TTL, maxConcurrent = 1, onChange, scope, clientId = sessionClient() } = {}) {
+export function createDownloads({ store: initialStore = null, fetchImpl = (...args) => fetch(...args), now = () => Date.now(), ttl = INTERRUPTED_TTL, maxConcurrent = 1, onChange, scope, clientId = sessionClient() } = {}) {
   const jobs = new Map()
   const pending = new Map()
   const listeners = new Set()
@@ -221,6 +227,25 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
   let active = 0
   let restored = null
   let lastEmit = 0
+  // IndexedDB can be present but unusable (privacy settings, a blocked open, a corrupted database). Downloads still
+  // work from memory in that case; only the resume-across-refresh promise is lost, and the tray says so.
+  let storage = initialStore || createMemoryStore()
+  const storageFailure = (error) => Boolean(storage?.persistent)
+    && (error?.code === 'storage_unavailable' || error?.code === 'storage_blocked')
+  const degrade = (error) => {
+    if (!storageFailure(error)) return false
+    storage = createMemoryStore()
+    emit()
+    return true
+  }
+  async function putJob(job) {
+    try {
+      await storage.put(job)
+    } catch (error) {
+      if (!degrade(error)) throw error
+      await storage.put(job)
+    }
+  }
 
   const emit = () => {
     const snapshot = list()
@@ -242,15 +267,24 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
   }
 
   async function restore() {
-    if (!store) return
+    if (!storage) return
     let saved = []
-    try { saved = await store.list() } catch (_) { saved = [] }
+    try { saved = await storage.list() } catch (error) {
+      if (degrade(error)) saved = []
+    }
     for (const savedJob of saved) {
       if (!savedJob || typeof savedJob.id !== 'string') continue
-      if (scope && !savedJob.id.startsWith(scope)) continue
       const job = copy(savedJob)
+      if (job.status === 'done' || (job.updatedAt && now() - job.updatedAt > ttl)) {
+        await storage.remove(job.id).catch(() => {})
+        continue
+      }
+      if (scope && !job.id.startsWith(scope)) continue
       job.live = false
-      try { job.loaded = await store.size(job.id) } catch (_) { job.loaded = Number(job.loaded) || 0 }
+      try { job.loaded = await storage.size(job.id) } catch (error) {
+        if (degrade(error)) job.loaded = 0
+        else job.loaded = Number(job.loaded) || 0
+      }
       if (job.status === 'downloading' || job.status === 'queued') {
         // Another tab (or the runtime iframe) may still be writing this job; leave it alone. A job from this
         // session's previous document is ours, and an old job with no heartbeat is dead.
@@ -258,10 +292,12 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
         const stale = !job.updatedAt || now() - job.updatedAt > 20_000
         if (!mine && !stale) continue
         job.status = DOWNLOAD_STATUS.interrupted
+        await putJob(job).catch(() => {})
       }
-      if (job.status === 'done') { await store.remove(job.id).catch(() => {}); continue }
-      if (job.updatedAt && now() - job.updatedAt > ttl) { await store.remove(job.id).catch(() => {}); continue }
-      if (!job.loaded) { await store.remove(job.id).catch(() => {}); continue }
+      if (!job.loaded && job.status !== DOWNLOAD_STATUS.interrupted) {
+        await storage.remove(job.id).catch(() => {})
+        continue
+      }
       jobs.set(job.id, job)
     }
     emit()
@@ -274,7 +310,7 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
   function setJob(job, patch, persist = true) {
     Object.assign(job, patch, { updatedAt: now() })
     if (jobs.has(job.id)) jobs.set(job.id, job)
-    if (persist && store) store.put(job).catch(() => {})
+    if (persist && storage) putJob(job).catch(() => {})
     emit()
   }
 
@@ -285,7 +321,7 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
     let reject
     const promise = new Promise((res, rej) => { resolve = res; reject = rej })
     promise.catch(() => {})
-    entry = { promise, resolve, reject, controller: null, running: false, paused: false, canceled: false }
+    entry = { promise, resolve, reject, controller: null, running: false, paused: false, revive: false, canceled: false }
     pending.set(id, entry)
     return entry
   }
@@ -312,7 +348,21 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
   async function discardChunks(job) {
     job.loaded = 0
     job.etag = null
-    if (store) await store.clear(job.id).catch(() => {})
+    if (storage) await storage.clear(job.id).catch(() => {})
+  }
+
+  async function finish(job, blob, restarted, entry, heartbeat) {
+    clearInterval(heartbeat)
+    const finished = copy(job)
+    finished.status = DOWNLOAD_STATUS.done
+    finished.loaded = blob.size
+    finished.restarted = restarted || undefined
+    if (storage) await storage.remove(job.id).catch(() => {})
+    jobs.delete(job.id)
+    pending.delete(job.id)
+    entry.running = false
+    entry.resolve({ blob, job: finished })
+    emitProgress(true)
   }
 
   async function run(initial, entry) {
@@ -324,15 +374,25 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
     setJob(job, { status: DOWNLOAD_STATUS.downloading, error: null })
     // Another tab must be able to tell this job is alive, so it does not treat it as a dead download.
     const heartbeat = setInterval(() => {
-      if (store) store.put({ ...job, updatedAt: now() }).catch(() => {})
+      if (storage) storage.put({ ...job, updatedAt: now() }).catch(() => {})
     }, 5000)
     heartbeat?.unref?.()
-    let restarted = Boolean(job.restarted)
+    let restarted = false
     try {
-      if (job.loaded > 0 && store) {
+      if (job.loaded > 0 && storage) {
         // A previous page may have written chunks the job metadata has not seen yet.
-        const stored = await store.size(job.id).catch(() => job.loaded)
+        const stored = await storage.size(job.id).catch(() => job.loaded)
         if (stored !== job.loaded) job.loaded = stored
+      }
+      // The last block may have landed just before a refresh/pause: the file is already complete, and asking for
+      // Range: bytes=<total>- would make the server answer 416 and throw the bytes away.
+      if (job.total && job.loaded >= job.total && storage) {
+        const complete = await storage.blob(job.id).catch(() => null)
+        if (complete && complete.size === job.total) {
+          await finish(job, complete, false, entry, heartbeat)
+          return
+        }
+        await discardChunks(job)
       }
       const headers = {}
       if (job.loaded > 0) {
@@ -357,6 +417,10 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
       if (!response.ok) {
         const error = downloadError('http_error', `下载失败（HTTP ${response.status}）`)
         error.status = response.status
+        try {
+          const body = await response.json()
+          if (body && typeof body.error === 'string') error.upstream = body.error
+        } catch (_) {}
         throw error
       }
       if (response.status === 206) {
@@ -375,12 +439,15 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
       job.restarted = restarted || undefined
       setJob(job, { total: job.total })
 
+      const expectedBytes = Number(response.headers.get('content-length') || 0)
+      let receivedBytes = 0
       let offset = job.loaded
       if (!response.body) {
         const buffer = await response.arrayBuffer()
         if (buffer.byteLength) {
-          if (store) await store.append(job.id, offset, new Blob([buffer]))
+          if (storage) await storage.append(job.id, offset, new Blob([buffer]))
           job.loaded = offset + buffer.byteLength
+          receivedBytes = buffer.byteLength
           emitProgress(true)
         }
       } else {
@@ -389,29 +456,23 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
           const { done, value } = await reader.read()
           if (done) break
           if (!value || !value.byteLength) continue
-          if (store) await store.append(job.id, offset, new Blob([value]))
+          if (storage) await storage.append(job.id, offset, new Blob([value]))
           offset += value.byteLength
+          receivedBytes += value.byteLength
           job.loaded = offset
           emitProgress()
         }
         reader.releaseLock?.()
       }
 
-      const blob = store ? await store.blob(job.id) : new Blob([])
+      if (expectedBytes && receivedBytes !== expectedBytes) {
+        throw downloadError('incomplete', `下载内容不完整（${receivedBytes}/${expectedBytes}）`)
+      }
+      const blob = storage ? await storage.blob(job.id) : new Blob([])
       if (job.total && blob.size !== job.total) {
         throw downloadError('incomplete', `下载内容不完整（${blob.size}/${job.total}）`)
       }
-      clearInterval(heartbeat)
-      const finished = copy(job)
-      finished.status = DOWNLOAD_STATUS.done
-      finished.loaded = blob.size
-      finished.restarted = restarted || undefined
-      if (store) await store.remove(job.id).catch(() => {})
-      jobs.delete(job.id)
-      pending.delete(job.id)
-      entry.running = false
-      entry.resolve({ blob, job: finished })
-      emitProgress(true)
+      await finish(job, blob, restarted, entry, heartbeat)
     } catch (cause) {
       clearInterval(heartbeat)
       entry.running = false
@@ -422,6 +483,13 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
         return
       }
       if (aborted) {
+        if (entry.revive) {
+          entry.revive = false
+          job.live = true
+          setJob(job, { status: DOWNLOAD_STATUS.queued })
+          if (!queue.includes(job.id)) queue.push(job.id)
+          return
+        }
         job.live = false
         setJob(job, { status: DOWNLOAD_STATUS.interrupted })
         return
@@ -439,7 +507,7 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
   }
 
   const api = {
-    persistent: Boolean(store?.persistent),
+    get persistent() { return Boolean(storage?.persistent) },
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -455,9 +523,24 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
         job = null
       }
       if (!job) {
+        // The job may belong to another tab that is still downloading it. Do not start a second writer against the
+        // same chunks; tell the player which page owns it.
+        let saved
+        try { saved = await storage.get(id) } catch (error) { if (!degrade(error)) saved = undefined }
+        if (saved && saved.status !== DOWNLOAD_STATUS.done) {
+          const stale = !saved.updatedAt || now() - saved.updatedAt > 20_000
+          if (!stale && saved.client && saved.client !== clientId
+            && (saved.status === DOWNLOAD_STATUS.downloading || saved.status === DOWNLOAD_STATUS.queued)) {
+            throw downloadError('busy_elsewhere', '该任务正在另一个页面下载')
+          }
+          job = { ...saved, client: clientId, live: true }
+          jobs.set(id, job)
+        }
+      }
+      if (!job) {
         job = { id, url, label, kind, total, loaded: 0, etag: null, status: DOWNLOAD_STATUS.queued, client: clientId, live: true, createdAt: now(), updatedAt: now() }
         jobs.set(id, job)
-        await store.put(job)
+        await putJob(job)
         emit()
       } else {
         job.client = clientId
@@ -473,16 +556,24 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
           // Paused or interrupted earlier in this page: carry on from the stored bytes.
           entry.paused = false
           job.status = DOWNLOAD_STATUS.queued
-          await store.put(job)
+          await putJob(job)
           enqueue(id)
           emit()
           return entry.promise
         }
-        if (entry) return entry.promise
+        if (entry) {
+          // A pause's abort may still be in flight. Ask the settled run to queue itself again instead of dropping
+          // this start on the floor.
+          if (entry.paused) {
+            entry.paused = false
+            entry.revive = true
+          }
+          return entry.promise
+        }
       }
       const entry = pendingFor(id)
       job.status = DOWNLOAD_STATUS.queued
-      await store.put(job)
+      await putJob(job)
       enqueue(id)
       emit()
       return entry.promise
@@ -497,7 +588,7 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
       job.live = true
       job.error = null
       job.status = DOWNLOAD_STATUS.queued
-      if (store) await store.put(job)
+      if (storage) await putJob(job)
       enqueue(id)
       emit()
       return entry.promise
@@ -528,7 +619,7 @@ export function createDownloads({ store, fetchImpl = (...args) => fetch(...args)
       const at = queue.indexOf(id)
       if (at >= 0) queue.splice(at, 1)
       jobs.delete(id)
-      if (store) await store.remove(id).catch(() => {})
+      if (storage) await storage.remove(id).catch(() => {})
       emit()
     },
     async fetchBlob(config) {

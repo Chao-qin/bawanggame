@@ -58,7 +58,7 @@ const fileServer = createServer((req, res) => {
   pump()
 })
 
-fs.rmSync(PROFILE, { recursive: true, force: true })
+fs.rmSync(PROFILE, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
 const chrome = spawn(CHROME, [
   '--headless=new', '--no-sandbox', '--no-proxy-server', '--disable-gpu-sandbox', '--disable-dev-shm-usage',
   '--disable-gpu', '--use-gl=swiftshader', '--no-first-run', '--no-default-browser-check',
@@ -183,7 +183,7 @@ try {
   check('DOWN-2 a refresh keeps the partial bytes and says so', /上次下载已中断/.test(notice) && /%/.test(notice) && /回到商城/.test(notice), { notice })
 
   // Re-opening the store/game reattaches to the stored bytes; that is what the notice tells the player to do.
-  await evaluate(`window.__queue.start({ id: ${JSON.stringify(id)}, url: ${JSON.stringify(fileBase + '/big.bin')}, label: '验证下载', kind: 'verify' }).catch(() => {}); true`)
+  await evaluate(`window.__queue.start({ id: ${JSON.stringify(id)}, url: ${JSON.stringify(fileBase + '/big.bin')}, label: '验证下载', kind: 'verify' }).then((result) => { window.__doneBlob = result.blob }).catch(() => {}); true`)
   for (let attempt = 0; attempt < 200 && !requests.slice(requestsBefore).some((request) => request.start > 0); attempt += 1) await sleep(100)
   // The page's own queue is recreated on reload; wait for it to finish through the DOM instead of the old promise.
   await waitFor(`!document.querySelector('.downloadNotice') && !document.querySelector('.downloadBar')`, 'the finished download', 300).catch(() => {})
@@ -202,6 +202,13 @@ try {
     request.onerror = () => resolve({ error: true })
   })`)
   check('DOWN-4 a finished download releases its stored chunks', leftovers.jobs === 0 && leftovers.chunks === 0, leftovers)
+  const finished = await evaluate(`(async () => {
+    const blob = window.__doneBlob
+    if (!blob) return null
+    const head = [...new Uint8Array(await blob.slice(0, 4).arrayBuffer())]
+    return { size: blob.size, head }
+  })()`)
+  check('DOWN-5 the resumed file is complete and byte-identical at the start', Boolean(finished) && finished.size === 2097152 && finished.head.join(',') === '0,1,2,3', finished)
 
   // The boot/download overlay belongs to the virtual screen, not the stage. This is the geometry from the phone
   // screenshot: a narrow canvas inside a much wider stage.
@@ -226,12 +233,40 @@ try {
   })()`)
   check('BOOT-1 the boot overlay covers the virtual screen, not the stage', geometry.overlay.width <= geometry.canvas.width + 1 && geometry.overlay.left >= geometry.canvas.left - 1, geometry)
   check('BOOT-2 its progress bar stays inside the virtual screen', geometry.bar.width <= geometry.canvas.width + 1 && geometry.bar.left >= geometry.canvas.left - 1 && geometry.bar.right <= geometry.canvas.right + 1, geometry)
-  await evaluate(`document.getElementById('verify-stage')?.remove(); true`)
+  const turnedDock = await evaluate(`(() => {
+    const host = document.createElement('div')
+    host.id = 'verify-turned'
+    host.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:390px;transform:translateZ(0);overflow:hidden;z-index:9999'
+    document.documentElement.style.setProperty('--viewport-height', '390px')
+    const rows = Array.from({ length: 12 }, (_, index) => '<div class="downloadRow"><div class="downloadRowTop"><strong>任务 ' + index + '</strong><span class="downloadRowStatus">已中断</span></div><div class="downloadTrack"><span class="downloadFill" style="width:40%"></span></div></div>').join('')
+    host.innerHTML = '<div class="downloadDock" style="left:50%"><div class="downloadPanel"><div class="downloadPanelHead"><strong>下载中心</strong><button class="downloadControl">收起</button></div>' + rows + '</div></div>'
+    document.body.append(host)
+    const dock = host.querySelector('.downloadDock').getBoundingClientRect()
+    const panel = host.querySelector('.downloadPanel').getBoundingClientRect()
+    const head = host.querySelector('.downloadPanelHead').getBoundingClientRect()
+    const viewport = host.getBoundingClientRect()
+    return { viewport: { top: viewport.top, bottom: viewport.bottom, height: viewport.height }, dock: { top: dock.top, bottom: dock.bottom, height: dock.height }, panel: { top: panel.top, height: panel.height }, head: { top: head.top, bottom: head.bottom } }
+  })()`)
+  check('BOOT-3 a turned-page download center stays inside the layout viewport', turnedDock.dock.top >= turnedDock.viewport.top - 1 && turnedDock.dock.bottom <= turnedDock.viewport.bottom + 1 && turnedDock.head.top >= turnedDock.viewport.top - 1, turnedDock)
+  await evaluate(`document.getElementById('verify-stage')?.remove(); document.getElementById('verify-turned')?.remove(); true`)
+
+  // Two interrupted jobs must both be reachable and cancellable from the center opened by the notice.
+  await evaluate(`window.__queue.start({ id: 'store:verify:a', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '任务 A', kind: 'verify' }).catch(() => {}); window.__queue.start({ id: 'store:verify:b', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '任务 B', kind: 'verify' }).catch(() => {}); true`)
+  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:a' && job.loaded > 100000)`, 'job A')
+  await evaluate(`window.__queue.pause('store:verify:a'); true`)
+  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:b' && job.loaded > 100000)`, 'job B')
+  await evaluate(`window.__queue.pause('store:verify:b'); true`)
+  await waitFor(`document.querySelectorAll('.downloadNotice').length === 1`, 'the paused notice')
+  await evaluate(`[...document.querySelectorAll('.downloadNotice .downloadControl')].find((node) => node.textContent === '详情')?.click()`)
+  await waitFor(`document.querySelectorAll('.downloadPanel .downloadRow').length >= 2`, 'two rows')
+  const rows = await evaluate(`document.querySelectorAll('.downloadPanel .downloadRow').length`)
+  check('DOWN-6 the center opens with every interrupted job', rows >= 2, { rows })
+  await evaluate(`Promise.all(['store:verify:a', 'store:verify:b'].map((id) => window.__queue.cancel(id))).then(() => true)`)
 } finally {
   try { ws?.close() } catch {}
   chrome.kill('SIGTERM')
   await Promise.race([chromeExited, sleep(3000)])
-  fs.rmSync(PROFILE, { recursive: true, force: true })
+  fs.rmSync(PROFILE, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
   fileServer.close()
 }
 

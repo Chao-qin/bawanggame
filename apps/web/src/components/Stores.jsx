@@ -99,6 +99,7 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
       setFields({ name: '', url: '', description: '', artwork: null })
       onAdded(name)
     } catch (cause) {
+      if (cause.code === 'cancelled') return
       const text = cause.code === 'already_exists' ? duplicateMessage(name) : explain(cause, '添加失败，请检查地址和网络', 'direct link')
       if (shown.current) setError(text)
       else onFailed(`「${name}」${text}`)
@@ -163,6 +164,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
       setMessage({ text: `已加入「${detail.name}」，${before('可以在', TAB_NAMES.flash)}页启动。` })
       onLocalChange()
     } catch (cause) {
+      if (cause.code === 'cancelled') return
       if (cause.code === 'already_exists') setMessage({ text: duplicateMessage(game.name) })
       else setMessage({ text: `下载失败：${explain(cause, '请检查网络后重试', 'web store')}`, failed: true })
     } finally {
@@ -190,7 +192,7 @@ const CATEGORIES = [['1', '角色'], ['2', '动作'], ['3', '益智'], ['4', '�
 const CATEGORY_OPTIONS = [{ value: '', label: '全部分类' }, ...CATEGORIES.map(([value, label]) => ({ value, label }))]
 
 // The server's answers (apps/server/src/java) a player can do something about.
-const DOWNLOAD_ERRORS = { game_not_found: '游戏已下架', download_not_found: '游戏没有可用的下载', jar_too_large: '游戏文件太大' }
+const DOWNLOAD_ERRORS = { game_not_found: '游戏已下架', download_not_found: '游戏没有可用的下载', jar_too_large: '游戏文件太大', not_a_jar: '下载内容不是有效的游戏文件', invalid_game_id: '游戏编号无效' }
 
 export function JavaStore({ localVersion, onLocalChange, refresher }) {
   const [jobs] = useDownloads()
@@ -259,7 +261,10 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
       setMessage({ text: `已加入「${game.name}」，${before('可以在', TAB_NAMES.j2me)}页启动。` })
       onLocalChange()
     } catch (error) {
+      if (error.code === 'cancelled') return
+      const upstreamMessage = DOWNLOAD_ERRORS[error.upstream]
       if (error.code === 'already_installed') setMessage({ text: duplicateMessage(game.name) })
+      else if (upstreamMessage) setMessage({ text: `下载失败：${upstreamMessage}`, failed: true })
       else if (error.status === 404) setMessage({ text: `下载失败：${DOWNLOAD_ERRORS.game_not_found}`, failed: true })
       else setMessage({ text: `下载失败：${explain(error, '请检查网络后重试', 'phone store')}`, failed: true })
     } finally {

@@ -1419,7 +1419,9 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   100% { margin-left: 100%; }
 }
 .downloadPanel {
-  max-height: min(52vh, 420px);
+  /* Never vh: on a turned page the layout viewport is swapped, so vh refers to the physical screen and the panel's
+     header/close button would be clipped above #root. Reserve room for the bar and the notice. */
+  max-height: min(420px, max(120px, calc(var(--viewport-height, 100dvh) - var(--safe-area-top, 0px) - var(--safe-area-bottom, 0px) - 140px)));
   overflow: auto;
   padding: 12px;
   display: flex;

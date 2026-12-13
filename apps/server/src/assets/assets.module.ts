@@ -87,7 +87,7 @@ export class AssetsService {
       if (!stat.isFile()) return false
       // no-cache keeps every other request revalidated; the ETag turns an unchanged runtime file into a 304 instead
       // of a full download (the J2ME runtime is several MB of scripts loaded on every game launch).
-      const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`
+      const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`
       const headers: Record<string, string> = {
         'Content-Type': MIME[extname(target)] ?? 'application/octet-stream',
         'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',

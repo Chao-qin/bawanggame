@@ -64,11 +64,16 @@ export function MrpPlayer({ game, onExit, onReady }) {
         callbacks.current.onReady?.()
       } catch (e) {
         if (alive && session.active) {
-          reportError(e, { kind: 'runtime', context: 'maopao:startup' })
+          if (e?.code !== 'cancelled') reportError(e, { kind: 'runtime', context: 'maopao:startup' })
           session.invalidate()
           cleanupRuntimeArtifacts()
+          if (mrpObjectUrl) {
+            URL.revokeObjectURL(mrpObjectUrl)
+            mrpObjectUrl = ''
+            window.__XIAOCHAO_RUNTIME_MRP_URL = ''
+          }
           setLoading(false)
-          setError(readable(e, '模拟器无法启动，请重新加载。'))
+          setError(e?.code === 'cancelled' ? '下载已取消，请重新加载。' : readable(e, '模拟器无法启动，请重新加载。'))
         }
       }
     })()

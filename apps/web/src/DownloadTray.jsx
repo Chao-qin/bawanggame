@@ -120,13 +120,18 @@ export function DownloadTray() {
   const current = active.find((job) => job.status === DOWNLOAD_STATUS.downloading) || active[0] || resumable[0]
   const currentPercent = percentOf(current)
   const livePause = current?.status === DOWNLOAD_STATUS.paused && current.live
-  const retryHint = current?.id?.startsWith('store:') ? '回到商城重新点击该游戏' : '重新打开游戏'
+  const retryHint = current?.id?.startsWith('store:swf:')
+    ? '回到「直链添加」重新填写同一地址'
+    : current?.id?.startsWith('store:')
+      ? '回到商城重新点击该游戏'
+      : '重新打开游戏'
+  const others = visible.length > 1 ? `（共 ${visible.length} 个任务）` : ''
   const notice = current && RESUMABLE.has(current.status)
     ? current.status === DOWNLOAD_STATUS.failed
-      ? `下载失败：${current.label || '任务'}。${retryHint}即可重试`
+      ? `下载失败：${current.label || '任务'}${others}。${retryHint}即可重试`
       : livePause
-        ? `下载已暂停：${current.label || '任务'}${currentPercent !== null ? `（${currentPercent}%）` : ''}`
-        : `上次下载已中断：${current.label || '任务'}${currentPercent !== null ? `（${currentPercent}%）` : ''}。${retryHint}即可续传`
+        ? `下载已暂停：${current.label || '任务'}${currentPercent !== null ? `（${currentPercent}%）` : ''}${others}`
+        : `上次下载已中断：${current.label || '任务'}${currentPercent !== null ? `（${currentPercent}%）` : ''}${others}。${retryHint}即可续传`
     : ''
 
   return <div className="downloadDock" data-open={open || undefined}>
@@ -134,6 +139,7 @@ export function DownloadTray() {
       <span>{notice}</span>
       <span className="downloadNoticeActions">
         {livePause && <button type="button" className="downloadControl downloadControlPrimary" onClick={() => onAction('resume', current)}>继续</button>}
+        <button type="button" className="downloadControl" onClick={() => setOpen((value) => !value)}>{open ? '收起' : '详情'}</button>
         <button type="button" className="downloadControl" onClick={() => onAction('cancel', current)}>取消</button>
       </span>
     </div>}
@@ -143,6 +149,7 @@ export function DownloadTray() {
           <strong>{current.label || '下载任务'}</strong>
           <span>{STATUS_TEXT[current.status]}{currentPercent !== null ? ` · ${currentPercent}%` : ''}
             {current.status === DOWNLOAD_STATUS.downloading && speeds.get(current.id) ? ` · ${formatSpeed(speeds.get(current.id))}` : ''}
+            {current.error ? ` · ${current.error}` : ''}
             {active.length > 1 ? ` · 共 ${visible.length} 个任务` : ''}</span>
         </span>
         <span className="downloadTrack downloadTrackCompact" aria-hidden="true">
