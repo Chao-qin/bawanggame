@@ -19,6 +19,8 @@ const scrolls = (value, size, client) => PANS.test(value) && size > client + 1
 // Some WebViews report screenX as a constant 0, so it is only a fallback; clientY (remapped) is the last one.
 const axis = (touch) => typeof touch.screenX === 'number' ? -touch.screenX : touch.clientY
 
+const own = (target, name) => Boolean(target) && Object.prototype.hasOwnProperty.call(target, name)
+
 const layoutY = (event, view) => {
   const stashed = readLayoutTouches(event)?.[0] || event.__xiaochaoLayoutTouches?.[0]
   if (typeof stashed?.clientY === 'number') return stashed.clientY
@@ -27,10 +29,15 @@ const layoutY = (event, view) => {
   // A document-level listener on Android Chrome gets the raw Touch wrapper: its clientX is the physical screen axis,
   // so the turned layout's Y is width - clientX even when orientation.js could not write the stash (fullscreen
   // retargeting, a WebView that drops own properties).
-  const mapped = Object.prototype.hasOwnProperty.call(touch, 'clientX')
-  if (!mapped && typeof touch.clientX === 'number' && typeof view?.innerWidth === 'number') return view.innerWidth - touch.clientX
+  if (!own(touch, 'clientX') && typeof touch.clientX === 'number' && typeof view?.innerWidth === 'number') return view.innerWidth - touch.clientX
   return axis(touch)
 }
+
+/** The turned layout's Y for a pointer. orientation.js usually remaps clientY; if a WebView does not, the raw clientX
+ *  still gives it (the physical X axis is the turned Y axis). */
+const pointerY = (event, view) => own(event, 'clientY') ? event.clientY
+  : typeof event.clientX === 'number' && typeof view?.innerWidth === 'number' ? view.innerWidth - event.clientX
+    : event.clientY
 
 /** The vertical scroller a touch inside a popup should move: the nearest one that can scroll, unless a horizontal
  *  list under the finger comes first (then that list keeps the gesture). */
@@ -143,18 +150,19 @@ export function installTurnedScroll(view = globalThis) {
     pointerTimer = 0
   }
   const pointerDown = (event) => {
-    if (!turned() || event.pointerType === 'mouse' || event.isPrimary === false) return
+    if (!turned() || drag || event.pointerType === 'mouse' || event.isPrimary === false) return
     touchSeen = false
     clearPointer()
-    pointer = { id: event.pointerId, target: event.target, clientX: event.clientX, clientY: event.clientY, activated: false }
+    pointer = { id: event.pointerId, target: event.target, y: pointerY(event, view), activated: false }
     pointerTimer = setTimer(activatePointer, 80) || 0
   }
   const pointerMove = (event) => {
     if (!pointer || pointer.id !== event.pointerId) return
-    if (!pointer.activated && Math.abs(event.clientY - pointer.clientY) >= 6) activatePointer()
+    const y = pointerY(event, view)
+    if (!Number.isFinite(y)) return
+    if (!pointer.activated && Math.abs(y - pointer.y) >= 6) activatePointer()
     if (!pointer?.activated) return
-    const delta = event.clientY - pointer.clientY
-    pointer.scroller.scrollTop = pointer.top - delta
+    pointer.scroller.scrollTop = pointer.top - (y - pointer.y)
     if (event.cancelable) event.preventDefault()
   }
   const pointerEnd = (event) => {
