@@ -1,5 +1,12 @@
 # @xiaochao/web
 
+## 1.2.2
+
+### Patch Changes
+
+- f969b75: 修复横屏全屏下弹层仍不能滑动：部分浏览器在全屏时把触摸事件的 target 重定向到全屏元素 `#root`，`orientation.js` 现在也映射这类事件，`rotated-scroll.js` 会在全屏根元素作为 target 时按映射点或最上层的弹层找到滚动容器。新增全屏重定向触点的浏览器回归检查。
+- 1d5da33: 再修横屏弹层滚动：`orientation.js` 现在把映射后的触摸坐标同时缓存在事件对象上，`rotated-scroll.js` 优先读取它；部分浏览器/WebView 的 `screenX` 恒为 0，之前会退化成不滚动。横屏收起的工具栏恢复侧边停靠，不再固定在顶部中间。
+
 ## 1.2.1
 
 ### Patch Changes
