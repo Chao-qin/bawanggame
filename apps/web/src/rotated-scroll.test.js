@@ -109,6 +109,33 @@ test('the layout points stashed on the event by orientation.js win when screenX 
   assert.equal(scroller.scrollTop, 40)
 })
 
+test('a fullscreen browser that retargets the touch to #root still finds the sheet scroller', () => {
+  const listeners = new Map()
+  const root = {}
+  const doc = {
+    documentElement: { dataset: { forcedRotation: 'cw' } },
+    body: {},
+    getElementById: () => root,
+    elementFromPoint: () => target,
+    addEventListener(type, fn) { listeners.set(type, fn) },
+    removeEventListener(type) { listeners.delete(type) },
+  }
+  const { target, view } = chain([['hidden', 'visible', 0, 0], ['hidden', 'auto', 900, 300]])
+  const scroller = turnedScroller(target, view)
+  scroller.scrollTop = 0
+  installTurnedScroll({ document: doc, getComputedStyle: view.getComputedStyle })
+  const event = (type, y) => ({
+    target: root,
+    touches: [{ clientY: 200 }],
+    __xiaochaoLayoutTouches: [{ clientX: 100, clientY: y }],
+    cancelable: true,
+    preventDefault() {},
+  })
+  listeners.get('touchstart')(event('touchstart', 100))
+  listeners.get('touchmove')(event('touchmove', 60))
+  assert.equal(scroller.scrollTop, 40)
+})
+
 test('without screenX the drag falls back to the remapped clientY', () => {
   const listeners = new Map()
   const doc = {

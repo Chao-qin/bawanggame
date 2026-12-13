@@ -39,6 +39,37 @@ export function turnedScroller(node, view = globalThis) {
   return null
 }
 
+/** The last open popup's vertical scroller. A fullscreen browser can also make elementFromPoint report the fullscreen
+ *  element, so this is the last resort when the touch was retargeted and no point hit the sheet. */
+function openPopupScroller(doc, view) {
+  const popups = [...(doc.querySelectorAll?.(POPUPS) || [])]
+  for (let p = popups.length - 1; p >= 0; p--) {
+    const popup = popups[p]
+    if (view.getComputedStyle(popup).display === 'none') continue
+    const nodes = popup.querySelectorAll?.('*') || []
+    for (const el of nodes) {
+      const style = view.getComputedStyle(el)
+      if (scrolls(style.overflowX, el.scrollWidth, el.clientWidth)) continue
+      if (scrolls(style.overflowY, el.scrollHeight, el.clientHeight) && el.getBoundingClientRect().height > 0) return el
+    }
+  }
+  return null
+}
+
+/** The scroller for this drag. Usually the touch's own target; a fullscreen browser can retarget the touch to #root
+ *  or <body>, so the element under the same layout point stands in for it. */
+function dragScroller(event, view, doc) {
+  const direct = turnedScroller(event.target, view)
+  if (direct) return direct
+  const root = doc.getElementById?.('root')
+  if (event.target !== root && event.target !== doc.body && event.target !== doc.documentElement) return null
+  const point = readLayoutTouches(event)?.[0] || event.__xiaochaoLayoutTouches?.[0]
+  if (typeof point?.clientX !== 'number' || typeof point?.clientY !== 'number') return openPopupScroller(doc, view)
+  const hit = doc.elementFromPoint?.(point.clientX, point.clientY)
+  const under = hit && hit !== event.target ? turnedScroller(hit, view) : null
+  return under || openPopupScroller(doc, view)
+}
+
 /** Drags on a turned page's modal scrollers: removes once the page is no longer turned (or the app tells it to). */
 export function installTurnedScroll(view = globalThis) {
   const doc = view.document
@@ -48,7 +79,7 @@ export function installTurnedScroll(view = globalThis) {
   const start = (event) => {
     drag = null
     if (!turned() || event.touches?.length !== 1) return
-    const scroller = turnedScroller(event.target, view)
+    const scroller = dragScroller(event, view, doc)
     const y = layoutY(event)
     if (scroller && Number.isFinite(y)) drag = { scroller, y, top: scroller.scrollTop, moved: false }
   }
