@@ -109,6 +109,8 @@ export class JavaService {
       'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag',
       'Content-Type': 'application/java-archive',
       'Accept-Ranges': 'bytes',
+      ...(response.headers.get('etag') ? { ETag: String(response.headers.get('etag')) } : {}),
+      ...(response.headers.get('last-modified') ? { 'Last-Modified': String(response.headers.get('last-modified')) } : {}),
       ...(contentRange ? { 'Content-Range': contentRange } : {}),
       ...(length ? { 'Content-Length': String(length) } : {}),
       'Content-Disposition': `attachment; filename*=UTF-8''${encodedName}`,

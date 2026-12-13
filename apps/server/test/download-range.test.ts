@@ -81,7 +81,7 @@ describe('range requests for resumable downloads', () => {
       }
       return new Response(JAR.slice(2), {
         status: 206,
-        headers: { 'content-range': 'bytes 2-5/6', 'content-length': '4', 'content-type': 'application/java-archive' },
+        headers: { 'content-range': 'bytes 2-5/6', 'content-length': '4', 'content-type': 'application/java-archive', etag: '"jar-v1"' },
       })
     })
     const service = new JavaService()
@@ -92,6 +92,7 @@ describe('range requests for resumable downloads', () => {
     expect(state.status).toBe(206)
     expect(state.headers['Content-Range']).toBe('bytes 2-5/6')
     expect(state.headers['Accept-Ranges']).toBe('bytes')
+    expect(state.headers.ETag).toBe('"jar-v1"')
     expect(state.body).toEqual(Buffer.from([0x03, 0x04, 0x05, 0x06]))
   })
 
@@ -121,7 +122,7 @@ describe('range requests for resumable downloads', () => {
       }
       return new Response(JAR.slice(2), {
         status: 206,
-        headers: { 'content-range': 'bytes 2-5/6', 'content-length': '4', 'content-type': 'application/x-shockwave-flash' },
+        headers: { 'content-range': 'bytes 2-5/6', 'content-length': '4', 'content-type': 'application/x-shockwave-flash', etag: '"swf-v1"' },
       })
     })
     const service = new FlashService()
@@ -131,6 +132,7 @@ describe('range requests for resumable downloads', () => {
     expect(calls.some((call) => call.url === `https://swf.flash.homes/${sha}.swf` && call.headers?.Range === 'bytes=2-5')).toBe(true)
     expect(state.status).toBe(206)
     expect(state.headers['Content-Range']).toBe('bytes 2-5/6')
+    expect(state.headers.ETag).toBe('"swf-v1"')
     expect(state.body).toEqual(Buffer.from([0x03, 0x04, 0x05, 0x06]))
   })
 })
