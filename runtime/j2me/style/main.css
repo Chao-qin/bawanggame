@@ -185,6 +185,9 @@ body.fixed-screen #display-container {
 }
 
 #display {
+  /* Boot/download overlays are absolutely positioned; without this they attach to the whole stage instead of the
+     scaled virtual screen (the canvas), which made their progress bars wider than the game picture. */
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -233,7 +236,7 @@ body.fixed-screen #display-container {
 
 #mrp-loading.hide { display: none; }
 
-#mrp-progress { width: min(60vw, 260px); height: 6px; }
+#mrp-progress { width: min(60%, 260px); max-width: calc(100% - 24px); height: 6px; }
 
 #mrp-dialog {
   position: absolute;
@@ -270,6 +273,9 @@ body.fixed-screen #display-container {
 
 .title {
   margin: 0;
+  max-width: calc(100% - 24px);
+  overflow-wrap: anywhere;
+  text-align: center;
   font-size: 18px;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -278,7 +284,10 @@ body.fixed-screen #display-container {
 
 .download-progress-container,
 .splash-progress-container {
-  width: min(60vw, 260px);
+  /* Percentage of the virtual screen, not of the physical viewport: vw is wrong on a narrowed screen and wrong
+     again on a page turned by 90 degrees. */
+  width: min(60%, 260px);
+  max-width: calc(100% - 24px);
 }
 
 #download-screen progress,

@@ -54,6 +54,24 @@ const HASHED_RUFFLE = /^\/ruffle\/ruffle_web[\w-]*\.[A-Z0-9]{8}\.wasm$/
 function immutableRequest(url: URL) {
   return url.searchParams.has('v') || url.pathname.startsWith('/assets/') || HASHED_RUFFLE.test(url.pathname)
 }
+/** A single byte range. 'unsatisfiable' is a 416; null means serve the whole file. */
+function parseRange(header: string | undefined, size: number) {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header ?? '').trim())
+  if (!match || (!match[1] && !match[2])) return null
+  let start: number
+  let end: number
+  if (!match[1]) {
+    const suffix = Number(match[2])
+    if (!(suffix > 0)) return 'unsatisfiable' as const
+    start = Math.max(0, size - suffix)
+    end = size - 1
+  } else {
+    start = Number(match[1])
+    end = match[2] ? Number(match[2]) : size - 1
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= size || end < start) return 'unsatisfiable' as const
+  return { start, end: Math.min(end, size - 1) }
+}
 
 @Injectable()
 export class AssetsService {
@@ -78,6 +96,26 @@ export class AssetsService {
       }
       if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, headers).end()
+        return true
+      }
+      // Downloads resume with a Range request. A gzip representation cannot be ranged over by byte position, so a
+      // ranged request always asks for the file as stored.
+      const ifRange = req.headers['if-range']
+      const range = ifRange === undefined || ifRange === etag ? parseRange(req.headers.range, stat.size) : null
+      if (range === 'unsatisfiable') {
+        res.writeHead(416, { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes */${stat.size}`, 'Cache-Control': headers['Cache-Control'] }).end()
+        return true
+      }
+      headers['Accept-Ranges'] = 'bytes'
+      if (range) {
+        res.writeHead(206, {
+          ...headers,
+          'Content-Range': `bytes ${range.start}-${range.end}/${stat.size}`,
+          'Content-Length': String(range.end - range.start + 1),
+        })
+        const part = createReadStream(target, { start: range.start, end: range.end })
+        part.on('error', () => res.destroy())
+        part.pipe(res)
         return true
       }
       const gzip = COMPRESSIBLE.has(extname(target)) && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))

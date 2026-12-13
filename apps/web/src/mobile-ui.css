@@ -1299,3 +1299,166 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   transform-origin: 0 0 !important;
   transform: translateX(var(--viewport-height)) rotate(90deg) !important;
 }
+
+/* Download tray: one compact bar for what is running, a notice for what a refresh interrupted, and a list behind
+   both. It sits inside #root so a turned page rotates it with everything else, and above the player toolbar. */
+.downloadDock {
+  position: fixed;
+  z-index: 640;
+  left: 50%;
+  bottom: calc(var(--safe-area-bottom, 0px) + 12px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px) - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ui-text);
+  pointer-events: none;
+}
+.downloadDock > * { pointer-events: auto; }
+.downloadBar,
+.downloadNotice,
+.downloadPanel {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.downloadBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.downloadBarMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.downloadBarText {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.downloadBarText strong,
+.downloadBarText span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.downloadBarText strong { flex: 1; min-width: 0; font-size: 13px; }
+.downloadBarText span { flex: none; color: var(--ui-muted); font-size: 12px; }
+.downloadBarActions,
+.downloadNoticeActions,
+.downloadRowActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.downloadControl {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.downloadControl:active { transform: scale(0.97); }
+.downloadControlPrimary {
+  border-color: transparent;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font-weight: 600;
+}
+.downloadNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-color: color-mix(in srgb, var(--ui-accent) 45%, var(--ui-border));
+}
+.downloadNotice > span:first-child { flex: 1; min-width: 0; }
+.downloadTrack {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ui-raised);
+  overflow: hidden;
+}
+.downloadTrackCompact { flex: none; width: 100%; }
+.downloadFill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--ui-accent);
+  transition: width var(--ui-motion-fast) var(--ui-ease-standard);
+}
+.downloadFillUnknown {
+  width: 32%;
+  animation: downloadSweep var(--ui-motion-loop) var(--ui-ease-in-out) infinite;
+}
+@keyframes downloadSweep {
+  0% { margin-left: -32%; }
+  100% { margin-left: 100%; }
+}
+.downloadPanel {
+  max-height: min(52vh, 420px);
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.downloadPanelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.downloadPanelHead strong { font-size: 14px; }
+.downloadPanelNote {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.downloadRow { display: flex; flex-direction: column; gap: 6px; }
+.downloadRowTop,
+.downloadRowBottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.downloadRowTop strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.downloadRowStatus { flex: none; color: var(--ui-muted); font-size: 12px; }
+.downloadRowBottom { color: var(--ui-muted); font-size: 12px; }
+.downloadError { color: var(--ui-danger); font-size: 12px; }
+@media (max-width: 480px) {
+  .downloadDock { width: calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px) - 16px); }
+  .downloadBar { flex-wrap: wrap; }
+  .downloadBarActions { width: 100%; justify-content: flex-end; }
+}

@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createDownloads, createMemoryStore, parseContentRange } from './downloads.js'
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+async function waitFor(check, message = 'condition') {
+  for (let i = 0; i < 200; i += 1) {
+    if (check()) return
+    await tick()
+  }
+  throw new Error('timed out waiting for ' + message)
+}
+
+function bytes(text) {
+  return new TextEncoder().encode(text)
+}
+
+/** A response whose body is released chunk by chunk, so a test can hold a download mid-flight. */
+function gatedFetch(all, { ignoreRange = false, chunk = 4, etag = '"v1"' } = {}) {
+  const calls = []
+  let release = () => {}
+  let started = 0
+  async function fetchImpl(url, { headers = {}, signal } = {}) {
+    calls.push(headers)
+    let start = 0
+    if (headers.Range && !ignoreRange) start = Number(/^bytes=(\d+)-/.exec(headers.Range)?.[1] || 0)
+    const body = all.slice(start)
+    let position = 0
+    const stream = new ReadableStream({
+      start(controller) {
+        started += 1
+        let closed = false
+        const abort = () => {
+          if (closed) return
+          closed = true
+          try { controller.error(Object.assign(new Error('aborted'), { name: 'AbortError' })) } catch (_) {}
+        }
+        signal?.addEventListener('abort', abort)
+        release = () => {
+          if (closed) return
+          const part = body.slice(position, position + chunk)
+          position += part.length
+          if (!part.length) {
+            closed = true
+            controller.close()
+            return
+          }
+          controller.enqueue(part)
+          if (position >= body.length) {
+            closed = true
+            controller.close()
+          }
+        }
+      },
+    })
+    return new Response(stream, {
+      status: start > 0 ? 206 : 200,
+      headers: {
+        etag,
+        'content-length': String(body.length),
+        ...(start > 0 ? { 'content-range': `bytes ${start}-${all.length - 1}/${all.length}` } : {}),
+      },
+    })
+  }
+  return { fetchImpl, calls, release: () => release(), get started() { return started } }
+}
+
+function manager(store, fetchImpl, clientId = 'test-tab') {
+  return createDownloads({ store, fetchImpl, now: () => Date.now(), clientId })
+}
+
+test('parseContentRange understands a normal and an unknown-size range', () => {
+  assert.deepEqual(parseContentRange('bytes 100-199/1000'), { start: 100, end: 199, total: 1000 })
+  assert.deepEqual(parseContentRange('bytes 0-0/*'), { start: 0, end: 0, total: null })
+  assert.equal(parseContentRange('nonsense'), null)
+})
+
+test('a download streams into the store, reports progress and resolves its bytes', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(all, { chunk: 4 })
+  const queue = manager(store, fetcher.fetchImpl)
+  const seen = []
+  queue.subscribe((jobs) => seen.push(jobs[0]?.loaded ?? 0))
+
+  const promise = queue.start({ id: 'game:1', url: '/jar/a.jar', label: 'A', kind: 'j2me' })
+  await waitFor(() => fetcher.started === 1, 'first request')
+  fetcher.release()
+  await waitFor(() => queue.list()[0]?.loaded === 4, 'first chunk')
+  fetcher.release()
+  fetcher.release()
+  const { blob, job } = await promise
+
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(job.status, 'done')
+  assert.ok(seen.includes(4))
+  assert.deepEqual(queue.list(), [])
+  assert.equal(await store.size('game:1'), 0)
+})
+
+test('pause keeps the stored bytes and resume asks for a Range from there', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(all, { chunk: 4 })
+  const queue = manager(store, fetcher.fetchImpl)
+
+  const promise = queue.start({ id: 'game:2', url: '/jar/b.jar', label: 'B' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  await waitFor(() => queue.list()[0]?.loaded === 4)
+  queue.pause('game:2')
+  await waitFor(() => queue.list()[0]?.status === 'paused')
+  assert.equal(queue.list()[0].loaded, 4)
+  assert.equal(queue.list()[0].live, true)
+
+  const resumed = queue.resume('game:2')
+  await waitFor(() => fetcher.calls.length === 2)
+  assert.equal(fetcher.calls[1].Range, 'bytes=4-')
+  assert.equal(fetcher.calls[1]['If-Range'], '"v1"')
+  fetcher.release()
+  fetcher.release()
+  const { blob } = await resumed
+
+  assert.equal(await blob.text(), 'abcdefghij')
+  await promise.catch(() => {})
+})
+
+test('a reload marks a downloading job interrupted and resumes it from the saved bytes', async () => {
+  const all = bytes('0123456789')
+  const store = createMemoryStore()
+  const first = gatedFetch(all, { chunk: 4 })
+  const before = manager(store, first.fetchImpl)
+
+  before.start({ id: 'game:3', url: '/jar/c.jar', label: 'C' }).catch(() => {})
+  await waitFor(() => first.started === 1)
+  first.release()
+  await waitFor(() => before.list()[0]?.loaded === 4)
+
+  // A refresh: a new queue reads the same store while the old request is simply gone.
+  const second = gatedFetch(all, { chunk: 4 })
+  const after = manager(store, second.fetchImpl)
+  const restored = await after.restore()
+  assert.equal(restored.length, 1)
+  assert.equal(restored[0].status, 'interrupted')
+  assert.equal(restored[0].loaded, 4)
+  assert.equal(restored[0].live, false)
+
+  const promise = after.resume('game:3')
+  await waitFor(() => second.started === 1)
+  assert.equal(second.calls[0].Range, 'bytes=4-')
+  second.release()
+  second.release()
+  const { blob } = await promise
+  assert.equal(await blob.text(), '0123456789')
+})
+
+test('another tab leaves a live download alone and adopts it only once it is stale', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const first = gatedFetch(all)
+  const owner = manager(store, first.fetchImpl, 'tab-a')
+  owner.start({ id: 'game:3b', url: '/jar/c.jar' }).catch(() => {})
+  await waitFor(() => first.started === 1)
+  first.release()
+  await waitFor(() => owner.list()[0]?.loaded === 4)
+
+  const other = manager(store, gatedFetch(all).fetchImpl, 'tab-b')
+  assert.deepEqual(await other.restore(), [])
+
+  // A heartbeat older than the liveness window means the owner is gone.
+  const saved = (await store.list())[0]
+  await store.put({ ...saved, updatedAt: Date.now() - 60_000 })
+  const late = manager(store, gatedFetch(all).fetchImpl, 'tab-c')
+  const adopted = await late.restore()
+  assert.equal(adopted.length, 1)
+  assert.equal(adopted[0].status, 'interrupted')
+  assert.equal(adopted[0].loaded, 4)
+  assert.equal(adopted[0].live, false)
+})
+
+test('a server that ignores Range answers 200 and the download restarts visibly', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(all, { chunk: 4, ignoreRange: true })
+  const queue = manager(store, fetcher.fetchImpl)
+
+  const promise = queue.start({ id: 'game:4', url: '/jar/d.jar', label: 'D' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  await waitFor(() => queue.list()[0]?.loaded === 4)
+  queue.pause('game:4')
+  await waitFor(() => queue.list()[0]?.status === 'paused')
+
+  const resumed = queue.resume('game:4')
+  await waitFor(() => fetcher.started === 2)
+  assert.equal(fetcher.calls[1].Range, 'bytes=4-')
+  assert.equal(queue.list()[0].loaded, 0)
+  assert.equal(queue.list()[0].error, '该来源不支持断点续传，已重新开始')
+  fetcher.release()
+  fetcher.release()
+  fetcher.release()
+  const { blob, job } = await resumed
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(job.restarted, true)
+  await promise.catch(() => {})
+})
+
+test('cancel aborts, rejects and deletes the stored bytes', async () => {
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(bytes('abcdefghij'))
+  const queue = manager(store, fetcher.fetchImpl)
+
+  const promise = queue.start({ id: 'game:5', url: '/jar/e.jar', label: 'E' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  await waitFor(() => queue.list()[0]?.loaded === 4)
+
+  await queue.cancel('game:5')
+  await assert.rejects(promise, (error) => error.code === 'cancelled')
+  assert.deepEqual(queue.list(), [])
+  assert.equal(await store.size('game:5'), 0)
+})
+
+test('two starts queue behind the first download instead of running together', async () => {
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(bytes('abcdefghij'))
+  const queue = manager(store, fetcher.fetchImpl)
+
+  const one = queue.start({ id: 'game:6a', url: '/jar/f.jar', label: 'F' })
+  const two = queue.start({ id: 'game:6b', url: '/jar/g.jar', label: 'G' })
+  await waitFor(() => fetcher.started === 1)
+  assert.equal(queue.list().filter((job) => job.status === 'downloading').length, 1)
+  assert.equal(queue.list().find((job) => job.id === 'game:6b').status, 'queued')
+
+  fetcher.release()
+  fetcher.release()
+  fetcher.release()
+  await one
+  await waitFor(() => fetcher.started === 2)
+  fetcher.release()
+  fetcher.release()
+  fetcher.release()
+  await two
+})
+
+test('a quota error fails the job with a storage message and keeps it visible', async () => {
+  const store = createMemoryStore()
+  const original = store.append.bind(store)
+  store.append = async () => {
+    const error = new Error('quota')
+    error.name = 'QuotaExceededError'
+    throw error
+  }
+  const fetcher = gatedFetch(bytes('abcdefghij'))
+  const queue = manager(store, fetcher.fetchImpl)
+
+  const promise = queue.start({ id: 'game:7', url: '/jar/h.jar', label: 'H' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  await assert.rejects(promise, (error) => /存储空间不足/.test(error.message))
+  const [job] = queue.list()
+  assert.equal(job.status, 'failed')
+  assert.match(job.error, /存储空间不足/)
+  store.append = original
+})

@@ -1,4 +1,4 @@
-import { All, Controller, Inject, Injectable, Module, Param, Req, Res } from '@nestjs/common'
+import { All, Controller, Inject, Injectable, Module, Options, Param, Req, Res } from '@nestjs/common'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { requestUrl, sendJson } from '../common/http-response.js'
 import { flashCatalogPath, flashCatalogQuery, parseFlashArchiveCatalog, parseFlashArchiveDetail } from './flashCatalog.js'
@@ -30,28 +30,46 @@ export class FlashService {
     return parseFlashArchiveDetail(await this.page(`/flash/${code}`), code)
   }
 
-  async download(res: ServerResponse, code: string) {
+  async download(req: IncomingMessage, res: ServerResponse, code: string) {
     const game = await this.detail(code)
     if (!game.sha256) return sendJson(res, 502, { error: 'flash_hash_unavailable' })
     const source = new URL(`https://swf.flash.homes/${game.sha256}.swf`)
-    const response = await fetch(source, { signal: AbortSignal.timeout(60_000), redirect: 'follow' })
+    const headers: Record<string, string> = {}
+    if (req.headers.range) headers.Range = String(req.headers.range)
+    if (req.headers['if-range']) headers['If-Range'] = String(req.headers['if-range'])
+    const response = await fetch(source, { signal: AbortSignal.timeout(60_000), redirect: 'follow', headers })
+    if (response.status === 416) {
+      res.writeHead(416, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag',
+        'Accept-Ranges': 'bytes',
+        ...(response.headers.get('content-range') ? { 'Content-Range': String(response.headers.get('content-range')) } : {}),
+      }).end()
+      return
+    }
     if (!response.ok || !response.body) return sendJson(res, 502, { error: `game download HTTP ${response.status}` })
+    const partial = response.status === 206
+    const contentRange = response.headers.get('content-range') || ''
     const length = Number(response.headers.get('content-length') || 0)
-    if (length > this.maxBytes) return sendJson(res, 413, { error: 'flash_too_large' })
-    res.writeHead(200, {
+    const total = partial ? Number(/\/(\d+)$/.exec(contentRange)?.[1] || 0) : length
+    if (total > this.maxBytes) return sendJson(res, 413, { error: 'flash_too_large' })
+    res.writeHead(partial ? 206 : 200, {
       'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag',
       'Content-Type': 'application/x-shockwave-flash',
+      'Accept-Ranges': 'bytes',
+      ...(contentRange ? { 'Content-Range': contentRange } : {}),
       ...(length ? { 'Content-Length': String(length) } : {}),
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(game.name)}.swf`,
       'Cache-Control': 'no-store',
     })
     const reader = response.body.getReader()
-    let total = 0
+    let received = 0
     while (true) {
       const part = await reader.read()
       if (part.done) break
-      total += part.value.byteLength
-      if (total > this.maxBytes) { await reader.cancel(); res.destroy(); return }
+      received += part.value.byteLength
+      if (received > this.maxBytes) { await reader.cancel(); res.destroy(); return }
       if (!res.write(Buffer.from(part.value))) await new Promise<void>(resolve => res.once('drain', resolve))
     }
     res.end()
@@ -66,6 +84,18 @@ function errorMessage(error: unknown) {
 @Controller('__flash')
 class FlashController {
   constructor(@Inject(FlashService) private readonly flash: FlashService) {}
+
+  // A remote UI resumes a cross-origin download with Range/If-Range, which needs the headers allowed here.
+  @Options('*')
+  preflight(@Res() res: ServerResponse) {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Range, If-Range',
+      'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag',
+    })
+    res.end()
+  }
 
   @All('catalog')
   async catalog(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
@@ -87,9 +117,9 @@ class FlashController {
   }
 
   @All('download/:code([A-Za-z0-9-]+)')
-  async download(@Param('code') code: string, @Res() res: ServerResponse) {
+  async download(@Req() req: IncomingMessage, @Param('code') code: string, @Res() res: ServerResponse) {
     try {
-      await this.flash.download(res, code.toUpperCase())
+      await this.flash.download(req, res, code.toUpperCase())
     } catch (error) {
       sendJson(res, 502, { error: errorMessage(error) }, error)
     }

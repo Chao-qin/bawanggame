@@ -3,6 +3,14 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { requestUrl, sendJson } from '../common/http-response.js'
 import { allowedStoreUrl, isZipHeader, JAVA_DEFAULT_BASE, parseStoreCatalog, parseStoreDetail, parseStoreScreenshot, storeCatalogQuery, storeCatalogUrl, storeDetailUrl, storeHosts, storeJarName, validStoreId, type StoreCatalog, type StoreCatalogQuery, type StoreGame } from './javaCatalog.js'
 
+/** The client's Range (and If-Range) forwarded to the mirror, so a refresh can ask only for the missing bytes. */
+function rangeHeaders(req: IncomingMessage) {
+  const headers: Record<string, string> = {}
+  if (req.headers.range) headers.Range = String(req.headers.range)
+  if (req.headers['if-range']) headers['If-Range'] = String(req.headers['if-range'])
+  return headers
+}
+
 @Injectable()
 export class JavaService {
   readonly base = (process.env['52JAVA_BASE_URL'] ?? JAVA_DEFAULT_BASE).replace(/\/$/, '')
@@ -41,7 +49,7 @@ export class JavaService {
     return parseStoreScreenshot(await response.text(), url)
   }
 
-  async download(res: ServerResponse, id: string) {
+  async download(req: IncomingMessage, res: ServerResponse, id: string) {
     if (!validStoreId(id)) return sendJson(res, 400, { error: 'invalid_game_id' })
     try {
       const detailResponse = await fetch(storeDetailUrl(this.base, id), { signal: AbortSignal.timeout(10_000) })
@@ -50,12 +58,14 @@ export class JavaService {
       if ('error' in detail) return sendJson(res, 404, { error: detail.error })
       const { game, downloadUrl } = detail
       const source = allowedStoreUrl(downloadUrl.toString(), this.hosts)
-      const response = await fetch(source, { signal: AbortSignal.timeout(30_000), redirect: 'manual' })
+      // A resume asks upstream for the missing bytes; both mirrors answer 206, so no server-side copy is needed.
+      const range = rangeHeaders(req)
+      const response = await fetch(source, { signal: AbortSignal.timeout(30_000), redirect: 'manual', headers: range })
       if (response.status >= 300 && response.status < 400) {
         const redirect = response.headers.get('location')
         if (!redirect) return sendJson(res, 502, { error: 'invalid_download_redirect' })
         const target = allowedStoreUrl(new URL(redirect, source).toString(), this.hosts)
-        const redirected = await fetch(target, { signal: AbortSignal.timeout(30_000), redirect: 'manual' })
+        const redirected = await fetch(target, { signal: AbortSignal.timeout(30_000), redirect: 'manual', headers: range })
         if (redirected.status >= 300 && redirected.status < 400) return sendJson(res, 502, { error: 'too_many_download_redirects' })
         return await this.stream(res, game, redirected)
       }
@@ -64,32 +74,50 @@ export class JavaService {
   }
 
   private async stream(res: ServerResponse, game: StoreGame, response: Response) {
+    if (response.status === 416) {
+      res.writeHead(416, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag',
+        'Accept-Ranges': 'bytes',
+        ...(response.headers.get('content-range') ? { 'Content-Range': String(response.headers.get('content-range')) } : {}),
+      }).end()
+      return
+    }
     if (!response.ok || !response.body) return sendJson(res, 502, { error: `download HTTP ${response.status}` })
     const contentType = response.headers.get('content-type') || ''
+    const partial = response.status === 206
+    const contentRange = response.headers.get('content-range') || ''
     const length = Number(response.headers.get('content-length') || 0)
-    if (length > this.maxBytes) return sendJson(res, 413, { error: 'jar_too_large' })
+    const total = partial ? Number(/\/(\d+)$/.exec(contentRange)?.[1] || 0) : length
+    if (total > this.maxBytes) return sendJson(res, 413, { error: 'jar_too_large' })
     const reader = response.body.getReader()
+    // A partial body starts mid-ZIP; only a full download can be checked for the magic bytes.
     const prefix: Uint8Array[] = []
-    let prefixLength = 0
-    while (prefixLength < 4) {
-      const part = await reader.read()
-      if (part.done || !part.value) return sendJson(res, 415, { error: `not_a_jar (${contentType})` })
-      prefix.push(part.value)
-      prefixLength += part.value.byteLength
+    if (!partial) {
+      let prefixLength = 0
+      while (prefixLength < 4) {
+        const part = await reader.read()
+        if (part.done || !part.value) return sendJson(res, 415, { error: `not_a_jar (${contentType})` })
+        prefix.push(part.value)
+        prefixLength += part.value.byteLength
+      }
+      if (!isZipHeader(Buffer.concat(prefix.map(part => Buffer.from(part))))) return sendJson(res, 415, { error: `not_a_jar (${contentType})` })
     }
-    if (!isZipHeader(Buffer.concat(prefix.map(part => Buffer.from(part))))) return sendJson(res, 415, { error: `not_a_jar (${contentType})` })
     const encodedName = encodeURIComponent(storeJarName(game))
-    res.writeHead(200, {
+    res.writeHead(partial ? 206 : 200, {
       'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag',
       'Content-Type': 'application/java-archive',
+      'Accept-Ranges': 'bytes',
+      ...(contentRange ? { 'Content-Range': contentRange } : {}),
       ...(length ? { 'Content-Length': String(length) } : {}),
       'Content-Disposition': `attachment; filename*=UTF-8''${encodedName}`,
       'Cache-Control': 'no-store',
     })
-    let total = 0
+    let received = 0
     const writeChunk = async (chunk: Uint8Array) => {
-      total += chunk.byteLength
-      if (total > this.maxBytes) {
+      received += chunk.byteLength
+      if (received > this.maxBytes) {
         await reader.cancel()
         res.destroy()
         return false
@@ -117,7 +145,8 @@ class JavaController {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, Range, If-Range',
+      'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag',
     })
     res.end()
   }
@@ -136,7 +165,7 @@ class JavaController {
   async download(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
     const id = requestUrl(req).searchParams.get('id')
     if (!id) return sendJson(res, 400, { error: 'missing_id' })
-    await this.java.download(res, id)
+    await this.java.download(req, res, id)
   }
 
   @All('screenshot')
