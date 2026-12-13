@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { BrandMark } from '../brand/Brand.jsx'
 
-// The player paints the whole surface while a runtime is starting or has failed, not only the inset stage: in landscape
-// the toolbar strip would otherwise show the stage's tide beside the overlay (mobile-ui.css).
+// The player paints the whole surface while a runtime is starting or has failed, not only the stage box: the stage is
+// the player minus the safe-area insets, and the boot/failure layer should read as one screen (mobile-ui.css).
 function usePlayerFlag(name) {
   const ref = useRef(null)
   useEffect(() => {

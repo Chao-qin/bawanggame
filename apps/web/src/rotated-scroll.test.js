@@ -50,7 +50,7 @@ test('a drag on a turned page scrolls the sheet, and only while the page is turn
   }
   touch('touchstart', 100)
   touch('touchmove', 130)
-  assert.equal(scroller.scrollTop, 70, 'a finger across the turned sheet (its down is the screen’s right) moves the content')
+  assert.equal(scroller.scrollTop, 70, 'a rightward finger scrolls the turned sheet down')
   assert.equal(prevented, 1)
   touch('touchmove', 102)
   assert.equal(scroller.scrollTop, 42, 'a small correction follows the finger, not the last position')

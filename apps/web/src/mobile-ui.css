@@ -680,9 +680,9 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
   pointer-events: none;
 }
 .flashRuffleHost ruffle-player { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-text) 16%, transparent), 0 14px 36px rgb(0 0 0 / 0.3); }
-/* The landscape stage is inset by the toolbar strip, and the boot/failure layer only covers the stage. The strip then
-   shows the player's own tide beside the loading screen: a strip at the left of the turned phone at launch. While a
-   runtime is starting or has failed, the whole player surface is the stage, so the overlay reads as one screen. */
+/* The boot/failure layer covers the stage, and the stage now spans the whole player in landscape too. This
+   pseudo-element still paints the entire player while a runtime starts or fails, so no surface is left unpainted
+   between the player's own background and the overlay. */
 .player.runtimeStarting::after,
 .player.runtimeFailed::after {
   position: absolute;
@@ -692,10 +692,10 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
   content: "";
   pointer-events: none;
 }
-/* The boot/failure layer owns the screen; a toolbar left floating over it is only noise. It comes back with the game,
-   and a failed runtime still has its own 重新加载 / 返回大厅 buttons. */
-.player.runtimeStarting .runtimeToolbar,
-.player.runtimeFailed .runtimeToolbar {
+/* The boot layer owns the screen; a toolbar left floating over it is only noise. It comes back with the game. A
+   failed runtime keeps its toolbar: for J2ME/MRP its 返回大厅 is the only on-screen way out (RuntimeFailure there
+   has no leave button). */
+.player.runtimeStarting .runtimeToolbar {
   visibility: hidden;
   pointer-events: none;
 }
@@ -764,6 +764,11 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
 .player .runtimeToolbarCollapsed[data-dock="right"] .runtimeToolbarToggle {
   border-radius: 22px 0 0 22px;
 }
+/* In landscape the collapsed toggle is pinned at the top centre, not against a side edge: neither half-round shape
+   belongs there. */
+body.viewport-landscape .player .runtimeToolbarCollapsed[data-dock] .runtimeToolbarToggle {
+  border-radius: 22px;
+}
 body:not(.viewport-landscape) .player .playerStage {
   inset: var(--runtime-toolbar-row) var(--safe-area-right, 0px) var(--safe-area-bottom, 0px) var(--safe-area-left, 0px);
 }
@@ -782,9 +787,9 @@ body:not(.fullscreen-active) .player .playerStage > * {
   --safe-area-left: 0px;
 }
 /* Landscape screen: the expanded toolbar floats over the top of the stage, sized to its buttons. It is centred on
-   the stage (between the toolbar strip and the right safe area), the same centre as the game screen inside it — not
-   on the whole viewport, which would put it (strip + left inset - right inset) / 2 off the screen. Keep it opaque:
-   backdrop-filter over the constantly repainting runtime canvas is a major source of jank when a sheet opens. */
+   the stage (the player minus the safe-area insets), the same centre as the game screen inside it — not on the whole
+   viewport, which would put it (left inset - right inset) / 2 off the screen. Keep it opaque: backdrop-filter over
+   the constantly repainting runtime canvas is a major source of jank when a sheet opens. */
 body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
   --runtime-stage-width: calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px));
   position: absolute;

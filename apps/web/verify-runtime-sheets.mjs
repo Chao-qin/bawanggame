@@ -131,6 +131,7 @@ try {
     const after = getComputedStyle(player, '::after')
     const stage = document.querySelector('.playerStage').getBoundingClientRect()
     const box = player.getBoundingClientRect()
+    const toggle = document.querySelector('.runtimeToolbarToggle')?.getBoundingClientRect()
     const toolbarStyle = toolbar && getComputedStyle(toolbar)
     const state = {
       turned: document.documentElement.dataset.forcedRotation === 'cw',
@@ -140,6 +141,7 @@ try {
       stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
       player: { left: box.left, top: box.top, width: box.width, height: box.height },
       centerDelta: Math.abs((stage.left + stage.width / 2) - (box.left + box.width / 2)),
+      toggleCenterDelta: toggle ? Math.abs((toggle.left + toggle.width / 2) - (box.left + box.width / 2)) : null,
       toolbarVisibility: toolbarStyle?.visibility,
     }
     player.classList.remove('runtimeStarting')
@@ -153,6 +155,18 @@ try {
 
   await waitFor(`!document.querySelector('.runtimeBoot')`, 'the game', 400)
   await sleep(300)
+  if (LANDSCAPE) {
+    if (!(await evaluate(`document.querySelector('.runtimeToolbar')?.classList.contains('runtimeToolbarCollapsed') ?? false`))) {
+      await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
+      await sleep(400)
+    }
+    const collapsed = await evaluate(`(() => {
+      const box = document.querySelector('.player').getBoundingClientRect()
+      const toggle = document.querySelector('.runtimeToolbarToggle').getBoundingClientRect()
+      return { collapsed: document.querySelector('.runtimeToolbar').classList.contains('runtimeToolbarCollapsed'), centerDelta: Math.abs(toggle.left + toggle.width / 2 - (box.left + box.width / 2)) }
+    })()`)
+    check('SHEET-1D the landscape toggle sits at the top centre, clear of the control columns', collapsed.collapsed && collapsed.centerDelta <= 1, collapsed)
+  }
   if (await evaluate(`document.querySelector('.runtimeToolbar')?.classList.contains('runtimeToolbarCollapsed') ?? false`)) {
     await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
     await sleep(400)
