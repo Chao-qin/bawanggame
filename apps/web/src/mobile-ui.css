@@ -680,11 +680,11 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
   pointer-events: none;
 }
 .flashRuffleHost ruffle-player { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-text) 16%, transparent), 0 14px 36px rgb(0 0 0 / 0.3); }
-/* The landscape stage is inset by the toolbar strip, and the boot/failure layer only covers the stage. The strip then
-   shows the player's own tide beside the loading screen: a strip at the left of the turned phone at launch. While a
-   runtime is starting or has failed, the whole player surface is the stage, so the overlay reads as one screen. */
-.player.runtimeStarting::after,
-.player.runtimeFailed::after {
+/* The boot/failure layer covers the stage, and the stage now spans the whole player in landscape too. This
+   pseudo-element still paints the entire player while a runtime starts or fails, so no surface is left unpainted
+   between the player's own background and the overlay. */
+body.runtimeStarting .player::after,
+body.runtimeFailed .player::after {
   position: absolute;
   z-index: 139;
   inset: 0;
@@ -692,15 +692,21 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
   content: "";
   pointer-events: none;
 }
+/* The boot layer owns the screen; a toolbar left floating over it is only noise. It comes back with the game. A
+   failed runtime keeps its toolbar: for J2ME/MRP its 返回大厅 is the only on-screen way out (RuntimeFailure there
+   has no leave button). */
+body.runtimeStarting .player .runtimeToolbar {
+  visibility: hidden;
+  pointer-events: none;
+}
 
 /* Runtime player layout, every runtime (J2ME, MRP, Flash). Out of fullscreen the stage stays inside the safe area on
-   every side (status bar, cutout, the system navigation), and the toolbar's room comes on top of that: a row above the
-   stage on an upright screen, a strip left of it on a landscape one. In portrait, collapsing the toolbar releases its
-   row but not the safe area; in landscape, the stage keeps its left strip. Inside the stage the runtime lays itself out
-   by body[data-orientation] (the 「布局方向」 choice). */
+   every side (status bar, cutout, the system navigation), and the toolbar's row comes on top of that on an upright
+   screen. In landscape the toolbar floats over the stage (collapsed or expanded), so the stage is not inset for it:
+   a permanent left strip left the game off-centre and painted a bare strip of stage beside the boot screen. Inside
+   the stage the runtime lays itself out by body[data-orientation] (the 「布局方向」 choice). */
 :root {
   --runtime-toolbar-row: calc(max(8px, var(--safe-area-top, 0px)) + 58px);
-  --runtime-toolbar-strip: calc(56px + var(--safe-area-left, 0px));
 }
 .player .runtimeToolbar:not(.runtimeToolbarCollapsed) { padding-block: 2px; }
 .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
@@ -738,6 +744,9 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
   width: 44px;
   max-width: 44px;
   height: 44px;
+  /* The shared toolbar sets px-2/sm:px-3; a collapsed box is exactly the 44px toggle, so its own padding must not
+     widen it (which would also push its translated centre off the stage). */
+  padding: 0 !important;
   transform: translateY(-50%);
   touch-action: none;
 }
@@ -758,6 +767,11 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
 .player .runtimeToolbarCollapsed[data-dock="right"] .runtimeToolbarToggle {
   border-radius: 22px 0 0 22px;
 }
+/* In landscape the collapsed toggle is pinned at the top centre, not against a side edge: neither half-round shape
+   belongs there. */
+body.viewport-landscape .player .runtimeToolbarCollapsed[data-dock] .runtimeToolbarToggle {
+  border-radius: 22px;
+}
 body:not(.viewport-landscape) .player .playerStage {
   inset: var(--runtime-toolbar-row) var(--safe-area-right, 0px) var(--safe-area-bottom, 0px) var(--safe-area-left, 0px);
 }
@@ -765,7 +779,7 @@ body:not(.viewport-landscape) .player.runtimePlayerToolbarCollapsed .playerStage
   top: var(--safe-area-top, 0px);
 }
 body.viewport-landscape .player .playerStage {
-  inset: var(--safe-area-top, 0px) var(--safe-area-right, 0px) var(--safe-area-bottom, 0px) var(--runtime-toolbar-strip);
+  inset: var(--safe-area-top, 0px) var(--safe-area-right, 0px) var(--safe-area-bottom, 0px) var(--safe-area-left, 0px);
 }
 /* Such a stage is all inside the safe area: what the runtimes keep clear of it inside the stage (their keys,
    runtime/j2me/style/main.css; the Flash keypad) would be kept twice. On its children: the stage's own inset reads them. */
@@ -776,15 +790,15 @@ body:not(.fullscreen-active) .player .playerStage > * {
   --safe-area-left: 0px;
 }
 /* Landscape screen: the expanded toolbar floats over the top of the stage, sized to its buttons. It is centred on
-   the stage (between the toolbar strip and the right safe area), the same centre as the game screen inside it — not
-   on the whole viewport, which would put it (strip + left inset - right inset) / 2 off the screen. Keep it opaque:
-   backdrop-filter over the constantly repainting runtime canvas is a major source of jank when a sheet opens. */
+   the stage (the player minus the safe-area insets), the same centre as the game screen inside it — not on the whole
+   viewport, which would put it (left inset - right inset) / 2 off the screen. Keep it opaque: backdrop-filter over
+   the constantly repainting runtime canvas is a major source of jank when a sheet opens. */
 body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
-  --runtime-stage-width: calc(100% - var(--runtime-toolbar-strip) - var(--safe-area-right, 0px));
+  --runtime-stage-width: calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px));
   position: absolute;
   z-index: 220;
   top: max(10px, var(--safe-area-top, 0px));
-  left: calc(var(--runtime-toolbar-strip) + var(--runtime-stage-width) / 2);
+  left: calc(var(--safe-area-left, 0px) + var(--runtime-stage-width) / 2);
   width: max-content;
   max-width: calc(var(--runtime-stage-width) - 32px);
   transform: translateX(-50%);
@@ -794,7 +808,6 @@ body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
    pressed or read (the toolbar, the keys) keeps clear of the safe area. */
 body.fullscreen-active {
   --runtime-toolbar-row: 0px;
-  --runtime-toolbar-strip: 0px;
 }
 body.fullscreen-active .player.player .playerStage { inset: 0; }
 body.fullscreen-active.runtime-active .player .runtime-stage { padding: 0; }

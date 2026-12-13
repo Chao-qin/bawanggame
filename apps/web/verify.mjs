@@ -890,8 +890,8 @@ try {
     for (const [width, height] of [[390, 844], [844, 390]]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true })
       await sleep(600)
-      // In portrait, collapsing the toolbar releases its row so the screen can use the full stage. Landscape keeps
-      // its side strip, so the stage and screen remain unchanged there.
+      // In portrait, collapsing the toolbar releases its row so the screen can use the full stage. In landscape the
+      // toolbar floats above the stage, so the stage and screen stay the same either way.
       const before = await screenNow()
       await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
       await sleep(400)

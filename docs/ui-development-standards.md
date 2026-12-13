@@ -71,9 +71,14 @@ choice directly), not `matchMedia` itself.
 - When the page is turned by 90° (`html[data-forced-rotation='cw']`), the sheet's vertical axis is the screen's
   horizontal one. `rotated-scroll.js` takes that drag for popup scrollers; do not add a component-local touch
   scroller or assume `scrollTop` follows a vertical screen drag. `verify:runtime-sheets` covers both orientations.
-- A runtime boot or failure layer paints the whole player surface (`mobile-ui.css` `.player.runtimeStarting::after`),
-  not only the inset `.playerStage`: in landscape the toolbar strip would otherwise show the stage's tide beside the
-  overlay at launch.
+- Do not read turned-layout touch coordinates from `orientation.js`'s own properties on `Touch`. Android Chrome hands
+  a fresh `Touch` wrapper to each listener, so the document-level listener that scrolls gets the physical
+  `clientX/clientY` even though the window-level remap ran. A turned-page touch reader takes its axis from `screenX`
+  (never remapped; `rotated-scroll.js` is the model) or uses pointer events, whose objects keep the remap.
+- A runtime boot layer paints the whole player surface (`mobile-ui.css` `body.runtimeStarting .player::after`) and the
+  toolbar is hidden while it does; a failed runtime keeps its toolbar, because for J2ME/MRP that toolbar's back is
+  the only on-screen way out. In landscape the stage is the whole player — no reserved left toolbar
+  strip — so the game is centred; the collapsed and expanded toolbars float above the stage instead.
 
 ### Packaged App
 

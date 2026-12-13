@@ -126,26 +126,58 @@ try {
   // boot layer reliably, so the CSS contract is checked on the same flag the component sets.
   const boot = await evaluate(`(() => {
     const player = document.querySelector('.player')
-    player.classList.add('runtimeStarting')
+    const toolbar = document.querySelector('.runtimeToolbar')
+    document.body.classList.add('runtimeStarting')
+    // Simulate a React re-render rewriting the player's className (orientation settling, toolbar layout): the body
+    // flag must survive it, unlike the previous imperatively added .player class.
+    player.className = player.className
     const after = getComputedStyle(player, '::after')
     const stage = document.querySelector('.playerStage').getBoundingClientRect()
+    const box = player.getBoundingClientRect()
+    const toggle = document.querySelector('.runtimeToolbarToggle')?.getBoundingClientRect()
+    const toolbarStyle = toolbar && getComputedStyle(toolbar)
     const state = {
       turned: document.documentElement.dataset.forcedRotation === 'cw',
-      starting: player.classList.contains('runtimeStarting'),
+      starting: document.body.classList.contains('runtimeStarting'),
       after: { content: after.content, position: after.position, background: after.backgroundColor, z: after.zIndex },
       overlay: after.content !== 'none' && after.position === 'absolute' && after.backgroundColor.includes('234') && after.backgroundColor.includes('223'),
       stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
-      stageInset: stage.left > 1 || stage.top > 1,
+      player: { left: box.left, top: box.top, width: box.width, height: box.height },
+      centerDelta: Math.abs((stage.left + stage.width / 2) - (box.left + box.width / 2)),
+      toggleCenterDelta: toggle ? Math.abs((toggle.left + toggle.width / 2) - (box.left + box.width / 2)) : null,
+      toolbarVisibility: toolbarStyle?.visibility,
     }
-    player.classList.remove('runtimeStarting')
+    document.body.classList.remove('runtimeStarting')
     return state
   })()`)
   check('SHEET-0 the landscape fallback turned the page', boot.turned === LANDSCAPE, boot)
-  check('SHEET-1 the boot screen paints the whole player, not only the inset stage', boot.starting && boot.overlay && boot.stageInset, boot)
+  check('SHEET-1 the boot screen paints the whole player, not only an inset stage', boot.starting && boot.overlay && boot.stage.left <= 1 && boot.centerDelta <= 1, boot)
+  check('SHEET-1B the toolbar stays out of the boot screen, even after a player re-render', boot.toolbarVisibility === 'hidden' && boot.starting, { toolbarVisibility: boot.toolbarVisibility, starting: boot.starting })
+  const failedToolbar = await evaluate(`(() => {
+    document.body.classList.add('runtimeFailed')
+    const toolbar = document.querySelector('.runtimeToolbar')
+    const visibility = getComputedStyle(toolbar).visibility
+    document.body.classList.remove('runtimeFailed')
+    return visibility
+  })()`)
+  check('SHEET-1E a failed runtime keeps the toolbar (its back is the only on-screen exit)', failedToolbar === 'visible', { failedToolbar })
+  check('SHEET-1C the stage fills the turned player, so the game is centred', boot.stage.left <= 1 && (boot.turned ? boot.stage.top <= 1 && boot.stage.width >= boot.player.width - 1 : true), { stage: boot.stage, player: boot.player })
   await shot(`${requestedLayout}-boot`)
 
   await waitFor(`!document.querySelector('.runtimeBoot')`, 'the game', 400)
   await sleep(300)
+  if (LANDSCAPE) {
+    if (!(await evaluate(`document.querySelector('.runtimeToolbar')?.classList.contains('runtimeToolbarCollapsed') ?? false`))) {
+      await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
+      await sleep(400)
+    }
+    const collapsed = await evaluate(`(() => {
+      const box = document.querySelector('.player').getBoundingClientRect()
+      const toggle = document.querySelector('.runtimeToolbarToggle').getBoundingClientRect()
+      return { collapsed: document.querySelector('.runtimeToolbar').classList.contains('runtimeToolbarCollapsed'), centerDelta: Math.abs(toggle.left + toggle.width / 2 - (box.left + box.width / 2)) }
+    })()`)
+    check('SHEET-1D the landscape toggle sits at the top centre, clear of the control columns', collapsed.collapsed && collapsed.centerDelta <= 1, collapsed)
+  }
   if (await evaluate(`document.querySelector('.runtimeToolbar')?.classList.contains('runtimeToolbarCollapsed') ?? false`)) {
     await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)
     await sleep(400)
@@ -177,7 +209,8 @@ try {
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
   })()`)
   await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop = 100; true`)
-  // A turned sheet scrolls down when the finger moves right (its own down is the screen's right). Portrait: up.
+  // A turned sheet scrolls down when the finger moves right: the screen's rightward drag is the turned sheet's
+// scroll-down drag. Portrait: up.
   if (LANDSCAPE) await drag(point.x, point.y, 220, 0)
   else await drag(point.x, point.y, 0, -220)
   const scrolled = await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop`)
