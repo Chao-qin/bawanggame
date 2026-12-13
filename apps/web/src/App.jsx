@@ -155,15 +155,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const runtimeCleanupRef = useRef(noopCleanup)
   const exitStartedRef = useRef(false)
   const settingsReady = game.kind === 'j2me' && runtimeReadyFor === game.file
-  // In landscape the toolbar floats over the stage instead of reserving a side strip, so the collapsed toggle sits at
-  // the top centre (where the expanded toolbar is) rather than over the runtime's left control column. It stays put
-  // there: dragging it sideways would only put it back over the keys.
-  const landscapeToolbar = viewportOrientation === 'landscape'
-  const collapsedToolbarStyle = landscapeToolbar
-    ? { top: 'max(10px, var(--safe-area-top, 0px))', left: '50%', right: 'auto', transform: 'translateX(-50%)' }
-    : { top: `clamp(calc(var(--safe-area-top, 0px) + 22px), ${toolbarDock.y * 100}%, calc(100% - var(--safe-area-bottom, 0px) - 22px))`, left: toolbarDock.side === 'left' ? 'var(--safe-area-left, 0px)' : 'auto', right: toolbarDock.side === 'right' ? 'var(--safe-area-right, 0px)' : 'auto' }
   const onToolbarPointerDown = (event) => {
-    if (!toolbarCollapsed || landscapeToolbar || event.button !== 0) return
+    if (!toolbarCollapsed || event.button !== 0) return
     toolbarDrag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, startY: toolbarDock.y, moved: false }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -397,7 +390,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       data-runtime-orientation={runtimeOrientation}
     >
       <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制"
-        style={toolbarCollapsed ? collapsedToolbarStyle : undefined}
+        style={toolbarCollapsed ? { top: `clamp(calc(var(--safe-area-top, 0px) + 22px), ${toolbarDock.y * 100}%, calc(100% - var(--safe-area-bottom, 0px) - 22px))`, left: toolbarDock.side === 'left' ? 'var(--safe-area-left, 0px)' : 'auto', right: toolbarDock.side === 'right' ? 'var(--safe-area-right, 0px)' : 'auto' } : undefined}
         data-dock={toolbarCollapsed ? toolbarDock.side : undefined}
         onClick={(event) => {
         event.stopPropagation()

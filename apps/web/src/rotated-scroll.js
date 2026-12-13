@@ -1,8 +1,10 @@
 // orientation.js turns #root by 90° when neither the app host nor the browser can lock the screen orientation. While
 // it is turned, the layout's vertical axis runs across the screen, and the browser does not reliably give a drag to a
 // turned scroller: a sheet over the game could not be scrolled with a finger. A modal scroller therefore takes the
-// drag itself, reading the physical screen axis (see `axis` below). Horizontal lists are left alone: the same turned
-// page already makes their drag a vertical one, and the browser handles it.
+// drag itself, reading the layout points orientation.js stashed on the event (see `layoutY` below). Horizontal lists
+// are left alone: the same turned page already makes their drag a vertical one, and the browser handles it.
+import { readLayoutTouches } from './orientation.js'
+
 const POPUPS = '.adm-popup, .adm-center-popup'
 const PANS = /^(auto|scroll)$/
 
@@ -10,11 +12,19 @@ const scrolls = (value, size, client) => PANS.test(value) && size > client + 1
 
 // The turned layout's vertical axis. orientation.js remaps clientX/clientY by defining own properties on each Touch,
 // but Android Chrome hands a fresh wrapper to every listener (the window listener that remaps is not the one that
-// scrolls), so a document-level drag must not rely on those own properties: its clientY stays the physical one and a
-// sideways finger looks like no movement at all. screenX is the physical screen axis and is never remapped; on a 90°
-// clockwise turn the layout's +Y is the screen's -X, so the negated screenX is the scroller's axis (a constant width
-// offset does not matter to a drag). Synthetic events without screenX keep the remapped clientY.
+// scrolls), so a document-level drag must not rely on those own properties. orientation.js therefore also stashes the
+// mapped points on the TouchEvent itself (__xiaochaoLayoutTouches), which every listener of that dispatch can read.
+// screenX (the physical screen axis, never remapped) is the next source: on a 90° clockwise turn the layout's +Y is
+// the screen's -X, so the negated screenX is the scroller's axis (a constant width offset does not matter to a drag).
+// Some WebViews report screenX as a constant 0, so it is only a fallback; clientY (remapped) is the last one.
 const axis = (touch) => typeof touch.screenX === 'number' ? -touch.screenX : touch.clientY
+
+const layoutY = (event) => {
+  const stashed = readLayoutTouches(event)?.[0] || event.__xiaochaoLayoutTouches?.[0]
+  if (typeof stashed?.clientY === 'number') return stashed.clientY
+  const touch = event.touches?.[0]
+  return touch ? axis(touch) : NaN
+}
 
 /** The vertical scroller a touch inside a popup should move: the nearest one that can scroll, unless a horizontal
  *  list under the finger comes first (then that list keeps the gesture). */
@@ -39,11 +49,14 @@ export function installTurnedScroll(view = globalThis) {
     drag = null
     if (!turned() || event.touches?.length !== 1) return
     const scroller = turnedScroller(event.target, view)
-    if (scroller) drag = { scroller, y: axis(event.touches[0]), top: scroller.scrollTop, moved: false }
+    const y = layoutY(event)
+    if (scroller && Number.isFinite(y)) drag = { scroller, y, top: scroller.scrollTop, moved: false }
   }
   const move = (event) => {
     if (!drag || event.touches?.length !== 1) return
-    const delta = axis(event.touches[0]) - drag.y
+    const y = layoutY(event)
+    if (!Number.isFinite(y)) return
+    const delta = y - drag.y
     if (!drag.moved && Math.abs(delta) < 6) return
     drag.moved = true
     // The finger carries the content: a physical drag that moves the turned list down (layout +Y) lowers scrollTop.

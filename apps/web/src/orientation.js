@@ -15,6 +15,16 @@ const POINTER_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercance
   'mousedown', 'mousemove', 'mouseup', 'mouseover', 'mouseout', 'click', 'dblclick', 'contextmenu', 'wheel',
   'touchstart', 'touchmove', 'touchend', 'touchcancel']
 
+// The mapped points for one event dispatch. The shim writes here and on the event itself; readers use the exported
+// WeakMap accessor first, because it works even when the event object is not extensible (some WebViews refuse the own
+// property) and does not depend on the Touch wrappers, which Android Chrome recreates for each listener.
+const layoutTouchesByEvent = new WeakMap()
+
+/** The turned-layout touches orientation.js mapped for this event, or undefined outside a turned page. */
+export function readLayoutTouches(event) {
+  return layoutTouchesByEvent.get(event)
+}
+
 /** Maps a physical viewport point to the rotated layout (rotated 90° clockwise, physical width `width`). */
 export function toLayoutPoint(x, y, width) {
   return [y, width - x]
@@ -77,10 +87,39 @@ function installCoordinateShim(win, root) {
       try { Object.defineProperty(target, name, { value, configurable: true }) } catch {}
     }
   }
+  // Android Chrome returns a fresh Touch wrapper to each listener, so an own property written here can be gone by the
+  // time a document-level reader asks for it. The event object itself is stable for the whole dispatch, so the mapped
+  // points are kept there too: any listener can read the same layout coordinates without depending on wrapper identity.
+  const layoutPoints = (list) => {
+    const points = []
+    if (!list) return points
+    for (let i = 0; i < list.length; i++) {
+      const touch = list[i]
+      if (typeof touch?.clientX !== 'number' || typeof touch?.clientY !== 'number') continue
+      const [x, y] = toLayoutPoint(touch.clientX, touch.clientY, width())
+      points.push({ clientX: x, clientY: y })
+    }
+    return points
+  }
+  const stash = (event, name, points) => {
+    if (!points.length) return
+    if (name === '__xiaochaoLayoutTouches') layoutTouchesByEvent.set(event, points)
+    try { Object.defineProperty(event, name, { value: points, configurable: true }) } catch {}
+  }
   const onEvent = (event) => {
     if (!inside(event.target)) return
     remap(event)
-    for (const list of [event.touches, event.changedTouches, event.targetTouches]) {
+    // Read the physical lists once: a second access may already be a new wrapper, and the points must be computed
+    // before any own-property remap mutates them.
+    const lists = [
+      ['__xiaochaoLayoutTouches', event.touches],
+      ['__xiaochaoLayoutChangedTouches', event.changedTouches],
+      ['__xiaochaoLayoutTargetTouches', event.targetTouches],
+    ]
+    for (const [name, list] of lists) stash(event, name, layoutPoints(list))
+    // The wrapper mutation still serves readers that happen to get the same wrapper; the event stash is the one that
+    // survives Android Chrome's wrapper recreation.
+    for (const [, list] of lists) {
       if (list) for (let i = 0; i < list.length; i++) remap(list[i])
     }
   }
