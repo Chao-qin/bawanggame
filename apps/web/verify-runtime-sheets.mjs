@@ -174,9 +174,9 @@ try {
     const collapsed = await evaluate(`(() => {
       const box = document.querySelector('.player').getBoundingClientRect()
       const toggle = document.querySelector('.runtimeToolbarToggle').getBoundingClientRect()
-      return { collapsed: document.querySelector('.runtimeToolbar').classList.contains('runtimeToolbarCollapsed'), centerDelta: Math.abs(toggle.left + toggle.width / 2 - (box.left + box.width / 2)) }
+      return { collapsed: document.querySelector('.runtimeToolbar').classList.contains('runtimeToolbarCollapsed'), centerDelta: Math.abs(toggle.left + toggle.width / 2 - (box.left + box.width / 2)), leftDelta: Math.abs(toggle.left - box.left) }
     })()`)
-    check('SHEET-1D the landscape toggle sits at the top centre, clear of the control columns', collapsed.collapsed && collapsed.centerDelta <= 1, collapsed)
+    check('SHEET-1D the landscape toggle stays docked to the side instead of the middle', collapsed.collapsed && collapsed.leftDelta <= 1, collapsed)
   }
   if (await evaluate(`document.querySelector('.runtimeToolbar')?.classList.contains('runtimeToolbarCollapsed') ?? false`)) {
     await evaluate(`document.querySelector('.runtimeToolbarToggle').click(); true`)

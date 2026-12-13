@@ -83,6 +83,32 @@ test('the drag reads screenX, which Android Chrome keeps, not the remapped clien
   assert.equal(scroller.scrollTop, 60)
 })
 
+test('the layout points stashed on the event by orientation.js win when screenX is unusable', () => {
+  const listeners = new Map()
+  const doc = {
+    documentElement: { dataset: { forcedRotation: 'cw' } },
+    body: {},
+    addEventListener(type, fn) { listeners.set(type, fn) },
+    removeEventListener(type) { listeners.delete(type) },
+  }
+  const { target, view } = chain([['hidden', 'visible', 0, 0], ['hidden', 'auto', 900, 300]])
+  const scroller = turnedScroller(target, view)
+  scroller.scrollTop = 0
+  installTurnedScroll({ document: doc, getComputedStyle: view.getComputedStyle })
+  // The WebView reports screenX as 0 for every touch and its document listener only sees the physical clientY; the
+  // event stash carries the layout axis.
+  const event = (type, y) => ({
+    target,
+    touches: [{ screenX: 0, clientY: 200 }],
+    __xiaochaoLayoutTouches: [{ clientX: 0, clientY: y }],
+    cancelable: true,
+    preventDefault() {},
+  })
+  listeners.get('touchstart')(event('touchstart', 100))
+  listeners.get('touchmove')(event('touchmove', 60))
+  assert.equal(scroller.scrollTop, 40)
+})
+
 test('without screenX the drag falls back to the remapped clientY', () => {
   const listeners = new Map()
   const doc = {

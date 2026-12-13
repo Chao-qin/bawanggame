@@ -767,11 +767,6 @@ body.runtimeStarting .player .runtimeToolbar {
 .player .runtimeToolbarCollapsed[data-dock="right"] .runtimeToolbarToggle {
   border-radius: 22px 0 0 22px;
 }
-/* In landscape the collapsed toggle is pinned at the top centre, not against a side edge: neither half-round shape
-   belongs there. */
-body.viewport-landscape .player .runtimeToolbarCollapsed[data-dock] .runtimeToolbarToggle {
-  border-radius: 22px;
-}
 body:not(.viewport-landscape) .player .playerStage {
   inset: var(--runtime-toolbar-row) var(--safe-area-right, 0px) var(--safe-area-bottom, 0px) var(--safe-area-left, 0px);
 }
