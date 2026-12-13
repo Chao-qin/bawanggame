@@ -64,7 +64,7 @@ function installCoordinateShim(win, root) {
   const inside = (node) => node && node !== root && root.contains(node)
   // Some browsers retarget fullscreen touches to the fullscreen element itself (#root); the coordinates still belong
   // to the turned page, so the shim must map those events too (the popup's own listeners may never see the touch).
-  const containsTarget = (node) => node === root || inside(node)
+  const containsTarget = (node) => node === root || node === doc.body || node === doc.documentElement || inside(node)
   const mapped = new WeakSet()
 
   elementProto.getBoundingClientRect = function getBoundingClientRect() {

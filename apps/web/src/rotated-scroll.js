@@ -46,12 +46,15 @@ function openPopupScroller(doc, view) {
   for (let p = popups.length - 1; p >= 0; p--) {
     const popup = popups[p]
     if (view.getComputedStyle(popup).display === 'none') continue
+    // Only the topmost visible popup may scroll. A dialog or picker without a vertical scroller must not let the
+    // settings sheet below it move under the finger.
     const nodes = popup.querySelectorAll?.('*') || []
     for (const el of nodes) {
       const style = view.getComputedStyle(el)
       if (scrolls(style.overflowX, el.scrollWidth, el.clientWidth)) continue
       if (scrolls(style.overflowY, el.scrollHeight, el.clientHeight) && el.getBoundingClientRect().height > 0) return el
     }
+    return null
   }
   return null
 }
@@ -67,6 +70,9 @@ function dragScroller(event, view, doc) {
   if (typeof point?.clientX !== 'number' || typeof point?.clientY !== 'number') return openPopupScroller(doc, view)
   const hit = doc.elementFromPoint?.(point.clientX, point.clientY)
   const under = hit && hit !== event.target ? turnedScroller(hit, view) : null
+  // A popup under the point owns the gesture even when it has no vertical scroller (a picker wheel or a dialog):
+  // falling back to the sheet below it would scroll the wrong element.
+  if (hit && hit !== event.target && hit.closest?.(POPUPS)) return under
   return under || openPopupScroller(doc, view)
 }
 
