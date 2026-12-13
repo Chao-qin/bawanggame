@@ -5,6 +5,8 @@ import { extname, join, resolve, sep } from 'node:path'
 import { createGzip } from 'node:zlib'
 import { requestUrl } from '../common/http-response.js'
 import { J2ME_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
+import { configuredOrigin } from '../common/site-origin.js'
+import { isLegacyHost, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -59,8 +61,29 @@ function immutableRequest(url: URL) {
 export class AssetsService {
   async send(req: IncomingMessage, res: ServerResponse) {
     const url = requestUrl(req)
+    if (this.sendMigrationNotice(req, res, url.pathname)) return
     const target = mappedPath(url.pathname === '/' ? '/index.html' : url.pathname)
     if (!target || !(await this.sendFile(req, res, target, immutableRequest(url)))) res.writeHead(404).end('Not found')
+  }
+
+  // A retired domain answers the document with a countdown to SITE_URL instead of the app. Assets keep being served, so
+  // the notice needs no external request, and the redirect keeps the query string and hash the visitor arrived with.
+  private sendMigrationNotice(req: IncomingMessage, res: ServerResponse, path: string) {
+    if (path !== '/' && path !== '/index.html') return false
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false
+    if (!isLegacyHost(req.headers.host, legacyHosts())) return false
+    const target = configuredOrigin()
+    if (!target) return false
+    const body = migrationNoticeHtml({ target, seconds: redirectSeconds() })
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': String(Buffer.byteLength(body)),
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    res.end(req.method === 'HEAD' ? undefined : body)
+    return true
   }
 
   private async sendFile(req: IncomingMessage, res: ServerResponse, target: string, immutable: boolean) {

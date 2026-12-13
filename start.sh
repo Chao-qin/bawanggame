@@ -18,6 +18,22 @@ if [ -n "$NGINX_TEMPLATE" ]; then
   public_port=${PORT:-8080}
   export PORT=${UPSTREAM_PORT:-3000} HOST=127.0.0.1
   mkdir -p /tmp/nginx
+  # Retired domains get the migration notice. nginx renders the same LEGACY_HOSTS list Node reads, so a domain added to
+  # the environment is diverted and explained by both layers; an empty list leaves only the map default.
+  {
+    echo 'map $host $legacy_divert {'
+    echo '  default 0;'
+    IFS=',' read -r -a legacy_hosts <<< "${LEGACY_HOSTS:-}"
+    for host in "${legacy_hosts[@]}"; do
+      # Same normalization Node applies: drop the port, keep a bracketed IPv6 literal. Only a bare host reaches the map,
+      # so a malformed entry can never inject nginx syntax.
+      host=$(printf '%s' "$host" | tr 'A-Z' 'a-z' | tr -d '[:space:]')
+      if [[ $host =~ ^(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:[0-9]+)?$ ]]; then
+        printf '  "%s" 1;\n' "${BASH_REMATCH[1]}"
+      fi
+    done
+    echo '}'
+  } > /tmp/nginx/legacy-hosts.map
   sed -e "s/__PORT__/$public_port/" -e "s/__UPSTREAM_PORT__/$PORT/" "$NGINX_TEMPLATE" > /tmp/nginx/nginx.conf
   nginx -t -c /tmp/nginx/nginx.conf
   nginx -c /tmp/nginx/nginx.conf &
