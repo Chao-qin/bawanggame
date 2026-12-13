@@ -74,6 +74,10 @@ function useOrientation(read) {
   const [orientation, setOrientation] = useState(read)
   useEffect(() => {
     const sync = () => setOrientation(read())
+    // The responsive contract can set the class between the render and this effect; observing alone would miss that
+    // and leave the player on the orientation it read before the first layout (a landscape game would open with its
+    // toolbar expanded, for example).
+    sync()
     const observer = new MutationObserver(sync)
     observer.observe(document.body, { attributes: true, attributeFilter: ['data-orientation', 'class'] })
     window.addEventListener('resize', sync)

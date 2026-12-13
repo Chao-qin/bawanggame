@@ -744,6 +744,9 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
   width: 44px;
   max-width: 44px;
   height: 44px;
+  /* The shared toolbar sets px-2/sm:px-3; a collapsed box is exactly the 44px toggle, so its own padding must not
+     widen it (which would also push its translated centre off the stage). */
+  padding: 0 !important;
   transform: translateY(-50%);
   touch-action: none;
 }

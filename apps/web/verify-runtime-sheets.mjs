@@ -198,7 +198,8 @@ try {
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
   })()`)
   await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop = 100; true`)
-  // A turned sheet scrolls down when the finger moves right (its own down is the screen's right). Portrait: up.
+  // A turned sheet scrolls down when the finger moves right: the screen's rightward drag is the turned sheet's
+// scroll-down drag. Portrait: up.
   if (LANDSCAPE) await drag(point.x, point.y, 220, 0)
   else await drag(point.x, point.y, 0, -220)
   const scrolled = await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop`)
