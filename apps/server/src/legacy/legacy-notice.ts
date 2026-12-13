@@ -1,26 +1,31 @@
 // A retired domain keeps answering until it is switched off, so a page arriving there explains the move instead of
-// loading an app that will disappear without notice. LEGACY_HOSTS names those domains (comma separated, ports ignored)
-// and SITE_URL names the origin they move to; nginx renders the same list into its divert map (see start.sh), so both
-// layers agree and the notice also works when Node runs without nginx.
+// loading an app that will disappear without notice. LEGACY_HOSTS names those domains (comma or line separated, ports
+// ignored) and SITE_URL names the origin they move to; nginx renders the same list into its divert map (see start.sh),
+// so both layers agree and the notice also works when Node runs without nginx.
 
 const DEFAULT_SECONDS = 5
 const MIN_SECONDS = 1
 const MAX_SECONDS = 30
 
 // A legacy domain may still be exposed as host:port through a reverse proxy, so the port never takes part in matching.
+// nginx normalizes $host the same way (lowercase, port removed, one trailing dot removed), and start.sh generates the
+// same map from this list, so the two layers agree on a value only when it is a bare host; anything else is dropped
+// instead of being matched by one layer and ignored by the other.
 function normalizeHost(value: string) {
   const host = value.trim().toLowerCase()
   if (!host) return ''
   const bracketed = /^\[([^\]]+)](?::\d+)?$/.exec(host)
   if (bracketed) return `[${bracketed[1]}]`
-  return host.replace(/:\d+$/, '')
+  const bare = host.replace(/:\d+$/, '').replace(/\.$/, '')
+  return /^[a-z0-9.-]+$/.test(bare) ? bare : ''
 }
 
 export function legacyHosts(env: NodeJS.ProcessEnv = process.env) {
   const hosts = new Set<string>()
-  for (const part of String(env.LEGACY_HOSTS ?? '').split(',')) {
-    const host = normalizeHost(part)
-    if (host) hosts.add(host)
+  // A list pasted into a shell or a dashboard often arrives with line breaks; start.sh splits on the same separators.
+  for (const part of String(env.LEGACY_HOSTS ?? '').split(/[,\r\n]+/)) {
+    const normalized = normalizeHost(part)
+    if (normalized) hosts.add(normalized)
   }
   return hosts
 }

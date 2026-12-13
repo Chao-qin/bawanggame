@@ -23,7 +23,9 @@
 
 ## 两层一致
 
-`nginx.conf` 先用 `$host` 把旧域名的文档请求转到 Node（`start.sh` 根据同一个 `LEGACY_HOSTS` 生成 `/tmp/nginx/legacy-hosts.map`），Node 再决定是否输出提示页。这样 nginx 不会把首页的 `public/index.html` 直接发出去，而裸 Node（`pnpm start`、`deploy.sh`、测试）也没有 nginx 参与，两层必须各自能独立工作。
+`nginx.conf` 先用 `$host` 和 `$uri` 两个 map 判断「旧域名 + 文档路径」，只把这种请求转到 Node（`start.sh` 根据同一个 `LEGACY_HOSTS` 生成 `/tmp/nginx/legacy-hosts.map`）；其他路径仍由 nginx 按静态文件直接返回，与线上域名完全一致。这样 nginx 不会把 `public/index.html` 直接发出去，而裸 Node（`pnpm start`、`deploy.sh`、测试）没有 nginx 参与，两层必须各自能独立工作。
+
+两层用同一套归一化：忽略大小写、端口、首尾空白和末尾的一个点，只接受能渲染成裸 Host 的值（`[a-z0-9.-]+` 或方括号 IPv6）。nginx 不接受重复的 map key，所以 `start.sh` 写完前去重；Node 侧同样用 `Set` 去重并丢弃无法匹配的值，同一份配置在两层的判定一致。`nginx.conf` 依赖 `start.sh` 生成的 `legacy-hosts.map`，只渲染配置、不跑 `start.sh` 的自定义部署需要自行提供该文件。
 
 ## 为什么要提示页而不是 301
 
