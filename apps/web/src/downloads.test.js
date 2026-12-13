@@ -211,6 +211,39 @@ test('another tab cannot start a job that is still live elsewhere', async () => 
   assert.equal(secondCalls, 0)
 })
 
+test('two copies of a tab serialize the same job instead of corrupting its chunks', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(all, { chunk: 4 })
+  // Web Locks serializes documents; the fake follows the same request(name, options, callback) contract.
+  const chains = new Map()
+  const locks = {
+    request(name, _options, callback) {
+      const previous = chains.get(name) || Promise.resolve()
+      const run = previous.then(() => callback())
+      chains.set(name, run.catch(() => {}))
+      return run
+    },
+  }
+  const one = createDownloads({ store, fetchImpl: fetcher.fetchImpl, now: () => Date.now(), clientId: 'copied', locks })
+  const two = createDownloads({ store, fetchImpl: fetcher.fetchImpl, now: () => Date.now(), clientId: 'copied', locks })
+  const first = one.start({ id: 'game:dup', url: '/jar/dup.jar', label: 'D' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  await waitFor(() => one.list()[0]?.loaded === 4)
+  const second = two.start({ id: 'game:dup', url: '/jar/dup.jar', label: 'D' })
+  fetcher.release()
+  fetcher.release()
+  await waitFor(() => fetcher.started === 2, 'the serialized second request')
+  fetcher.release()
+  fetcher.release()
+  fetcher.release()
+  const [a, b] = await Promise.all([first, second])
+  assert.equal(await a.blob.text(), 'abcdefghij')
+  assert.equal(await b.blob.text(), 'abcdefghij')
+  assert.equal(await store.size('game:dup'), 0)
+})
+
 test('an unusable IndexedDB store falls back to memory and says resume is unavailable', async () => {
   const unavailable = () => {
     const error = new Error('storage')

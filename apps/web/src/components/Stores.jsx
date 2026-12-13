@@ -262,7 +262,8 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
       onLocalChange()
     } catch (error) {
       if (error.code === 'cancelled') return
-      const upstreamMessage = DOWNLOAD_ERRORS[error.upstream]
+      const upstreamCode = error.upstream === undefined ? undefined : String(error.upstream).split(/\s/)[0]
+      const upstreamMessage = DOWNLOAD_ERRORS[upstreamCode]
       if (error.code === 'already_installed') setMessage({ text: duplicateMessage(game.name) })
       else if (upstreamMessage) setMessage({ text: `下载失败：${upstreamMessage}`, failed: true })
       else if (error.status === 404) setMessage({ text: `下载失败：${DOWNLOAD_ERRORS.game_not_found}`, failed: true })

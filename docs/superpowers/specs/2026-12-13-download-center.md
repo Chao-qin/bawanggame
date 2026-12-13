@@ -24,7 +24,7 @@ APK 下载是浏览器原生下载，页面无法读取进度或续传，保持�
 
 - `createDownloads({ store, fetch, now })`：可注入依赖，便于单测。
 - 状态机：`queued → downloading → paused | interrupted | failed | done`。
-- IndexedDB：`jobs`（元数据）+ `chunks`（`[jobId, seq]`，Blob），数据库 `xiaochao-downloads` v1。
+- IndexedDB：`jobs`（元数据）+ `chunks`（`[jobId, offset]`，Blob），数据库 `xiaochao-downloads` v1。
 - 续传：`Range: bytes=<loaded>-`，有 ETag 时带 `If-Range`；校验 `Content-Range` 起点。
 - 启动时 `restore()`：`downloading → interrupted`，用分块总大小校正 `loaded`，清理过期中断任务。
 - 事件订阅 `subscribe(listener)`；同一任务的重复 `start` 复用进行中的 Promise。

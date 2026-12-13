@@ -219,7 +219,7 @@ function sessionClient() {
  * The queue. Everything is injected so the state machine is testable without a browser:
  * `store` implements the methods of createMemoryStore; `fetchImpl` is window.fetch.
  */
-export function createDownloads({ store: initialStore = null, fetchImpl = (...args) => fetch(...args), now = () => Date.now(), ttl = INTERRUPTED_TTL, maxConcurrent = 1, onChange, scope, clientId = sessionClient() } = {}) {
+export function createDownloads({ store: initialStore = null, fetchImpl = (...args) => fetch(...args), now = () => Date.now(), ttl = INTERRUPTED_TTL, maxConcurrent = 1, onChange, scope, clientId = sessionClient(), locks = globalThis.navigator?.locks } = {}) {
   const jobs = new Map()
   const pending = new Map()
   const listeners = new Set()
@@ -365,20 +365,39 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
     emitProgress(true)
   }
 
+  // One writer per job across documents. Browsers expose Web Locks; without them the heartbeat/client guard is the
+  // only protection and a duplicated tab can still race (documented residual risk).
+  async function acquireJobLock(id, signal) {
+    if (!locks?.request) return () => {}
+    let release
+    // Web Locks resolves request() only after the callback returns. Acquire through a second promise, so holding
+    // the lock does not block the download that acquired it.
+    await new Promise((resolve, reject) => {
+      locks.request(`xiaochao-download:${id}`, { signal }, () => new Promise((done) => {
+        release = done
+        resolve()
+      })).catch(reject)
+    })
+    return () => { try { release?.() } catch (_) {} }
+  }
+
   async function run(initial, entry) {
     const job = jobs.get(initial.id)
     if (!job) return
     entry.running = true
     const controller = new AbortController()
     entry.controller = controller
-    setJob(job, { status: DOWNLOAD_STATUS.downloading, error: null })
-    // Another tab must be able to tell this job is alive, so it does not treat it as a dead download.
-    const heartbeat = setInterval(() => {
-      if (storage) storage.put({ ...job, updatedAt: now() }).catch(() => {})
-    }, 5000)
-    heartbeat?.unref?.()
+    let heartbeat = 0
+    let releaseLock = () => {}
     let restarted = false
     try {
+      releaseLock = await acquireJobLock(job.id, controller.signal)
+      setJob(job, { status: DOWNLOAD_STATUS.downloading, error: null })
+      // Another tab must be able to tell this job is alive, so it does not treat it as a dead download.
+      heartbeat = setInterval(() => {
+        if (storage) storage.put({ ...job, updatedAt: now() }).catch(() => {})
+      }, 5000)
+      heartbeat?.unref?.()
       if (job.loaded > 0 && storage) {
         // A previous page may have written chunks the job metadata has not seen yet.
         const stored = await storage.size(job.id).catch(() => job.loaded)
@@ -401,6 +420,16 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       }
       const response = await fetchImpl(job.url, { headers, signal: controller.signal, credentials: 'omit' })
       if (response.status === 416 && job.loaded > 0) {
+        const notSatisfied = /^bytes\s+\*\/(\d+)$/i.exec(response.headers.get('content-range') || '')
+        if (notSatisfied) job.total = Number(notSatisfied[1])
+        if (storage) {
+          const stored = await storage.size(job.id).catch(() => 0)
+          const blob = stored === job.total || (job.total && stored >= job.total) ? await storage.blob(job.id).catch(() => null) : null
+          if (blob && (!job.total || blob.size === job.total)) {
+            await finish(job, blob, false, entry, heartbeat)
+            return
+          }
+        }
         await discardChunks(job)
         Object.assign(job, { restarted: true, error: '来源文件已变化，重新下载' })
         setJob(job, { status: DOWNLOAD_STATUS.queued })
@@ -430,7 +459,7 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
           throw downloadError('range_mismatch', '服务器返回的下载区间不一致，请重试')
         }
         if (range.total) job.total = range.total
-      } else {
+      } else if (!response.headers.get('content-encoding')) {
         const length = Number(response.headers.get('content-length') || 0)
         if (length) job.total = length
       }
@@ -504,6 +533,9 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       setJob(job, { status: DOWNLOAD_STATUS.failed, error: message })
       entry.reject(downloadError(cause?.code || 'download_failed', message, cause))
       pending.delete(job.id)
+    } finally {
+      if (heartbeat) clearInterval(heartbeat)
+      releaseLock()
     }
   }
 
