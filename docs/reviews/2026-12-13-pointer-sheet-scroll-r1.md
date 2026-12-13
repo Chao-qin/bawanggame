@@ -105,3 +105,51 @@ Fix：去掉文件末尾多余空行。
 ## Decision
 
 - `fix_required`（P2-1 为指针兜底在“坐标未映射”分支的实际错误行为；P3 建议随本 PR 一并处理，其中 P3-3/P3-4/P3-5 成本很小。无 P0/P1，无 Android 平台验证阻塞。）
+
+## R2 Addendum — `9eafffb`
+
+### Context
+
+- Previous head: `e3f745c`；reviewed diff `e3f745c..9eafffb`（base 仍为 `ba74e2e`）。
+- Reviewer model: `bailian-cli/deepseek-v4.1-flash`；round `R2`；pass：`diff` + `feature-audit` + partial `validation`（headless Chrome 对已运行的 5173；无真机）。
+- 本 fix 的源码改动只有 `apps/web/src/rotated-scroll.js` 与 changeset 空行；同 commit 还带入了 R1 与 validation 两份 review 文档（非产品改动，未复审）。docs 里“raw 分支适用场景”的措辞未变。
+
+### R1 Findings Disposition
+
+| R1 finding | Disposition | Evidence |
+| --- | --- | --- |
+| P2-1 指针路径假定 `clientY` 已重映射；未映射时不滚/跨轴误滚 | **Fixed** | 新增 `pointerY`（`rotated-scroll.js:36-40`）：own `clientY` 存在用映射值，否则 `innerWidth - clientX`；`pointerDown` 的锚点（:156）、`pointerMove` 的阈值与 delta（:161-165）统一走该函数。真实模块复现：同一物理手势（physicalX 190→130）映射路径 `100→40`、未映射路径 `100→40`，方向与数值一致；跨轴拖动（physicalY 300→240）`100→100`；仅靠位移阈值激活（不到 80ms）也是 `100→40` |
+| P3-3 `pointerDown` 不检查已有 `drag`，反序事件会双写 | **Fixed** | `rotated-scroll.js:153` 增加 `drag` 提前返回。复现：touch 先建立 drag、再补发 pointerdown 与 pointer-only move 后 `scrollTop` 保持 `130`，随后 touchmove 到 `160`，pointer 完全未接管 |
+| P3-5 changeset 末尾空行导致 `git diff --check` 失败 | **Fixed** | 空行已删；`git diff --check origin/main...HEAD` → exit 0 |
+| P3-1 `SHEET-4`/`SHEET-8` 断言过弱、pointer 路径无 CI 覆盖 | **Not fixed**（仍 P3） | 本 fix 未改 `verify-runtime-sheets.mjs` 或 `rotated-scroll.test.js`；`SHEET-4` 仍是 `> 100`，`pointerY` 未映射分支仍只有本次 review 的临时脚本覆盖 |
+| P3-4 raw `clientX` 分支实际只覆盖 `#root` 外 target，changeset 仍宣称覆盖 `screenX=0`/全屏重定向 | **Not fixed**（仍 P3） | changeset 仅删空行，文字未改；`layoutY` 第一分支仍先读 stash，root/body/html 内 target 的 raw 分支仍不可达 |
+
+### New Findings
+
+无新增 P0/P1/P2。剩余两条为 P3：
+
+- **[P3]** 新增的 `pointerY` 未映射分支没有仓库内测试（`SHEET-4`/`SHEET-8` 与单测都只走映射路径；SHEET-8 的合成 PointerEvent 会被 orientation shim 写入 own `clientY`）。建议在 `rotated-scroll.test.js` 加一个“无 own `clientX/clientY` 的 pointer 对象”用例，断言与映射路径同向同量；并把 `SHEET-4` 的断言从 `> 100` 换成 `100 + 220`（真实触摸 1:1 已经是 320，可直接固定）。
+- **[P3]** R1 P3-4 的文档/可达性不一致仍在：body/documentElement 内的 target 永远不会走 raw 分支，而真正会走 raw 的 `#root` 外 portal 弹层没有旋转，映射方向不成立。属既有问题，不阻塞。
+
+### Verification
+
+| 检查 | 结果 |
+| --- | --- |
+| `git diff --check origin/main...HEAD` | exit 0（P3-5 确认修复） |
+| `node --test apps/web/src/rotated-scroll.test.js` | 8/8 pass |
+| `pnpm test:web` | 398/398 pass |
+| `VERIFY_CDP_PORT=9353 VERIFY_BASE_URL=http://127.0.0.1:5173/ node apps/web/verify-runtime-sheets.mjs` | 横屏 13/13 PASS；`SHEET-4 100→320`（拖 220px，恰好 1:1，无双驱动）；`SHEET-8 pointerOnly=160`；`SHEET-5/6=160`；`SHEET-7=100` |
+| 真实模块 Node 复现（映射/未映射/混合输入） | 映射 pointer `100→40`；未映射 pointer 同手势 `100→40`；未映射跨轴 `100→100`；未映射阈值激活 `100→40`；touch 先 + 反序 pointerdown：pointer-only move 保持 `130`、touch 继续到 `160`；映射 touch+pointer 同时到达 `160`（无双写） |
+
+说明：本轮复现的“向上滚 40”与 R1 的 `160` 方向不同，是因为模拟的物理手势方向相反（R1 用 physicalX 190→130 沿转页布局 +Y，对应 `scrollTop` 减小；`100 → 40` 与既有单测“physical 右拖 = 滚下”的约定一致）。关键结论是：同一物理手势在映射与未映射两条路径下得到完全相同的 `scrollTop`。
+
+### Residual Risk (R2)
+
+- 仍未在真实 WebView/Android/iOS 上验证；未映射指针分支目前只有本次临时脚本证据。
+- 如果某个 WebView 在**同一手势中途**才丢失 own 坐标（映射/未映射切换），`pointerY` 会换轴并产生跳变；touch 路径有同类问题，本次未处理，也无设备证据。
+- 事件顺序反序时 pointer 现在直接让位，但若 `drag` 因丢失 `touchend/touchcancel` 残留，后续 pointer 拖动会被长时间忽略（无证据，仅记录）。
+- 全屏与 body portal 弹层的坐标假设仍是残余风险（见 R1 P3-4）。
+
+### Decision (R2)
+
+- `pass`：R1 的 P2 已修复并有同手势一致性证据；`pointerDown` 的 `drag` 守卫消除了双写窗口；真实触摸 SHEET-4 仍是 1:1，无双驱动回归；`git diff --check`、单测与 `pnpm test:web` 全绿。剩余 2 条 P3（测试强度、raw 分支文档/可达性）已记录，不阻塞合并。
