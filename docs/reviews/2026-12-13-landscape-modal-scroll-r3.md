@@ -120,3 +120,81 @@ Fix: 把第二行缩进到与第一行 `//` 对齐，或合并为一行。
 ## Decision
 
 - `pass`（无 P0/P1/P2；本次 R3 的 P2 级行为回归已不存在，余下 5 条 P3 已记录，可进入后续任务。P3-2 启动态无屏幕内取消仍是已知弱项，但存在平台返回键退路，按 P3 记录。）
+
+## R3 Validation-Fix Addendum — `6fe9e9c`
+
+### Context
+
+- Previous head: `9f2fa03`（R3 review）；fix commit: `6fe9e9c`；base `b981e85`。
+- Reviewer model: `bailian-cli/deepseek-v4.1-flash`
+- Round: `R3 validation-fix addendum`（不开启新轮次；只审 `git diff 9f2fa03..6fe9e9c` 及调用链）
+- Trigger: validation pass 发现 P2 —— `runtimeStarting` 通过 `classList.add` 加到 React 控制的 `.player` 上，`useOrientation` 的 `sync()` 在启动期间触发重渲染后，`App.jsx` 的 `className` 重写会把该 flag 抹掉，boot 遮罩仍在但工具栏重新出现。
+
+### P2 Disposition
+
+**Fixed.** `usePlayerFlag` 现在把 `runtimeStarting` / `runtimeFailed` 加在 `document.body`（`RuntimeStatus.jsx:6-15`），CSS 改为 `body.runtimeStarting .player::after`、`body.runtimeFailed .player::after`、`body.runtimeStarting .player .runtimeToolbar`（`mobile-ui.css:686-701`）。React 重写 `.player.className` 不再能影响该 flag。
+
+本次独立复现（headless Chrome + 5173；J2ME iframe，原生横屏 844×390；用 CDP `Fetch` 暂停 `*main-all.js*` 保持 boot）：
+
+- 启动中：iframe body `runtimeStarting ...`，`.runtimeBoot` 显示，`.player` class `player runtimePlayerToolbarCollapsed`，工具栏 `visibility:hidden` / `pointer-events:none`，`.player::after` content `""`、背景 `rgb(234,223,199)`。
+- 强制一次真实 React 状态变化（点击隐藏的 toggle；Player 重渲染，`.player` class 变为 `player`）后：body flag 仍在，工具栏仍 `hidden/none`，`::after` 仍铺满。这正是原 P2 的触发路径。
+- 结束暂停并让 `main-all.js` 失败：body 变成 `runtimeFailed`、`.runtimeFailure` 出现、工具栏 `visible/auto`，`::after` 仍铺满。
+- 退出路径：展开工具栏 → 返回大厅 → 确认退出；iframe 被移除，hash 回到 `#/library/j2me`，父文档 body 只剩 viewport 类，没有 `runtimeStarting`/`runtimeFailed` 残留。
+- iframe 独立性：上述 flag 在 iframe 的 body 上；父文档 body 未被写入，外层 `RuntimeFrameBoot` 与内层 Player 属于两个 document，不存在同一 body 上的双实例冲突。外层 `RuntimeFrameBoot` 的 `RuntimeLoading` 在 frameReady 后卸载并清理。
+
+补充检查：`main.jsx` 没有 `StrictMode`；`usePlayerFlag` 的 effect 是幂等 add/cleanup，StrictMode 双调用也不会泄漏。失败重试（外层 `RuntimeFrame` 的 retry）组件切换时依赖 unmount cleanup 移除旧 flag；未做端到端故障注入，列为残余风险。
+
+### Findings
+
+#### [P3] `SHEET-1B` 的 className 重写不是忠实的 React 重渲染模拟 — apps/web/verify-runtime-sheets.mjs:130-152
+
+Trigger: 维护者依赖该校验证明启动 P2 已修复。
+
+Call path: `:130` 先 `document.body.classList.add('runtimeStarting')`，`:133` 执行 `player.className = player.className`，随后立即读取 computed style。
+
+Wrong result: 对旧实现（flag 加在 `.player`）而言，`player.className = player.className` 读到的字符串**已经包含** `runtimeStarting`，把同一字符串写回并不会移除它；真正移除 flag 的是 React 把 className 改成另一个值（例如 `player runtimePlayerToolbarCollapsed`）。因此该行本身并不模拟原 P2 的 className 变化；新实现是因为 `starting` 改查 `document.body` 才捕获旧实现。当前 fix 的结构是安全的，但测试声明“after a player re-render”强于它实际证明的内容。
+
+Affected scenarios: 测试覆盖/回归保护；不影响当前运行时。
+
+Fix: 把模拟值改成不同的 className（如 `player runtimePlayerToolbarCollapsed`），或真正触发一次 Player 状态变化（点击 toggle / 切换 orientation）后再断言；至少把 `player.className = player.className` 改为 `player.className = 'player'` 并确认 body flag 仍在。
+
+#### [P3] `SHEET-1E` 只验证失败态工具栏可见，未验证失败遮罩/`::after` 或返回按钮可点 — apps/web/verify-runtime-sheets.mjs:156-162
+
+Trigger: 以后有人只改失败态 CSS，或把 failure flag 移回 `.player`。
+
+Wrong result: 检查只做 `body.classList.add('runtimeFailed')` → 读 `toolbar.visibility` → 移除；它不检查 `.runtimeFailure` 是否存在、`::after` 是否仍铺满、或 `返回大厅` 是否可点。当前真实失败路径已由本次独立探针覆盖，但这条自动检查本身较浅。
+
+Affected scenarios: 仅测试覆盖度。
+
+Fix: 同时断言 `::after` 覆盖 player（可复用 `SHEET-1` 的 `overlay` 检查），或在真实失败 fixture/注入 `.runtimeFailure` 后验证工具栏可见且返回按钮可点击。
+
+#### [P3] `RuntimeStatus.jsx` 末尾缺少换行 — apps/web/src/runtime/RuntimeStatus.jsx:29
+
+Trigger: 阅读 diff / 后续工具处理。
+
+Wrong result: `tail -c` 显示文件以 `}` 结束，没有 `0a`；与本仓库其他源文件及 R1 的 changeset 约定不一致。无运行时影响。
+
+Fix: 补一个末尾换行。
+
+### Verification
+
+- `git diff --check` → exit 0；`git diff 9f2fa03..6fe9e9c` 仅含本 fix、R3/验证报告、文档与校验脚本。
+- `node --test apps/web/src/rotated-scroll.test.js` → 6 pass / 0 fail。
+- `pnpm test:web` → 395 pass / 0 fail。
+- `VERIFY_CDP_PORT=9349 VERIFY_BASE_URL=http://127.0.0.1:5173/ node apps/web/verify-runtime-sheets.mjs` → 横屏 9/9：`turned:true`、stage == player `844×390`、`toolbarVisibility:hidden`、`SHEET-1B`（含 body flag）、`SHEET-1E`、`SHEET-1D {centerDelta:0}`、`SHEET-4 100 → 320`。
+- `LAYOUT=portrait VERIFY_CDP_PORT=9350 VERIFY_BASE_URL=http://127.0.0.1:5173/ node apps/web/verify-runtime-sheets.mjs` → 竖屏 8/8：stage `{0,66,390,778}`、`toolbarVisibility:hidden`、`SHEET-1B`、`SHEET-1E`、`SHEET-4 100 → 325`。
+- 独立 CDP 探针：J2ME boot（阻断 `main-all.js`）在原生横屏下验证 `runtimeStarting` 经 React 重渲染仍在、`::after` 铺满、失败切换为 `runtimeFailed`、退出后父文档无 flag；J2ME 失败路径中展开工具栏后 `返回大厅` 打开退出确认并清理 iframe。
+- 说明：两次 `verify-runtime-sheets` 并行运行会共用默认 CDP 端口 `9348` 而相互干扰；本次使用不同 `VERIFY_CDP_PORT` 顺序执行，未发现产品代码问题。
+
+### Residual Risk
+
+- 未在 Android 模拟器/真机、iOS、Firefox、封装 WebView 上重跑本次 body-flag 修复；本次独立证据为 headless Chrome。validation 报告的 Android adb 结果仍是上一轮实现者/验证者的证据。
+- 外层 `RuntimeFrameBoot` 的失败重试（`retry`）未做端到端故障注入；按 unmount cleanup 代码路径应正确移除旧 flag。
+- `usePlayerFlag` 没有引用计数：同一 document 若未来同时挂载两个 `RuntimeLoading`/`RuntimeFailure`，先卸载的一个会移除共享 body class。当前 outer boot 与 inner player 分属不同 document，不触发；新增同文档双实例前需改为计数/状态化。
+- `body.runtimeStarting` 是文档级选择器，会覆盖该 document 内任意 `.player`；当前每个 document 只有一个 player。
+- fullscreen 未测试；body 选择器与旧 `.player` 选择器在 fullscreen 下走同一祖先链，按 CSS 推导应无差异。
+- 上一轮已记录的 P3（非对称安全区基准、启动无屏幕内取消、56px 旧规格、原生横屏校验缺口、注释缩进）仍存在；本 addendum 不重复改变其结论。
+
+### Verdict
+
+- `PASS`（validation P2 已修复并有独立重渲染/失败/退出证据；无 P0/P1/P2。新增 3 条 P3 仅为测试强度与文件格式，可记录后交付。）

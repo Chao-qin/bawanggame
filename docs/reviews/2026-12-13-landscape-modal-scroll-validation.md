@@ -15,6 +15,8 @@
 
 ### [P2] 横屏启动时 `runtimeStarting` 会在首次重渲染后被 React 的 className 抹掉，boot 期间工具栏重新出现且可点击 — `apps/web/src/runtime/RuntimeStatus.jsx:6-14`、`apps/web/src/runtime/RuntimeKeypad.jsx:73-84`、`apps/web/src/App.jsx:115/396`、`apps/web/src/mobile-ui.css:686-701`
 
+**Disposition：fixed at `6fe9e9c`**（flag 移到 `<body>`，见文末 Revalidation；下表保留 9f2fa03 的原始证据）。
+
 Trigger -> call path/state -> incorrect result -> affected scenario:
 
 - **Trigger**：横屏启动 J2ME/MRP（本 PR 的原生横屏与 90° 回退横屏都触发）时，`MrpPlayer` 的 `RuntimeLoading`（“正在启动游戏…”）在引擎脚本加载期间显示；第一次布局后 `useOrientation` 的同步 effect 把 `viewportOrientation` 从首次 render 的 portrait 改成 landscape，`Player` 重渲染。
@@ -95,9 +97,77 @@ Fix: 让 boot/failure 标记成为 React 状态/className 的一部分（`Player
 - Follow-up owner: 未提供
 - Expiry or target date: 未提供
 - Risk acceptance record/link: 未提供
+- 备注：P2 已在 `6fe9e9c` 修复并复验，风险接受不再需要。
 
 ## Decision
 
-- `blocked`
+- `blocked`（针对 `9f2fa03`；已在 `6fe9e9c` 复验解除，最终结论见文末 Revalidation — `pass`）
 
 P0/P1 无；核心目标（转屏 sheet 真实手指滚动、删除 56px 竖条并居中、折叠球顶部居中且横屏不可拖、失败态保留工具栏）均通过。未解决的 P2 是启动态工具栏隐藏只在第一帧生效（真实 boot 期间 toolbar 可见/可点，`::after` 全屏底色消失）；按 `docs/review-matrix.md`，R3 后仍存在的 P2 在没有授权负责人风险接受时为 `blocked`。该问题修复范围小（让 boot/failure flag 进入 React 状态或改用 `:has`），修复后需重新验证启动态与失败态。
+
+---
+
+## Revalidation — head `6fe9e9c` (same reviewer/model, validation pass)
+
+- Head: `6fe9e9c`（`fix: keep runtime boot flags on the body across re-renders`），base 仍为 `b981e85`；reviewer `bailian-cli/deepseek-v4.1-flash`，reasoning default，context budget 300k，review pass `validation`。
+- 修复内容（`git diff 9f2fa03..6fe9e9c`）：`RuntimeStatus.jsx` 的 `usePlayerFlag` 从 `.player` 的 `ref` 改为 `document.body.classList.add/remove`；`mobile-ui.css` 改为 `body.runtimeStarting .player::after`、`body.runtimeFailed .player::after`、`body.runtimeStarting .player .runtimeToolbar`；`verify-runtime-sheets.mjs` 增加 body 类 + simulated className rewrite + `SHEET-1E`（失败态工具栏仍可见）；`docs/ui-development-standards.md` 同步选择器。`useOrientation()` 的 `sync()` 保留。
+- 环境与上一轮相同：Android 模拟器 `xiaochao-api35`、Chrome 124、1080×1920 / dpr 2.625、`adb reverse` 5173/8080、CDP 9222；player/toolbar/sheet 仍在 `?runtime-frame=1` 的 `.runtimeFrame` 文档内；真实手势仍用 `adb shell input`。
+
+### P2 disposition: fixed
+
+用 CDP `Fetch` 暂停 `mrp-runtime.js` 拉长真实 boot，再在 boot 期间主动触发 `Player` 重渲染（点击被隐藏的 `.runtimeToolbarToggle` 改变 toolbar 状态，并 dispatch `resize`），验证 flag 不再依赖 `.player` className：
+
+| 场景 | 采样 | 结果 |
+| --- | --- | --- |
+| 回退横屏（turned，物理竖屏 412×628） | `t=2076..5079ms` | `body` 全程含 `runtimeStarting`；`player` class 在 `t=2213/2254`（orientation settling）、`t=3662/3666`（toolbar 重渲染 + resize）、`t=4455/4509`（第二次重渲染）变化，body flag 不丢；toolbar `visibility:hidden`、`pointer-events:none`；`.player::after { content:""; inset:0px }`；stage == player `628×412`；加载完成 `t≈5120ms` 后 body flag 移除、toolbar `visible` |
+| 原生横屏（模拟器 CSS 732×308） | `t=1634..4980ms` | 同样全程 `body.runtimeStarting`；`player` class 在 `t=1654`（orientation）、`t=3488`、`t=4283` 变化后仍隐藏；`::after` 全程覆盖 `732.2×308.2`；加载后 flag 移除 |
+| 加载完成 | — | 两种方向 body 都无 `runtimeStarting/runtimeFailed`，toolbar `visible`、`pointer-events:auto` |
+| 截图 | — | `R-turned-boot-held.png`、`R-turned-boot-held-rerender.png`、`R-turned-loaded.png`、`R-native-boot-held.png`、`R-native-boot-held-rerender.png`、`R-native-loaded.png`（在 `/private/var/folders/s9/gp4l6bj941b74q3x86mq3ng40000gn/T/opencode/`）；boot 图里已看不到折叠球 |
+
+结论：上一轮 P2 的“boot 期间 toolbar 重新出现、`::after` 消失”不再出现；body flag 存活于 orientation settling 和 toolbar 重渲染之后，加载后正确清理。
+
+### Failure 与清理复验
+
+- 真实失败（CDP `Fetch.failRequest` 阻断 `/mrp-runtime.js`，原生横屏）：`body` 为 `runtimeFailed`（无 `runtimeStarting`），toolbar `visible/auto`、`z-index 200`，失败面板只有“重新加载”；`::after` content `""`、z 139。真实 adb 点折叠球 `(961,289)` 展开（`elementFromPoint` 命中 `.runtimeToolbarBack`），真实 adb 点“返回大厅”后出现“退出当前游戏？”确认（`R-failed.png`、`R-failed-expanded.png`、`R-failed-confirm.png`）。
+- 失败后 `重新加载`（MRP 的整文档 reload）：body 依次为 `""` → `runtimeStarting` → 最终无 flag；没有残留 `runtimeFailed`。
+- 外层 `RuntimeFrame` 的 30s `stalled` + React retry（CDP 网络延迟 60s 让 iframe 文档加载超时）：初始 outer body `runtimeStarting`，stalled 时 `runtimeFailed`（无 `runtimeStarting`）；点“重新加载”后立即 `runtimeStarting`（`runtimeFailed` 已移除），iframe 加载完成后两者都移除；inner body 为 `runtime-active`，无 flag（`R-outer-stalled.png`、`R-outer-retry-loaded.png`）。
+- 正常退出游戏（原生横屏，真实 adb 返回大厅 → 确认退出）：outer body 无 `runtimeStarting/runtimeFailed`，`.runtimeFrame`/`.player` 数量为 0，hash 回 `#/library/j2me`（`R-after-leave.png`；outer body 仅剩 antd 的 `adm-overflow-hidden`，与 runtime flag 无关）。
+
+### 核心矩阵复验（真机/模拟器）
+
+| 项 | 结果 |
+| --- | --- |
+| 回退横屏真实横向 adb swipe 滚动画布内 sheet | **PASS**：`scrollTop 0→93.714`（`sh451/ch307`）；`screenX` 轴路径未回退 |
+| 回退横屏 stage == player / 居中 | **PASS**：`player=stage={0,0,628,412}`，中心 `(314,206)` |
+| 回退横屏折叠球顶部居中、不压左列 | **PASS**：toggle `left 292..336, top 10..54`，中心差 `0`，`padding 0px`；左键位 canvas `x 6..157` |
+| 回退横屏展开条浮动顶部居中 | **PASS**：`{left:115.5, top:10, width:396.9, height:57.5}`，中心差 `0` |
+| 原生横屏 fresh reload：折叠/居中/工具栏 | **PASS**：`player=stage={0,0,732.2,308.2}`，中心 `(366.1,154.1)`；toggle 中心差 `0`、`padding 0px`；展开条 `157.6..574.5` 中心 `366.1`、`top 10` |
+| 原生横屏真实纵向 adb swipe / 横向负对照 | **PASS**：纵向 `0→199.238`（`sh451/ch251`）；横向保持 `0` |
+| 竖屏不变 | **PASS**：`viewport-portrait`、`player 412.2×628.2`、stage top `66`、工具栏默认展开；sheet `sh451/ch441`，横向 `0`、纵向 `9.524`（当前只有 10px 溢出）；竖屏折叠球拖动仍生效 `25%→42.569%`（top `135→245.4`）；body 无 flag |
+| 截图 | `R2-turned-sheet.png`、`R2-native-sheet.png`、`R2-portrait-sheet.png` |
+
+### 自动化检查（head 6fe9e9c）
+
+- `node --test apps/web/src/rotated-scroll.test.js` → **6/6 pass**。
+- `pnpm test:web` → **395/395 pass**。
+- `VERIFY_BASE_URL=http://127.0.0.1:5173/ node apps/web/verify-runtime-sheets.mjs` → **9/9 pass**（新增 `SHEET-1E a failed runtime keeps the toolbar`，`SHEET-1B` 在 body class + className rewrite 后仍为 `hidden`）。
+- `LAYOUT=portrait ... verify-runtime-sheets.mjs` → **8/8 pass**（竖屏无 `SHEET-1D`）。
+- `VERIFY_BASE_URL=http://127.0.0.1:5173/ VERIFY_J2ME_FILE='三国赵云传之初出茅庐-2.jar' VERIFY_MRP_FILE='1000_240320_gld.mrp' node apps/web/verify-runtime-saves.mjs` → **17/17 pass**（含 SAVE-3/4/8 与 SAVE-5/6/7/9；不再跳过 J2ME/MRP）。
+- `git diff --check origin/main...HEAD` → exit 0。
+
+### 新记录 / 仍存在的 P3
+
+- **P3（本轮新增）**：`apps/web/src/runtime/RuntimeStatus.jsx:29` 文件末尾缺换行（`\ No newline at end of file`），只是风格问题，不影响运行。
+- **P3（本轮新增）**：`apps/web/verify-runtime-sheets.mjs:133` 的 `player.className = player.className` 实际是写回同值，不能证明发生了真实 React 重渲染；body flag 的断言本身有效，真机重渲染已由本轮 toolbar 点击/ orientation settling 覆盖。建议改成写一个不同值或删除“re-render”措辞。
+- 上一轮 R3 的 P3 仍记录、未在本轮逐一重测：`P3-1` 非对称安全区下折叠球/展开条基准差、`P3-2` 启动中无屏幕内取消（本修复让横屏 boot 期间工具栏重新“正确隐藏”，因此该 P3 在横屏也恢复存在；这是 PR 的设计取舍，仍按 P3 记录）、`P3-3` 旧移动键盘规格仍写 56px 列、`P3-4` 校验覆盖仍有缺口（`SHEET-1E`/body flag 已补一部分）、`P3-5` `verify-runtime-sheets.mjs` 注释缩进。
+
+### Residual Risk（复验后）
+
+- 与上一轮相同：iOS Safari、Firefox、封装 RN WebView 未测；真实刘海/挖孔与非零/非对称 `env(safe-area-inset-*)` 不可用（模拟器 insets 全 0）；`Touch.screenX` 恒为 0 的 WebView 仍会让 `rotated-scroll.js:17` 退化成常量轴；全屏未测；J2ME/Flash 的真实启动 boot 未单独验证（MRP 已测，`Player`/`RuntimeStatus` 为共享代码）；模拟器不能替代真机。
+- 本轮新增覆盖但仍有边界：body flag 的清理验证了正常退出、内层失败 reload、外层 stalled React retry；未覆盖错误边界/崩溃式 unmount（effect cleanup 仍应执行，但未实测）。
+
+## Final Decision (6fe9e9c)
+
+- `pass`
+
+上一轮 P2 已修复并在真机/模拟器上复验：真实 held boot（turned + native landscape）全程 toolbar 隐藏、`::after` 覆盖 player，且经过 orientation settling 和 toolbar 重渲染后仍成立；失败态保留工具栏、返回可达；核心滚动/居中/折叠球/竖屏矩阵全部通过；body flag 在退出与两类失败重试后无泄漏。无 P0/P1/P2；新增与既有 P3 已记录。
