@@ -28,7 +28,7 @@
 
 `.playerStage` 在横屏被 `--runtime-toolbar-strip` 让出一条 56px 的工具栏区，而启动/失败遮罩只覆盖 stage。遮罩旁边的 strip 显示播放器底图，形成接缝。修复：`RuntimeStatus.jsx` 给播放器加 `runtimeStarting` / `runtimeFailed` 时，`mobile-ui.css` 用 `::after` 把整个播放器表面涂成 `--ui-stage`，遮罩和工具栏仍在其上。
 
-> 后续修正（PR #126）：`--runtime-toolbar-strip` 本身已删除。横屏舞台现在只保留安全区，游戏在屏幕正中；工具栏浮在舞台上方，启动时隐藏，折叠态固定在顶部居中。`::after` 仍作为启动/失败时铺满播放器的兜底层。
+> 后续修正（PR #126）：`--runtime-toolbar-strip` 本身已删除。横屏舞台现在只保留安全区，游戏在屏幕正中；工具栏浮在舞台上方，启动时隐藏，折叠态固定在顶部居中。启动/失败标志现在加在 `body`（`body.runtimeStarting` / `body.runtimeFailed`），避免 React 重渲染 `.player` 的 className 时被抹掉；`::after` 仍作为启动/失败时铺满播放器的兜底层。
 
 ### 3. 游戏自己退出不再确认
 

@@ -127,7 +127,10 @@ try {
   const boot = await evaluate(`(() => {
     const player = document.querySelector('.player')
     const toolbar = document.querySelector('.runtimeToolbar')
-    player.classList.add('runtimeStarting')
+    document.body.classList.add('runtimeStarting')
+    // Simulate a React re-render rewriting the player's className (orientation settling, toolbar layout): the body
+    // flag must survive it, unlike the previous imperatively added .player class.
+    player.className = player.className
     const after = getComputedStyle(player, '::after')
     const stage = document.querySelector('.playerStage').getBoundingClientRect()
     const box = player.getBoundingClientRect()
@@ -135,7 +138,7 @@ try {
     const toolbarStyle = toolbar && getComputedStyle(toolbar)
     const state = {
       turned: document.documentElement.dataset.forcedRotation === 'cw',
-      starting: player.classList.contains('runtimeStarting'),
+      starting: document.body.classList.contains('runtimeStarting'),
       after: { content: after.content, position: after.position, background: after.backgroundColor, z: after.zIndex },
       overlay: after.content !== 'none' && after.position === 'absolute' && after.backgroundColor.includes('234') && after.backgroundColor.includes('223'),
       stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
@@ -144,12 +147,20 @@ try {
       toggleCenterDelta: toggle ? Math.abs((toggle.left + toggle.width / 2) - (box.left + box.width / 2)) : null,
       toolbarVisibility: toolbarStyle?.visibility,
     }
-    player.classList.remove('runtimeStarting')
+    document.body.classList.remove('runtimeStarting')
     return state
   })()`)
   check('SHEET-0 the landscape fallback turned the page', boot.turned === LANDSCAPE, boot)
   check('SHEET-1 the boot screen paints the whole player, not only an inset stage', boot.starting && boot.overlay && boot.stage.left <= 1 && boot.centerDelta <= 1, boot)
-  check('SHEET-1B the toolbar stays out of the boot screen', boot.toolbarVisibility === 'hidden', { toolbarVisibility: boot.toolbarVisibility, starting: boot.starting })
+  check('SHEET-1B the toolbar stays out of the boot screen, even after a player re-render', boot.toolbarVisibility === 'hidden' && boot.starting, { toolbarVisibility: boot.toolbarVisibility, starting: boot.starting })
+  const failedToolbar = await evaluate(`(() => {
+    document.body.classList.add('runtimeFailed')
+    const toolbar = document.querySelector('.runtimeToolbar')
+    const visibility = getComputedStyle(toolbar).visibility
+    document.body.classList.remove('runtimeFailed')
+    return visibility
+  })()`)
+  check('SHEET-1E a failed runtime keeps the toolbar (its back is the only on-screen exit)', failedToolbar === 'visible', { failedToolbar })
   check('SHEET-1C the stage fills the turned player, so the game is centred', boot.stage.left <= 1 && (boot.turned ? boot.stage.top <= 1 && boot.stage.width >= boot.player.width - 1 : true), { stage: boot.stage, player: boot.player })
   await shot(`${requestedLayout}-boot`)
 

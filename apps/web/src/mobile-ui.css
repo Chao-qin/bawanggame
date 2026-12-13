@@ -683,8 +683,8 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
 /* The boot/failure layer covers the stage, and the stage now spans the whole player in landscape too. This
    pseudo-element still paints the entire player while a runtime starts or fails, so no surface is left unpainted
    between the player's own background and the overlay. */
-.player.runtimeStarting::after,
-.player.runtimeFailed::after {
+body.runtimeStarting .player::after,
+body.runtimeFailed .player::after {
   position: absolute;
   z-index: 139;
   inset: 0;
@@ -695,7 +695,7 @@ html[data-forced-rotation='cw'] .adm-popup { touch-action: pan-x pan-y !importan
 /* The boot layer owns the screen; a toolbar left floating over it is only noise. It comes back with the game. A
    failed runtime keeps its toolbar: for J2ME/MRP its 返回大厅 is the only on-screen way out (RuntimeFailure there
    has no leave button). */
-.player.runtimeStarting .runtimeToolbar {
+body.runtimeStarting .player .runtimeToolbar {
   visibility: hidden;
   pointer-events: none;
 }
