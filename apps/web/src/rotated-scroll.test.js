@@ -44,22 +44,59 @@ test('a drag on a turned page scrolls the sheet, and only while the page is turn
   scroller.scrollTop = 40
   const cleanup = installTurnedScroll({ document: doc, getComputedStyle: view.getComputedStyle })
   let prevented = 0
-  const touch = (type, clientY) => {
-    const event = { target, touches: type === 'touchend' ? [] : [{ clientY }], cancelable: true, preventDefault() { prevented++ } }
+  const touch = (type, screenX, clientY = 0) => {
+    const event = { target, touches: type === 'touchend' ? [] : [{ screenX, clientY }], cancelable: true, preventDefault() { prevented++ } }
     listeners.get(type)(event)
   }
   touch('touchstart', 100)
   touch('touchmove', 130)
-  assert.equal(scroller.scrollTop, 10, 'a drag across the turned sheet moves the content with the finger')
+  assert.equal(scroller.scrollTop, 70, 'a finger across the turned sheet (its down is the screen’s right) moves the content')
   assert.equal(prevented, 1)
   touch('touchmove', 102)
-  assert.equal(scroller.scrollTop, 38, 'a small correction follows the finger, not the last position')
+  assert.equal(scroller.scrollTop, 42, 'a small correction follows the finger, not the last position')
   touch('touchend', 0)
 
   doc.documentElement.dataset.forcedRotation = undefined
   touch('touchstart', 100)
   touch('touchmove', 200)
-  assert.equal(scroller.scrollTop, 38, 'an upright page keeps the browser’s own scrolling')
+  assert.equal(scroller.scrollTop, 42, 'an upright page keeps the browser’s own scrolling')
   cleanup()
   assert.equal(listeners.size, 0)
+})
+
+test('the drag reads screenX, which Android Chrome keeps, not the remapped clientY it drops between listeners', () => {
+  const listeners = new Map()
+  const doc = {
+    documentElement: { dataset: { forcedRotation: 'cw' } },
+    body: {},
+    addEventListener(type, fn) { listeners.set(type, fn) },
+    removeEventListener(type) { listeners.delete(type) },
+  }
+  const { target, view } = chain([['hidden', 'visible', 0, 0], ['hidden', 'auto', 900, 300]])
+  const scroller = turnedScroller(target, view)
+  scroller.scrollTop = 0
+  installTurnedScroll({ document: doc, getComputedStyle: view.getComputedStyle })
+  // The document listener gets the physical touch: clientY stays put through a sideways drag, screenX moves.
+  const event = (type, screenX) => ({ target, touches: [{ screenX, clientY: 200 }], cancelable: true, preventDefault() {} })
+  listeners.get('touchstart')(event('touchstart', 100))
+  listeners.get('touchmove')(event('touchmove', 160))
+  assert.equal(scroller.scrollTop, 60)
+})
+
+test('without screenX the drag falls back to the remapped clientY', () => {
+  const listeners = new Map()
+  const doc = {
+    documentElement: { dataset: { forcedRotation: 'cw' } },
+    body: {},
+    addEventListener(type, fn) { listeners.set(type, fn) },
+    removeEventListener(type) { listeners.delete(type) },
+  }
+  const { target, view } = chain([['hidden', 'visible', 0, 0], ['hidden', 'auto', 900, 300]])
+  const scroller = turnedScroller(target, view)
+  scroller.scrollTop = 50
+  installTurnedScroll({ document: doc, getComputedStyle: view.getComputedStyle })
+  const event = (type, clientY) => ({ target, touches: [{ clientY }], cancelable: true, preventDefault() {} })
+  listeners.get('touchstart')(event('touchstart', 100))
+  listeners.get('touchmove')(event('touchmove', 80))
+  assert.equal(scroller.scrollTop, 70)
 })

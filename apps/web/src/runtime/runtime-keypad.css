@@ -100,7 +100,7 @@ body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-k
   overflow: hidden;
   pointer-events: none;
 }
-body.viewport-landscape .keypadLayer { padding-left: calc(8px + max(var(--runtime-toolbar-strip), var(--safe-area-left, 0px))); }
+body.viewport-landscape .keypadLayer { padding-left: max(8px, var(--safe-area-left, 0px)); }
 .keypadFloat {
   position: absolute;
   pointer-events: auto;

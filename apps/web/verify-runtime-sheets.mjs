@@ -126,22 +126,29 @@ try {
   // boot layer reliably, so the CSS contract is checked on the same flag the component sets.
   const boot = await evaluate(`(() => {
     const player = document.querySelector('.player')
+    const toolbar = document.querySelector('.runtimeToolbar')
     player.classList.add('runtimeStarting')
     const after = getComputedStyle(player, '::after')
     const stage = document.querySelector('.playerStage').getBoundingClientRect()
+    const box = player.getBoundingClientRect()
+    const toolbarStyle = toolbar && getComputedStyle(toolbar)
     const state = {
       turned: document.documentElement.dataset.forcedRotation === 'cw',
       starting: player.classList.contains('runtimeStarting'),
       after: { content: after.content, position: after.position, background: after.backgroundColor, z: after.zIndex },
       overlay: after.content !== 'none' && after.position === 'absolute' && after.backgroundColor.includes('234') && after.backgroundColor.includes('223'),
       stage: { left: stage.left, top: stage.top, width: stage.width, height: stage.height },
-      stageInset: stage.left > 1 || stage.top > 1,
+      player: { left: box.left, top: box.top, width: box.width, height: box.height },
+      centerDelta: Math.abs((stage.left + stage.width / 2) - (box.left + box.width / 2)),
+      toolbarVisibility: toolbarStyle?.visibility,
     }
     player.classList.remove('runtimeStarting')
     return state
   })()`)
   check('SHEET-0 the landscape fallback turned the page', boot.turned === LANDSCAPE, boot)
-  check('SHEET-1 the boot screen paints the whole player, not only the inset stage', boot.starting && boot.overlay && boot.stageInset, boot)
+  check('SHEET-1 the boot screen paints the whole player, not only an inset stage', boot.starting && boot.overlay && boot.stage.left <= 1 && boot.centerDelta <= 1, boot)
+  check('SHEET-1B the toolbar stays out of the boot screen', boot.toolbarVisibility === 'hidden', { toolbarVisibility: boot.toolbarVisibility, starting: boot.starting })
+  check('SHEET-1C the stage fills the turned player, so the game is centred', boot.stage.left <= 1 && (boot.turned ? boot.stage.top <= 1 && boot.stage.width >= boot.player.width - 1 : true), { stage: boot.stage, player: boot.player })
   await shot(`${requestedLayout}-boot`)
 
   await waitFor(`!document.querySelector('.runtimeBoot')`, 'the game', 400)

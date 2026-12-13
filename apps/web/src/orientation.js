@@ -7,6 +7,9 @@
 // engines) works in the rotated layout's coordinates: getBoundingClientRect, elementFromPoint and the client
 // coordinates of pointer, mouse and touch events are translated for elements inside #root. Ruffle reads offsetX,
 // which the browser already reports in the element's own (rotated) coordinates.
+// Caveat: Android Chrome recreates Touch wrappers per listener, so own properties written here can be gone for a
+// later document-level listener. Pointer events keep them; a touch reader that needs the turned axis takes it from
+// screenX (see rotated-scroll.js) instead of trusting a remapped clientY.
 export const ORIENTATION_MODES = Object.freeze(['auto', 'portrait', 'landscape'])
 const POINTER_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerover', 'pointerout', 'pointerenter', 'pointerleave',
   'mousedown', 'mousemove', 'mouseup', 'mouseover', 'mouseout', 'click', 'dblclick', 'contextmenu', 'wheel',
