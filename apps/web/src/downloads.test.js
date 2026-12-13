@@ -244,6 +244,27 @@ test('two copies of a tab serialize the same job instead of corrupting its chunk
   assert.equal(await store.size('game:dup'), 0)
 })
 
+test('a held lock rejects a copied tab even when the client id is identical', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(all)
+  const held = new Set()
+  const locks = {
+    async request(name, _options, callback) {
+      held.add(name)
+      try { return await callback() } finally { held.delete(name) }
+    },
+    async query() { return { held: [...held].map((name) => ({ name })), pending: [] } },
+  }
+  const one = createDownloads({ store, fetchImpl: fetcher.fetchImpl, now: () => Date.now(), clientId: 'copied', locks })
+  one.start({ id: 'game:held', url: '/jar/held.jar' }).catch(() => {})
+  await waitFor(() => fetcher.started === 1)
+  let secondCalls = 0
+  const second = createDownloads({ store, fetchImpl: async () => { secondCalls += 1; throw new Error('must not fetch') }, now: () => Date.now(), clientId: 'copied', locks })
+  await assert.rejects(second.start({ id: 'game:held', url: '/jar/held.jar' }), (error) => error.code === 'busy_elsewhere')
+  assert.equal(secondCalls, 0)
+})
+
 test('an unusable IndexedDB store falls back to memory and says resume is unavailable', async () => {
   const unavailable = () => {
     const error = new Error('storage')

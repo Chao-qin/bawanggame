@@ -290,7 +290,11 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         // session's previous document is ours, and an old job with no heartbeat is dead.
         const mine = job.client === clientId
         const stale = !job.updatedAt || now() - job.updatedAt > 20_000
-        if (!mine && !stale) continue
+        const held = await jobLockHeld(job.id)
+        // A held lock is a live writer, whatever client id a duplicated tab copied. No lock + our own client means a
+        // previous document of this session (a reload); no lock + another client is only adopted when stale.
+        if (held === true) continue
+        if (held === null && !mine && !stale) continue
         job.status = DOWNLOAD_STATUS.interrupted
         await putJob(job).catch(() => {})
       }
@@ -379,6 +383,18 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       })).catch(reject)
     })
     return () => { try { release?.() } catch (_) {} }
+  }
+
+  // Who is actually writing this job right now? A held Web Lock answers that across documents, even when a copied
+  // tab shares the same sessionStorage client id. null means the browser cannot tell us.
+  async function jobLockHeld(id) {
+    if (!locks?.query) return null
+    try {
+      const state = await locks.query()
+      return (state?.held || []).some((lock) => lock.name === `xiaochao-download:${id}`)
+    } catch (_) {
+      return null
+    }
   }
 
   async function run(initial, entry) {
@@ -555,6 +571,10 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         jobs.delete(id)
         job = null
       }
+      const own = pending.get(id)
+      if (own?.running) return own.promise
+      const held = await jobLockHeld(id)
+      if (held === true) throw downloadError('busy_elsewhere', '该任务正在另一个页面下载')
       if (!job) {
         // The job may belong to another tab that is still downloading it. Do not start a second writer against the
         // same chunks; tell the player which page owns it.
