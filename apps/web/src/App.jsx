@@ -17,6 +17,7 @@ import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
 import { DownloadAppButton } from './components/DownloadAppButton.jsx'
+import { DownloadTray } from './DownloadTray.jsx'
 import { NoticeCenter, UpdateNotices, useUpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
@@ -492,7 +493,10 @@ export function RuntimeFramePage() {
   }, [requestBack])
 
   return game && FRAME_RUNTIME_KINDS.has(game.kind)
-    ? <Player game={game} nativeBackSignal={nativeBackSignal} onBack={leave} onCancelBack={keepPlaying} />
+    ? <>
+      <Player game={game} nativeBackSignal={nativeBackSignal} onBack={leave} onCancelBack={keepPlaying} />
+      <DownloadTray />
+    </>
     : null
 }
 
@@ -794,5 +798,6 @@ export default function App() {
     {playing && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
+    <DownloadTray />
   </>
 }

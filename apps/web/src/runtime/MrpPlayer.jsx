@@ -7,6 +7,7 @@ import { cleanupRuntimeArtifacts } from './cleanup.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
 import { resolveMrpFileUrl } from '../maopao.js'
+import { downloads } from '../downloads.js'
 
 export function MrpPlayer({ game, onExit, onReady }) {
   const [error, setError] = useState('')
@@ -44,14 +45,18 @@ export function MrpPlayer({ game, onExit, onReady }) {
     window.__XIAOCHAO_RUNTIME_MRP = game.file
     const styles = ['/style/main.css', '/style/feedback.css']
     let alive = true
+    let mrpObjectUrl = ''
     const session = createRuntimeSession()
     window.__XIAOCHAO_RUNTIME_SESSION__ = session
     ;(async () => {
       try {
-        // A game outside the packed set loads from the public mirror (maopao.js).
+        // A game outside the packed set loads from the public mirror (maopao.js). Fetch it through the page's queue
+        // first: the emulator only sees a ready blob, so a refresh resumes the download instead of starting over.
         const fileUrl = await resolveMrpFileUrl(game.file)
+        const blob = await downloads().fetchBlob({ id: `runtime:mrp:${game.file}`, url: fileUrl, label: game.name || game.file, kind: 'mrp' })
         if (!alive || !session.active) return
-        window.__XIAOCHAO_RUNTIME_MRP_URL = fileUrl
+        mrpObjectUrl = URL.createObjectURL(blob)
+        window.__XIAOCHAO_RUNTIME_MRP_URL = mrpObjectUrl
         await Promise.all(styles.map((src) => loadStyle(src, session)))
         await loadClassicInOrder(['/config/i18n.js', '/config/settings.js', '/runtime/j2me/touch-layout.js', '/ui-feedback.js', '/keypad-canvas.js', '/runtime/j2me/input-mapping.js', '/touchpad.js', '/maopao/vmrp_v1.0/midi.js', '/mrp-runtime.js', '/runtime/mrp/vmrp/vmrp.js'], session)
         if (!alive || !session.active) return
@@ -59,11 +64,16 @@ export function MrpPlayer({ game, onExit, onReady }) {
         callbacks.current.onReady?.()
       } catch (e) {
         if (alive && session.active) {
-          reportError(e, { kind: 'runtime', context: 'maopao:startup' })
+          if (e?.code !== 'cancelled') reportError(e, { kind: 'runtime', context: 'maopao:startup' })
           session.invalidate()
           cleanupRuntimeArtifacts()
+          if (mrpObjectUrl) {
+            URL.revokeObjectURL(mrpObjectUrl)
+            mrpObjectUrl = ''
+            window.__XIAOCHAO_RUNTIME_MRP_URL = ''
+          }
           setLoading(false)
-          setError(readable(e, '模拟器无法启动，请重新加载。'))
+          setError(e?.code === 'cancelled' ? '下载已取消，请重新加载。' : readable(e, '模拟器无法启动，请重新加载。'))
         }
       }
     })()
@@ -75,6 +85,7 @@ export function MrpPlayer({ game, onExit, onReady }) {
       document.body.classList.remove('runtime-active')
       window.__XIAOCHAO_RUNTIME_MRP = ''
       window.__XIAOCHAO_RUNTIME_MRP_URL = ''
+      if (mrpObjectUrl) URL.revokeObjectURL(mrpObjectUrl)
       if (window.__XIAOCHAO_RUNTIME_SESSION__ === session) delete window.__XIAOCHAO_RUNTIME_SESSION__
       if (window.__XIAOCHAO_REQUEST_EXIT) delete window.__XIAOCHAO_REQUEST_EXIT
       cleanupRuntimeArtifacts()

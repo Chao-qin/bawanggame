@@ -6,6 +6,7 @@ import { createRuntimeSession, loadClassicInOrder, loadStyle } from './loadScrip
 import { cleanupRuntimeArtifacts } from './cleanup.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
+import { downloads } from '../downloads.js'
 
 const styles = ['/style/main.css', '/style/lcdui.css', '/style/feedback.css']
 const scripts = ['/config/i18n.js', '/ui-feedback.js', '/debug-graphics.js', '/libs/encoding.js', '/libs/webaudio-tinysynth.min.js', '/libs/PicoAudio.min.js', '/libs/picoaudio-synth.js', '/libs/BenzAMRRecorder.min.js', '/bld/native.js', '/config/default.js', '/config/settings.js', '/config/localjars.js', '/config/urlparams.js', '/screen.js', '/bld/j2me.js', '/bld/main-all.js', '/runtime/j2me/compat-i18n.js', '/debug-native.js', '/bld/lcdui.js', '/bld/net.js', '/btroom.js', '/bld/bt.js', '/bld/media.js', '/runtime/j2me/compat-vendor.js', '/bld/micro3d.js', '/bld/m3g.js', '/files.js', '/runtime/j2me/saves.js', '/runtime-extras.js', '/runtime/j2me/touch-layout.js', '/panel.js', '/keypad-canvas.js', '/runtime/j2me/input-mapping.js', '/touchpad.js', '/keymap.js']
@@ -63,14 +64,42 @@ export function J2MEPlayer({ game, onExit, onReady }) {
     let alive = true
     const session = createRuntimeSession()
     window.__XIAOCHAO_RUNTIME_SESSION__ = session
+    // The runtime's own XHRs go through the page's download queue: progress, pause/cancel and resuming after a refresh
+    // all stay in one place. A missing or failing queue falls back to the runtime's XHR inside bld/main-all.js.
+    const queue = downloads()
+    const label = game.name || game.file
+    const bridge = {
+      load(file, onProgress) {
+        const id = `runtime:j2me:${file}`
+        let off = null
+        if (typeof onProgress === 'function') {
+          off = queue.subscribe((jobs) => {
+            const job = jobs.find((item) => item.id === id)
+            if (job?.total) onProgress(Math.min(100, Math.round((job.loaded / job.total) * 100)))
+          })
+        }
+        return queue.fetchArrayBuffer({ id, url: file, label, kind: 'j2me' })
+          .then((buffer) => {
+            try { onProgress?.(100) } catch (_) {}
+            return buffer
+          })
+          .finally(() => { if (off) off() })
+      },
+    }
+    window.__XIAOCHAO_DOWNLOADS__ = bridge
     // java/classes.jar (2.3MB) is the biggest download of a launch, and bld/main-all.js only requests it once every
     // script before it has run. Start it now so it downloads alongside the scripts; main-all.js's load() takes it.
-    const prefetch = new AbortController()
-    const classes = fetch('/java/classes.jar', { signal: prefetch.signal }).then((response) => {
-      if (!response.ok) throw new Error(`runtime classes: HTTP ${response.status}`)
-      return response.arrayBuffer()
+    const classesId = 'runtime:j2me:java/classes.jar'
+    // The runtime's own download bar is the only progress a player sees inside the phone screen; keep it moving while
+    // the two-megabyte classes jar arrives, not only after the game jar starts.
+    const offClasses = queue.subscribe((jobs) => {
+      const job = jobs.find((item) => item.id === classesId)
+      const bar = document.getElementById('download-bar')
+      if (job?.total && bar) bar.value = Math.min(100, Math.round((job.loaded / job.total) * 100))
     })
-    classes.catch(() => {}) // an unused or aborted prefetch is not an error; load() retries a failed one
+    const classes = queue.fetchArrayBuffer({ id: classesId, url: '/java/classes.jar', label: '模拟器核心组件', kind: 'j2me' })
+    classes.finally(offClasses).catch(() => {})
+    classes.catch(() => {}) // an unused or failed prefetch is not an error; load() retries a failed one
     window.__XIAOCHAO_PREFETCH__ = { 'java/classes.jar': classes }
     ;(async () => {
       try {
@@ -127,19 +156,21 @@ export function J2MEPlayer({ game, onExit, onReady }) {
         setLoading(false)
       } catch (e) {
         if (alive && session.active) {
-          reportError(e, { kind: 'runtime', context: 'j2me:startup' })
+          // A cancel from the download tray is the player's choice, not a runtime error worth reporting.
+          if (e?.code !== 'cancelled') reportError(e, { kind: 'runtime', context: 'j2me:startup' })
           session.invalidate()
           cleanupRuntimeArtifacts()
           setLoading(false)
-          setError(readable(e, '模拟器无法启动，请重新加载。'))
+          setError(e?.code === 'cancelled' ? '下载已取消，请重新加载。' : readable(e, '模拟器无法启动，请重新加载。'))
         }
       }
     })()
     return () => {
       alive = false
       session.invalidate()
-      prefetch.abort()
+      // The queue keeps its chunks for a later resume; leaving the game does not throw them away.
       delete window.__XIAOCHAO_PREFETCH__
+      if (window.__XIAOCHAO_DOWNLOADS__ === bridge) delete window.__XIAOCHAO_DOWNLOADS__
       try { window.myflushAll && window.myflushAll() } catch (_) {}
       try { window.__XIAOCHAO_J2ME_CTX && window.__XIAOCHAO_J2ME_CTX.runtime.stop() } catch (_) {}
       document.body.classList.remove('runtime-active')

@@ -1196,7 +1196,9 @@ function load(file, responseType) {
   var prefetched = window.__XIAOCHAO_PREFETCH__ && window.__XIAOCHAO_PREFETCH__[file];
   if (prefetched && responseType === "arraybuffer") {
     delete window.__XIAOCHAO_PREFETCH__[file];
-    return prefetched.catch(function() {
+    return prefetched.catch(function(error) {
+      // The player cancelled this download on purpose; retrying it would undo that.
+      if (error && error.code === "cancelled") throw error;
       return requestFile(file, responseType);
     });
   }
@@ -1204,6 +1206,14 @@ function load(file, responseType) {
 }
 function requestFile(file, responseType) {
   var progressBar = document.getElementById('download-bar');
+  // The React host routes array buffers through the page's download queue (progress, pause/cancel, refresh-resume).
+  // Anything else, and every browser without the bridge, keeps this XHR path.
+  var bridge = window.__XIAOCHAO_DOWNLOADS__;
+  if (bridge && typeof bridge.load === "function" && responseType === "arraybuffer") {
+    return bridge.load(file, function(percentage) {
+      if (progressBar) progressBar.value = percentage;
+    });
+  }
   return new Promise(function(resolve, reject) {
     var xhr = new XMLHttpRequest({mozSystem:true});
     xhr.addEventListener("progress", function(event) {

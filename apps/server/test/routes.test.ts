@@ -75,7 +75,10 @@ describe('module routes', () => {
   it('answers preflight for any /__52java/ path and leaves unknown GETs to the asset fallback', async () => {
     const preflight = await fetch(`${base}/__52java/unknown`, { method: 'OPTIONS' })
     expect(preflight.status).toBe(204)
-    expect(preflight.headers.get('access-control-allow-headers')).toBe('Content-Type')
+    expect(preflight.headers.get('access-control-allow-headers')).toBe('Content-Type, Range, If-Range')
+    const flashPreflight = await fetch(`${base}/__flash/unknown`, { method: 'OPTIONS' })
+    expect(flashPreflight.status).toBe(204)
+    expect(flashPreflight.headers.get('access-control-allow-headers')).toContain('Range')
     const unknown = await fetch(`${base}/__52java/unknown`)
     expect(unknown.status).toBe(404)
     expect(await unknown.text()).toBe('Not found')

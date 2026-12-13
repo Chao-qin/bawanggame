@@ -23,7 +23,8 @@
     "mobile:verify-web": "pnpm --filter @xiaochao/mobile verify-web-assets",
     "changeset": "changeset",
     "release:version": "changeset version && node scripts/sync-root-version.mjs && pnpm install --lockfile-only",
-    "release:check": "node scripts/check-release-version.mjs"
+    "release:check": "node scripts/check-release-version.mjs",
+    "verify:downloads": "node apps/web/verify-downloads.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.7"
