@@ -215,6 +215,85 @@ try {
   else await drag(point.x, point.y, 0, -220)
   const scrolled = await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop`)
   check('SHEET-4 a finger scrolls the sheet with the content, on the turned page too', scrolled > 100, { scrolled, point })
+  // Some fullscreen browsers retarget the touch to #root. The shim maps that event and rotated-scroll finds the sheet
+  // under the mapped point; simulate it with a synthetic touch whose target is the root.
+  if (LANDSCAPE) {
+    const retargeted = await evaluate(`(() => {
+      const root = document.getElementById('root')
+      const content = document.querySelector('.runtimeSettingsTabs > .adm-tabs-content')
+      content.scrollTop = 100
+      const box = content.getBoundingClientRect()
+      const layoutX = box.left + box.width / 2
+      const layoutY = box.top + box.height / 2
+      const width = innerWidth
+      const physicalX = width - layoutY
+      const physicalY = layoutX
+      const touch = (x, y) => new Touch({ identifier: 99, target: root, clientX: x, clientY: y, pageX: x, pageY: y, screenX: 0, screenY: 0, radiusX: 2, radiusY: 2, force: 1 })
+      const fire = (type, x, y) => {
+        const t = touch(x, y)
+        const list = type === 'touchend' ? [] : [t]
+        root.dispatchEvent(new TouchEvent(type, { touches: list, targetTouches: list, changedTouches: [t], bubbles: true, cancelable: true }))
+      }
+      fire('touchstart', physicalX, physicalY)
+      fire('touchmove', physicalX + 60, physicalY)
+      fire('touchend', physicalX + 60, physicalY)
+      return content.scrollTop
+    })()`)
+    check('SHEET-5 a fullscreen-retargeted touch to #root still scrolls the sheet', retargeted > 100, { retargeted })
+    // If the browser's hit test also reports the fullscreen element, the last open popup's scroller is used.
+    const blindRetarget = await evaluate(`(() => {
+      const root = document.getElementById('root')
+      const content = document.querySelector('.runtimeSettingsTabs > .adm-tabs-content')
+      content.scrollTop = 100
+      const box = content.getBoundingClientRect()
+      const layoutX = box.left + box.width / 2
+      const layoutY = box.top + box.height / 2
+      const physicalX = innerWidth - layoutY
+      const physicalY = layoutX
+      const original = document.elementFromPoint
+      document.elementFromPoint = () => root
+      const touch = (x, y) => new Touch({ identifier: 98, target: root, clientX: x, clientY: y, pageX: x, pageY: y, screenX: 0, screenY: 0, radiusX: 2, radiusY: 2, force: 1 })
+      const fire = (type, x, y) => {
+        const t = touch(x, y)
+        const list = type === 'touchend' ? [] : [t]
+        root.dispatchEvent(new TouchEvent(type, { touches: list, targetTouches: list, changedTouches: [t], bubbles: true, cancelable: true }))
+      }
+      fire('touchstart', physicalX, physicalY)
+      fire('touchmove', physicalX + 60, physicalY)
+      fire('touchend', physicalX + 60, physicalY)
+      document.elementFromPoint = original
+      return content.scrollTop
+    })()`)
+    check('SHEET-6 a retargeted touch still scrolls when the hit test reports the fullscreen root', blindRetarget > 100, { blindRetarget })
+    // A popup with no vertical scroller (picker/dialog) owns the gesture: the sheet below must not move.
+    const sheltered = await evaluate(`(() => {
+      const root = document.getElementById('root')
+      const content = document.querySelector('.runtimeSettingsTabs > .adm-tabs-content')
+      content.scrollTop = 100
+      const fake = document.createElement('div')
+      fake.className = 'adm-popup'
+      const child = document.createElement('div')
+      child.textContent = 'no scroller'
+      fake.appendChild(child)
+      document.querySelector('.runtime-overlay-root').appendChild(fake)
+      const original = document.elementFromPoint
+      document.elementFromPoint = () => child
+      const touch = (x, y) => new Touch({ identifier: 97, target: root, clientX: x, clientY: y, pageX: x, pageY: y, screenX: 0, screenY: 0, radiusX: 2, radiusY: 2, force: 1 })
+      const fire = (type, x, y) => {
+        const t = touch(x, y)
+        const list = type === 'touchend' ? [] : [t]
+        root.dispatchEvent(new TouchEvent(type, { touches: list, targetTouches: list, changedTouches: [t], bubbles: true, cancelable: true }))
+      }
+      fire('touchstart', 100, 100)
+      fire('touchmove', 160, 100)
+      fire('touchend', 160, 100)
+      const top = content.scrollTop
+      fake.remove()
+      document.elementFromPoint = original
+      return top
+    })()`)
+    check('SHEET-7 a retargeted touch on a popup without a scroller leaves the sheet below still', sheltered === 100, { sheltered })
+  }
   await shot(`${requestedLayout}-sheet-scrolled`)
 } catch (error) {
   console.error(error)

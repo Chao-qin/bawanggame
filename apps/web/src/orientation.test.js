@@ -18,6 +18,7 @@ function fakeWindow({ coarse = true, host = null, lock = null, width = 400, heig
   const docListeners = {}
   const document = Object.assign(new Document(), {
     documentElement: { dataset: {} },
+    body: {},
     fullscreenElement: null,
     getElementById: (id) => (id === 'root' ? root : null),
     addEventListener(type, fn) { (docListeners[type] ||= []).push(fn) },
@@ -98,6 +99,16 @@ test('a successful screen lock is used instead of turning the page', async () =>
   await Promise.resolve()
   assert.equal(locked, 'landscape')
   assert.equal(win.document.documentElement.dataset.forcedRotation, undefined)
+})
+
+test('a fullscreen browser retargeting touches to the root or body still gets mapped points', () => {
+  const { win, root } = fakeWindow()
+  createOrientationController(win).request('landscape')
+  for (const target of [root, win.document.body, win.document.documentElement]) {
+    const event = { target, touches: [{ clientX: 390, clientY: 10 }], changedTouches: [{ clientX: 390, clientY: 10 }] }
+    win.listeners.touchstart.forEach((fn) => fn(event))
+    assert.deepEqual(event.__xiaochaoLayoutTouches, [{ clientX: 10, clientY: 10 }], 'mapped even when the event is retargeted')
+  }
 })
 
 test('while turned, positions inside #root read in layout coordinates and are restored afterwards', () => {
