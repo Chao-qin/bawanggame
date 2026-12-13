@@ -439,7 +439,8 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       job.restarted = restarted || undefined
       setJob(job, { total: job.total })
 
-      const expectedBytes = Number(response.headers.get('content-length') || 0)
+      // fetch decompresses a gzip body; content-length then describes other bytes than the reader delivers.
+      const expectedBytes = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length') || 0)
       let receivedBytes = 0
       let offset = job.loaded
       if (!response.body) {
