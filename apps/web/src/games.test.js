@@ -10,6 +10,8 @@ test('the bundled Gold Miner carries its store code and hash', () => {
   assert.equal(gold.storeCode, '1GYM-20M5-TTD3')
   assert.equal(gold.sha256, '0c3d410285d69a36022f652b0c28e5c5f6d56b6112d6c77500c9b09387122eeb')
   assert.equal(bundledFlashForStoreCode('1GYM-20M5-TTD3'), gold)
+  assert.equal(bundledFlashForStoreCode('1gym-20m5-ttd3'), gold)
+  assert.equal(bundledFlashForStoreCode(''), undefined)
   assert.equal(bundledFlashForStoreCode('unknown'), undefined)
 })
 
@@ -22,7 +24,11 @@ test('a local store copy replaces the bundled card and is recognized as the same
   assert.equal(matchesBundledFlash(gold, { sourceUrl: 'https://example.test/__flash/download/other' }), false)
   assert.equal(matchesBundledFlash(FLASH_GAMES.find((game) => game.file === 'fruit-madness.swf'), storeCopy), false)
   const imported = { sourceUrl: '', dedupeKey: `sha256:${gold.sha256}` }
+  // A copy added from another address keeps its persisted hash: same bytes, same game.
+  const remote = { sourceUrl: 'https://other.test/gold-miner.swf', dedupeKey: 'url:https://other.test/gold-miner.swf', sha256: gold.sha256 }
+  assert.equal(matchesBundledFlash(gold, remote), true)
   assert.deepEqual(bundledFlashWithoutCopies([imported]), bundledFlashWithoutCopies([storeCopy]))
+  assert.deepEqual(bundledFlashWithoutCopies([remote]), bundledFlashWithoutCopies([storeCopy]))
   const visible = bundledFlashWithoutCopies([storeCopy])
   assert.equal(visible.includes(gold), false)
   assert.equal(visible.length, FLASH_GAMES.length - 1)

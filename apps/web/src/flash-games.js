@@ -8,8 +8,11 @@ export const FLASH_GAMES = [
   { kind: 'flash', file: 'sample-game.swf', name: 'Star Catcher', vendor: '内置输入测试', desc: '点击星星得分', size: 1767, iconUrl: null, local: false, catalogId: 'sample-game' },
 ]
 
-/** A bundled Flash game the Flash store also serves, by the store's catalog code. */
-export const bundledFlashForStoreCode = (code) => FLASH_GAMES.find((game) => game.storeCode === code)
+/** A bundled Flash game the Flash store also serves, by the store's catalog code. Codes compare without case. */
+export const bundledFlashForStoreCode = (code) => {
+  const normalized = String(code || '').toUpperCase()
+  return normalized ? FLASH_GAMES.find((game) => game.storeCode === normalized) : undefined
+}
 
 /** Whether a record in the local Flash library is the same file as one of the bundled games. Store copies keep the
  *  downloaded address; a file import keeps its SHA-256 in `dedupeKey`, which is the second identity for records whose

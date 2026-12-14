@@ -255,13 +255,16 @@ export async function has(dedupeKey) {
   return key !== undefined
 }
 
-export async function add({ name, description = '', source, sourceUrl = '', blob, dedupeKey, artwork }) {
+export async function add({ name, description = '', source, sourceUrl = '', blob, dedupeKey, artwork, sha256 }) {
   const cleanName = normalizeText(name)
   if (!cleanName) throw flashError('invalid_name', '请输入游戏名称')
   await validateSwf(blob)
   if (!['bundled', 'remote', 'file'].includes(source)) throw flashError('invalid_source', '请选择游戏来源')
   const key = String(dedupeKey || '')
   if (!key) throw flashError('invalid_source', '缺少游戏来源标识')
+  // The hash is the identity a bundled game can recognize when the record was added from an address that is not the
+  // store's own download path; it also survives a share/backup of the record.
+  const digest = sha256 || await digestHex(blob)
   const now = Date.now()
   const record = await transaction('readwrite', (store) => {
     const existingRequest = store.index('dedupeKey').get(key)
@@ -274,6 +277,7 @@ export async function add({ name, description = '', source, sourceUrl = '', blob
         const record = {
           id: randomId(),
           dedupeKey: key,
+          sha256: digest,
           source,
           sourceUrl: String(sourceUrl || ''),
           name: cleanName,
@@ -312,7 +316,8 @@ export async function fillArtwork(id, artwork) {
 
 export async function addFromFile(file, metadata = {}) {
   const blob = await validateSwf(file)
-  const dedupeKey = `sha256:${await digestHex(blob)}`
+  const sha256 = await digestHex(blob)
+  const dedupeKey = `sha256:${sha256}`
   if (await has(dedupeKey)) throw alreadyExists()
   return add({
     ...metadata,
@@ -320,6 +325,7 @@ export async function addFromFile(file, metadata = {}) {
     sourceUrl: '',
     blob,
     dedupeKey,
+    sha256,
   })
 }
 
