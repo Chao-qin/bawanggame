@@ -84,6 +84,8 @@ jobs:
           VITE_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://frp-net.com:59352/collect' }}
           # New-version popups and announcements (docs/release.md); defaults to production.
           VITE_NOTICES_URL: ${{ vars.NOTICES_URL || 'https://frp-net.com:59352/api/notices' }}
+          # Short game links; the APK page runs on localhost, so it asks the public site instead (docs/release.md).
+          VITE_SHARE_URL: ${{ vars.SHARE_URL || 'https://bawanggame.asia/api/share-links' }}
         run: pnpm mobile:build-android
 
       - name: Verify APK signature

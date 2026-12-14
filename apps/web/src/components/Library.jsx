@@ -8,6 +8,7 @@ import { bundledFlashWithoutCopies } from '../flash-games.js'
 import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
 import { filterGames } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
+import { createShortLink } from '../short-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
 import { importGames } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
@@ -214,12 +215,22 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       setNotice({ text: '这款游戏没有在线来源，无法生成可恢复的链接。', failed: true })
       return
     }
+    setNotice({ text: `正在为「${game.name}」生成短链接…` })
+    // The long link is copied while the tap is still a user gesture: a slow or blocked share API must never leave the
+    // player with nothing on the clipboard. A short link replaces it when the server answers in time.
     try {
       await copyText(absolutePlayUrl(route))
-      setNotice({ text: `已复制「${game.name}」的游戏链接，发给朋友即可直接开玩。` })
     } catch (error) {
       setNotice({ text: explain(error, '复制失败，请手动复制地址栏里的链接', 'share'), failed: true })
+      return
     }
+    let short = await createShortLink(route)
+    if (short) {
+      try { await copyText(short) } catch (_) { short = '' }
+    }
+    setNotice({ text: short
+      ? `已复制「${game.name}」的短链接，发给朋友即可直接开玩。`
+      : `已复制「${game.name}」的游戏链接，发给朋友即可直接开玩。` })
   }
 
   async function pinGame(game) {

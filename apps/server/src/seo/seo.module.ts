@@ -1,25 +1,11 @@
 import { All, Controller, Module, Req, Res } from '@nestjs/common'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { isLoopbackPeer } from '../common/http-response.js'
-import { HOST, configuredOrigin } from '../common/site-origin.js'
+import { requestOrigin } from '../common/site-origin.js'
 
 // Android App Links: shared https game links open the app once this certificate is verified for bawanggame.asia. The
 // fingerprint is public (it is the release certificate CI signs the APK with); ANDROID_CERT_SHA256 overrides it.
 const ANDROID_PACKAGE = 'com.xiaochao.bawang'
 const ANDROID_CERT_SHA256 = '28:D1:E1:20:E9:AA:A4:A4:A6:45:45:E4:30:07:58:A4:9A:A8:78:66:08:17:AA:62:A7:DF:64:1B:06:AF:17:3F'
-
-function siteOrigin(req: IncomingMessage) {
-  const configured = configuredOrigin()
-  if (configured) return configured
-  const forwarded = isLoopbackPeer(req)
-    ? String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]?.trim()
-    : ''
-  const proto = forwarded === 'https' || forwarded === 'http'
-    ? forwarded
-    : (req.socket as { encrypted?: boolean }).encrypted ? 'https' : 'http'
-  const host = String(req.headers.host ?? '')
-  return HOST.test(host) ? `${proto}://${host}` : 'http://localhost'
-}
 
 function escapeXml(value: string) {
   return value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
@@ -80,7 +66,7 @@ class SeoController {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end()
       return
     }
-    send(req, res, 'text/plain; charset=utf-8', robots(siteOrigin(req)))
+    send(req, res, 'text/plain; charset=utf-8', robots(requestOrigin(req)))
   }
 
   @All('.well-known/assetlinks.json')
@@ -98,7 +84,7 @@ class SeoController {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end()
       return
     }
-    send(req, res, 'application/xml; charset=utf-8', sitemap(siteOrigin(req)))
+    send(req, res, 'application/xml; charset=utf-8', sitemap(requestOrigin(req)))
   }
 }
 

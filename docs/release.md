@@ -42,6 +42,8 @@ PR 和 `main` 的推送由 `CI` workflow 检查：版本字段、Web 构建、�
 | 服务端环境变量 | `NOTICES_DIR` | 公告数据目录，默认 `.data/notices`（`notices.json`）；Docker 镜像为 `/app/.data/notices`，`compose.yaml` 挂了持久卷 `notices`。一个目录只供一个服务实例使用 |
 | 构建变量 | `VITE_NOTICES_URL` | 完整地址时请求该地址，`off` 关闭，为空或不设置时网页请求同源 `/api/notices`（APK 没有自己的服务器，不设置时不检查）。规则与 `VITE_ANALYTICS_URL` 相同 |
 | GitHub 仓库变量 | `NOTICES_URL` | 发版流程传给 `VITE_NOTICES_URL`，见上文「仓库需要的配置」 |
+| 构建变量 | `VITE_SHARE_URL` | 可选。短链接口地址；`off` 关闭短链并回退长链接。网页默认同源 `/api/share-links`，APK 默认请求 `https://bawanggame.asia/api/share-links` |
+| GitHub 仓库变量 | `SHARE_URL` | 可选。发版流程传给 `VITE_SHARE_URL`；不设置时 APK 使用生产短链接口 |
 
 后台的会话 Cookie 带 `Secure`，浏览器只在 HTTPS 或本机 `localhost` 上保存它，所以 `#/admin` 必须通过 HTTPS 或在服务器本机打开；用普通 HTTP 访问时能登录但会话保存不下来，页面会提示。同一 IP 1 分钟内输错 5 次密码会被锁 1 分钟；服务在反向代理后面时所有人可能共用一个 IP，输错过多会让所有人暂时无法登录（已登录的不受影响）。
 

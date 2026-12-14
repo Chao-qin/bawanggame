@@ -1,3 +1,6 @@
+import type { IncomingMessage } from 'node:http'
+import { isLoopbackPeer } from './http-response.js'
+
 // Public origin of a deployment. RENDER_EXTERNAL_URL is set by Render; SITE_URL names a custom domain explicitly and
 // wins when both are present and valid, so a service moved behind its own domain keeps one canonical origin. An
 // unparsable SITE_URL falls through to the platform origin instead of silently disabling both features that read this.
@@ -18,3 +21,21 @@ export function configuredOrigin(env: NodeJS.ProcessEnv = process.env) {
 // Host headers are echoed into HTML and robots.txt/sitemap.xml, so only characters that can appear in a host:port
 // (including bracketed IPv6 addresses) are accepted.
 export const HOST = /^[A-Za-z0-9.\-:[\]]+$/
+
+/**
+ * The public origin of this request. A configured site origin wins; otherwise the request's own scheme and Host are
+ * used, believing X-Forwarded-Proto only from the loopback nginx in the Docker image. The result is always a valid
+ * http(s) origin, so a short link, a canonical sitemap entry or a redirect never inherits an unusable Host.
+ */
+export function requestOrigin(req: IncomingMessage) {
+  const configured = configuredOrigin()
+  if (configured) return configured
+  const forwarded = isLoopbackPeer(req)
+    ? String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]?.trim()
+    : ''
+  const proto = forwarded === 'https' || forwarded === 'http'
+    ? forwarded
+    : (req.socket as { encrypted?: boolean }).encrypted ? 'https' : 'http'
+  const host = String(req.headers.host ?? '')
+  return HOST.test(host) ? `${proto}://${host}` : 'http://localhost'
+}
