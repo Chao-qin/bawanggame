@@ -52,6 +52,7 @@ export function createApplicationRouter(runtimeFrame) {
           { path: 'library/:tab?' },
           { path: 'play/:kind/*' },
           { path: 'saves' },
+          { path: 'saves/:platform/:gameKey/:slot?' },
           { path: 'test/keyboard' },
           { path: 'keyboard' },
           { path: 'keyboard/scheme/:scheme' },

@@ -30,7 +30,7 @@ function groupRows(rows) {
 }
 
 /** V2 存档中心: every runtime's slots in one list, one portable package, import preview and rollback. */
-export function SaveCenterPage() {
+export function SaveCenterPage({ deep = null }) {
   const catalog = useRef(null)
   if (!catalog.current) catalog.current = createSaveLibraryCatalog()
   const [rows, setRows] = useState(null)
@@ -90,9 +90,9 @@ export function SaveCenterPage() {
   }
 
   const exportAll = () => run('export-all', async () => {
-    if (!rows?.length) throw new Error('还没有可导出的存档')
-    await exportSlots(rows)
-    setNotice(`已导出 ${rows.length} 个存档槽`)
+    if (!shownRows.length) throw new Error('还没有可导出的存档')
+    await exportSlots(shownRows)
+    setNotice(`已导出 ${shownRows.length} 个存档槽`)
   })
 
   const exportOne = (row) => run(`export:${row.id}`, async () => {
@@ -179,7 +179,14 @@ export function SaveCenterPage() {
     })
   }
 
-  const groups = groupRows(rows || [])
+  const shownRows = (rows || []).filter((row) => {
+    if (!deep?.platform) return true
+    if (row.platform !== deep.platform) return false
+    if (deep.gameKey && row.gameKey !== deep.gameKey) return false
+    if (deep.slot && row.slot !== deep.slot) return false
+    return true
+  })
+  const groups = groupRows(shownRows)
   return <div className="saveCenter">
     <section className="saveCenterIntro">
       <Text as="h2" size="title">本机存档</Text>
@@ -190,7 +197,7 @@ export function SaveCenterPage() {
     </section>
 
     <div className="saveCenterToolbar">
-      <Button color="primary" disabled={Boolean(busy) || !rows?.length} loading={busy === 'export-all'} onClick={exportAll}>
+      <Button color="primary" disabled={Boolean(busy) || !shownRows.length} loading={busy === 'export-all'} onClick={exportAll}>
         <Text as="span" weight={700}>导出全部</Text>
       </Button>
       <Button fill="outline" disabled={Boolean(busy)} loading={busy === 'read'} onClick={pickFile}>
@@ -242,15 +249,15 @@ export function SaveCenterPage() {
       </Text>)}
     </section>}
 
-    {rows === null ? <Text tone="muted">读取中…</Text> : rows.length === 0 ? <StateView
+    {rows === null ? <Text tone="muted">读取中…</Text> : shownRows.length === 0 ? <StateView
       state="empty"
       icon={<FolderOutline />}
-      title="还没有存档"
-      description="在游戏里保存一次进度，槽位就会出现在这里。"
+      title={deep?.slot ? '这个存档不存在' : '还没有存档'}
+      description={deep?.slot ? '它可能已被删除或属于另一台设备。' : '在游戏里保存一次进度，槽位就会出现在这里。'}
     /> : groups.map((group) => <section className="saveCenterGame" key={`${group.platform}\n${group.gameKey}`}>
       <header className="saveCenterGameHead">
         <div>
-          <Text as="h3" size="heading">{group.gameName || group.gameKey}</Text>
+          <Text as="a" href={`#/saves/${group.platform}/${encodeURIComponent(group.gameKey)}`} size="heading">{group.gameName || group.gameKey}</Text>
           <Text size="meta" tone="muted">{PLATFORM_LABEL[group.platform] || group.platform} · {group.rows.length} 槽</Text>
         </div>
         <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => run(`export-game:${group.gameKey}`, async () => {
@@ -262,7 +269,7 @@ export function SaveCenterPage() {
       </header>
       {group.rows.map((row) => <article className="saveCenterRow" key={`${row.platform}:${row.id}`}>
         <div className="saveCenterInfo">
-          <Text as="strong" size="body" weight={700}>{row.slot}</Text>
+          <Text as="a" href={`#/saves/${row.platform}/${encodeURIComponent(row.gameKey)}/${encodeURIComponent(row.slot)}`} size="body" weight={700}>{row.slot}</Text>
           <Text size="meta" tone="muted">
             {flashSaveStamp(row.at)}{row.kind === 'auto' ? ' · 自动备份' : ''} · {bytesText(row.bytes)} · {row.fileCount} 个文件
           </Text>
