@@ -8,7 +8,7 @@ import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
 import './settings-page.css'
 
-const platformLabel = { j2me: 'Java', flash: 'Flash', mrp: '冒泡' }
+const platformLabel = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5' }
 const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches ? '本机手机浏览器' : '本机桌面浏览器')
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */

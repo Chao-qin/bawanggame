@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>像素计数器</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0b1119; color: #dbe7f3; font: 15px/1.4 system-ui, sans-serif; }
+  body { display: grid; place-items: center; overflow: hidden; touch-action: manipulation; }
+  main { display: grid; gap: 10px; justify-items: center; padding: 12px; }
+  canvas { width: min(88vw, 480px); height: auto; border-radius: 14px; background: #101722; box-shadow: 0 12px 36px #0008; }
+  p { margin: 0; color: #8fa3b8; font-size: 13px; }
+  strong { color: #6ee7ff; }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="stage" width="320" height="240" aria-label="像素计数器画面"></canvas>
+  <p id="status">点一下或按方向键 · 已点 <strong id="count">0</strong> 次</p>
+</main>
+<script src="/html5/bridge.js"></script>
+<script>
+  var canvas = document.getElementById('stage')
+  var ctx = canvas.getContext('2d')
+  var countEl = document.getElementById('count')
+  var statusEl = document.getElementById('status')
+  var state = { count: 0, best: 0 }
+  var saveTimer = 0
+
+  function draw() {
+    ctx.clearRect(0, 0, 320, 240)
+    ctx.fillStyle = '#101722'
+    ctx.fillRect(0, 0, 320, 240)
+    ctx.strokeStyle = '#1f3246'
+    for (var x = 16; x < 320; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 240); ctx.stroke() }
+    for (var y = 16; y < 240; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(320, y); ctx.stroke() }
+    ctx.fillStyle = '#6ee7ff'
+    ctx.font = '700 78px ui-monospace, monospace'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(String(state.count), 160, 104)
+    ctx.fillStyle = '#8fa3b8'
+    ctx.font = '600 16px system-ui, sans-serif'
+    ctx.fillText('最高 ' + state.best, 160, 168)
+  }
+
+  function render() {
+    countEl.textContent = String(state.count)
+    document.body.dataset.count = String(state.count)
+    statusEl.setAttribute('aria-live', 'polite')
+    draw()
+  }
+
+  function persist() {
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(function () { window.XiaochaoHTML5.save({ count: state.count, best: state.best }) }, 120)
+  }
+
+  function bump() {
+    state.count += 1
+    if (state.count > state.best) state.best = state.count
+    render()
+    persist()
+  }
+
+  canvas.addEventListener('pointerdown', function (event) { event.preventDefault(); bump() })
+  window.addEventListener('keydown', function (event) {
+    if (event.key === ' ' || event.key === 'Enter' || event.key.indexOf('Arrow') === 0) { event.preventDefault(); bump() }
+    if (event.key === 'Escape') window.XiaochaoHTML5.quit()
+  })
+
+  window.XiaochaoHTML5.ready(function (save) {
+    if (save && typeof save === 'object') {
+      state.count = Math.max(0, Number(save.count) || 0)
+      state.best = Math.max(state.count, Number(save.best) || 0)
+    }
+    render()
+  })
+  render()
+</script>
+</body>
+</html>

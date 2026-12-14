@@ -19,11 +19,26 @@ function normalizeServerJar(game) {
   }
 }
 
+function normalizeHtml5(game) {
+  return {
+    kind: 'html5',
+    file: game.file,
+    name: game.name || game.file,
+    vendor: '',
+    desc: game.description || '',
+    size: Number(game.size) || 0,
+    iconUrl: typeof game.icon === 'string' ? game.icon : null,
+    local: false,
+    orientation: game.orientation === 'portrait' || game.orientation === 'landscape' ? game.orientation : 'any',
+  }
+}
+
 export const SERVER_LISTS = {
   // The RN package serves a static manifest from APK assets; desktop keeps
   // the Node endpoint so its live catalog and icon extraction still work.
   j2me: { url: () => (isEmbeddedHost() ? '/jar-manifest.json' : '/__jars'), timeout: 8000, normalize: normalizeServerJar },
   maopao: { url: () => MRP_CATALOG_URL, timeout: 30000, normalize: normalizeMrpEntry },
+  html5: { url: () => '/__html5', timeout: 8000, normalize: normalizeHtml5 },
 }
 
 /** The server's games of a type; a type without a list has none. */

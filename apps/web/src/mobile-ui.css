@@ -381,7 +381,9 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   display: grid;
   flex: 1 1 auto;
   order: 1;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--ui-space-1);
   max-width: 620px;
 }

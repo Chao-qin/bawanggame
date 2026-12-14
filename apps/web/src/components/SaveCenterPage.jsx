@@ -11,7 +11,7 @@ import { Text } from './Text.js'
 import { StateView } from './StateView.js'
 import './save-center.css'
 
-const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡' }
+const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5' }
 const bytesText = (bytes) => {
   if (!bytes) return '—'
   if (bytes < 1024) return `${bytes} B`
@@ -190,7 +190,7 @@ export function SaveCenterPage({ deep = null }) {
   return <div className="saveCenter">
     <section className="saveCenterIntro">
       <Text as="h2" size="title">本机存档</Text>
-      <Text tone="muted">三个运行时共用一个列表。导出包会保留每个槽位里的多个文件；导入前会先比较时间，旧包不会覆盖更新的进度。</Text>
+      <Text tone="muted">各运行时共用一个列表。导出包会保留每个槽位里的多个文件；导入前会先比较时间，旧包不会覆盖更新的进度。</Text>
       {capacity && <Text size="meta" tone="muted">
         已用 {bytesText(capacity.usage)} / 可用 {bytesText(capacity.quota)} · 存档随站点数据清除，换机前请先导出
       </Text>}
@@ -275,12 +275,12 @@ export function SaveCenterPage({ deep = null }) {
           </Text>
         </div>
         <div className="saveCenterActions">
-          <Button size="small" disabled={Boolean(busy)} loading={busy === `restore:${row.id}`} onClick={() => restore(row)}>
+          {row.capabilities?.includes('restore') && <Button size="small" disabled={Boolean(busy)} loading={busy === `restore:${row.id}`} onClick={() => restore(row)}>
             <Text as="span" size="meta">恢复</Text>
-          </Button>
-          <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => copy(row)}>
+          </Button>}
+          {row.capabilities?.includes('copy') && <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => copy(row)}>
             <Text as="span" size="meta">复制</Text>
-          </Button>
+          </Button>}
           <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => exportOne(row)}>
             <Text as="span" size="meta">导出</Text>
           </Button>

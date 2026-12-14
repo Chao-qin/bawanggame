@@ -1,4 +1,5 @@
 import { base64ToText, parseSavePackage, textToBase64 } from '../save-package.js'
+import { exportHtml5Save, HTML5_FORMAT, importHtml5Save, listHtml5Saves, removeHtml5Saves } from './html5-saves.js'
 import { copyFlashSlot, exportFlashSlot, importFlashSlot, listAllFlashSaves, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
 import { saveRow, createSaveCatalog } from '../save-catalog.js'
 import { createJ2meIndexedAdapter, createMrpIndexedAdapter } from './save-stores.js'
@@ -153,11 +154,31 @@ export function createFlashAdapter({ gameId, location = globalThis.location } = 
     },
   }
 }
+/** The HTML5 platform keeps one current save per game; the sandbox bridge writes it through this app. */
+export function createHtml5LibraryAdapter({ storage = globalThis.localStorage } = {}) {
+  const capabilities = ['list', 'remove', 'export', 'import']
+  return {
+    platform: 'html5',
+    capabilities,
+    async list() {
+      return (listHtml5Saves(storage) || []).map((slot) => saveRow({
+        platform: 'html5', id: slot.key, gameKey: slot.file, gameName: slot.file.replace(/\/index\.html$/i, ''),
+        slot: '当前存档', kind: 'manual', at: slot.at, bytes: slot.size,
+        format: HTML5_FORMAT, formatVersion: 1, fileCount: 1, capabilities,
+      }))
+    },
+    async remove(id) { return removeHtml5Saves(id, storage) },
+    async exportSlot(id) { return exportHtml5Save(id, storage) },
+    async importSlot(payload, { name } = {}) { return importHtml5Save(payload, { name, storage }) },
+  }
+}
+
 /** The save centre outside a game: every slot in this origin, read through each runtime's own database. */
 export function createSaveLibraryCatalog({ location = globalThis.location } = {}) {
   return createSaveCatalog([
     createJ2meIndexedAdapter(),
     createMrpIndexedAdapter(),
     createFlashLibraryAdapter({ location }),
+    createHtml5LibraryAdapter(),
   ])
 }
