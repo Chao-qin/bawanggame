@@ -208,6 +208,19 @@ const attachQueue = () => evaluate(`(async () => {
   return true
 })()`)
 
+// Notices can appear over the page and intercept the touch probes; dismiss the ones the page shows in this profile.
+async function dismissNotices() {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const clicked = await evaluate(`(() => {
+      const button = [...document.querySelectorAll('.adm-center-popup button')].find((node) => /知道了|关闭|以后再说/.test(node.textContent))
+      if (!button) return false
+      button.click()
+      return true
+    })()`)
+    await sleep(clicked ? 350 : 250)
+  }
+}
+
 const openCenter = async () => {
   const open = await evaluate(`!!document.querySelector('.downloadCenter')`)
   if (!open) {
@@ -296,10 +309,21 @@ try {
   }
   await send('Page.enable')
   await send('Runtime.enable')
+  // Notices are dialogs over the page, and a touch probe would hit their mask. The client skips a failed check, so
+  // blocking the endpoint keeps this profile free of popups across every reload.
+  await send('Network.enable')
+  await send('Network.setBlockedURLs', { urls: ['*api/notices*'] })
   await send('Emulation.setDeviceMetricsOverride', TOUCH)
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
 
   await openPage(BASE_URL)
+  // Version and announcement notices are dialogs over the page; a touch probe would hit their mask instead of the
+  // ball. Dismiss existing ones and any that arrive while the checks run.
+  await evaluate(`window.__noticeWatch?.disconnect(); window.__noticeWatch = new MutationObserver(() => {
+    const button = [...document.querySelectorAll('.adm-center-popup button')].find((node) => /知道了|关闭|以后再说/.test(node.textContent))
+    button?.click()
+  }); window.__noticeWatch.observe(document.body, { childList: true, subtree: true }); true`)
+  await dismissNotices()
   await attachQueue()
   await evaluate(`Promise.all(window.__queue.list().map((job) => window.__queue.cancel(job.id))).then(() => { localStorage.clear(); return true })`)
   await cleanupJars()
@@ -357,26 +381,31 @@ try {
   const cleared = await dbCounts()
   check('DOWN-5b acknowledging releases the chunks', cleared.jobs === 0 && cleared.chunks === 0, cleared)
 
-  // Measures the docked half: the state icon and count badge must both sit fully in the visible half, and the badge
-  // must not cover the icon (the docked centre is off screen, so content is shifted toward the visible side).
+  // Measures the docked half: the waves and count badge must both sit in the visible half, and the cropped state icon
+  // must be gone. The waves' layer centres are what matters: their boxes are larger than the half and clip.
   const readDockedMarks = () => evaluate(`(() => {
     const dock = document.querySelector('.downloadBallDock')
     const ball = document.querySelector('.downloadBall')
+    const waves = ball?.querySelector('.downloadBallWaves')
     const icon = ball?.querySelector('.downloadBallIcon svg')
     const badge = ball?.querySelector('.downloadBallCount')
     const glyph = Boolean(ball && ball.textContent.includes('↓'))
-    if (!dock || !ball || !icon || !badge) return { icon: Boolean(icon), badge: Boolean(badge), glyph }
+    if (!dock || !ball || !waves || !badge) return { waves: Boolean(waves), icon: Boolean(icon), badge: Boolean(badge), glyph }
     const box = ball.getBoundingClientRect()
-    const mark = icon.getBoundingClientRect()
     const pill = badge.getBoundingClientRect()
     const left = Math.max(0, box.left)
     const right = Math.min(innerWidth, box.right)
+    const layers = [...waves.querySelectorAll('i')].map((node) => {
+      const rect = node.getBoundingClientRect()
+      return { left: rect.left, right: rect.right, animation: getComputedStyle(node).animationName }
+    })
     const inside = (rect) => rect.left >= left - 0.5 && rect.right <= right + 0.5 && rect.top >= -0.5 && rect.bottom <= innerHeight + 0.5
-    const clear = pill.bottom <= mark.top + 0.5 || pill.top >= mark.bottom - 0.5 || pill.right <= mark.left + 0.5 || pill.left >= mark.right - 0.5
     return {
       side: dock.classList.contains('right') ? 'right' : 'left', docked: dock.classList.contains('docked'),
-      iconInside: inside(mark), badgeInside: inside(pill), clear, badgeText: badge.textContent, glyph,
-      mark: { left: mark.left, right: mark.right, top: mark.top, bottom: mark.bottom },
+      waves: true, icon: Boolean(icon), glyph, layers: layers.length,
+      wavesInside: layers.every((layer) => layer.right > left + 0.5 && layer.left < right - 0.5),
+      wavesAnimated: layers.every((layer) => layer.animation.includes('downloadBallWaveMove')),
+      badgeInside: inside(pill), badgeText: badge.textContent,
       pill: { left: pill.left, right: pill.right, top: pill.top, bottom: pill.bottom },
       visible: { left, right },
     }
@@ -399,25 +428,62 @@ try {
   const visibleWidth = docked.side === 'right' ? docked.width - Math.max(0, docked.rect.left) : Math.min(docked.width, docked.rect.right)
   check('BALL-1 the ball docks to an edge and shows only half', docked.docked && halfOut && visibleWidth >= 24 && visibleWidth <= 34, { ...docked, visibleWidth })
   const rightMarks = await readDockedMarks()
-  check('BALL-1b the docked right half keeps its icon and badges clear of each other',
-    rightMarks.docked && rightMarks.side === 'right' && rightMarks.iconInside && rightMarks.badgeInside
-      && rightMarks.clear && rightMarks.badgeText === '2' && !rightMarks.glyph, rightMarks)
+  check('BALL-1b the docked right half shows animated waves in the visible half, no cropped icon',
+    rightMarks.docked && rightMarks.side === 'right' && rightMarks.waves && !rightMarks.icon && rightMarks.layers === 3
+      && rightMarks.wavesInside && rightMarks.wavesAnimated && rightMarks.badgeInside
+      && rightMarks.badgeText === '2' && !rightMarks.glyph, rightMarks)
+
+  // The ball follows the pointer while dragging; it must not ease behind it. Sample the ball's centre against the
+  // last pointer Y every frame during a vertical drag.
+  await evaluate(`(() => {
+    window.__ballLag = []
+    window.__ballFinger = null
+    window.__ballRec = true
+    const ball = document.querySelector('.downloadBall')
+    ball.addEventListener('pointermove', (event) => { window.__ballFinger = event.clientY }, true)
+    const tick = () => {
+      if (!window.__ballRec) return
+      const rect = ball.getBoundingClientRect()
+      if (window.__ballFinger != null) window.__ballLag.push(Math.abs((rect.top + rect.bottom) / 2 - window.__ballFinger))
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    return true
+  })()`)
+  const dragGrip = await evaluate(`(() => {
+    const box = document.querySelector('.downloadBall').getBoundingClientRect()
+    return { x: Math.min(innerWidth - 2, box.left + 14), y: (box.top + box.bottom) / 2 }
+  })()`)
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: dragGrip.x, y: dragGrip.y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
+  for (let step = 1; step <= 24; step += 1) {
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: dragGrip.x, y: dragGrip.y + (120 * step) / 24, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
+    await sleep(16)
+  }
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await sleep(250)
+  const dragStats = await evaluate(`(() => {
+    window.__ballRec = false
+    const sorted = [...window.__ballLag].sort((a, b) => a - b)
+    return { samples: sorted.length, max: sorted.at(-1) ?? null, p95: sorted[Math.floor(sorted.length * 0.95)] ?? null }
+  })()`)
+  check('BALL-1d the ball stays under the finger while dragging', dragStats.samples > 10 && dragStats.max <= 6 && dragStats.p95 <= 2, dragStats)
 
   // Drag the ball to the left edge; after two seconds the other half is the visible one.
   const grip = await evaluate(`(() => {
     const box = document.querySelector('.downloadBall').getBoundingClientRect()
     return { x: Math.min(innerWidth - 2, box.left + 14), y: (box.top + box.bottom) / 2 }
   })()`)
-  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: grip.x, y: grip.y }] })
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: grip.x, y: grip.y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
   await sleep(60)
-  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 40, y: grip.y }] })
+  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 40, y: grip.y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
   await sleep(80)
   await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await sleep(2300)
   const leftMarks = await readDockedMarks()
-  check('BALL-1c the docked left half keeps its icon and badges clear of each other',
-    leftMarks.docked && leftMarks.side === 'left' && leftMarks.iconInside && leftMarks.badgeInside
-      && leftMarks.clear && leftMarks.badgeText === '2' && !leftMarks.glyph, leftMarks)
+  check('BALL-1c the docked left half shows animated waves in the visible half, no cropped icon',
+    leftMarks.docked && leftMarks.side === 'left' && leftMarks.waves && !leftMarks.icon && leftMarks.layers === 3
+      && leftMarks.wavesInside && leftMarks.wavesAnimated && leftMarks.badgeInside
+      && leftMarks.badgeText === '2' && !leftMarks.glyph, leftMarks)
 
   await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
   await waitFor(`document.querySelector('.downloadCenter')`, 'the center after a tap')
