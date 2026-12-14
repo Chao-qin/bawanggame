@@ -290,7 +290,8 @@ export function DownloadTray() {
   // A percentage only reads when the ball is whole; the docked half keeps the mark instead, and its ring carries the
   // percentage across the visible semicircle.
   const showPercent = !docked && ballTone === 'accent' && percent !== null
-  const spinning = !docked && percent === null && active.some((job) => job.status === DOWNLOAD_STATUS.downloading)
+  // No total yet: the ring reports "still working" in both the whole and the docked half.
+  const indeterminate = percent === null && active.some((job) => job.status === DOWNLOAD_STATUS.downloading)
 
   const bump = () => setNudge((value) => value + 1)
   const flash = (text, failed = false) => {
@@ -484,10 +485,10 @@ export function DownloadTray() {
   return <>
     <div className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}${peek ? ' peek' : ''}`}
       style={{ top: `${top}px` }} data-count={visible.length}>
-      <button ref={ballRef} type="button" className={'downloadBall' + (spinning ? ' downloadBallSpinning' : '')}
+      <button ref={ballRef} type="button" className={'downloadBall' + (indeterminate ? ' downloadBallSpinning' : '')}
         data-tone={ballTone} aria-label={`下载中心，${summary}`} aria-expanded={open} onClick={onBallClick}
         onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}>
-        <span className={'downloadBallRing' + (spinning ? ' downloadBallRingSpinning' : '')}
+        <span className={'downloadBallRing' + (indeterminate ? ' downloadBallRingSpinning' : '')}
           style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg`, '--ball-progress-half': `${percent * 1.8}deg` }}
           aria-hidden="true" />
         <span className="downloadBallCore" aria-hidden="true">

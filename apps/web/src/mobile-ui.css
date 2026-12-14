@@ -1382,8 +1382,14 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   background: conic-gradient(transparent 0 262deg, var(--ball-tone) 262deg 360deg);
   animation: downloadBallSpin var(--ui-motion-spin) var(--ui-ease-constant) infinite;
 }
-.downloadBallDock.docked .downloadBallRingSpinning {
-  background: conic-gradient(var(--ball-tone) 0 40deg, color-mix(in srgb, var(--ui-border) 78%, transparent) 0);
+/* The docked half keeps a static arc instead of a spin whose centre is off screen; the arc has to start on the
+   visible side of the ball (right-docked shows the left half, which starts at the bottom). */
+.downloadBallDock.right.docked .downloadBallRingSpinning {
+  background: conic-gradient(from 180deg, var(--ball-tone) 0 40deg, color-mix(in srgb, var(--ui-border) 78%, transparent) 0);
+  animation: none;
+}
+.downloadBallDock.left.docked .downloadBallRingSpinning {
+  background: conic-gradient(from 0deg, var(--ball-tone) 0 40deg, color-mix(in srgb, var(--ui-border) 78%, transparent) 0);
   animation: none;
 }
 
@@ -1446,7 +1452,8 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 .downloadBallCount {
   position: absolute;
   top: -5px;
-  right: -3px;
+  /* Inset, not overhanging: an undocked ball sits on the right edge and the badge must stay on screen. */
+  right: 0;
   min-width: 19px;
   height: 19px;
   padding: 0 5px;
@@ -1703,9 +1710,11 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   .downloadItemActions { width: 100%; justify-content: flex-end; }
 }
 
-/* Badges follow the visible half: a right-docked ball shows its left half, a left-docked one its right half. */
-.downloadBallDock.right.docked .downloadBallCount { right: auto; left: 5px; top: 5px; }
-.downloadBallDock.left.docked .downloadBallCount { left: auto; right: 5px; top: 5px; }
+/* Badges follow the visible half: a right-docked ball shows its left half, a left-docked one its right half. The
+   docked badge is smaller and pinned to the top so it does not cover the state icon below it. */
+.downloadBallDock.docked .downloadBallCount { min-width: 16px; height: 16px; padding: 0 4px; font-size: 9px; }
+.downloadBallDock.right.docked .downloadBallCount { right: auto; left: 4px; top: 2px; }
+.downloadBallDock.left.docked .downloadBallCount { left: auto; right: 4px; top: 2px; }
 .downloadBallDock.left.docked .downloadBallAlert { right: 1px; left: auto; }
 .downloadBall:focus-visible,
 .downloadAction:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
