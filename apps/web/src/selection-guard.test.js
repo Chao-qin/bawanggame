@@ -43,14 +43,21 @@ test('user-select:auto (spec-compliant engines) resolves through ancestors', () 
   assert.equal(allowsSelection(element('span', 'auto'), view), true)
 })
 
-test('selectstart, text drag and touch long-press menus are blocked outside selectable areas', () => {
+test('selectstart and touch long-press menus are blocked outside selectable areas', () => {
   const { handlers } = fakeDocument(null)
   assert.equal(fire(handlers.selectstart, element('span')), true)
   assert.equal(fire(handlers.selectstart, element('input')), false)
-  assert.equal(fire(handlers.dragstart, element('span')), true)
-  assert.equal(fire(handlers.dragstart, element('textarea')), false)
   assert.equal(fire(handlers.contextmenu, element('span'), { pointerType: 'touch' }), true)
   assert.equal(fire(handlers.contextmenu, element('textarea'), { pointerType: 'touch' }), false)
+})
+
+test('a drag that follows a touch is blocked; a mouse drag (a link onto the tab bar) is not', () => {
+  const { handlers } = fakeDocument(null)
+  handlers.touchstart({})
+  assert.equal(fire(handlers.dragstart, element('span')), true)
+  assert.equal(fire(handlers.dragstart, element('textarea')), false)
+  handlers.pointerdown({ pointerType: 'mouse' })
+  assert.equal(fire(handlers.dragstart, element('span')), false)
 })
 
 test('long-press contextmenu without pointerType (Safari, UC kernels) is blocked after a touch', () => {

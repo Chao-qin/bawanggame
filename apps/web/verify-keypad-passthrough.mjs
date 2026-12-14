@@ -146,24 +146,25 @@ try {
   await waitFor(`document.querySelectorAll('.keypadFloat').length === 2`, 'two floating gamepad pieces')
   await sleep(700)
 
-  // The mechanism: the piece's box and the canvas take no pointer, and the key shapes do.
-  const layers = await evaluate(`(() => {
-    const piece = document.querySelector('.keypadFloat')
-    const keys = document.querySelector('.keypadFloat .keyboardCanvas')
-    const shapes = document.querySelectorAll('.keyboardHit rect, .keyboardHit circle, .keyboardHit path')
+  // The mechanism: the piece's box and the canvas take no pointer, and every key has exactly one shape target.
+  const layers = await evaluate(`(() => [...document.querySelectorAll('.keypadFloat')].map((piece) => {
+    const keys = piece.querySelector('.keyboardCanvas')
+    const shapes = piece.querySelectorAll('.keyboardHit rect, .keyboardHit circle, .keyboardHit path')
     return {
       piece: getComputedStyle(piece).pointerEvents,
-      keys: keys.dataset.hit,
+      host: getComputedStyle(keys).pointerEvents,
       canvas: getComputedStyle(keys.querySelector('.konvajs-content')).pointerEvents,
+      keyCount: Number(keys.dataset.keyCount),
       shapes: shapes.length,
       shapePointer: shapes[0] ? getComputedStyle(shapes[0]).pointerEvents : null,
     }
-  })()`)
-  check('KP-0 the floating piece and canvas are transparent to pointers, the key shapes are targets',
-    layers.piece === 'none' && layers.keys === 'true' && layers.canvas === 'none' && layers.shapes > 0 && layers.shapePointer === 'all', layers)
+  }))()`)
+  check('KP-0 the floating pieces and canvases are transparent to pointers, every key has a shape target',
+    layers.length === 2 && layers.every((layer) => layer.piece === 'none' && layer.host === 'none' && layer.canvas === 'none'
+      && layer.shapes === layer.keyCount && layer.shapePointer === 'all'), layers)
 
   await reset()
-  await evaluate(`document.addEventListener('pointerdown', (event) => window.__passthrough.push({ target: event.target.tagName, inside: Boolean(event.target.closest?.('.keyboardCanvas')) }), true)
+  await evaluate(`document.addEventListener('pointerdown', (event) => window.__passthrough.push({ target: event.target.tagName, inside: Boolean(event.target.closest?.('.keyboardCanvas')), game: Boolean(event.target.closest?.('ruffle-player')) }), true)
     document.addEventListener('keydown', (event) => window.__keypadKeys.push(['keydown', event.key]), true)
     document.addEventListener('keyup', (event) => window.__keypadKeys.push(['keyup', event.key]), true); true`)
 
@@ -226,6 +227,40 @@ try {
   const gone = await keys()
   check('KP-6 dragging a held key off the keyboard releases it',
     held === '' && JSON.stringify(gone) === JSON.stringify([['keydown', ' '], ['keyup', ' ']]), { held, keys: gone })
+
+  // The user's actual scenario: drag the action piece over the Flash screen, then tap its blank space. The touch must
+  // target the player itself, not just "something that is not the keyboard".
+  await evaluate(`localStorage.setItem('xiaochao.flashKeypad.v1', JSON.stringify({ style: 'gamepad-6', visible: true, placement: 'auto', offsets: { 'portrait:actions': [0, -0.35] } })); window.dispatchEvent(new CustomEvent('xiaochao:keypadprefs')); true`)
+  await waitFor(`document.querySelector('.keypadFloat[data-keypad-piece="portrait:actions"]').getBoundingClientRect().top < 420`, 'the action piece over the game')
+  await sleep(600)
+  const movedHost = await hostOf('portrait:actions')
+  const screen = await evaluate(`(() => { const rect = document.querySelector('ruffle-player').getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right } })()`)
+  const movedGap = piecePoint('actions', 4.0, 0.2, movedHost)
+  const overScreen = movedGap.x >= screen.left && movedGap.x <= screen.right && movedGap.y >= screen.top && movedGap.y <= screen.bottom
+  await reset()
+  await tap(movedGap)
+  const movedHit = await passthrough()
+  const movedKeys = await keys()
+  check('KP-7 a blank area of the piece moved over the game reaches the player and presses no key',
+    overScreen && movedHit?.game === true && movedKeys.length === 0, { point: movedGap, screen, hit: movedHit, keys: movedKeys })
+
+  // One finger on a key and one in the blank area at the same time: the key presses, the blank reaches the player.
+  await reset()
+  const movedA = piecePoint('actions', 4.65, 3.55, movedHost)
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [
+    { ...movedA, id: 1, radiusX: 1, radiusY: 1, force: 1 },
+    { ...movedGap, id: 2, radiusX: 1, radiusY: 1, force: 1 },
+  ] })
+  await sleep(120)
+  const mixedHits = await evaluate('window.__passthrough')
+  const mixedHeld = await keys()
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await sleep(120)
+  const mixedReleased = await keys()
+  check('KP-8 a key and a blank area held together: the key presses, the blank reaches the player, both release',
+    mixedHits.some((hit) => hit.inside) && mixedHits.some((hit) => hit.game)
+      && JSON.stringify(mixedHeld) === JSON.stringify([['keydown', ' ']])
+      && JSON.stringify(mixedReleased) === JSON.stringify([['keyup', ' ']]), { hits: mixedHits, held: mixedHeld, released: mixedReleased })
 } finally {
   ws?.close()
   chrome.kill()
