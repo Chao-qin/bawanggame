@@ -1419,7 +1419,7 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   bottom: calc(var(--safe-area-bottom, 0px) + 12px);
   transform: translateX(-50%);
   width: min(440px, calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px) - 16px));
-  max-height: min(70dvh, calc(var(--viewport-height, 100dvh) - var(--safe-area-top, 0px) - var(--safe-area-bottom, 0px) - 64px));
+  max-height: min(560px, calc(var(--viewport-height, 100vh) - var(--safe-area-top, 0px) - var(--safe-area-bottom, 0px) - 64px));
   display: flex;
   flex-direction: column;
   border: 1px solid var(--ui-border);
