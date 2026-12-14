@@ -12,7 +12,6 @@ const BASE_URL = process.env.VERIFY_BASE_URL || 'http://127.0.0.1:8080/'
 const PROFILE = `/tmp/xiaochao-app-contract-${process.pid}`
 const TOUCH = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }
 const DESKTOP = { width: 390, height: 844, deviceScaleFactor: 2, mobile: false }
-const HEADER_ACTION_NAMES = `[...document.querySelectorAll('.headerActions .headerAction')].map((button) => button.getAttribute('aria-label') || '')`
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 fs.rmSync(PROFILE, { recursive: true, force: true })
@@ -143,10 +142,15 @@ try {
   await send('DOM.enable')
   await send('CSS.enable')
 
-  // ENTRY-4: the browser keeps its PWA affordances. The add-shortcut entry is hidden for now, replaced by the app download.
+  // ENTRY-4: the browser keeps its PWA affordances. The header carries no shortcut group; the app download is offered
+  // by the guide card once it appears.
   await mobilePage()
-  const browserActions = await evaluate(HEADER_ACTION_NAMES)
-  check('ENTRY-4 browser keeps the app download entry, not the shortcut', browserActions.includes('下载手机 App') && !browserActions.includes('添加到桌面'), browserActions)
+  await waitFor(`!!document.querySelector('.appGuideDownload')`, 'the app download guide')
+  const browserEntry = await evaluate(`({
+    guide: document.querySelector('.appGuideDownload')?.textContent.trim() || '',
+    headerActions: document.querySelectorAll('.headerActions').length,
+  })`)
+  check('ENTRY-4 the browser offers the app download in the guide, not the header', browserEntry.guide.includes('下载 App') && browserEntry.headerActions === 0, browserEntry)
 
   // STATE-1: a switch right after a flick still restores the tab's place. The position must still be unrecorded
   // when the click starts: reset to 0 and let that scroll event settle, then set the new position and click in one
@@ -198,19 +202,16 @@ try {
   await forcePseudo('.card', [])
   check('TOUCH-2 card shows a press state on touch', cardActive.background !== cardBefore.background || cardActive.border !== cardBefore.border, { cardBefore, cardActive })
 
-  const headerActionBefore = await readStyle('.headerActions .headerAction')
-  await forcePseudo('.headerActions .headerAction', ['active'])
-  const headerActionActive = await readStyle('.headerActions .headerAction')
-  await forcePseudo('.headerActions .headerAction', [])
-  check('TOUCH-2 header action shows a press state on touch', headerActionActive.background !== headerActionBefore.background, { headerActionBefore, headerActionActive })
-
   // ENTRY-1: the packaged host shows no browser affordance.
   await load('#/library/j2me', { query: '?host=rn' })
+  // The guide appears 2.4s after the lobby mounts: wait past that timer, or the packaged-host absence check passes
+  // before the browser would even have had a chance to (wrongly) show it.
+  await sleep(2600)
   const packaged = await evaluate(`({
-    actions: ${HEADER_ACTION_NAMES},
+    guide: !!document.querySelector('.appGuide'),
     desktop: document.body.innerText.includes('桌面版网站'),
   })`)
-  check('ENTRY-1 packaged host has no install shortcut, app download or desktop notice', !packaged.actions.includes('添加到桌面') && !packaged.actions.includes('下载手机 App') && !packaged.desktop, packaged)
+  check('ENTRY-1 packaged host has no app download guide or desktop notice', !packaged.guide && !packaged.desktop, packaged)
 
   // ENTRY-1 (discriminative): emulate a phone browsing with 「桌面版网站」 — a narrow screen laid out much wider
   // than it, with a coarse pointer — so the notice does have a reason to render. It appears in the browser host and
@@ -223,11 +224,12 @@ try {
   })`)
   check('ENTRY-1 browser host shows the desktop-site notice on a desktop-mode phone', desktopNotice.notice && desktopNotice.desktopSite, desktopNotice)
   await load('#/library/j2me', { ...desktopSite, query: '?host=rn' })
+  await sleep(2600)
   const packagedDesktopMode = await evaluate(`({
     notice: document.body.innerText.includes('桌面版网站'),
-    actions: ${HEADER_ACTION_NAMES},
+    guide: !!document.querySelector('.appGuide'),
   })`)
-  check('ENTRY-1 packaged host hides the desktop-site notice even in desktop mode', !packagedDesktopMode.notice && !packagedDesktopMode.actions.includes('添加到桌面') && !packagedDesktopMode.actions.includes('下载手机 App'), packagedDesktopMode)
+  check('ENTRY-1 packaged host hides the desktop-site notice and the app guide even in desktop mode', !packagedDesktopMode.notice && !packagedDesktopMode.guide, packagedDesktopMode)
 
   // Fine pointer: hover works and the touch-only press state does not.
   await load('#/library/j2me', { touch: false })
