@@ -117,7 +117,7 @@ export function planSaveImport(pkg, localRows = [], { newerWins = true, gameKey 
       skip.push({ slot, local: current, reason: 'newer' })
       continue
     }
-    if (current) skip.push({ slot, local: current, reason: 'replace' })
+    // Replacing an existing slot is an import, not a skip; the preview counts it separately as an overwrite.
     apply.push({ slot, local: current || null })
   }
   return {
@@ -128,7 +128,7 @@ export function planSaveImport(pkg, localRows = [], { newerWins = true, gameKey 
       apply: apply.length,
       skip: skip.length,
       newer: skip.filter((item) => item.reason === 'newer').length,
-      replace: skip.filter((item) => item.reason === 'replace').length,
+      overwrite: apply.filter((item) => item.local).length,
       crossGame: skip.filter((item) => item.reason === 'cross-game').length,
     },
   }

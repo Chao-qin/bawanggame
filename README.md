@@ -98,7 +98,9 @@ The React Native app continues to package its local site through `pnpm mobile:pr
 |---|---|
 | `PORT` | HTTP port (default 8080) |
 | `TURN_URL` | external TURN, comma-separated: `turn:host:3478,turn:host:3478?transport=tcp` |
-| `TURN_SECRET` | shared TURN secret (`use-auth-secret` in coturn) |
+| `TURN_SECRET` | shared TURN secret (`use-auth-secret` in coturn); `/__ice` signs short-lived WebRTC credentials with it |
+| `TURN_TTL_SECONDS` | lifetime of the signed TURN credential (60-86400, default 600) |
+| `ICE_SERVERS` | full WebRTC ICE JSON list, overrides `TURN_URL` when set |
 | `52JAVA_BASE_URL` | 52java origin used by the in-app store (default `https://java.52emu.cn`) |
 | `52JAVA_MAX_BYTES` | Maximum accepted game archive size (default 64 MiB) |
 | `TURN_IP` | external IP for the built-in coturn if auto-detection is wrong |

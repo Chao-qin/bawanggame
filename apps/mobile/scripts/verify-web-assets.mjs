@@ -50,6 +50,10 @@ const requiredFiles = [
   'libretro-runner.html',
   'emulatorjs/data/loader.js',
   'emulatorjs/data/cores/fceumm-wasm.data',
+  'emulatorjs/data/cores/fceumm-legacy-wasm.data',
+  'emulatorjs/data/cores/fceumm-thread-wasm.data',
+  'emulatorjs/data/cores/fceumm-thread-legacy-wasm.data',
+  'emulatorjs/data/cores/reports/fceumm.json',
   'libretro-games/manifest.json',
   'libretro-games/input-save-demo.nes',
 ]

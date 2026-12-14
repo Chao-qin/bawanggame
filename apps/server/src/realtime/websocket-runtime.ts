@@ -21,6 +21,11 @@ export function createWebSocketRuntime() {
   const proxySockets = new Set<import('node:net').Socket>()
 
   function send(r: Radio, message: object) { if (r.ws.readyState === WebSocket.OPEN) r.ws.send(JSON.stringify(message)) }
+  /** Tells the lobby why it cannot enter before closing: a silent close looks like a dead button in the UI. */
+  function btFail(ws: WebSocket, msg: string) {
+    try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'err', msg })) } catch {}
+    try { ws.close() } catch {}
+  }
   function notifyPeers(room: { peers: Map<string, Radio> }) {
     const list = [...room.peers.keys()]
     for (const peer of room.peers.values()) send(peer, { t: 'peers', n: list.length, list })
@@ -33,12 +38,12 @@ export function createWebSocketRuntime() {
     const pass = url.searchParams.get('pass') ?? ''
     let room = rooms.get(roomKey)
     if (!room) {
-      if (mode === 'join') { ws.send(JSON.stringify({ t: 'err', msg: 'notfound' })); return ws.close() }
+      if (mode === 'join') return btFail(ws, 'notfound')
       room = { pass, net: url.searchParams.get('net') === 'turn' ? 'turn' : 'auto', peers: new Map() }
       rooms.set(roomKey, room)
-    } else if (mode === 'create') return ws.close()
-    else if (room.pass !== pass) return ws.close()
-    if (room.peers.size >= 8) return ws.close()
+    } else if (mode === 'create') return btFail(ws, 'exists')
+    else if (room.pass !== pass) return btFail(ws, 'pass')
+    if (room.peers.size >= 8) return btFail(ws, 'full')
     let addr = (url.searchParams.get('addr') ?? '').toUpperCase()
     if (!/^[0-9A-F]{12}$/.test(addr) || room.peers.has(addr)) addr = crypto.randomBytes(6).toString('hex').toUpperCase()
     const radio: Radio = { ws, addr, name: url.searchParams.get('name') || `J2ME-${addr.slice(-4)}`, services: new Map(), links: new Set(), room: roomKey }
@@ -97,7 +102,9 @@ export function createWebSocketRuntime() {
   }
   const playRooms = new Map<string, PlayRoom>()
   const MAX_GUESTS = 3
-  const PLAY_TTL_MS = 30 * 60 * 1000
+  // Tests shorten this to exercise room lifetime without waiting half an hour.
+  const playTtlEnv = Number(process.env.PLAY_TTL_MS)
+  const PLAY_TTL_MS = Number.isFinite(playTtlEnv) && playTtlEnv >= 100 ? playTtlEnv : 30 * 60 * 1000
   const PLAY_MAX_MESSAGE = 64 * 1024
   const PLAY_CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 
@@ -124,11 +131,17 @@ export function createWebSocketRuntime() {
     for (const guest of room.guests.values()) playSend(guest, message)
   }
 
+  // Every join/approval/signal is activity: the room closes only after the last action, not 30 minutes after creation.
   function playTouch(room: PlayRoom) {
     room.lastActiveAt = Date.now()
+    if (room.timer) clearTimeout(room.timer)
+    room.timer = setTimeout(() => playCloseRoom(room, 'closed'), PLAY_TTL_MS)
+    room.timer.unref?.()
   }
 
   function playCloseRoom(room: PlayRoom, message = 'closed') {
+    // A timer created before this room was replaced must not close a newer room that reused the same code.
+    if (playRooms.get(room.code) !== room) return
     if (room.timer) clearTimeout(room.timer)
     room.timer = null
     playRooms.delete(room.code)
@@ -186,12 +199,11 @@ export function createWebSocketRuntime() {
         playSend({ ws }, { t: 'wait' })
       }
       if (!room) return
-      playTouch(room)
       if (mode === 'create') {
         playSend({ ws }, { t: 'hi', id: peer!.id, role: 'host', room: room.code, gameId, ice: null })
         playPeers(room)
       }
-      room.timer = setTimeout(() => playCloseRoom(room!, 'closed'), PLAY_TTL_MS)
+      playTouch(room)
     }
 
     const approve = (message: any) => {

@@ -5,7 +5,8 @@ import { extname, join, resolve, sep } from 'node:path'
 import { createGzip } from 'node:zlib'
 import { requestUrl } from '../common/http-response.js'
 import { HTML5_ROOT, J2ME_ROOT, LIBRETRO_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
-import { configuredOrigin } from '../common/site-origin.js'
+import { configuredOrigin, requestOrigin } from '../common/site-origin.js'
+import { html5FallbackCsp } from '../html5/csp.js'
 import { isLegacyHost, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
 
 const MIME: Record<string, string> = {
@@ -80,6 +81,12 @@ function parseRange(header: string | undefined, size: number) {
 // A retired domain answers the document with a countdown to SITE_URL instead of the app. Assets keep being served, so
 // the notice needs no external request, and the redirect keeps the query string and hash the visitor arrived with.
 const DOCUMENT = join(WEB_ROOT, 'index.html')
+const HTML5_BASE = resolve(HTML5_ROOT)
+
+/** Same-origin HTML5 fallback still gets the game policy; its sandboxed document has an opaque origin. */
+function isHtml5Asset(target: string) {
+  return target === join(HTML5_BASE, 'bridge.js') || target.startsWith(HTML5_BASE + sep)
+}
 
 @Injectable()
 export class AssetsService {
@@ -131,6 +138,11 @@ export class AssetsService {
         'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
         ETag: etag,
         Vary: 'Accept-Encoding',
+      }
+      if (isHtml5Asset(target)) {
+        headers['Content-Security-Policy'] = html5FallbackCsp(requestOrigin(req))
+        headers['X-Content-Type-Options'] = 'nosniff'
+        headers['Referrer-Policy'] = 'no-referrer'
       }
       if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, headers).end()

@@ -3,6 +3,8 @@
 // host's WebRTC peer, while the local speakers keep their normal connection.
 let installed = false
 let stream = null
+let targetProto = null
+let originalConnect = null
 
 export function installFlashAudioCapture(win = globalThis) {
   if (installed) return audioCapture()
@@ -27,12 +29,25 @@ export function installFlashAudioCapture(win = globalThis) {
     return result
   }
   installed = true
+  targetProto = proto
+  originalConnect = original
   return audioCapture()
+}
+
+/** Restores the prototype on exit: one Flash session must not mirror every later Web Audio graph into a dead stream. */
+export function uninstallFlashAudioCapture() {
+  if (installed && targetProto && originalConnect) targetProto.connect = originalConnect
+  try { for (const track of stream?.getTracks?.() || []) track.stop() } catch { /* already stopped */ }
+  installed = false
+  stream = null
+  targetProto = null
+  originalConnect = null
 }
 
 function audioCapture() {
   return {
-    stream,
+    get stream() { return stream },
+    uninstall: uninstallFlashAudioCapture,
     hasAudio: () => Boolean(stream?.getAudioTracks?.().length),
   }
 }

@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { promises as fs } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import { HTML5_ROOT } from '../common/project-paths.js'
+import { HTML5_CSP } from './csp.js'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -9,20 +10,6 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp',
   '.wasm': 'application/wasm', '.woff2': 'font/woff2',
 }
-
-/** Games may draw, run scripts and read their own files, but not call out, frame the site or change the base URL. */
-const CSP = [
-  "default-src 'none'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "media-src 'self' blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "worker-src 'self' blob:",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join('; ')
 
 function underRoot(base: string, file: string) {
   return file === base || file.startsWith(base + sep)
@@ -52,7 +39,7 @@ export function createHtml5Server({ root = HTML5_ROOT } = {}) {
       'Content-Type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
       'Content-Length': String(body.byteLength),
       'Cache-Control': 'no-cache',
-      'Content-Security-Policy': CSP,
+      'Content-Security-Policy': HTML5_CSP,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
       'Cross-Origin-Resource-Policy': 'cross-origin',
