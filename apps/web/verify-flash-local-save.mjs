@@ -149,6 +149,7 @@ try {
     }
   })`)
 
+  await evaluate(`localStorage.setItem('/' + location.origin + '/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/DeadSave', 'dead'); true`)
   await playOnce()
   const host = new URL(BASE_URL).hostname
   const stableKey = `${host}/local-flash-${ID}.swf/SaveTest`
@@ -156,6 +157,8 @@ try {
   check('LOCAL-SAVE-1 a downloaded game writes its save under a stable movie name',
     first.length === 1 && first[0].key === stableKey && !first[0].key.includes('blob:') && !first[0].key.startsWith('/http'),
     first.map((entry) => entry.key))
+  const dead = await evaluate(`localStorage.getItem('/' + location.origin + '/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/DeadSave')`)
+  check('LOCAL-SAVE-4 the unreachable blob-era save keys are cleared', dead === null, dead)
 
   const slots = await openSettingsAndSave()
   const saved = slots.find((slot) => slot.name === '存档') || slots[0]

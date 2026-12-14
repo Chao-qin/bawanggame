@@ -10,7 +10,7 @@ import { FlashKeypad } from './FlashKeypad.jsx'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashPlayerBox } from './flash-player-box.js'
-import { localFlashName } from './flash-saves.js'
+import { clearBlobSaveArea, localFlashName } from './flash-saves.js'
 import { IME_BLUR_COOLDOWN_MS, IME_TAP_WINDOW_MS, shouldBlurImeFocus, tapAllowsIme } from './flash-ime.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
 import { INPUT_ENGINE_URL, screenKeypad } from '../keyboard/system.js'
@@ -243,8 +243,9 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
         ensureActive()
         const loading = player
         if (game.local) {
+          clearBlobSaveArea()
           const record = await getLocalFlash(game.file)
-          const data = new Uint8Array(await record.data.arrayBuffer())
+          const data = await record.data.arrayBuffer()
           ensureActive()
           // Play from data with a stable virtual movie URL. A blob: URL has a random id each launch, and Ruffle keys
           // the game's own shared objects by that URL: the game would start with a fresh, empty save area every time.

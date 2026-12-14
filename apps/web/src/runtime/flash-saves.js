@@ -72,6 +72,26 @@ export function flashSaveScope(game) {
   return game?.local ? localFlashName(file) : file
 }
 
+/** A downloaded game plays from data, so its save keys start with the page host like a catalog game's. The old
+ *  blob: movie URL wrote keys shaped `/http://host:port/<random uuid>/<name>`; every one of those ids is gone, so the
+ *  keys are unreachable and only take up this origin's localStorage quota. Drops them when a downloaded game starts. */
+export function clearBlobSaveArea(storage = globalThis.localStorage, location = globalThis.location) {
+  const origin = String(location?.origin || '')
+  if (!origin || !storage) return 0
+  const prefix = `/${origin}/`
+  const uuidPath = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\//i
+  let removed = 0
+  try {
+    for (const key of Object.keys(storage)) {
+      if (key.startsWith(prefix) && uuidPath.test(key.slice(prefix.length))) {
+        storage.removeItem(key)
+        removed += 1
+      }
+    }
+  } catch {}
+  return removed
+}
+
 /** A game's Ruffle save keys carry its SWF path segment: the catalog file name or a downloaded game's virtual name.
  *  Both the encoded and the decoded spelling count. */
 function scopesOf(scope) {

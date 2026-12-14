@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { flashSaveScope, localFlashName, readSaveArea, savedSize, writeSaveArea } from './flash-saves.js'
+import { clearBlobSaveArea, flashSaveScope, localFlashName, readSaveArea, savedSize, writeSaveArea } from './flash-saves.js'
 
 function storageOf(values) {
   const map = new Map(Object.entries(values))
@@ -100,4 +100,26 @@ test('a downloaded game gets a stable virtual movie name for its own saves', () 
   assert.equal(storage.map.get('127.0.0.1/local-flash-record-1.swf/highscore'), 'C')
   assert.equal(storage.map.get('127.0.0.1/local-flash-record-2.swf/highscore'), 'B')
   assert.equal(storage.map.get('/http://127.0.0.1:8080/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/highscore'), 'old blob save')
+})
+
+test('the unreachable blob-era save keys of this origin are cleared, others are kept', () => {
+  const storage = enumerable({
+    '/http://127.0.0.1:8080/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/highscore': 'old',
+    '/http://127.0.0.1:8080/41d4c4ff-88de-4ce5-8783-66a5ce8b0cf5/SaveTest': 'old too',
+    '/http://127.0.0.1:5173/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/highscore': 'another port',
+    '/https://127.0.0.1:8080/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/highscore': 'another scheme',
+    '/http://127.0.0.1:8080/not-a-uuid/highscore': 'not a blob key',
+    '127.0.0.1/local-flash-record-1.swf/highscore': 'current',
+    'xiaochao-tab': 'j2me',
+  })
+  assert.equal(clearBlobSaveArea(storage, { origin: 'http://127.0.0.1:8080' }), 2)
+  assert.deepEqual([...storage.map.keys()], [
+    '/http://127.0.0.1:5173/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/highscore',
+    '/https://127.0.0.1:8080/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/highscore',
+    '/http://127.0.0.1:8080/not-a-uuid/highscore',
+    '127.0.0.1/local-flash-record-1.swf/highscore',
+    'xiaochao-tab',
+  ])
+  assert.equal(clearBlobSaveArea(null, { origin: 'http://127.0.0.1:8080' }), 0)
+  assert.equal(clearBlobSaveArea(storage, {}), 0)
 })

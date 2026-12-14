@@ -23,19 +23,22 @@ Ruffle 用 SWF 的 movie URL 生成 SharedObject 的 localStorage 键：
 
 ## 设计
 
-- 本机游戏改用 Ruffle 的 `load({ data, swfFileName })`。`load_data` 以页面 URL 的目录和 `swfFileName` 构造 movie URL，不再带随机 id。
+- 本机游戏改用 Ruffle 的 `load({ data, swfFileName })`，直接传 `ArrayBuffer`，避免在 JS 堆里再复制一份 SWF。`load_data` 以页面 URL 的目录和 `swfFileName` 构造 movie URL，不再带随机 id。
 - `localFlashName(record.id)` 生成稳定、可读、单段的虚拟文件名：`local-flash-<record id>.swf`。同一记录每次启动得到同一路径，不同记录互不冲突。
 - `flashSaveScope(game)` 给出存档路径段：在线游戏是 SWF 文件名，本机游戏是虚拟文件名。模拟器存档面板用它读取/写入本机游戏的存档区。
+- 本机游戏启动时清理旧版本留下的 `/<origin>/<uuid>/<name>` blob 存档键。这些键的随机 id 已被丢弃、永远读不到，只会占满同一 origin 的 localStorage 配额。
 - 移除“本机 Flash 游戏没有稳定存档名，存档槽不适用”的限制。
 
 ## 兼容性
 
 - 在线 Flash 游戏仍用原 URL 播放，存档键不变。
-- 旧版本用 `blob:` URL 写下的存档键带有已不可考的随机 id，无法安全映射回具体游戏；这些旧键不会被读取或删除，更新后需要重新在游戏内存档一次。新存档从此稳定保留。
+- 旧版本用 `blob:` URL 写下的存档键带有已不可考的随机 id，无法安全映射回具体游戏；更新后首次启动本机游戏会删除这些不可达的键，用户需要在游戏内重新存档一次。新存档从此稳定保留。
+- 本机游戏的存档身份是安装记录的 id。卸载后重装、或从游戏库备份恢复后，安装记录会得到新 id，因此旧存档不会自动接续；需要保留进度时应先使用模拟器存档槽导出，而不是只备份游戏本体。
+- 在线商店版本与本机下载版本使用不同的 movie 路径（`/flash/<file>` 与 `local-flash-<id>.swf`），两者的游戏内存档互不相通。
 
 ## 验收
 
-- `node --test apps/web/src/runtime/flash-saves.test.js`：本机虚拟名稳定，存档区按整段文件名匹配。
+- `node --test apps/web/src/runtime/flash-saves.test.js`：本机虚拟名稳定，存档区按整段文件名匹配，旧 blob 键只清理当前 origin 的不可达项。
 - `pnpm verify:flash-local-save`：浏览器中导入一个会写 `SharedObject` 的 SWF，首次进入写到 `host/local-flash-<id>.swf/SaveTest`；模拟器存档槽能读出该键；离开再进入后仍是同一个键和同一个值。
 - `pnpm verify:runtime-saves`：在线 Flash 游戏的模拟器存档槽保存/读取不回退。
 - `pnpm test:web`、server 测试、`pnpm typecheck`、`pnpm build` 通过。
