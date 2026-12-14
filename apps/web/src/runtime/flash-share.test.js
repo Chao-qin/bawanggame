@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canShareFlash, keyMessage, readKeyMessage, ruffleCanvas } from './flash-share.js'
+import { canShareFlash, flashIceServers, keyMessage, readKeyMessage, ruffleCanvas } from './flash-share.js'
 
 test('the keyboard channel only accepts bounded key messages', () => {
   assert.deepEqual(readKeyMessage(keyMessage('down', 'KeyX')), { action: 'down', code: 'KeyX' })
@@ -22,4 +22,17 @@ test('the share surface is discovered inside the player shadow root', () => {
   assert.equal(canShareFlash({ shadowRoot: null }), false)
   if (previous) globalThis.RTCPeerConnection = previous
   else delete globalThis.RTCPeerConnection
+})
+
+test('ICE defaults can be replaced by a deployment list', () => {
+  const previous = globalThis.__XIAOCHAO_ICE_SERVERS__
+  try {
+    delete globalThis.__XIAOCHAO_ICE_SERVERS__
+    assert.deepEqual(flashIceServers(), [{ urls: 'stun:stun.l.google.com:19302' }])
+    globalThis.__XIAOCHAO_ICE_SERVERS__ = [{ urls: 'turn:turn.example.com', username: 'u', credential: 'p' }]
+    assert.equal(flashIceServers()[0].urls, 'turn:turn.example.com')
+  } finally {
+    if (previous) globalThis.__XIAOCHAO_ICE_SERVERS__ = previous
+    else delete globalThis.__XIAOCHAO_ICE_SERVERS__
+  }
 })

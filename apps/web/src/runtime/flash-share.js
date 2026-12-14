@@ -9,6 +9,17 @@ export function flashIceServers() {
   return Array.isArray(configured) && configured.length ? configured : DEFAULT_ICE
 }
 
+/** Reads the deployment's STUN/TURN list from the app origin; a failed request keeps the default STUN. */
+export async function loadFlashIceServers(fetchImpl = (...args) => fetch(...args)) {
+  try {
+    const response = await fetchImpl('/__ice', { headers: { accept: 'application/json' } })
+    if (!response.ok) return flashIceServers()
+    const body = await response.json()
+    if (Array.isArray(body?.iceServers) && body.iceServers.length) globalThis.__XIAOCHAO_ICE_SERVERS__ = body.iceServers
+  } catch { /* offline: the default STUN is still useful on a LAN */ }
+  return flashIceServers()
+}
+
 export const FLASH_CHANNEL = CHANNEL
 
 export function ruffleCanvas(playerElement) {
@@ -55,7 +66,7 @@ export function keyMessage(action, code) {
   return JSON.stringify({ type: 'key', action, code })
 }
 
-export async function createHostPeer({ stream, guestId, send, onKey, onState }) {
+export async function createHostPeer({ stream, audioStream, guestId, send, onKey, onState }) {
   const pc = new RTCPeerConnection({ iceServers: flashIceServers() })
   const channel = pc.createDataChannel(CHANNEL, { ordered: true })
   channel.onmessage = (event) => {
@@ -65,6 +76,8 @@ export async function createHostPeer({ stream, guestId, send, onKey, onState }) 
   channel.onopen = () => onState?.('open')
   channel.onclose = () => onState?.('closed')
   for (const track of stream.getTracks()) pc.addTrack(track, stream)
+  // Keep both kinds in one MediaStream: the guest's video element then has one source with picture and sound.
+  if (audioStream) for (const track of audioStream.getAudioTracks()) { stream.addTrack(track); pc.addTrack(track, stream) }
   pc.onicecandidate = (event) => {
     if (event.candidate) send({ type: 'candidate', candidate: event.candidate.toJSON() }, guestId)
   }

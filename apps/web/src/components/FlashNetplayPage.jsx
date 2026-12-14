@@ -189,7 +189,7 @@ export function FlashNetplayPage() {
     {status === 'waiting' && <StateView state="loading" title="等待房主同意" description="房主同意后会自动进入房间。" />}
     {error && <StateView state="error" title="共享控制失败" description={error} />}
     {isGuest && status === 'ready' && <SurfaceCard padding="md">
-      {remote ? <video ref={video} className="flashShareVideo" autoPlay playsInline muted tabIndex={0} aria-label="房主画面" /> : <Text size="meta" tone="muted">正在接收房主画面…</Text>}
+      {remote ? <video ref={video} className="flashShareVideo" autoPlay playsInline tabIndex={0} aria-label="房主画面" onClick={() => video.current?.play?.().catch(() => {})} /> : <Text size="meta" tone="muted">正在接收房主画面…</Text>}
       <Text size="meta" tone="muted">{remote ? '按键会送进房主的游戏；点画面后可直接使用键盘。' : '房主同意并完成连接后，画面会自动出现。'}</Text>
     </SurfaceCard>}
     {status === 'ready' && <SurfaceCard padding="none">
