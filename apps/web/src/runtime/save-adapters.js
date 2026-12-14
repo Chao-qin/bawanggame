@@ -1,0 +1,119 @@
+import { base64ToText, parseSavePackage, textToBase64 } from '../save-package.js'
+import { copyFlashSlot, exportFlashSlot, importFlashSlot, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
+import { saveRow } from '../save-catalog.js'
+
+const J2ME_FORMAT = 'xiaochao-j2me-saves'
+const MRP_FORMAT = 'xiaochao-mrp-saves'
+const FLASH_FORMAT = 'xiaochao-flash-saves'
+
+const j2meLegacy = (slot) => ({
+  format: J2ME_FORMAT,
+  version: 1,
+  game: slot.gameKey,
+  name: slot.slot,
+  at: slot.at,
+  files: slot.files.map((file) => ({ path: file.path, data: file.data })),
+})
+
+/** The J2ME runtime exposes one game at a time; `gameKey`/`gameName` come from the open game. */
+export function createJ2meAdapter({ saves, gameKey, gameName }) {
+  if (!saves || typeof saves.list !== 'function') throw new Error('Java 存档 API 还没有就绪')
+  const capabilities = ['list', 'save', 'remove', 'restore', 'export', 'import']
+  return {
+    platform: 'j2me',
+    capabilities,
+    async list() {
+      const slots = await saves.list()
+      return (slots || []).map((slot) => saveRow({
+        platform: 'j2me', id: slot.key, gameKey: slot.game || gameKey, gameName: slot.gameName || gameName,
+        slot: slot.name, kind: slot.auto ? 'auto' : 'manual', at: slot.at, bytes: saves.size?.(slot) || 0,
+        format: J2ME_FORMAT, formatVersion: 1, fileCount: slot.files?.length, capabilities,
+      }))
+    },
+    async save(_gameKey, name) { return saves.save(name) },
+    async remove(id) { return saves.remove(id) },
+    async restore(id) { return saves.restore(id) },
+    async exportSlot(id) {
+      const text = await saves.exportText(id)
+      return (await parseSavePackage(text)).slots[0]
+    },
+    async importSlot(payload, { name } = {}) {
+      const taken = ((await saves.list()) || []).map((slot) => slot.name)
+      return saves.importText(JSON.stringify(j2meLegacy({ ...payload, slot: name || payload.slot })), taken)
+    },
+  }
+}
+
+/** The MRP runtime also exposes one game at a time. */
+export function createMrpAdapter({ saves, gameKey, gameName }) {
+  if (!saves || typeof saves.list !== 'function') throw new Error('冒泡存档 API 还没有就绪')
+  const capabilities = ['list', 'save', 'remove', 'restore', 'export', 'import', 'copy', 'flush', 'auto']
+  return {
+    platform: 'mrp',
+    capabilities,
+    async list() {
+      const slots = await saves.list()
+      return (slots || []).map((slot) => saveRow({
+        platform: 'mrp', id: slot.key, gameKey: slot.game || gameKey, gameName: slot.gameName || gameName,
+        slot: slot.name, kind: slot.auto ? 'auto' : 'manual', at: slot.at,
+        bytes: saves.size?.(slot) || slot.size || 0, format: MRP_FORMAT, formatVersion: 1,
+        fileCount: slot.files?.length, capabilities,
+      }))
+    },
+    async save(_gameKey, name) { return saves.save(name) },
+    async remove(id) { return saves.remove(id) },
+    async restore(id) { return saves.restore(id) },
+    async copy(id, name) { return saves.copy(id, name) },
+    async flush() { return saves.flush() },
+    async exportSlot(id) {
+      const payload = await saves.exportSlot(id)
+      return {
+        platform: 'mrp', gameKey: payload.game, gameName: gameName || payload.game, slot: payload.name,
+        kind: payload.auto ? 'auto' : 'manual', at: payload.at, format: MRP_FORMAT, formatVersion: 1,
+        files: (payload.files || []).map((file) => ({ path: file.path, data: file.data, encoding: 'binary' })),
+      }
+    },
+    async importSlot(payload, { name } = {}) {
+      return saves.importSlot({
+        format: MRP_FORMAT, version: 1, game: payload.gameKey, name: name || payload.slot, at: payload.at,
+        files: payload.files.map((file) => ({ path: file.path, data: file.data })),
+      })
+    },
+  }
+}
+
+/** Flash slots are key/value SharedObjects; the package keeps each key as one UTF-8 file. */
+export function createFlashAdapter({ gameId, location = globalThis.location } = {}) {
+  if (!gameId) throw new Error('Flash 存档缺少游戏标识')
+  const capabilities = ['list', 'save', 'remove', 'restore', 'export', 'import', 'copy']
+  return {
+    platform: 'flash',
+    capabilities,
+    async list() {
+      const slots = await listFlashSaves(gameId)
+      return (slots || []).map((slot) => saveRow({
+        platform: 'flash', id: slot.key, gameKey: slot.game, gameName: slot.name,
+        slot: slot.name, kind: 'manual', at: slot.at, bytes: slot.size, format: FLASH_FORMAT, formatVersion: 1,
+        fileCount: Object.keys(slot.entries || {}).length, capabilities,
+      }))
+    },
+    async save(_gameKey, name) { return saveFlashSaves(gameId, name) },
+    async remove(id) { return removeFlashSaves(id) },
+    async restore(id) { return restoreFlashSaves(id, { location }) },
+    async copy(id, name) { return copyFlashSlot(id, name) },
+    async exportSlot(id) {
+      const payload = await exportFlashSlot(id, { location })
+      return {
+        platform: 'flash', gameKey: payload.game, gameName: payload.name, slot: payload.name, kind: 'manual',
+        at: payload.at, format: FLASH_FORMAT, formatVersion: 1,
+        files: Object.entries(payload.entries || {}).map(([path, value]) => ({ path, data: textToBase64(value), encoding: 'utf8' })),
+      }
+    },
+    async importSlot(payload, { name } = {}) {
+      const entries = Object.fromEntries((payload.files || []).map((file) => [file.path, base64ToText(file.data)]))
+      return importFlashSlot({
+        format: FLASH_FORMAT, version: 1, game: payload.gameKey, name: name || payload.slot, at: payload.at, entries,
+      }, { gameId, location, name: name || payload.slot })
+    },
+  }
+}
