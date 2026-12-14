@@ -734,6 +734,7 @@
       <a href="#r1-pages">R1 页面</a>
       <a href="#features">新功能</a>
       <a href="#system">设计系统</a>
+      <a href="#text">文字</a>
       <a href="#deep">深层页</a>
       <a href="#player">玩家系统</a>
       <a href="#saves">存档</a>
@@ -1332,6 +1333,15 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
           <div class="type-row"><span class="t" style="font-size:11px;color:#6f6a5f">上次游玩 · 2 小时前</span><code>meta 11 / 17</code></div>
           <div class="type-row"><span class="t" style="font-size:9px;letter-spacing:.1em;color:#8a8478">AUTO · 已同步</span><code>label 9 / 14</code></div>
         </div>
+        <div class="ds-card" id="text">
+          <h3>Text 文字基类</h3>
+          <div class="type-row"><span class="t"><span style="font-size:26px;font-weight:900;letter-spacing:-.02em">继续游戏</span></span><code>&lt;Text size="display"&gt;</code></div>
+          <div class="type-row"><span class="t"><span style="font-size:17px;font-weight:800">仙剑奇侠传</span></span><code>&lt;Text size="title"&gt;</code></div>
+          <div class="type-row"><span class="t"><span style="font-size:13px;font-weight:500">第 3 章 · 苏州城</span></span><code>&lt;Text size="body"&gt;</code></div>
+          <div class="type-row"><span class="t"><span style="font-size:11px;color:#6f6a5f">上次游玩 · 2 小时前</span></span><code>&lt;Text size="meta"&gt;</code></div>
+          <div class="type-row"><span class="t"><span style="font-size:9px;font-weight:700;letter-spacing:.1em;color:#8a8478">AUTO · 已同步</span></span><code>&lt;Text size="label"&gt;</code></div>
+          <p class="glass-note">默认渲染 span；标题用 <code>as="h2"</code>，链接用 <code>as="a"</code>。页面不写字号/字重/行高/颜色，所有玩家可见文字都走 Text。</p>
+        </div>
         <div class="ds-card">
           <h3>间距 · 4pt 网格</h3>
           <div class="spaces">
@@ -1389,9 +1399,9 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
         </div>
         <div class="ds-card">
           <h3>覆盖率</h3>
-          <div class="type-row"><span class="t">V2 范围总单元</span><code>125</code></div>
-          <div class="type-row"><span class="t">有明确处理</span><code>125 / 125</code></div>
-          <div class="type-row"><span class="t">新版设计覆盖</span><code>122 / 125 · 97.6%</code></div>
+          <div class="type-row"><span class="t">V2 范围总单元</span><code>126</code></div>
+          <div class="type-row"><span class="t">有明确处理</span><code>126 / 126</code></div>
+          <div class="type-row"><span class="t">新版设计覆盖</span><code>123 / 126 · 97.6%</code></div>
           <p style="font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0">R1 13 张补充页面稿已并入 `#r1-pages`；3 个保留项：local-revival 画面、键盘测试工具页、桌面站提示。</p>
         </div>
         <div class="ds-card">
@@ -1404,8 +1414,8 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
           <p style="font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0">颜色不是唯一信息：平台、自动/手动、同步状态都有文字或图标。</p>
         </div>
         <div class="ds-card">
-          <h3>组件清单 · 19</h3>
-          <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge">Modal</span><span class="badge">Sheet</span><span class="badge">ActionSheet</span><span class="badge">Toast</span><span class="badge">DownloadBall</span><span class="badge">RuntimeToolbar</span><span class="badge">NoticeBadge</span><span class="badge">SyncBadge</span><span class="badge">Hint</span><span class="badge">StateView</span><span class="badge">OtpInput</span><span class="badge">Segmented</span><span class="badge">Switch</span><span class="badge">Slider</span><span class="badge">Stepper</span><span class="badge">Picker</span><span class="badge">GameCard</span><span class="badge">PlayerAvatar</span><span class="badge">StatTile</span></div>
+          <h3>组件清单 · 20</h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge">Text</span><span class="badge">Modal</span><span class="badge">Sheet</span><span class="badge">ActionSheet</span><span class="badge">Toast</span><span class="badge">DownloadBall</span><span class="badge">RuntimeToolbar</span><span class="badge">NoticeBadge</span><span class="badge">SyncBadge</span><span class="badge">Hint</span><span class="badge">StateView</span><span class="badge">OtpInput</span><span class="badge">Segmented</span><span class="badge">Switch</span><span class="badge">Slider</span><span class="badge">Stepper</span><span class="badge">Picker</span><span class="badge">GameCard</span><span class="badge">PlayerAvatar</span><span class="badge">StatTile</span></div>
           <p style="font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0">每个组件都有默认、按下、选中、禁用、加载、错误六种状态；页面不写一次性样式。</p>
         </div>
       </div>
@@ -1415,7 +1425,7 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
     <div class="wrap">
       <div class="sec-head">
         <div><div class="no">05.1 / R1 PAGES</div><h2>补齐 13 个 R1 页面稿</h2></div>
-        <p>覆盖清单从 109/125 补到 122/125。每张都是可实现的页面/状态稿，不是概念卡；实现时按模板替换为真实组件。</p>
+        <p>覆盖清单从 109/125 补到 123/126。每张都是可实现的页面/状态稿，不是概念卡；实现时按模板替换为真实组件。</p>
       </div>
       <div class="r1-grid">
         <article class="r1-card"><div class="r1-id">R1-A17</div><h3>全局导航壳</h3>
@@ -1471,7 +1481,7 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
           <p class="r1-note">材质/透明度/降级；布局不变。</p>
         </article>
       </div>
-      <p class="r1-note" style="margin-top:18px">R1-A17/B15/B16/C19/C20/E19/E20/E21/E22/F13/F14/G25/G26 共 13 个；加毛玻璃默认稿，R1 14 个单元全部有页面稿。实现前仍需按真实组件替换静态示意。</p>
+      <p class="r1-note" style="margin-top:18px">R1-A17/B15/B16/C19/C20/E19/E20/E21/E22/F13/F14/G25/G26 共 13 个；加毛玻璃默认稿与 Text 基类，R1 15 个单元全部有页面稿。实现前仍需按真实组件替换静态示意。</p>
     </div>
   </section>
   <section class="sec reveal" id="features">

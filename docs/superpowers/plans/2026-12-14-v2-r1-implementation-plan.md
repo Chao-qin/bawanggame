@@ -43,7 +43,8 @@
 ### WP2 · UI 系统化 + 默认毛玻璃（P2，4–6 周）
 
 - token：primitive → semantic → material → component；旧 token 映射与别名。
-- 组件：SurfaceCard/ListRow/Chip/Badge/StateView/Layer/GameCard/GlassSurface。
+- **Text 文字基类**：默认 span，封装 size/weight/tone/truncate/lines/numeric；所有玩家可见文字走 Text；lint/CI 禁止字面量字号/字重/颜色。
+- 组件：SurfaceCard/ListRow/Chip/Badge/StateView/Layer/GameCard/GlassSurface/Text。
 - 毛玻璃：默认 glass、浅/深 tone、`@supports`、低端机/减少透明回退、HUD/Sheet/底栏。
 - 首页：继续游戏、存档入口、平台胶囊。
 - **深层页面**：统一 L1–L3 PageBar/返回栈；先迁移存档、键盘方案、游戏详情、设置、我的/设备；深链合成父级栈，旧路由保留别名。

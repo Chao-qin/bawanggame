@@ -290,6 +290,75 @@ Layout schemes        A 经典页签 / B 数字掌机 / B+ 现代媒体库
 - 选中：accent-soft 底 + 2px 边/勾。
 - 同步中/冲突：文字 + 图标，不只颜色。
 
+### 6.5 Text 文字基类（R1 新增）
+
+> 目标：所有玩家可见文字都从 `Text` 走，最终落到一个 `<span>`。页面/组件不再直接写字号、字重、行高、颜色或截断规则。这样以后改字号阶、行高、字重、灰度或长文策略，只改 `Text` 与 token。
+
+**组件 API**
+
+```jsx
+<Text
+  as="span"          // 默认 span；语义标题用 h1–h3，链接用 a，按钮内仍用 span
+  size="body"        // display | title | heading | body | meta | label | mono
+  weight="500"       // 400 | 500 | 600 | 700 | 800
+  tone="default"     // default | muted | accent | danger | success | warning | inverse
+  align="start"      // start | center | end
+  truncate           // 单行省略；需同时给 title 或 aria-label
+  lines={2}          // 最多 2 行；0/不传为不限制
+  numeric            // tabular-nums，时间/大小/计数
+  nowrap             // 不换行；仅用于短标签
+  selectable         // 允许选择；默认不选字
+  {...rest}          // id/className/aria-*/data-* 透传
+>
+  文字
+</Text>
+```
+
+**尺寸与语气**
+
+| size | 用途 | token |
+|---|---|---|
+| display | Hero/页面主标题 | 28/34 · 800–900 |
+| title | 页面标题/游戏名 | 20/26 · 800 |
+| heading | 分区/卡片标题 | 17/24 · 700 |
+| body | 正文/说明 | 13/21 · 500–600 |
+| meta | 时间/厂商/次要信息 | 11/17 · 500 |
+| label | 平台/状态/AUTO | 9/14 · 700 · 字距 .08em |
+| mono | 版本/码/技术值 | 等宽字体 |
+
+- `tone` 只映射 semantic token：`default`→`--ui-text`、`muted`→`--ui-muted`、`accent`→`--ui-accent`、`danger/success/warning`→对应语义色、`inverse`→`--ui-text-on-surface`。
+- 不允许页面直接写 `font-size`、`font-weight`、`line-height`、`color`；需要新样式先加 `size/tone` 变体。
+- `truncate`/`lines` 必须保留完整值：`title` 或 `aria-label`；长标题最多 2 行。
+- `numeric` 用于所有时间/大小/计数，避免数字跳动。
+- `selectable` 只给需要复制的文本（邀请码、版本、错误详情），默认遵守应用“不选字”契约。
+
+**使用规则**
+
+1. **所有玩家可见文字必须经过 `Text`**：标题、正文、按钮文案、标签、空状态、Toast、Sheet、设置行、错误提示、存储/下载/联机状态。
+2. 语义元素通过 `as` 指定：`h1/h2/h3`、`p`、`a`、`button` 内部仍用 `span`；不要为了语义另写一套排版类。
+3. 按钮/链接：`<Button><Text size="body" weight="700">开始</Text></Button>`；图标按钮的无障碍名称用 `aria-label`，不属于可见文字。
+4. 表单的 `placeholder`、`value`、`aria-label` 是属性，不套组件；通过统一表单 token/CSS 控制，不在页面写字号。
+5. 不把每个词都包一层 `Text`；一段连续文字用一个 `Text`，内部需要强调时用嵌套 `Text` 或 `strong` 变体。
+6. 游戏 canvas、Ruffle/vmrp/iframe 内部 DOM、第三方运行时渲染文字不在范围内；HUD/工具栏/键帽标签在范围内。
+7. 禁止用 `Text` 画图标或拼布局；图标用 `Icon`，布局用 `Stack/Row`。
+8. 代码块/技术日志可用 `Text as="code" size="mono"`，但仍走组件。
+
+**迁移与治理**
+
+- 新增 `apps/web/src/components/Text.jsx` 与 `text.css`（或 token 类），默认 `span`，不引入运行时依赖。
+- 先做组件与 token，再按页面批次迁移：PageBar/按钮/列表 → 详情/设置 → 运行时 HUD/键帽 → 空/错/离线。
+- 增加 lint/CI：禁止在 `apps/web/src` 组件里写 `font-size`/`font-weight`/`line-height`/`color` 字面量；JSX 文本节点必须包在 `Text`（`verify:text` 或自定义 ESLint 规则），白名单仅限 `<title>`、属性、第三方运行时。
+- 迁移期允许旧页面暂时保留，但新增/重绘页面必须用 `Text`；不一次性批量替换造成回归。
+- 文字变更只改 `Text`/token，不允许逐页搜索替换。
+
+**验收**
+
+- 320/390/844×390 下 display/title/body/meta/label 不溢出；长标题 2 行省略有 `title`。
+- 200% 文字缩放不裁切主行动；`nowrap` 不造成横向滚动。
+- 中文/英文/俄文/emoji 混合不破版；数字使用 `numeric` 不跳动。
+- 浅色/深色/毛玻璃/高对比下 `tone` 全部满足 AA。
+- 代码中不再新增字面量字号/字重/颜色；新增页面 100% 使用 `Text`。
+
 ## 7. 页面模板
 
 | 模板 | 结构 | 变体 |
