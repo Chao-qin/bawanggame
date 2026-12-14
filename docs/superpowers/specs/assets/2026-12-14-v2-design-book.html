@@ -732,6 +732,7 @@
       <a href="#directions">方向</a>
       <a href="#screens">B+ 页面</a>
       <a href="#r1-pages">R1 页面</a>
+      <a href="#runtime">运行时</a>
       <a href="#features">新功能</a>
       <a href="#system">设计系统</a>
       <a href="#text">文字</a>
@@ -1482,6 +1483,64 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
         </article>
       </div>
       <p class="r1-note" style="margin-top:18px">R1-A17/B15/B16/C19/C20/E19/E20/E21/E22/F13/F14/G25/G26 共 13 个；加毛玻璃默认稿与 Text 基类，R1 15 个单元全部有页面稿。实现前仍需按真实组件替换静态示意。</p>
+    </div>
+  </section>
+  <section class="sec reveal" id="runtime">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="no">05.2 / RUNTIME SYSTEMS</div><h2>画面、键盘、内核怎么升级</h2></div>
+        <p>不是换 Adapter 外壳。RuntimeHost 组合三套宿主：DisplayHost 管画面，InputHost 管输入，KernelRegistry 管内核；现有引擎不重写。</p>
+      </div>
+      <div class="r1-grid">
+        <article class="r1-card">
+          <div class="r1-id">RUNTIME-DISPLAY</div><h3>画面系统 · DisplayHost</h3>
+          <div class="r1-phone">
+            <div class="r1-bar"><i></i><b>设置 · 画面</b></div>
+            <div class="r1-body">
+              <div class="r1-row"><b>缩放</b><span style="margin-left:auto">整数倍 / 适应</span></div>
+              <div class="r1-row"><b>比例</b><span style="margin-left:auto">原始 / 4:3</span></div>
+              <div class="r1-row"><b>滤镜</b><span style="margin-left:auto">Nearest</span></div>
+              <div class="r1-row"><b>旋转 / 全屏</b><span style="margin-left:auto">90° · 开</span></div>
+              <span class="r1-btn">截图</span><span class="r1-state">每游戏记忆</span>
+            </div>
+          </div>
+          <p class="r1-note">统一缩放/比例/旋转/全屏/安全区/滤镜/截图；坐标变换一处做，旋转后触摸不偏。</p>
+        </article>
+        <article class="r1-card">
+          <div class="r1-id">RUNTIME-INPUT</div><h3>键盘系统 · InputHost</h3>
+          <div class="r1-phone">
+            <div class="r1-bar"><i></i><b>设置 · 操作方案</b></div>
+            <div class="r1-body">
+              <div class="r1-row"><b>屏幕键盘</b><span style="margin-left:auto">停靠 / 浮动</span></div>
+              <div class="r1-row"><b>实体键盘</b><span style="margin-left:auto">已连接</span></div>
+              <div class="r1-row"><b>手柄</b><span style="margin-left:auto">死区 0.2</span></div>
+              <div class="r1-row"><b>方案</b><span style="margin-left:auto">v2 · 可导入</span></div>
+              <span class="r1-btn">捕获按键</span><span class="r1-state">P95 &lt; 16ms</span>
+            </div>
+          </div>
+          <p class="r1-note">触摸/实体键盘/手柄/指针/IME 一套契约；停靠/浮动、透明度、左右手、冲突提示、旧方案升级。</p>
+        </article>
+        <article class="r1-card">
+          <div class="r1-id">RUNTIME-KERNEL</div><h3>内核系统 · KernelRegistry</h3>
+          <div class="r1-phone">
+            <div class="r1-bar"><i></i><b>运行时信息</b></div>
+            <div class="r1-body">
+              <div class="r1-row"><b>J2ME</b><span style="margin-left:auto">GPLv2 · 已缓存</span></div>
+              <div class="r1-row"><b>Ruffle</b><span style="margin-left:auto">0.8 · MIT</span></div>
+              <div class="r1-row"><b>MRP</b><span style="margin-left:auto">vmrp · GPLv3</span></div>
+              <div class="r1-row"><b>健康</b><span style="margin-left:auto">启动 1.2s · 崩溃 0</span></div>
+              <span class="r1-btn">更新 / 回滚</span><span class="r1-state">GeckoView 真机</span>
+            </div>
+          </div>
+          <p class="r1-note">版本/资源哈希/缓存/更新/回滚/崩溃恢复/存档桥；许可登记；不把新核心打进首包。</p>
+        </article>
+      </div>
+      <div class="r1-card" style="margin-top:16px">
+        <h3>升级顺序（RS0–RS4）</h3>
+        <div class="r1-deep" style="margin-top:8px"><span>RS0 盘点 1–2w</span><span>→</span><span>RS1 DisplayHost 3–4w</span><span>→</span><span>RS2 InputHost 4–5w</span><span>→</span><span>RS3 KernelRegistry 4–6w</span><span>→</span><span>RS4 新平台 4–6w</span></div>
+        <p class="r1-note">RS1/RS2 可与存档中心并行；RS3 契约冻结前不开始 Adapter 大规模迁移。每步保留旧路径和 feature flag，J2ME/Flash/MRP 行为逐项对齐。</p>
+      </div>
+      <p class="r1-note" style="margin-top:12px">详细接口与验收见 <a href="2026-12-14-v2-runtime-systems.md" style="color:var(--teal)">运行时系统升级</a>。</p>
     </div>
   </section>
   <section class="sec reveal" id="features">
