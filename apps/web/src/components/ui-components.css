@@ -1,0 +1,96 @@
+/* P2 primitives: opaque content surfaces, list rows, chips, badges and the four list states. */
+.uiSurface {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+.uiSurface--raised { background: var(--ui-raised); }
+.uiSurface--pad-none { padding: 0; }
+.uiSurface--pad-sm { padding: 8px 10px; }
+.uiSurface--pad-md { padding: 14px; }
+.uiSurface--pad-lg { padding: 18px; }
+
+.uiChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: var(--ui-font-meta-size);
+  font-weight: var(--ui-font-weight-book);
+  line-height: var(--ui-font-meta-line);
+  white-space: nowrap;
+}
+.uiChip[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-weight: var(--ui-font-weight-bold);
+}
+.uiChip:disabled { opacity: .45; }
+.uiChip:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+
+.uiBadge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 7px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font-size: var(--ui-font-label-size);
+  font-weight: var(--ui-font-weight-bold);
+  line-height: var(--ui-font-label-line);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.uiBadge--accent { border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border)); background: var(--ui-accent-soft); color: var(--ui-accent); }
+.uiBadge--danger { border-color: color-mix(in srgb, var(--ui-danger) 42%, var(--ui-border)); background: color-mix(in srgb, var(--ui-danger) 12%, var(--ui-surface)); color: var(--ui-danger); }
+.uiBadge--success { border-color: color-mix(in srgb, var(--ui-success) 42%, var(--ui-border)); background: color-mix(in srgb, var(--ui-success) 12%, var(--ui-surface)); color: var(--ui-success); }
+.uiBadge--warning { border-color: color-mix(in srgb, var(--ui-warning) 42%, var(--ui-border)); background: color-mix(in srgb, var(--ui-warning) 14%, var(--ui-surface)); color: var(--ui-warning); }
+.uiBadge--info { border-color: color-mix(in srgb, var(--ui-accent) 30%, var(--ui-border)); color: var(--ui-accent); }
+
+.uiListRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.uiListRow:last-child { border-bottom: 0; }
+.uiListRowLeading { display: grid; flex: none; place-items: center; }
+.uiListRowBody { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.uiListRowMeta { flex: none; }
+.uiListRowActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+.uiState {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 34px 16px;
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  color: var(--ui-muted);
+  text-align: center;
+}
+.uiState--error { border-color: color-mix(in srgb, var(--ui-danger) 40%, var(--ui-border)); }
+.uiState--offline { border-color: color-mix(in srgb, var(--ui-warning) 40%, var(--ui-border)); }
+.uiStateIcon svg { width: 34px; height: 34px; }
+.uiStateAction { margin-top: 4px; }
+.uiStateSpinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ui-border);
+  border-top-color: var(--ui-accent);
+  border-radius: 50%;
+  animation: uiStateSpin var(--ui-motion-spin) var(--ui-ease-constant) infinite;
+}
+@keyframes uiStateSpin { to { transform: rotate(360deg); } }

@@ -7,6 +7,7 @@ import { createSavePackage, parseSavePackage, savePackageFileName } from '../sav
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { saveText } from '../local-backup.js'
 import { Text } from './Text.js'
+import { StateView } from './StateView.js'
 import './save-center.css'
 
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡' }
@@ -219,11 +220,12 @@ export function SaveCenterPage() {
       </Button>}
     </section>}
 
-    {rows === null ? <Text tone="muted">读取中…</Text> : rows.length === 0 ? <section className="saveCenterEmpty">
-      <FolderOutline aria-hidden="true" />
-      <Text as="h3" size="heading">还没有存档</Text>
-      <Text size="meta" tone="muted">在游戏里保存一次进度，槽位就会出现在这里。</Text>
-    </section> : groups.map((group) => <section className="saveCenterGame" key={`${group.platform}\n${group.gameKey}`}>
+    {rows === null ? <Text tone="muted">读取中…</Text> : rows.length === 0 ? <StateView
+      state="empty"
+      icon={<FolderOutline />}
+      title="还没有存档"
+      description="在游戏里保存一次进度，槽位就会出现在这里。"
+    /> : groups.map((group) => <section className="saveCenterGame" key={`${group.platform}\n${group.gameKey}`}>
       <header className="saveCenterGameHead">
         <div>
           <Text as="h3" size="heading">{group.gameName || group.gameKey}</Text>
