@@ -23,10 +23,21 @@ describe('legacy host list', () => {
   // start.sh generates the nginx map from this list and drops an entry it cannot render as a bare host; matching such
   // an entry here would make Docker and a bare Node run disagree about the same configuration.
   it('drops what nginx cannot render instead of matching it', () => {
-    const hosts = legacyHosts({ LEGACY_HOSTS: 'my_host.example,bad host,[hello],[fe80::1%eth0],ok.example.' } as NodeJS.ProcessEnv)
+    const hosts = legacyHosts({ LEGACY_HOSTS: 'my_host.example,bad host,[hello],[fe80::1%eth0],old.example:abc,ok.example.' } as NodeJS.ProcessEnv)
     expect([...hosts]).toEqual(['ok.example'])
     expect(isLegacyHost('my_host.example', hosts)).toBe(false)
     expect(isLegacyHost('[hello]', hosts)).toBe(false)
+  })
+
+  // nginx $host strips from the first colon and removes a trailing dot, so request hosts are normalized more broadly
+  // than configured values (which start.sh must be able to render into the map).
+  it('normalizes request hosts the way nginx does', () => {
+    const hosts = legacyHosts({ LEGACY_HOSTS: 'old.example,[::1]' } as NodeJS.ProcessEnv)
+    for (const host of ['old.example:abc', 'old.example:abc:def', 'OLD.EXAMPLE.:8443', 'old.example.']) {
+      expect(isLegacyHost(host, hosts), host).toBe(true)
+    }
+    expect(isLegacyHost('[::1].', hosts)).toBe(true)
+    expect(isLegacyHost('[::1]:abc', hosts)).toBe(true)
   })
 
   it('accepts values with Windows line endings', () => {
