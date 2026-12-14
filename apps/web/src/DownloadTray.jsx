@@ -265,6 +265,7 @@ export function DownloadTray() {
   const speeds = useSpeed(jobs)
   const panelRef = useRef(null)
   const ballRef = useRef(null)
+  const closeRef = useRef(null)
   const drag = useRef(null)
   const suppressClick = useRef(false)
   const previousIds = useRef(new Set())
@@ -290,6 +291,10 @@ export function DownloadTray() {
   // A new download shows itself for two seconds, then returns to the edge.
   useEffect(() => {
     const ids = new Set(visible.map((job) => job.id))
+    if (!ids.size) {
+      previousIds.current = ids
+      return undefined
+    }
     let added = false
     for (const id of ids) if (!previousIds.current.has(id)) added = true
     previousIds.current = ids
@@ -311,6 +316,11 @@ export function DownloadTray() {
   useEffect(() => {
     if (!visible.length) setOpen(false)
   }, [visible.length])
+
+  // The ball hides behind the center; keyboard focus follows the user instead of staying on an invisible button.
+  useEffect(() => {
+    if (open) closeRef.current?.focus({ preventScroll: true })
+  }, [open])
 
   // A tap outside the ball or the center closes it; Escape does the same without reaching the game.
   useEffect(() => {
@@ -338,6 +348,7 @@ export function DownloadTray() {
     const height = viewport.height || 844
     const min = (viewport.safeTop || 0) + BALL_ROOM
     const max = height - (viewport.safeBottom || 0) - BALL_ROOM
+    if (max <= min) return Math.max(8, height / 2)
     let y = Math.min(max, Math.max(min, position.ratio * height))
     if (screen) {
       const half = docked ? 22 : 28
@@ -458,7 +469,7 @@ export function DownloadTray() {
         </div>
         <div className="downloadCenterHeadActions">
           {active.some((job) => job.status === DOWNLOAD_STATUS.downloading) && <button type="button" className="downloadAction" onClick={() => active.forEach((job) => queue.pause(job.id))}>全部暂停</button>}
-          <button type="button" className="downloadAction downloadActionQuiet" onClick={() => { setOpen(false); bump() }}>收起</button>
+          <button ref={closeRef} type="button" className="downloadAction downloadActionQuiet" onClick={() => { setOpen(false); bump() }}>收起</button>
         </div>
       </header>
       {notice && <p className="downloadCenterNotice" data-failed={notice.failed || undefined} role="status">{notice.text}</p>}

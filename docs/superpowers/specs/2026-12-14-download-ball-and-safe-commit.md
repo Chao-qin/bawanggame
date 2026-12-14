@@ -10,6 +10,8 @@
 
 同类窗口还包括：封面图抓取最长 4 秒、`LocalJars.add` 配额/解析失败、商店页在写入前被关闭。Android WebView 的 origin 级存储回收会放大这个问题，但本次修复先消除应用自己制造的静默丢失。
 
+实测记录（修复前）：headless Chrome 中把 `LocalJars.add` 延迟 8 秒，点商城首个游戏；网络完成后检查 `xiaochao-downloads`：`jobs=[]`、`chunks=0`，`LocalJars.list()` 为空；刷新后商城仍显示「加入库」，本机库仍为空，没有任何恢复入口。修复后同一流程：任务保持 `status=ready`、`loaded=total=301807`、`chunks=31`，刷新后下载中心显示「待入库」；点「入库」后 `LocalJars.list()` 出现 `仙剑奇侠传.jar`，随后 `jobs=0`、`chunks=0`，商城显示「已加入」。
+
 ## 目标行为
 
 1. **下载完成不等于删除**：网络字节完成后任务进入 `ready`（已下载、待入库），分块保留，直到调用方成功写入本机库或模拟器真正使用后调用 `ack`。

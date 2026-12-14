@@ -3,6 +3,7 @@
 import { fetchArtwork } from './artwork.js'
 import { localJarName } from './lobby-data.js'
 import { addFromUrl } from './localFlash.js'
+import { requestPersistentStorage } from './storage-persistence.js'
 
 const artworkOf = (url) => fetchArtwork(url).catch(() => undefined)
 
@@ -11,7 +12,9 @@ export async function installJar({ id, name, iconUrl, blob }) {
   if (!blob?.size) throw new Error('下载文件为空')
   if (typeof window === 'undefined' || !window.LocalJars?.add) throw new Error('本机存储不可用')
   const file = new File([blob], localJarName(name, id), { type: 'application/java-archive' })
-  return window.LocalJars.add(file, { sourceId: String(id), icon: await artworkOf(iconUrl) })
+  const record = await window.LocalJars.add(file, { sourceId: String(id), icon: await artworkOf(iconUrl) })
+  requestPersistentStorage()
+  return record
 }
 
 /**
@@ -20,5 +23,7 @@ export async function installJar({ id, name, iconUrl, blob }) {
  */
 export async function installSwf({ name, sourceUrl, coverUrl, blob, description = '' }) {
   if (!blob?.size) throw new Error('下载文件为空')
-  return addFromUrl(sourceUrl, { name, description, artwork: await artworkOf(coverUrl) }, async () => blob)
+  const record = await addFromUrl(sourceUrl, { name, description, artwork: await artworkOf(coverUrl) }, async () => blob)
+  requestPersistentStorage()
+  return record
 }

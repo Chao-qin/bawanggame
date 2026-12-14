@@ -27,8 +27,15 @@ const files = new Map()
 const addFile = (path, bytes, options = {}) => files.set(path, { bytes, etag: `"verify-${path.replace(/\W/g, '')}-v1"`, ...options })
 addFile('/big.bin', payload, { chunk: 16 * 1024, delay: 30 })
 addFile('/slow.bin', payload, { chunk: 4 * 1024, delay: 80 })
-addFile('/game-a.jar', new Uint8Array(fs.readFileSync(jarPath('仙剑奇侠传完美版.jar'))), { chunk: 16 * 1024, delay: 16 })
-addFile('/game-b.jar', new Uint8Array(fs.readFileSync(jarPath('都市摩天楼.jar'))), { chunk: 4 * 1024, delay: 90 })
+function readJar(name) {
+  const path = jarPath(name)
+  if (!fs.existsSync(path)) {
+    throw new Error(`verify:downloads needs games/jar/${name}; copy the local JARs into games/jar (they are gitignored).`)
+  }
+  return new Uint8Array(fs.readFileSync(path))
+}
+addFile('/game-a.jar', readJar('仙剑奇侠传完美版.jar'), { chunk: 16 * 1024, delay: 16 })
+addFile('/game-b.jar', readJar('都市摩天楼.jar'), { chunk: 4 * 1024, delay: 90 })
 
 const requests = []
 const fileServer = createServer((req, res) => {
@@ -113,7 +120,8 @@ function check(id, ok, detail) {
 
 async function waitFor(expression, description, attempts = 150) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    if (await evaluate(`!!(${expression})`)) return true
+    // Await promises too: `!!promise` is always true and silently turned the JAR-install checks into no-ops.
+    if (await evaluate(`(async () => Boolean(await (${expression})))()`)) return true
     await sleep(100)
   }
   throw new Error('timed out waiting for ' + description)
@@ -277,7 +285,7 @@ try {
   await waitFor(`document.querySelector('.downloadCenter')`, 'the center after a tap')
   const opened = await evaluate(`({ open: !!document.querySelector('.downloadCenter'), docked: document.querySelector('.downloadBallDock')?.classList.contains('docked') })`)
   check('BALL-2 tapping opens the center and takes the ball out of the edge', opened.open && !opened.docked, opened)
-  await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
+  await evaluate(`[...document.querySelectorAll('.downloadCenter .downloadAction')].find((node) => node.textContent === '收起')?.click(); true`)
   await sleep(2200)
   check('BALL-3 closing docks it again after two seconds', await evaluate(`document.querySelector('.downloadBallDock')?.classList.contains('docked')`))
 

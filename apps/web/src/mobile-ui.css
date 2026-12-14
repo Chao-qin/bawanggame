@@ -1606,4 +1606,4 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 .downloadAction:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 
 /* The center is its own surface; the ball tucking behind it left a bright sliver at the panel's edge. */
-.downloadBallDock.open { opacity: 0; pointer-events: none; }
+.downloadBallDock.open { visibility: hidden; pointer-events: none; }
