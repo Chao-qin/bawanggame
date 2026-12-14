@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DownloadBallAlertIcon, DownloadBallDoneIcon, DownloadBallIcon } from './components/DownloadBallIcons.jsx'
 import { DOWNLOAD_STATUS } from './downloads.js'
 import { canInstall, installDownloaded, resumeDownloaded } from './download-install.js'
@@ -119,6 +119,39 @@ function cssNumber(name, fallback) {
   if (typeof window === 'undefined') return fallback
   const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name))
   return Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+// The ball's centre while a finger drags it: inside the page's safe room, with the same 8–92% band the saved position
+// uses. The emulator-screen avoidance is applied when the drag settles, so the ball can pass over the picture.
+function clampBallTop(clientY, viewport) {
+  const height = viewport.height || 844
+  const min = (viewport.safeTop || 0) + BALL_ROOM
+  const max = height - (viewport.safeBottom || 0) - BALL_ROOM
+  const y = Math.min(0.92, Math.max(0.08, clientY / height)) * height
+  return max <= min ? Math.max(8, height / 2) : Math.min(max, Math.max(min, y))
+}
+
+/** Where the ball's centre settles for a saved position: inside the safe room and out of the emulator picture. */
+function ballTopFor(position, viewport, screen, docked) {
+  const height = viewport.height || 844
+  const min = (viewport.safeTop || 0) + BALL_ROOM
+  const max = height - (viewport.safeBottom || 0) - BALL_ROOM
+  if (max <= min) return Math.max(8, height / 2)
+  let y = Math.min(max, Math.max(min, position.ratio * height))
+  if (screen) {
+    // orientation.js already returns getBoundingClientRect() in the turned layout's coordinates for nodes inside
+    // #root, so this rect and the ball's top share one coordinate system on both normal and forced-rotation pages.
+    const half = docked ? 22 : 28
+    const ballX = position.side === 'right' ? viewport.width - half : half
+    const overlapsX = ballX + half > screen.left && ballX - half < screen.right
+    if (overlapsX && y + half > screen.top && y - half < screen.bottom) {
+      const above = screen.top - half - 12
+      const below = screen.bottom + half + 12
+      if (above >= min) y = above
+      else if (below <= max) y = below
+    }
+  }
+  return Math.min(max, Math.max(min, y))
 }
 
 // The layout viewport, not the physical one: a page the app turned by 90° is as high as --viewport-height on screen.
@@ -266,6 +299,7 @@ export function DownloadTray() {
   const speeds = useSpeed(jobs)
   const panelRef = useRef(null)
   const ballRef = useRef(null)
+  const dockRef = useRef(null)
   const closeRef = useRef(null)
   const wasOpen = useRef(false)
   const drag = useRef(null)
@@ -287,7 +321,7 @@ export function DownloadTray() {
     : active.length ? 'accent' : 'ready'
   const BallIcon = ballTone === 'danger' || ballTone === 'warn' ? DownloadBallAlertIcon
     : ballTone === 'ready' ? DownloadBallDoneIcon : DownloadBallIcon
-  // A percentage only reads when the ball is whole; the docked half keeps the mark instead, and its ring carries the
+  // A percentage only reads when the ball is whole; the docked half shows waves instead, and its ring carries the
   // percentage across the visible semicircle.
   const showPercent = !docked && ballTone === 'accent' && percent !== null
   // No total yet: the ring reports "still working" in both the whole and the docked half.
@@ -319,15 +353,21 @@ export function DownloadTray() {
     return () => clearTimeout(timer)
   }, [jobIds]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Two seconds without a tap: dock to the nearest edge. An open center stays out until it is closed.
+  // Two seconds without a tap: dock to the nearest edge. An open center stays out until it is closed, and a finger on
+  // the ball keeps it whole for as long as it is held; the release's bump() starts a fresh timer.
   useEffect(() => {
     if (!visible.length || open || docked) return undefined
-    const timer = setTimeout(() => setDocked(true), DOCK_AFTER_MS)
+    const timer = setTimeout(() => { if (!drag.current) setDocked(true) }, DOCK_AFTER_MS)
     return () => clearTimeout(timer)
   }, [visible.length, open, docked, nudge, position])
 
   useEffect(() => {
-    if (!visible.length) setOpen(false)
+    if (!visible.length) {
+      setOpen(false)
+      // The ball unmounts with the last job, so a held pointer never delivers its release here: forget the drag or the
+      // re-dock guard would keep the next ball whole forever.
+      drag.current = null
+    }
   }, [visible.length])
 
   // The ball hides behind the center; keyboard focus follows the user instead of staying on an invisible button,
@@ -380,55 +420,64 @@ export function DownloadTray() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
-  const top = useMemo(() => {
-    const height = viewport.height || 844
-    const min = (viewport.safeTop || 0) + BALL_ROOM
-    const max = height - (viewport.safeBottom || 0) - BALL_ROOM
-    if (max <= min) return Math.max(8, height / 2)
-    let y = Math.min(max, Math.max(min, position.ratio * height))
-    if (screen) {
-      // orientation.js already returns getBoundingClientRect() in the turned layout's coordinates for nodes inside
-      // #root, so this rect and `top` share one coordinate system on both normal and forced-rotation pages.
-      const half = docked ? 22 : 28
-      const ballX = position.side === 'right' ? viewport.width - half : half
-      const overlapsX = ballX + half > screen.left && ballX - half < screen.right
-      if (overlapsX && y + half > screen.top && y - half < screen.bottom) {
-        const above = screen.top - half - 12
-        const below = screen.bottom + half + 12
-        if (above >= min) y = above
-        else if (below <= max) y = below
-      }
-    }
-    return Math.min(max, Math.max(min, y))
-  }, [position, viewport, screen, docked])
+  const top = useMemo(() => ballTopFor(position, viewport, screen, docked), [position, viewport, screen, docked])
+  // While a finger moves the ball, the pointer is the only authority for its top: a render triggered by a side change
+  // (or by the jobs list) would otherwise write the memo value, screen avoidance included, over the direct drag write.
+  // A layout effect restores the finger's value after every such render, before it can paint.
+  useLayoutEffect(() => {
+    const state = drag.current
+    if (state?.moved && state.top != null) dockRef.current?.style.setProperty('--ball-top', `${state.top}px`)
+  })
 
   function onBallPointerDown(event) {
     if (event.button !== undefined && event.button !== 0) return
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+    // Un-dock before the drag begins: a press should show the whole ball, and it keeps React from re-rendering the
+    // position once the finger is already moving it.
+    setDocked(false)
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, next: null }
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch (_) {}
   }
   function onBallPointerMove(event) {
     const state = drag.current
     if (!state || state.id !== event.pointerId) return
     if (!state.moved && Math.hypot(event.clientX - state.x, event.clientY - state.y) < 6) return
-    state.moved = true
+    if (!state.moved) {
+      state.moved = true
+      // Stop easing it behind the pointer. The position itself is written straight to the dock and only committed to
+      // state on release.
+      dockRef.current?.setAttribute('data-dragging', 'true')
+    }
     // orientation.js already remaps pointer clientX/clientY into the turned layout for elements inside #root.
     const height = viewport.height || 844
     const next = {
       side: event.clientX < viewport.width / 2 ? 'left' : 'right',
       ratio: Math.min(0.92, Math.max(0.08, event.clientY / height)),
     }
+    if (next.side !== state.next?.side) {
+      // A side change is a rare, real state change (the dock is anchored to the other edge), so let React update it.
+      state.next = next
+      setPosition(next)
+    }
     state.next = next
-    setDocked(false)
-    setPosition(next)
+    // One style write per pointer event: the dock's transform is off the layout path, so the ball stays under the
+    // finger instead of easing behind it (or waiting for the next animation frame). `state.top` lets the layout
+    // effect above put the same value back after any render during the drag.
+    state.top = clampBallTop(event.clientY, viewport)
+    dockRef.current?.style.setProperty('--ball-top', `${state.top}px`)
   }
   function onBallPointerUp(event) {
     const state = drag.current
     if (!state || state.id !== event.pointerId) return
     drag.current = null
+    dockRef.current?.removeAttribute('data-dragging')
     if (state.moved) {
+      const next = state.next || position
       suppressClick.current = true
-      writeBallPosition(state.next || position)
+      setPosition(next)
+      writeBallPosition(next)
+      // The drag wrote `--ball-top` directly; React may not rewrite it if the memo value happens to be unchanged, so
+      // settle it here explicitly (this is what applies the emulator-screen avoidance after a release over the game).
+      dockRef.current?.style.setProperty('--ball-top', `${ballTopFor(next, viewport, screen, false)}px`)
       setTimeout(() => { suppressClick.current = false }, 350)
     }
     bump()
@@ -483,21 +532,32 @@ export function DownloadTray() {
 
   const summary = percent === null ? `${visible.length} 个任务` : `${visible.length} 个任务 · ${percent}%`
   return <>
-    <div className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}${peek ? ' peek' : ''}`}
-      style={{ top: `${top}px` }} data-count={visible.length}>
+    <div ref={dockRef} className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}${peek ? ' peek' : ''}`}
+      style={{ '--ball-top': `${top}px` }} data-count={visible.length}>
       <button ref={ballRef} type="button" className={'downloadBall' + (indeterminate ? ' downloadBallSpinning' : '')}
         data-tone={ballTone} aria-label={`下载中心，${summary}`} aria-expanded={open} onClick={onBallClick}
-        onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}>
+        onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}
+        onLostPointerCapture={onBallPointerUp}>
         <span className={'downloadBallRing' + (indeterminate ? ' downloadBallRingSpinning' : '')}
           style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg`, '--ball-progress-half': `${percent * 1.8}deg` }}
           aria-hidden="true" />
         <span className="downloadBallCore" aria-hidden="true">
-          {showPercent
-            ? <span className="downloadBallReadout">
-              <span className="downloadBallReadoutIcon"><DownloadBallIcon /></span>
-              <span className="downloadBallPercent">{percent}<span className="downloadBallPercentSign">%</span></span>
+          {docked
+            // Only half the ball is on screen: a mark whose centre sits off screen reads as a cropped, ugly icon.
+            // Overlapping liquid waves carry the tone and the "working" motion instead.
+            ? <span className="downloadBallWaves">
+              {[0, 1, 2].map((index) => <i key={index}>
+                <svg viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M0 13 Q3 5 6 13 T12 13 T18 13 T24 13 T30 13 T36 13 T42 13 T48 13 T54 13 T60 13 T66 13 T72 13 T78 13 T84 13 T90 13 T96 13 V24 H0 Z" />
+                </svg>
+              </i>)}
             </span>
-            : <span className="downloadBallIcon"><BallIcon /></span>}
+            : showPercent
+              ? <span className="downloadBallReadout">
+                <span className="downloadBallReadoutIcon"><DownloadBallIcon /></span>
+                <span className="downloadBallPercent">{percent}<span className="downloadBallPercentSign">%</span></span>
+              </span>
+              : <span className="downloadBallIcon"><BallIcon /></span>}
         </span>
         {visible.length > 1 && <span className="downloadBallCount" aria-hidden="true">{visible.length}</span>}
         {(attention.length > 0 || installable.length > 0) && <span className="downloadBallAlert" aria-hidden="true" />}

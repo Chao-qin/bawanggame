@@ -1318,10 +1318,18 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 .downloadBallDock {
   position: fixed;
   z-index: 700;
-  top: 42%;
-  transform: translateY(-50%);
+  /* The centre of the ball, written to this variable: the inline style sets it on render, a drag writes it on every
+     pointer move. transform (not top) keeps the movement on the compositor; while a finger holds the ball the
+     transition is off, so it follows the pointer instead of easing behind it. */
+  --ball-top: 50vh;
+  top: 0;
+  transform: translate3d(0, calc(var(--ball-top) - 50%), 0);
   pointer-events: none;
-  transition: top var(--ui-motion-fast) var(--ui-ease-standard);
+  transition: transform var(--ui-motion-fast) var(--ui-ease-standard);
+  will-change: transform;
+}
+.downloadBallDock[data-dragging] {
+  transition: none;
 }
 .downloadBallDock.right { right: 0; }
 .downloadBallDock.left { left: 0; }
@@ -1329,7 +1337,7 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 
 /* The ball is a small sphere: a tinted core, a rim in the state colour and a progress ring that takes its colour
    from the same state (accent while downloading, amber for a stopped task, red for a failure, green when the bytes
-   are ready to install). The docked half keeps the mark, see the side rules below. */
+   are ready to install). The docked half shows animated waves instead of a cropped mark; see the wave rules below. */
 .downloadBall {
   --ball-tone: var(--ui-accent);
   position: relative;
@@ -1451,10 +1459,50 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   color: var(--ui-text);
 }
 .downloadBallPercentSign { font-size: 9px; font-weight: 700; color: var(--ball-tone); }
-/* The docked ball's centre is off screen: move the mark into the visible half and let it carry the state alone. */
-.downloadBallDock.docked .downloadBallIcon { font-size: 18px; }
-.downloadBallDock.right.docked .downloadBallCore > * { transform: translateX(-14px); }
-.downloadBallDock.left.docked .downloadBallCore > * { transform: translateX(14px); }
+/* A docked half has no room for a centred mark: what would show is a cropped icon. Three overlapping sine bands
+   move through the visible half instead, so the half still reads as downloading work. */
+.downloadBallWaves {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+/* Three sine bands, each a 200%-wide track moving half its width (two whole periods, so the loop is seamless). The
+   bands sit at different heights, speeds and directions and overlap at the edges. */
+.downloadBallWaves i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: block;
+  width: 200%;
+  height: 22px;
+  opacity: 0.6;
+  animation: downloadBallWaveMove var(--ui-motion-wave) var(--ui-ease-constant) infinite;
+}
+.downloadBallWaves i svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The bands mix the state tone with --ui-text, which is dark on light themes and light on dark ones: unlike white
+   or tint-on-tint bands, they stay visible on the sphere in every palette. */
+.downloadBallWaves i path { fill: color-mix(in srgb, var(--ball-tone) 45%, var(--ui-text)); }
+.downloadBallWaves i:nth-child(2) {
+  bottom: 3px;
+  opacity: 0.5;
+  animation-duration: var(--ui-motion-wave-slow);
+  animation-direction: reverse;
+}
+.downloadBallWaves i:nth-child(2) path { fill: color-mix(in srgb, var(--ball-tone) 25%, var(--ui-text)); }
+.downloadBallWaves i:nth-child(3) {
+  bottom: 6px;
+  opacity: 0.45;
+  animation-duration: var(--ui-motion-wave-fast);
+}
+.downloadBallWaves i:nth-child(3) path { fill: color-mix(in srgb, var(--ball-tone) 65%, var(--ui-text)); }
+/* The docked centre is off screen: keep the waves in the visible half. */
+.downloadBallDock.right.docked .downloadBallWaves { translate: -13px 0; }
+.downloadBallDock.left.docked .downloadBallWaves { translate: 13px 0; }
 
 .downloadBallSpinning .downloadBallIcon { animation: downloadBallBreathe var(--ui-motion-loop) var(--ui-ease-in-out) infinite; }
 .downloadBallDock.peek .downloadBallCore { animation: downloadBallArrive var(--ui-motion-slow) var(--ui-ease-standard); }
@@ -1532,6 +1580,10 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 @keyframes downloadBallArrive {
   from { transform: scale(1.14); }
   to { transform: scale(1); }
+}
+@keyframes downloadBallWaveMove {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 
 .downloadCenter {
