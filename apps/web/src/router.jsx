@@ -56,6 +56,8 @@ export function createApplicationRouter(runtimeFrame) {
           { path: 'settings' },
           { path: 'me' },
           { path: 'device' },
+          { path: 'backup' },
+          { path: 'games/:platform/:gameKey' },
           { path: 'notices' },
           { path: 'downloads' },
           { path: 'netplay' },
