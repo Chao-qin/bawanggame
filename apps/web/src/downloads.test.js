@@ -479,30 +479,21 @@ test('ack ignores a task that is still downloading', async () => {
   await queue.cancel('game:live')
 })
 
-test('a second restore leaves the current document queue untouched', async () => {
-  const all = bytes('abcdefghij')
+test('restore reads the saved queue once per document', async () => {
   const store = createMemoryStore()
-  const fetcher = gatedFetch(all, { chunk: 4 })
-  const queue = manager(store, fetcher.fetchImpl)
-  const promise = queue.start({ id: 'game:restore-live', url: '/jar/live.jar', label: 'L' })
-  await waitFor(() => fetcher.started === 1)
-  fetcher.release()
-  await waitFor(() => queue.list()[0]?.loaded === 4)
+  const now = Date.now()
+  await store.put({ id: 'game:first', url: '/jar/first.jar', label: 'First', status: 'interrupted', loaded: 4, total: 4, client: 'test-tab', createdAt: now, updatedAt: now })
+  await store.append('game:first', 0, new Blob([bytes('abcd')]))
+  const queue = manager(store, async () => { throw new Error('must not fetch') })
+  const first = await queue.restore()
+  assert.deepEqual(first.map((job) => job.id), ['game:first'])
 
-  // A tray remount calls restore() again; it must not turn the running job into an interrupted stored copy.
-  const again = await queue.restore()
-  assert.equal(again.length, 1)
-  assert.equal(again[0].status, 'downloading')
-  assert.equal(again[0].live, true)
-  assert.equal(again[0].loaded, 4)
-
-  queue.pause('game:restore-live')
-  await waitFor(() => queue.list()[0]?.status === 'paused')
-  const paused = await queue.restore()
-  assert.equal(paused[0].status, 'paused')
-  assert.equal(paused[0].live, true)
-  await queue.cancel('game:restore-live')
-  await promise.catch(() => {})
+  // A later stored record is not picked up by this document: the queue is a one-shot snapshot.
+  await store.put({ id: 'game:later', url: '/jar/later.jar', label: 'Later', status: 'interrupted', loaded: 4, total: 4, client: 'test-tab', createdAt: now + 1, updatedAt: now + 1 })
+  await store.append('game:later', 0, new Blob([bytes('efgh')]))
+  const second = await queue.restore()
+  assert.deepEqual(second.map((job) => job.id), ['game:first'])
+  assert.ok((await store.list()).some((job) => job.id === 'game:later'))
 })
 
 test('a ready download is not purged by the interrupted-task TTL', async () => {

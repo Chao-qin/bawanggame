@@ -1,5 +1,8 @@
 /* Browser checks for the floating download ball, its recovery states and the boot overlay geometry.
  *
+ * The recovery checks read games/jar/*.jar. These JARs are gitignored: copy them into games/jar before running this
+ * script (the store itself also needs them for the local JAR server).
+ *
  * Needs a dev server (VERIFY_BASE_URL=http://127.0.0.1:5173/) whose /style, /config and /java proxy to the server. The
  * script serves its own Range-capable files (including real JARs from games/jar) so a download can be paused, the page
  * reloaded and the rest fetched with `Range: bytes=<loaded>-` — exactly what a real refresh does.
@@ -286,7 +289,7 @@ try {
     return { size: blob.size, head, tail }
   })()`)
   check('DOWN-4 a finished download keeps its bytes for the library', leftovers.jobs >= 1 && leftovers.chunks > 0 && storedBytes?.size === SIZE && storedBytes.head.join(',') === '0,1,2,3', { leftovers, storedBytes })
-  check('DOWN-5 the resumed file is complete at both ends', storedBytes?.size === SIZE && storedBytes.tail.length === 4)
+  check('DOWN-5 the resumed file is complete at both ends', storedBytes?.size === SIZE && storedBytes.head.join(',') === '0,1,2,3' && storedBytes.tail.join(',') === '43,44,45,46', storedBytes)
   await evaluate(`window.__queue.ack(${JSON.stringify(id)}).then(() => true)`)
   const cleared = await dbCounts()
   check('DOWN-5b acknowledging releases the chunks', cleared.jobs === 0 && cleared.chunks === 0, cleared)
@@ -309,6 +312,25 @@ try {
   await evaluate(`[...document.querySelectorAll('.downloadCenter .downloadAction')].find((node) => node.textContent === '收起')?.click(); true`)
   await sleep(2200)
   check('BALL-3 closing docks it again after two seconds', await evaluate(`document.querySelector('.downloadBallDock')?.classList.contains('docked')`))
+
+  // Tapping the backdrop closes the center without letting the same touch activate the page or the game below it.
+  await openCenter()
+  await evaluate(`(() => {
+    const probe = document.createElement('button')
+    probe.id = 'verify-under'
+    probe.textContent = 'under'
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:140px;height:80px;z-index:708'
+    probe.addEventListener('click', () => { window.__underClicks = (window.__underClicks || 0) + 1 })
+    window.__underClicks = 0
+    document.body.append(probe)
+    return true
+  })()`)
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 70, y: 40 }] })
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await sleep(350)
+  const backdrop = await evaluate(`({ underClicks: window.__underClicks || 0, open: !!document.querySelector('.downloadCenter') })`)
+  check('BACKDROP-1 a backdrop tap closes the center without clicking the content below', backdrop.underClicks === 0 && !backdrop.open, backdrop)
+  await evaluate(`document.getElementById('verify-under')?.remove(); true`)
 
   // The ball stays out of the emulator picture: put a full-width virtual screen across the middle and check it moves.
   await evaluate(`(() => {

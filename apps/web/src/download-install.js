@@ -19,7 +19,7 @@ export async function installDownloaded(job, queue = downloads()) {
   if (!canInstall(job)) throw new Error('这个下载没有可用的入库信息')
   const installer = job.installer
   const blob = await queue.readBlob(job.id)
-  if (!blob) throw new Error('已下载的文件不完整，请删除后重新下载')
+  if (!blob) throw new Error('下载分块已不可用（可能已在另一个页面入库或已被清理），请删除这条任务')
   let duplicate = false
   try {
     if (installer.type === 'j2me') {

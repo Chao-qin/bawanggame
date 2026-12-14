@@ -270,6 +270,8 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
     await restored
   }
 
+  // Runs once per document (ensureReady caches it): the in-memory queue is authoritative and is never replaced by an
+  // older stored snapshot.
   async function restore() {
     if (!storage) return
     let saved = []
@@ -288,10 +290,6 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         if (expired && job.status !== DOWNLOAD_STATUS.ready) await storage.remove(job.id).catch(() => {})
         continue
       }
-      // A second restore (the tray mounts again after a framed game) must not replace the queue's live object with
-      // the older stored copy: that would clear `live` on a paused store download and let the center install it while
-      // its original caller is still waiting. The in-memory job is authoritative while this document owns it.
-      if (jobs.has(job.id)) continue
       // An unfinished task expires; a finished one waits for its install however long the player takes.
       if (expired && job.status !== DOWNLOAD_STATUS.ready) {
         await storage.remove(job.id).catch(() => {})
