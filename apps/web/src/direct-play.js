@@ -26,6 +26,7 @@ export function messageOf(error) {
   if (error?.code === 'cancelled') return '下载已取消。'
   if (error?.code === 'direct_link_missing') return '这个链接里的游戏还没有安装，链接里也没有可下载的来源。请回到游戏库重新选择游戏。'
   if (error?.code === 'direct_link_invalid') return '这个链接不完整，无法确认游戏来源。'
+  if (error?.code === 'already_installed' || error?.code === 'already_exists') return '这款游戏已经安装在本机，请回到游戏库启动。'
   if (error?.code === 'quota_exceeded') return '本机存储空间不足，无法安装游戏。'
   if (error?.code === 'storage_unavailable' || error?.code === 'storage_blocked') return '本机存储不可用，无法安装游戏。'
   return error?.message || '游戏下载失败，请检查网络后重试。'
@@ -38,9 +39,46 @@ function localJarList() {
   return window.LocalJars.list()
 }
 
-async function findLocalJar(id) {
+function notifyLocalChange() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('xiaochao:local-change'))
+}
+
+async function sha256Hex(blob) {
+  try {
+    if (typeof crypto === 'undefined' || !crypto.subtle) return ''
+    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  } catch (_) {
+    return ''
+  }
+}
+
+/**
+ * The record this store link already has on the device. Besides the source id it recognizes the store's own file
+ * name and, after a download, the JAR's SHA-256: a game imported from a file before has no source id, but it is still
+ * the same game and must play instead of turning into an "already installed" error.
+ */
+async function findLocalJar(id, name = '', blob = null) {
   const records = await localJarList()
-  return (records || []).find((record) => String(record.sourceId) === String(id)) || null
+  const list = records || []
+  const bySource = list.find((record) => String(record.sourceId) === String(id))
+  if (bySource) return bySource
+  if (name) {
+    const file = localJarName(name, id)
+    const byFile = list.find((record) => record.file === file)
+    if (byFile) return byFile
+  }
+  if (blob) {
+    const sha256 = await sha256Hex(blob)
+    if (sha256) {
+      const bySha = list.find((record) => record.sha256 === sha256)
+      if (bySha) return bySha
+    }
+    // Storage without Web Crypto: a unique manifest name is still enough to recover the installed copy.
+    const named = name ? list.filter((record) => record.name === name) : []
+    if (named.length === 1) return named[0]
+  }
+  return null
 }
 
 async function findLocalFlash(dedupeKey) {
@@ -73,11 +111,11 @@ function installedFlash(game, record, name) {
 async function ensureStoreJar(game, phase) {
   const id = String(game.sourceId || '')
   if (!J2ME_STORE_ID.test(id)) throw directError('direct_link_invalid', '游戏来源编号无效')
-  const installed = await findLocalJar(id)
+  const name = game.name || localJarName('', id)
+  const installed = await findLocalJar(id, name)
   if (installed) return installedJar(game, installed)
 
   const path = '/__52java/download?id=' + encodeURIComponent(id)
-  const name = game.name || localJarName('', id)
   const jobId = `store:j2me:${id}`
   let blob
   if (onlineMode() === 'host') {
@@ -105,10 +143,11 @@ async function ensureStoreJar(game, phase) {
     record = await installJar({ id, name, iconUrl: game.iconUrl, blob })
   } catch (error) {
     if (error?.code !== 'already_installed' && error?.code !== 'already_exists') throw error
-    record = await findLocalJar(id)
+    record = await findLocalJar(id, name, blob)
     if (!record) throw error
   }
   if (onlineMode() !== 'host') await downloads().ack(jobId).catch(() => {})
+  notifyLocalChange()
   return installedJar(game, record)
 }
 
@@ -130,9 +169,9 @@ async function ensureFlashStore(game, phase) {
       if (body?.game?.name) detail = { ...detail, ...body.game }
     }
   } catch (_) {}
-  phase({ label: '正在下载游戏…' })
   const jobId = `store:flash:${code}`
   const host = onlineMode() === 'host'
+  phase(host ? { label: '正在下载游戏…' } : { label: '正在下载游戏…', jobId })
   const fetchBlob = host
     ? () => withIdleWatch(async (watch) => {
       const response = await onlineFetch(suffix, watch.signal)
@@ -155,6 +194,7 @@ async function ensureFlashStore(game, phase) {
     if (!record) throw error
   }
   if (!host) await downloads().ack(jobId).catch(() => {})
+  notifyLocalChange()
   return installedFlash(game, record, detail.name)
 }
 
@@ -170,7 +210,7 @@ async function ensureDirectSwf(game, phase) {
 
   const name = game.name || 'Flash 游戏'
   const jobId = `store:swf:${sourceUrl}`
-  phase({ label: '正在下载游戏…' })
+  phase({ label: '正在下载游戏…', jobId })
   let record
   try {
     record = await addFromUrl(sourceUrl, { name }, () => downloads().fetchBlob({
@@ -186,6 +226,7 @@ async function ensureDirectSwf(game, phase) {
     if (!record) throw error
   }
   await downloads().ack(jobId).catch(() => {})
+  notifyLocalChange()
   return installedFlash(game, record, name)
 }
 

@@ -52,20 +52,15 @@ export function directSource(game) {
   return 'unknown'
 }
 
-/** True when opening the link will have to fetch something before the game can start. */
-export function needsDirectDownload(game) {
-  return ['store', 'flash', 'swf', 'local'].includes(directSource(game))
-}
-
-/** Link fields from the URL of a play route. */
+/** Link fields from the URL of a play route. A copied address may carry `id`/`url`/`code` without `src`. */
 export function sourceFromQuery(query) {
-  const src = String(query.get('src') || '').trim()
-  if (!src) return null
-  const source = { src }
-  if (query.get('id')) source.sourceId = query.get('id')
-  if (query.get('url')) source.sourceUrl = query.get('url')
-  if (query.get('code')) source.storeCode = query.get('code').toUpperCase()
-  return source
+  const source = {
+    src: String(query.get('src') || '').trim(),
+    sourceId: String(query.get('id') || '').trim(),
+    sourceUrl: String(query.get('url') || '').trim(),
+    storeCode: String(query.get('code') || '').trim().toUpperCase(),
+  }
+  return source.src || source.sourceId || source.sourceUrl || source.storeCode ? source : null
 }
 
 /** The play route of a game, with its source when the game has one. `local` follows the game's own flag. */

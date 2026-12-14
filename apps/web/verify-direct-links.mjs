@@ -204,6 +204,8 @@ try {
   // 2. A shared 52java link on a device without the game downloads, installs and enters it.
   await navigate('/play/j2me/link-verify.jar?tab=j2me&name=%E9%93%BE%E6%8E%A5%E9%AA%8C%E8%AF%81%E6%B8%B8%E6%88%8F&src=store&id=12')
   check('store link shows the direct-play gate', await waitFor("!!document.querySelector('.directGate')", 3_000))
+  const noPlayerYet = await evaluate("!document.querySelector('.runtimeToolbar') && !document.querySelector('.runtimeFrame') && !document.querySelector('ruffle-player')")
+  check('direct link shows the gate before a player mounts', noPlayerYet)
   const installed = await waitFor("location.hash.includes('local=1') || !!document.querySelector('.runtimeToolbar')", 20_000)
   const hash = await evaluate('location.hash')
   const stored = await evaluate(`new Promise((resolve) => { const open = indexedDB.open('j2me-local', 2); open.onsuccess = () => { const db = open.result; const tx = db.transaction('jars', 'readonly'); const req = tx.objectStore('jars').getAll(); req.onsuccess = () => resolve((req.result || []).some((row) => String(row.sourceId) === '12')); req.onerror = () => resolve(false) }; open.onerror = () => resolve(false) })`)
@@ -218,11 +220,25 @@ try {
   const flashDetail = flashMounted ? await evaluate('location.hash') : await evaluate("JSON.stringify({ view: !!document.querySelector('.flashRuntimeView'), ruffle: document.querySelectorAll('ruffle-player').length, failure: document.querySelector('.runtimeFailure')?.innerText || '', text: document.body.innerText.slice(0, 200) })")
   check('direct SWF link downloads, installs and mounts the player', swfInstalled && flashMounted, swfGate ? flashDetail : `${flashDetail} (download finished before the gate was sampled)`)
 
-  // 4. A local-only link without bytes is explained, not handed to the runtime.
-  await navigate('/play/j2me/missing.jar?tab=j2me&name=%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%B8%B8%E6%88%8F&local=1')
+  // Hot start: the app host delivers a new game while one is running. The page's router must ask before leaving, so
+  // the current game's save flush runs.
+  await evaluate(`window.dispatchEvent(new CustomEvent('xiaochao:launch', { detail: { route: '/play/flash/fruit-madness.swf?tab=flash&name=Fruit%20Madness&src=bundled', at: Date.now() } }))`)
+  const askedToLeave = await waitFor("!!document.querySelector('.exitConfirm')", 4_000)
+  const exitText = askedToLeave ? await evaluate("document.querySelector('.exitConfirm')?.innerText || ''") : ''
+  check('a hot launch asks before leaving the running game', askedToLeave && exitText.includes('退出当前游戏'), exitText)
+  await evaluate(`[...document.querySelectorAll('.exitConfirm button')].find((node) => node.textContent.includes('继续游戏'))?.click()`)
+
+  // 4. A local-only link without bytes is explained, not handed to the runtime. Reload: this is a new open, so the
+  // guide's once-per-open state starts again and the gate variant is exercised.
+  await send('Page.navigate', { url: `${BASE_URL}#/play/j2me/missing.jar?tab=j2me&name=%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%B8%B8%E6%88%8F&local=1` })
+  await sleep(400)
+  await send('Page.reload', { ignoreCache: true })
+  await sleep(1_000)
   const explained = await waitFor("!!document.querySelector('.directGateError')", 5_000)
   const text = explained ? await evaluate("document.querySelector('.directGateError').textContent") : ''
   check('a link without a source shows an explanation', explained && text.includes('没有安装'), text)
+  // The guide must still reach a page that opens straight into the gate (it is the compact variant there).
+  check('the app guide also appears over the direct-play gate', await waitFor("!!document.querySelector('.appGuidePill')", 9_000))
   const returned = await evaluate(`(async () => { const button = [...document.querySelectorAll('.directGate button')].find((node) => node.textContent.includes('返回大厅')); if (!button) return false; button.click(); await new Promise((resolve) => setTimeout(resolve, 500)); return location.hash.startsWith('#/library/') })()`)
   check('the failure page returns to the lobby', returned)
 

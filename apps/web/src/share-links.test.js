@@ -5,7 +5,6 @@ import {
   buildPlayRoute,
   directSource,
   flashStoreCode,
-  needsDirectDownload,
   shareOrigin,
   shareRoute,
   shareSource,
@@ -74,6 +73,7 @@ test('builds and reads the source fields of a route', () => {
     '/play/j2me/a%20b.jar?tab=j2me&name=%E5%90%8D%E5%AD%97&local=1&src=store&id=9')
   const query = new URLSearchParams('src=store&id=9&url=https%3A%2F%2Fx%2Fa.swf&code=ab-1')
   assert.deepEqual(sourceFromQuery(query), { src: 'store', sourceId: '9', sourceUrl: 'https://x/a.swf', storeCode: 'AB-1' })
+  assert.deepEqual(sourceFromQuery(new URLSearchParams('id=9')), { src: '', sourceId: '9', sourceUrl: '', storeCode: '' })
   assert.equal(sourceFromQuery(new URLSearchParams('name=x')), null)
 })
 
@@ -84,9 +84,6 @@ test('classifies what a direct link needs before it can play', () => {
   assert.equal(directSource(importedJar), 'local')
   assert.equal(directSource(bundledFlash), 'bundled')
   assert.equal(directSource(mrp), 'mrp')
-  assert.equal(needsDirectDownload(storeJar), true)
-  assert.equal(needsDirectDownload(jar), false)
-  assert.equal(needsDirectDownload(mrp), false)
 })
 
 test('links point at the public site from local dev, the app and the packaged page', () => {

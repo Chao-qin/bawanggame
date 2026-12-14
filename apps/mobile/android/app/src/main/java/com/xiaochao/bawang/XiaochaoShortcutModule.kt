@@ -96,17 +96,20 @@ class XiaochaoShortcutModule(private val context: ReactApplicationContext) : Rea
   }
 
   private fun buildIcon(iconBase64: String, iconUrl: String, fallbackColor: String, name: String): Bitmap {
+    // The page normally draws the cover and the badge together. Use that finished image as is: composing it again
+    // would add a second badge (and the old fallback put it in the wrong corner).
+    decodeBase64(iconBase64)?.let { return it }
     val size = 256
     val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(result)
     canvas.drawColor(parseColor(fallbackColor, name))
-    val art = decodeBase64(iconBase64) ?: download(iconUrl)
+    val art = download(iconUrl)
     if (art != null) {
       drawCover(canvas, art, 8f, 8f, size - 16f, size - 16f)
-      drawBadge(canvas, size, 48f, 44f)
+      drawBadge(canvas, size - 49f, size - 49f, 43f)
     } else {
       // No cover at all: the app's mark itself, still recognisable on the launcher.
-      drawBadge(canvas, size, size / 2f, size * 0.34f)
+      drawBadge(canvas, size / 2f, size / 2f, size * 0.34f)
     }
     return result
   }
@@ -125,9 +128,8 @@ class XiaochaoShortcutModule(private val context: ReactApplicationContext) : Rea
     canvas.restore()
   }
 
-  /** The app mark in a pale ring, bottom-right unless `centerX`/`radius` place it in the middle. */
-  private fun drawBadge(canvas: Canvas, size: Int, centerX: Float, radius: Float) {
-    val centerY = if (centerX == size / 2f) size / 2f else size - 49f
+  /** The app mark in a pale ring at an explicit centre. */
+  private fun drawBadge(canvas: Canvas, centerX: Float, centerY: Float, radius: Float) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = Color.rgb(255, 252, 245)
     canvas.drawCircle(centerX, centerY, radius, paint)

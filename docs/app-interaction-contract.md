@@ -41,8 +41,9 @@ is identifiable by ID, owned by a module, and either covered by a check or expli
 |---|---|---|---|
 | ENTRY-1 | The packaged host renders no install shortcut, no desktop-site notice and no browser-menu instruction. | `InstallShortcutButton.jsx`, `DesktopSiteNotice.jsx` | browser: `?host=rn` header has no 桌面 action; no notice even under an emulated desktop-mode phone that shows it in the browser host |
 | ENTRY-2 | Player-facing copy names the device/app in the packaged host. 浏览器 appears only when the browser is the actual subject. Storage, download and permission errors follow this rule. | components/runtime copy | manual/code review |
-| ENTRY-3 | External links leave the app for the system browser. The app's own routes stay inside the WebView. | `apps/mobile/App.tsx` | manual/device |
+| ENTRY-3 | External links leave the app for the system browser. The app's own routes stay inside the WebView; verified App Links for `bawanggame.asia` and `xiaochao://` shortcuts are app routes, not external pages. | `apps/mobile/App.tsx`, `MainActivity.kt` | manual/device |
 | ENTRY-4 | The browser host keeps PWA affordances: the install shortcut and desktop-site notice still work there. | same as ENTRY-1 | browser: normal host still has 桌面 |
+| ENTRY-5 | A home-screen shortcut or App Link enters the app directly into its game. A game link that is already running is not re-navigated; leaving a different running game first goes through the exit confirmation and save flush. | `App.jsx`, `XiaochaoLaunch.kt`, `Library.jsx` | browser: launch event on a running game shows the exit confirmation; device: shortcut cold/hot start |
 
 ### Motion
 
@@ -60,7 +61,7 @@ is identifiable by ID, owned by a module, and either covered by a check or expli
 | HOST-1 | `responsive.js` is the only owner of viewport, orientation, visual-viewport and host-inset listeners. Components consume its CSS variables, data attributes and event. | `responsive.js` | review |
 | HOST-2 | Safe-area insets come from the host bridge; the app draws into the cutout, the system bars are immersive, and rotation/keyboard changes are honored. | `responsive.js`, `App.tsx`, `MainActivity.kt` | manual/device |
 | HOST-3 | The packaged host keeps a fixed origin, registers no service worker and answers back/online/haptics/orientation through the bridge. The browser host keeps the normal HTTP/SW behavior. | `main.jsx`, `apps/mobile/src/host/` | manual/device |
-| HOST-4 | Browser-only APIs degrade gracefully in the packaged host; app-only capabilities are announced through `hostCapabilities` and checked before use. | `online.js`, `apps/mobile/src/host/protocol.ts` | review |
+| HOST-4 | Browser-only APIs degrade gracefully in the packaged host; app-only capabilities (including `shortcut.create`) are announced through `hostCapabilities` and checked before use. | `online.js`, `apps/mobile/src/host/protocol.ts` | review |
 
 ## Regression Matrix
 

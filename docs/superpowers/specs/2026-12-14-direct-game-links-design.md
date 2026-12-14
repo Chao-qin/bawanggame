@@ -36,7 +36,7 @@
 
 ## App 下载引导
 
-`AppDownloadGuide` 只在浏览器页面出现（App、已安装 PWA 不显示）。大厅用底部卡片，游戏中用左下角小胶囊；首次出现延迟 2.4s/7s，关闭后本次打开不再出现，刷新/重新打开会再次出现。文案从 8 条真实理由中随机选择，第一条强调“游戏链接一点就进”。
+`AppDownloadGuide` 只在浏览器页面出现（App、已安装 PWA 不显示）。大厅用底部卡片，游戏中、直达下载页和键盘/后台等子页用左下角小胶囊；首次出现延迟 2.4s/7s，关闭后本次打开不再出现，刷新/重新打开会再次出现。文案从 8 条真实理由中随机选择，第一条强调“游戏链接一点就进”。
 
 ## 桌面快捷方式
 
@@ -45,8 +45,8 @@ Web 端在游戏菜单显示「添加到桌面」（仅 App 内、且原生模�
 1. `game-shortcut.js` 尽量用 Canvas 合成 256px 图标：游戏封面 + 右下角品牌角标；远程图片无 CORS 时把地址交给原生。
 2. 原生 `XiaochaoShortcut` 用 `ShortcutManager.requestPinShortcut` 请求放置图标；桌面不支持固定时退化为长按应用图标的动态快捷方式。
 3. 快捷方式 Intent 为 `xiaochao://open?route=%23/play/...`，`MainActivity` 在 `onCreate`/`onNewIntent` 中取出路由。
-4. `XiaochaoLaunch` 在 React 挂载前缓存初始路由；`App.tsx` 把它放进首次 WebView 地址的 hash，运行中收到的新 Intent 通过注入 hash 导航。
-5. 同一快捷方式连续点击两次也会触发新的导航（带时间戳的 launch request）。
+4. `XiaochaoLaunch` 在 React 挂载前缓存初始路由；冷启动把它放进首次 WebView 地址的 hash，运行中收到的新 Intent 通过页面事件 `xiaochao:launch` 交给 React Router，绝不直接写 `location.hash`——否则会绕过游戏退出确认与存档刷新。页面处理后再向宿主回 `launch.handled`（带 `at`），宿主未收到回执时重发。
+5. 已在同一游戏内时再次点击快捷方式不重复导航；若停在直达失败页则重试，若运行失败页则重新加载。切到另一个游戏时先走退出确认，确认后完成存档刷新再进入目标链接。
 
 ## App Links
 

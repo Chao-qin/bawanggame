@@ -40,8 +40,13 @@ function AppContent() {
   // A shortcut or App Link may start the app before React does. The initial route waits for that hand-off, so the
   // page's first load already points at the game instead of flashing the lobby.
   const launchRouteRef = useRef('')
-  // The timestamp makes tapping the same shortcut twice a new request, so it navigates even when the route is equal.
+  // The timestamp makes tapping the same shortcut twice a new request, so it can be handled even when the route is equal.
   const [launchRequest, setLaunchRequest] = useState<{ route: string; at: number } | null>(null)
+  const launchRequestRef = useRef<{ route: string; at: number } | null>(null)
+  launchRequestRef.current = launchRequest
+  // The route baked into the first page load; its launch request is already applied and must not be re-delivered.
+  const originLaunchAt = useRef<number | null>(null)
+  const handledLaunchAt = useRef(new Set<number>())
   const [launchReady, setLaunchReady] = useState(Platform.OS !== 'android')
   const [outdatedWebView, setOutdatedWebView] = useState<number | null>(null)
   // 「知道了」 holds until the app restarts; every page load announces itself again (app.ready).
@@ -66,6 +71,9 @@ function AppContent() {
       // not from the WebView's cache. A launch route rides in the hash, which the site's router reads as a play page.
       const launch = launchRouteRef.current
       setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}${launch ? '#' + launch : ''}`)
+      // The cold-start route is in the URL: remember it as applied, and never replay it on a later retry/reload.
+      originLaunchAt.current = launchRequestRef.current?.at ?? null
+      launchRouteRef.current = ''
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : String(startError))
     }
@@ -99,11 +107,23 @@ function AppContent() {
     }
   }, [])
 
-  // An intent that arrives after the page is already loaded navigates it in place; a reload would lose game state.
+  // An intent that arrives while the app is running is delivered as a page event, not as a raw hash write: the page's
+  // router owns the navigation, so leaving a running game still goes through its exit confirmation and save flush.
+  // The page acknowledges the launch; until it does, the event is re-sent (a page may still be loading).
   useEffect(() => {
-    if (!origin || !launchRequest) return
-    const hash = '#' + launchRequest.route.replace(/^#/, '')
-    injectJavaScript(`if (window.location.hash !== ${JSON.stringify(hash)}) window.location.hash = ${JSON.stringify(hash)}; true;`)
+    if (!origin || !launchRequest) return undefined
+    const { route, at } = launchRequest
+    if (originLaunchAt.current === at || handledLaunchAt.current.has(at)) return undefined
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let attempts = 0
+    const fire = () => {
+      if (handledLaunchAt.current.has(at) || attempts >= 4) return
+      attempts += 1
+      injectJavaScript(`window.dispatchEvent(new CustomEvent('xiaochao:launch', { detail: ${JSON.stringify({ route, at })} })); true;`)
+      timer = setTimeout(fire, 1200)
+    }
+    fire()
+    return () => { if (timer) clearTimeout(timer) }
   }, [injectJavaScript, launchRequest, origin])
 
   useEffect(() => {
@@ -147,6 +167,14 @@ function AppContent() {
     if (!message) return
     if (message.type === 'app.ready') {
       if (Platform.OS === 'ios' && !webViewWarningDismissed.current) setOutdatedWebView(outdatedWebViewVersion((message.payload as { userAgent?: unknown } | undefined)?.userAgent))
+      return
+    }
+    if (message.type === 'launch.handled') {
+      const at = (message.payload as { at?: unknown } | undefined)?.at
+      if (typeof at === 'number') {
+        handledLaunchAt.current.add(at)
+        if (launchRequestRef.current?.at === at) setLaunchRequest(null)
+      }
       return
     }
     if (message.type === 'notices.dismissed' || message.type === 'notices.read') {

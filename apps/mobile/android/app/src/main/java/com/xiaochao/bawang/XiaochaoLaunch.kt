@@ -16,7 +16,9 @@ object XiaochaoLaunch {
     val data = intent.data ?: return null
     val raw = when {
       data.scheme.equals("xiaochao", ignoreCase = true) -> data.getQueryParameter("route")
-      data.scheme.equals("https", ignoreCase = true) && data.host.equals("bawanggame.asia", ignoreCase = true) -> data.fragment
+      // encodedFragment keeps the route's own percent-encoding; getFragment() would decode `%26`/`%3D` into the
+      // separators of the play route's query string, truncating a SWF address or a game name.
+      data.scheme.equals("https", ignoreCase = true) && data.host.equals("bawanggame.asia", ignoreCase = true) -> data.encodedFragment
       else -> null
     }
     return normalize(raw)
@@ -34,7 +36,10 @@ object XiaochaoLaunch {
   fun deliver(route: String?) {
     val value = normalize(route) ?: return
     pending = value
-    listener?.invoke(value)
+    // A running bridge receives the event now; keeping it pending would replay this launch after a later JS reload.
+    val handler = listener
+    if (handler != null) pending = null
+    handler?.invoke(value)
   }
 
   @Synchronized
@@ -47,7 +52,7 @@ object XiaochaoLaunch {
   @Synchronized
   fun listen(handler: (String) -> Unit) {
     listener = handler
-    // Emitted again if the module mounted after the intent arrived; App.tsx treats a repeated route as harmless.
+    // Emitted if the module mounted after the intent arrived; getLaunchRoute() also consumes the same pending route.
     pending?.let(handler)
   }
 

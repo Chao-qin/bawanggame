@@ -21,7 +21,7 @@ import { AppDownloadGuide } from './components/AppDownloadGuide.jsx'
 import { DirectPlayGate } from './components/DirectPlayGate.jsx'
 import { DownloadTray } from './DownloadTray.jsx'
 import { ensureDirectGame, messageOf } from './direct-play.js'
-import { buildPlayRoute } from './share-links.js'
+import { buildPlayRoute, sourceFromQuery } from './share-links.js'
 import { NoticeCenter, UpdateNotices, useUpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
@@ -593,10 +593,11 @@ export default function App() {
   const gameName = query.get('name') || gameFile.split('/').pop() || gameFile
   const gameLocal = query.get('local') === '1'
   const gameKind = params.kind
-  const gameSrc = query.get('src') || ''
-  const gameSourceId = query.get('id') || ''
-  const gameSourceUrl = query.get('url') || ''
-  const gameStoreCode = query.get('code') || ''
+  const gameSource = sourceFromQuery(query)
+  const gameSrc = gameSource?.src || ''
+  const gameSourceId = gameSource?.sourceId || ''
+  const gameSourceUrl = gameSource?.sourceUrl || ''
+  const gameStoreCode = gameSource?.storeCode || ''
   // Same object for the same game across renders (see RuntimeFramePage).
   const game = useMemo(() => (routeType === 'play' && GAME_KINDS.has(gameKind) && gameFile
     ? { kind: gameKind, file: gameFile, name: gameName, vendor: '', desc: '', size: 0, iconUrl: null, local: gameLocal, src: gameSrc, sourceId: gameSourceId, sourceUrl: gameSourceUrl, storeCode: gameStoreCode }
@@ -698,7 +699,9 @@ export default function App() {
       })
       if (run !== directRun.current) return
       pendingDirectPlay.current = routePath({ ...requested, game: resolved })
-      setDirectOpen(null)
+      // Keep the gate up until the lobby has pushed the resolved game entry. Clearing it here could render a player
+      // for one commit before that navigation, which is exactly the runtime failure this gate exists to prevent.
+      setDirectOpen((current) => ({ ...current, status: 'working', game: requested.game, label: '正在进入游戏…' }))
       // The app's own redirect, not the player leaving a game: without this the blocker stopped it, popped an exit
       // confirmation over a game that had not started, and the lobby navigation that followed relaunched the game.
       exitingRef.current = true
@@ -727,11 +730,68 @@ export default function App() {
     resolveDirectPlay(route)
   }, [route, resolveDirectPlay])
 
-  useNativeBack(Boolean(directOpen), leaveDirectPlay, { escape: true })
+  const directPath = route.type === 'play' ? routePath(route) : ''
+  const directUnresolved = route.type === 'play' && !location.state?.xiaochaoGameEntry && directEntryPath.current !== directPath
+  const directGate = directOpen || (directUnresolved
+    ? { status: 'working', game: route.game, label: '正在检查本机游戏…' }
+    : null)
+  const directBlocking = Boolean(directGate)
+
+  // A launch route that arrives while the page runs (shortcut/App Link hot start). The app host sends an event, never a
+  // raw hash write: React Router then owns the navigation, so a running game still gets its exit confirmation and save
+  // flush. The page acknowledges the launch so the host stops re-sending it.
+  useEffect(() => {
+    const launch = (event) => {
+      const detail = event.detail || {}
+      const target = typeof detail.route === 'string' ? detail.route : ''
+      const acknowledge = () => {
+        try { window.__XIAOCHAO_RN_HOST__?.send?.('launch.handled', { at: detail.at }) } catch (_) {}
+      }
+      if (!target.startsWith('/play/')) {
+        acknowledge()
+        return
+      }
+      let parsed = null
+      try {
+        const url = new URL(target, window.location.origin)
+        const match = /^\/play\/([^/]+)\/(.+)$/.exec(url.pathname)
+        if (match) parsed = { kind: decodeURIComponent(match[1]), file: decodeURIComponent(match[2]) }
+      } catch (_) {}
+      if (!parsed) {
+        acknowledge()
+        return
+      }
+      if (route.type === 'play' && route.game.kind === parsed.kind && route.game.file === parsed.file) {
+        // Already on this game. A failed gate can retry; a failed runtime can be reloaded. Otherwise nothing changes.
+        if (directOpen?.status === 'error') retryDirectPlay()
+        else if (document.querySelector('.runtimeFailure')) window.location.reload()
+        acknowledge()
+        return
+      }
+      acknowledge()
+      if (directBlocking) {
+        // No player is mounted yet: switch direct targets without asking to leave a game that never started.
+        directRun.current += 1
+        directEntryPath.current = ''
+        exitingRef.current = true
+        navigate(target, { replace: true })
+        setDirectOpen(null)
+        return
+      }
+      navigate(target)
+    }
+    window.addEventListener('xiaochao:launch', launch)
+    return () => window.removeEventListener('xiaochao:launch', launch)
+  }, [directBlocking, directOpen, navigate, retryDirectPlay, route])
+
+  // A navigation the app started itself must not keep the blocker suppressed on the page it lands on.
+  useEffect(() => { exitingRef.current = false }, [location.key])
+
+  useNativeBack(directBlocking, leaveDirectPlay, { escape: true })
 
   useEffect(() => {
-    if (blocker.state === 'blocked' && directOpen) leaveDirectPlay()
-  }, [blocker, directOpen, leaveDirectPlay])
+    if (blocker.state === 'blocked' && directBlocking) leaveDirectPlay()
+  }, [blocker, directBlocking, leaveDirectPlay])
 
   // A game opened by direct link gets a library entry beneath it, so back and exit land in the lobby. The
   // pending game lives in a ref, not in that entry's history state: state survives, and returning to the
@@ -746,6 +806,7 @@ export default function App() {
     if (route.type === 'library' && pendingDirectPlay.current) {
       const target = pendingDirectPlay.current
       pendingDirectPlay.current = null
+      setDirectOpen(null)
       navigate(target, { state: { xiaochaoGameEntry: true, originTab: route.tab } })
     }
   }, [location.state, navigate, resolveDirectPlay, route])
@@ -853,13 +914,13 @@ export default function App() {
     {keyboardSystem && <Suspense fallback={subPageLoading('键盘')}><KeyboardSystemPage scheme={route.scheme} onOpen={openScheme} onBack={closeSubPage} /></Suspense>}
     {adminPage && <Suspense fallback={subPageLoading('公告管理')}><AdminPage onBack={closeSubPage} /></Suspense>}
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
-    {playing && !directOpen && (FRAME_RUNTIME_KINDS.has(route.game.kind)
+    {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
-    {directOpen && <DirectPlayGate direct={directOpen} onRetry={retryDirectPlay} onBack={leaveDirectPlay} />}
+    {directGate && <DirectPlayGate direct={directGate} onRetry={retryDirectPlay} onBack={leaveDirectPlay} />}
     {/* A framed runtime carries its own ball inside the frame, where it can stay in the letterbox around the game
         picture. The lobby's ball would sit on top of the frame as a second ball over the emulator. */}
-    {!directOpen && !(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
-    <AppDownloadGuide variant={lobbyTab ? 'lobby' : playing && !directOpen ? 'play' : null} />
+    {!directGate && !(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
+    <AppDownloadGuide variant={lobbyTab ? 'lobby' : 'play'} />
   </>
 }

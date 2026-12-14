@@ -46,32 +46,51 @@ function loadImage(url, crossOrigin = true) {
   })
 }
 
+function absoluteIconUrl(value) {
+  if (!value) return ''
+  try {
+    const url = new URL(String(value), window.location.href)
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : ''
+  } catch (_) {
+    return ''
+  }
+}
+
 function coverDraw(context, image, box) {
   const scale = Math.max(box.width / image.width, box.height / image.height)
   const width = image.width * scale
   const height = image.height * scale
+  context.save()
+  context.beginPath()
+  context.rect(box.x, box.y, box.width, box.height)
+  context.clip()
   context.drawImage(image, box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height)
+  context.restore()
 }
 
 /** The game icon with the app badge, as PNG base64; `{ iconUrl }` lets the native side try when the canvas is tainted. */
 export async function composeShortcutIcon(game) {
-  if (typeof document === 'undefined') return { iconUrl: game?.iconUrl || '' }
+  const remoteIcon = absoluteIconUrl(game?.iconUrl)
+  if (typeof document === 'undefined') return { iconUrl: remoteIcon }
   const canvas = document.createElement('canvas')
   canvas.width = ICON_SIZE
   canvas.height = ICON_SIZE
   const context = canvas.getContext('2d')
-  if (!context) return { iconUrl: game?.iconUrl || '' }
+  if (!context) return { iconUrl: remoteIcon }
   const fallbackColor = colorForName(game?.name)
   context.fillStyle = fallbackColor
   context.fillRect(0, 0, ICON_SIZE, ICON_SIZE)
 
   const [art, badge] = await Promise.all([
-    loadImage(game?.iconUrl),
+    loadImage(remoteIcon || game?.iconUrl),
     loadImage(SHORTCUT_ICON, false),
   ])
   if (art) {
     coverDraw(context, art, { x: 8, y: 8, width: ICON_SIZE - 16, height: ICON_SIZE - 16 })
   } else {
+    // A remote cover that the browser cannot read is drawn by Android instead; only a truly missing cover falls back
+    // to the initial here.
+    if (remoteIcon) return { iconUrl: remoteIcon }
     const initial = [...String(game?.name || '游')][0] || '游'
     context.fillStyle = 'rgba(255,255,255,0.94)'
     context.font = '700 132px "PingFang SC", "Noto Sans SC", system-ui, sans-serif'
@@ -79,6 +98,8 @@ export async function composeShortcutIcon(game) {
     context.textBaseline = 'middle'
     context.fillText(initial, ICON_SIZE / 2, ICON_SIZE / 2 - 8)
   }
+  // The badge asset is same-origin; if it failed, let Android compose the badge around the cover.
+  if (!badge && remoteIcon) return { iconUrl: remoteIcon }
   // A soft pink-white badge ring keeps the app mark legible on any game artwork.
   const radius = 43
   const cx = ICON_SIZE - 49
@@ -100,7 +121,7 @@ export async function composeShortcutIcon(game) {
   }
   try {
     const dataUrl = canvas.toDataURL('image/png')
-    return { base64: dataUrl.slice(dataUrl.indexOf(',') + 1), iconUrl: game?.iconUrl || '' }
+    return { base64: dataUrl.slice(dataUrl.indexOf(',') + 1), iconUrl: remoteIcon }
   } catch (_) {
     // A remote icon without CORS taints the canvas. The native side downloads the address itself and adds the badge.
     return { iconUrl: game?.iconUrl || '' }
