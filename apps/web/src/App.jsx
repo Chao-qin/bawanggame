@@ -48,6 +48,10 @@ const KeyboardTestPage = lazy(() => import('./keyboard/KeyboardTestPage.jsx').th
 const KeyboardSystemPage = lazy(() => import('./keyboard/KeyboardSystemPage.jsx').then((module) => ({ default: module.KeyboardSystemPage })))
 const AdminPage = lazy(() => import('./admin/AdminPage.jsx').then((module) => ({ default: module.AdminPage })))
 const SaveCenterPage = lazy(() => import('./components/SaveCenterPage.jsx').then((module) => ({ default: module.SaveCenterPage })))
+const SettingsPage = lazy(() => import('./components/SettingsPage.jsx').then((module) => ({ default: module.SettingsPage })))
+const ProfilePage = lazy(() => import('./components/ProfilePage.jsx').then((module) => ({ default: module.ProfilePage })))
+const NoticesPage = lazy(() => import('./components/NoticesPage.jsx').then((module) => ({ default: module.NoticesPage })))
+const DownloadsPage = lazy(() => import('./components/DownloadsPage.jsx').then((module) => ({ default: module.DownloadsPage })))
 
 const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['flash-store', FlashStoreIcon], ['store', JavaStoreIcon]]
   .map(([id, Icon]) => ({ id, label: TAB_NAMES[id], Icon }))
@@ -586,6 +590,14 @@ export default function App() {
   const query = new URLSearchParams(location.search)
   const routeType = /^\/saves(\/|$)/.test(location.pathname)
     ? 'saves'
+    : location.pathname === '/settings'
+      ? 'settings'
+    : location.pathname === '/me'
+      ? 'me'
+    : location.pathname === '/notices'
+      ? 'notices'
+    : location.pathname === '/downloads'
+      ? 'downloads'
     : location.pathname === '/test/keyboard'
     ? 'keyboard-test'
     : /^\/keyboard(\/|$)/.test(location.pathname)
@@ -620,7 +632,15 @@ export default function App() {
           ? { type: 'admin' }
           : routeType === 'saves'
             ? { type: 'saves' }
-            : routeForLibrary(tab)
+            : routeType === 'settings'
+              ? { type: 'settings' }
+              : routeType === 'me'
+                ? { type: 'me' }
+                : routeType === 'notices'
+                  ? { type: 'notices' }
+                  : routeType === 'downloads'
+                    ? { type: 'downloads' }
+                    : routeForLibrary(tab)
   const [nativeBackSignal, requestBack] = useNativeBackRequest()
   const mainRef = useRef(null)
   const playing = route.type === 'play'
@@ -628,6 +648,10 @@ export default function App() {
   const keyboardSystem = route.type === 'keyboard'
   const adminPage = route.type === 'admin'
   const savesPage = route.type === 'saves'
+  const settingsPage = route.type === 'settings'
+  const profilePage = route.type === 'me'
+  const noticesPage = route.type === 'notices'
+  const downloadsPage = route.type === 'downloads'
   const savesDeep = routeType === 'saves'
     ? { platform: params.platform || '', gameKey: decodeRouteParam(params.gameKey), slot: decodeRouteParam(params.slot) }
     : null
@@ -957,6 +981,10 @@ export default function App() {
     {adminPage && <Suspense fallback={subPageLoading('公告管理')}><AdminPage onBack={closeSubPage} /></Suspense>}
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
     {savesPage && <SubPage title={savesDeep?.slot || '存档中心'} onBack={closeSaves}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage deep={savesDeep} /></Suspense></SubPage>}
+    {settingsPage && <SubPage title="设置" onBack={closeSubPage}><Suspense fallback={subPageLoading('设置')}><SettingsPage onOpenSaves={() => navigate('/saves')} onOpenProfile={() => navigate('/me')} /></Suspense></SubPage>}
+    {profilePage && <SubPage title="我的" onBack={closeSubPage}><Suspense fallback={subPageLoading('我的')}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} /></Suspense></SubPage>}
+    {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={subPageLoading('公告')}><NoticesPage /></Suspense></SubPage>}
+    {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={subPageLoading('下载中心')}><DownloadsPage /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}

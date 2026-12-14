@@ -317,6 +317,12 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     <section className="library">
       <ListHeading title={TAB_NAMES[kind]} />
       <ContinuePlaying kind={kind} games={all} onPlay={handlePlay} onOpenSaves={() => { window.location.hash = '#/saves' }} />
+      <nav className="libraryQuickLinks" aria-label="更多">
+        <a href="#/settings">设置</a>
+        <a href="#/me">我的</a>
+        <a href="#/notices">公告</a>
+        <a href="#/downloads">下载</a>
+      </nav>
       <a className="saveCenterEntry" href="#/saves">
         <span className="saveCenterEntryIcon" aria-hidden="true"><FolderOutline /></span>
         <span className="saveCenterEntryText">
