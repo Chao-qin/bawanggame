@@ -84,6 +84,7 @@ export function BackupPage({ onOpenSaves }) {
       const result = await applySaveImport(preview.plan, {
         catalog: catalog.current,
         beforeApply: async (plan) => {
+          if (!plan.apply.length) return
           const local = plan.apply.map((item) => item.local).filter(Boolean)
           setSnapshot(await saveImportSnapshot(local.length ? await buildPackage(local) : null, { created: createdSlots(plan) }))
         },
@@ -151,7 +152,7 @@ export function BackupPage({ onOpenSaves }) {
       <Text as="h3" size="heading">导入预览</Text>
       <Text size="meta" tone="muted">将导入 {preview.plan.apply.length} 个，跳过 {preview.plan.skip.length} 个（本地更新或跨游戏）。</Text>
       <div className="settingsChips">
-        <Button color="primary" loading={busy === 'import'} disabled={Boolean(busy)} onClick={confirmImport}>确认导入</Button>
+        <Button color="primary" loading={busy === 'import'} disabled={Boolean(busy) || !preview.plan.apply.length} onClick={confirmImport}>确认导入</Button>
         <Button fill="outline" disabled={Boolean(busy)} onClick={() => setPreview(null)}>取消</Button>
       </div>
     </SurfaceCard>}
