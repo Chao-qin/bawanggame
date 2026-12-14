@@ -38,6 +38,7 @@
   --ui-accent-ink: #04221d;
   --ui-accent-soft: #123a3a;
   --ui-danger: #ff8f86;
+  --ui-warning: #f4c76b;
   --ui-success: #6be3a2;
   --ui-focus: #9ff5e3;
   --ui-overlay: rgb(3 6 12 / 0.64);
@@ -60,6 +61,7 @@
   --ui-accent-ink: #ffffff;
   --ui-accent-soft: #d5ebe3;
   --ui-danger: #b3261e;
+  --ui-warning: #8a5a00;
   --ui-success: #1c6b3d;
   --ui-focus: #0b6f64;
   --ui-overlay: rgb(20 32 43 / 0.45);
@@ -82,6 +84,7 @@
   --ui-accent-ink: #2a0e03;
   --ui-accent-soft: #4a2516;
   --ui-danger: #ff9c94;
+  --ui-warning: #ffc861;
   --ui-success: #c9d66b;
   --ui-focus: #ffc9a8;
   --ui-overlay: rgb(10 6 3 / 0.66);
@@ -1314,74 +1317,169 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 .downloadBallDock.left { left: 0; }
 .downloadBallDock > * { pointer-events: auto; }
 
+/* The ball is a small sphere: a tinted core, a rim in the state colour and a progress ring that takes its colour
+   from the same state (accent while downloading, amber for a stopped task, red for a failure, green when the bytes
+   are ready to install). The docked half keeps the mark, see the side rules below. */
 .downloadBall {
+  --ball-tone: var(--ui-accent);
   position: relative;
   display: grid;
   place-items: center;
   width: 56px;
   height: 56px;
   padding: 0;
-  border: 1px solid var(--ui-border);
+  border: 0;
   border-radius: 50%;
-  background: var(--ui-raised);
+  background: radial-gradient(120% 100% at 32% 18%, color-mix(in srgb, var(--ball-tone) 34%, var(--ui-raised)), var(--ui-raised) 66%);
   color: var(--ui-text);
-  box-shadow: var(--ui-shadow);
+  box-shadow:
+    var(--ui-shadow),
+    0 0 0 1px color-mix(in srgb, var(--ball-tone) 28%, var(--ui-border)) inset;
   cursor: pointer;
   touch-action: none;
   transform: translateX(0);
-  transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-fast) var(--ui-ease-standard);
+  transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-fast) var(--ui-ease-standard), background var(--ui-motion-slow) var(--ui-ease-standard);
+}
+.downloadBall[data-tone="warn"] { --ball-tone: var(--ui-warning); }
+.downloadBall[data-tone="danger"] { --ball-tone: var(--ui-danger); }
+.downloadBall[data-tone="ready"] { --ball-tone: var(--ui-success); }
+/* A soft highlight sells the sphere; it must not catch pointer events or hide the ring. */
+.downloadBall::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: radial-gradient(80% 60% at 30% 8%, rgb(255 255 255 / 0.2), transparent 62%);
+  pointer-events: none;
 }
 .downloadBallDock.right.docked .downloadBall { transform: translateX(50%); }
 .downloadBallDock.left.docked .downloadBall { transform: translateX(-50%); }
-.downloadBallDock.docked .downloadBall { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28); }
-.downloadBall:active { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32); }
+.downloadBallDock.docked .downloadBall {
+  box-shadow:
+    0 6px 16px rgb(0 0 0 / 0.3),
+    0 0 0 1px color-mix(in srgb, var(--ball-tone) 32%, var(--ui-border)) inset;
+}
+.downloadBall:active { transform: translateX(0) scale(0.94); }
+.downloadBallDock.right.docked .downloadBall:active { transform: translateX(50%) scale(0.94); }
+.downloadBallDock.left.docked .downloadBall:active { transform: translateX(-50%) scale(0.94); }
 
 .downloadBallRing {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(var(--ui-accent) var(--ball-progress, 0deg), var(--ui-border) 0);
+  background: conic-gradient(var(--ball-tone) var(--ball-progress, 0deg), color-mix(in srgb, var(--ui-border) 78%, transparent) 0);
   transition: background var(--ui-motion-fast) var(--ui-ease-standard);
 }
+/* Docked, only half the ring is on screen, so the gradient covers that half from 0 to 100% instead of a cut circle.
+   Right-docked shows the ball's left half, which runs from the bottom (180deg) to the top. */
+.downloadBallDock.right.docked .downloadBallRing {
+  background: conic-gradient(from 180deg, var(--ball-tone) var(--ball-progress-half, 0deg), color-mix(in srgb, var(--ui-border) 78%, transparent) 0);
+}
+.downloadBallDock.left.docked .downloadBallRing {
+  background: conic-gradient(from 0deg, var(--ball-tone) var(--ball-progress-half, 0deg), color-mix(in srgb, var(--ui-border) 78%, transparent) 0);
+}
+.downloadBallRingSpinning {
+  background: conic-gradient(transparent 0 262deg, var(--ball-tone) 262deg 360deg);
+  animation: downloadBallSpin var(--ui-motion-spin) var(--ui-ease-constant) infinite;
+}
+/* The docked half keeps a static arc instead of a spin whose centre is off screen; the arc has to start on the
+   visible side of the ball (right-docked shows the left half, which starts at the bottom). */
+.downloadBallDock.right.docked .downloadBallRingSpinning {
+  background: conic-gradient(from 180deg, var(--ball-tone) 0 40deg, color-mix(in srgb, var(--ui-border) 78%, transparent) 0);
+  animation: none;
+}
+.downloadBallDock.left.docked .downloadBallRingSpinning {
+  background: conic-gradient(from 0deg, var(--ball-tone) 0 40deg, color-mix(in srgb, var(--ui-border) 78%, transparent) 0);
+  animation: none;
+}
+
 .downloadBallCore {
   position: absolute;
   inset: 4px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--ui-surface);
+  background: radial-gradient(100% 100% at 34% 22%, color-mix(in srgb, var(--ball-tone) 22%, var(--ui-surface)), var(--ui-surface) 74%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ball-tone) 16%, transparent),
+    0 1px 0 rgb(255 255 255 / 0.06) inset;
   font-size: 14px;
   font-weight: 700;
   line-height: 1;
+  overflow: hidden;
 }
-.downloadBallGlyph { font-size: 20px; font-weight: 600; color: var(--ui-accent); }
-.downloadBallPercent { font-size: 13px; letter-spacing: -0.02em; }
+.downloadBallIcon {
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ball-tone);
+  transition: transform var(--ui-motion-fast) var(--ui-ease-standard), font-size var(--ui-motion-fast) var(--ui-ease-standard);
+}
+.downloadBallReadout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 1;
+}
+.downloadBallReadoutIcon {
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ball-tone);
+}
+.downloadBallPercent {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text);
+}
+.downloadBallPercentSign { font-size: 9px; font-weight: 700; color: var(--ball-tone); }
+/* The docked ball's centre is off screen: move the mark into the visible half and let it carry the state alone. */
+.downloadBallDock.docked .downloadBallIcon { font-size: 18px; }
+.downloadBallDock.right.docked .downloadBallCore > * { transform: translateX(-14px); }
+.downloadBallDock.left.docked .downloadBallCore > * { transform: translateX(14px); }
+
+.downloadBallSpinning .downloadBallIcon { animation: downloadBallBreathe var(--ui-motion-loop) var(--ui-ease-in-out) infinite; }
+.downloadBallDock.peek .downloadBallCore { animation: downloadBallArrive var(--ui-motion-slow) var(--ui-ease-standard); }
+
 .downloadBallCount {
   position: absolute;
-  top: -4px;
-  right: -2px;
-  min-width: 18px;
-  height: 18px;
+  top: -5px;
+  /* Inset, not overhanging: an undocked ball sits on the right edge and the badge must stay on screen. */
+  right: 0;
+  min-width: 19px;
+  height: 19px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--ui-accent);
+  background: var(--ball-tone);
   color: var(--ui-accent-ink);
   font-size: 10px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   display: grid;
   place-items: center;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  z-index: 1;
 }
 .downloadBallAlert {
   position: absolute;
-  left: 2px;
-  bottom: 2px;
-  width: 11px;
-  height: 11px;
+  left: 1px;
+  bottom: 1px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--ui-danger);
-  border: 2px solid var(--ui-surface);
+  box-shadow: 0 0 0 2px var(--ui-surface), 0 1px 3px rgb(0 0 0 / 0.4);
 }
 .downloadBallPeek {
+  --ball-tone: var(--ui-accent);
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
@@ -1399,8 +1497,11 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   white-space: nowrap;
   animation: downloadPeekIn var(--ui-motion-fast) var(--ui-ease-standard);
 }
-.downloadBallDock.right .downloadBallPeek { right: 64px; text-align: right; align-items: flex-end; }
-.downloadBallDock.left .downloadBallPeek { left: 64px; align-items: flex-start; }
+.downloadBallPeek[data-tone="warn"] { --ball-tone: var(--ui-warning); }
+.downloadBallPeek[data-tone="danger"] { --ball-tone: var(--ui-danger); }
+.downloadBallPeek[data-tone="ready"] { --ball-tone: var(--ui-success); }
+.downloadBallDock.right .downloadBallPeek { right: 64px; text-align: right; align-items: flex-end; border-right: 3px solid var(--ball-tone); }
+.downloadBallDock.left .downloadBallPeek { left: 64px; align-items: flex-start; border-left: 3px solid var(--ball-tone); }
 .downloadBallPeek strong,
 .downloadBallPeek span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .downloadBallPeek strong { font-size: 12px; }
@@ -1410,6 +1511,17 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 @keyframes downloadPeekIn {
   from { opacity: 0; transform: translateY(-50%) translateX(6px); }
   to { opacity: 1; transform: translateY(-50%) translateX(0); }
+}
+@keyframes downloadBallSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes downloadBallBreathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@keyframes downloadBallArrive {
+  from { transform: scale(1.14); }
+  to { transform: scale(1); }
 }
 
 .downloadCenter {
@@ -1598,10 +1710,12 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   .downloadItemActions { width: 100%; justify-content: flex-end; }
 }
 
-.downloadBallDock.docked .downloadBallPercent,
-.downloadBallDock.docked .downloadBallGlyph { opacity: 0; }
-.downloadBallDock.right.docked .downloadBallCount { right: auto; left: 6px; top: 6px; }
-.downloadBallDock.left.docked .downloadBallCount { left: auto; right: 6px; top: 6px; }
+/* Badges follow the visible half: a right-docked ball shows its left half, a left-docked one its right half. The
+   docked badge is smaller and pinned to the top so it does not cover the state icon below it. */
+.downloadBallDock.docked .downloadBallCount { min-width: 16px; height: 16px; padding: 0 4px; font-size: 9px; }
+.downloadBallDock.right.docked .downloadBallCount { right: auto; left: 4px; top: 2px; }
+.downloadBallDock.left.docked .downloadBallCount { left: auto; right: 4px; top: 2px; }
+.downloadBallDock.left.docked .downloadBallAlert { right: 1px; left: auto; }
 .downloadBall:focus-visible,
 .downloadAction:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 

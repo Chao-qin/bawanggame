@@ -357,8 +357,35 @@ try {
   const cleared = await dbCounts()
   check('DOWN-5b acknowledging releases the chunks', cleared.jobs === 0 && cleared.chunks === 0, cleared)
 
-  // The ball itself: it docks after two seconds, only half stays visible, and a tap opens the center.
+  // Measures the docked half: the state icon and count badge must both sit fully in the visible half, and the badge
+  // must not cover the icon (the docked centre is off screen, so content is shifted toward the visible side).
+  const readDockedMarks = () => evaluate(`(() => {
+    const dock = document.querySelector('.downloadBallDock')
+    const ball = document.querySelector('.downloadBall')
+    const icon = ball?.querySelector('.downloadBallIcon svg')
+    const badge = ball?.querySelector('.downloadBallCount')
+    const glyph = Boolean(ball && ball.textContent.includes('↓'))
+    if (!dock || !ball || !icon || !badge) return { icon: Boolean(icon), badge: Boolean(badge), glyph }
+    const box = ball.getBoundingClientRect()
+    const mark = icon.getBoundingClientRect()
+    const pill = badge.getBoundingClientRect()
+    const left = Math.max(0, box.left)
+    const right = Math.min(innerWidth, box.right)
+    const inside = (rect) => rect.left >= left - 0.5 && rect.right <= right + 0.5 && rect.top >= -0.5 && rect.bottom <= innerHeight + 0.5
+    const clear = pill.bottom <= mark.top + 0.5 || pill.top >= mark.bottom - 0.5 || pill.right <= mark.left + 0.5 || pill.left >= mark.right - 0.5
+    return {
+      side: dock.classList.contains('right') ? 'right' : 'left', docked: dock.classList.contains('docked'),
+      iconInside: inside(mark), badgeInside: inside(pill), clear, badgeText: badge.textContent, glyph,
+      mark: { left: mark.left, right: mark.right, top: mark.top, bottom: mark.bottom },
+      pill: { left: pill.left, right: pill.right, top: pill.top, bottom: pill.bottom },
+      visible: { left, right },
+    }
+  })()`)
+
+  // The ball itself: it docks after two seconds, only half stays visible, and a tap opens the center. Two jobs keep
+  // the count badge on screen so its placement is checked together with the state icon.
   await evaluate(`window.__queue.start({ id: 'store:verify:ball', url: ${JSON.stringify(fileBase + '/slow.bin')}, label: '悬浮球检查', kind: 'verify' }).catch(() => {}); true`)
+  await evaluate(`window.__queue.start({ id: 'store:verify:ball2', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '悬浮球检查二', kind: 'verify' }).catch(() => {}); true`)
   await waitFor(`document.querySelector('.downloadBall')`, 'the ball')
   await sleep(1200)
   check('BALL-1a the ball is still out before two seconds', await evaluate(`!document.querySelector('.downloadBallDock')?.classList.contains('docked')`))
@@ -371,6 +398,27 @@ try {
   const halfOut = docked.side === 'right' ? docked.rect.right > docked.width - 2 && docked.rect.left > docked.width - 40 : docked.rect.left < 2 && docked.rect.right < 40
   const visibleWidth = docked.side === 'right' ? docked.width - Math.max(0, docked.rect.left) : Math.min(docked.width, docked.rect.right)
   check('BALL-1 the ball docks to an edge and shows only half', docked.docked && halfOut && visibleWidth >= 24 && visibleWidth <= 34, { ...docked, visibleWidth })
+  const rightMarks = await readDockedMarks()
+  check('BALL-1b the docked right half keeps its icon and badges clear of each other',
+    rightMarks.docked && rightMarks.side === 'right' && rightMarks.iconInside && rightMarks.badgeInside
+      && rightMarks.clear && rightMarks.badgeText === '2' && !rightMarks.glyph, rightMarks)
+
+  // Drag the ball to the left edge; after two seconds the other half is the visible one.
+  const grip = await evaluate(`(() => {
+    const box = document.querySelector('.downloadBall').getBoundingClientRect()
+    return { x: Math.min(innerWidth - 2, box.left + 14), y: (box.top + box.bottom) / 2 }
+  })()`)
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: grip.x, y: grip.y }] })
+  await sleep(60)
+  await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 40, y: grip.y }] })
+  await sleep(80)
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await sleep(2300)
+  const leftMarks = await readDockedMarks()
+  check('BALL-1c the docked left half keeps its icon and badges clear of each other',
+    leftMarks.docked && leftMarks.side === 'left' && leftMarks.iconInside && leftMarks.badgeInside
+      && leftMarks.clear && leftMarks.badgeText === '2' && !leftMarks.glyph, leftMarks)
+
   await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
   await waitFor(`document.querySelector('.downloadCenter')`, 'the center after a tap')
   const opened = await evaluate(`({ open: !!document.querySelector('.downloadCenter'), docked: document.querySelector('.downloadBallDock')?.classList.contains('docked') })`)
@@ -417,6 +465,7 @@ try {
   check('BALL-4 the ball stays outside the emulator screen', !avoided.inside, avoided)
   await evaluate(`document.getElementById('display')?.remove(); window.dispatchEvent(new Event('resize')); true`)
   await evaluate(`window.__queue.cancel('store:verify:ball').catch(() => {}); true`)
+  await evaluate(`window.__queue.cancel('store:verify:ball2').catch(() => {}); true`)
 
   // A store game whose network bytes finished but whose library write never happened: after a refresh the center installs it.
   await evaluate(`window.__queue.start({
