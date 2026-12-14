@@ -51,6 +51,15 @@ test('selectstart and touch long-press menus are blocked outside selectable area
   assert.equal(fire(handlers.contextmenu, element('textarea'), { pointerType: 'touch' }), false)
 })
 
+test('a drag that follows a touch is blocked; a mouse drag (a link onto the tab bar) is not', () => {
+  const { handlers } = fakeDocument(null)
+  handlers.touchstart({})
+  assert.equal(fire(handlers.dragstart, element('span')), true)
+  assert.equal(fire(handlers.dragstart, element('textarea')), false)
+  handlers.pointerdown({ pointerType: 'mouse' })
+  assert.equal(fire(handlers.dragstart, element('span')), false)
+})
+
 test('long-press contextmenu without pointerType (Safari, UC kernels) is blocked after a touch', () => {
   const { handlers } = fakeDocument(null)
   handlers.touchstart({})

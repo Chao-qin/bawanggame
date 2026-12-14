@@ -116,6 +116,16 @@ body {
   text-size-adjust: none;
   touch-action: manipulation;
 }
+/* 根容器和运行时外壳再显式声明一次：user-select 不继承，只写在 html/body 上时，个别内核（夸克/UC 系）
+   的子树仍可能按 auto 处理。输入控件在下方单独放行。 */
+#root,
+.appShell,
+.player,
+.keypadLayer {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 /* 图片不做原生拖拽（部分内核拖图片会连带选中/缩放），拖拽影子也去掉。 */
 img {
   -webkit-user-drag: none;

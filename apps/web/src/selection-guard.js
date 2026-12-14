@@ -34,6 +34,11 @@ export function installSelectionGuard(doc = document) {
   const blockContextMenu = (event) => {
     if ((event.pointerType || lastPointerType) === 'touch') blockUnlessAllowed(event)
   }
+  // A touch drag is another way to start a selection in some kernels; it follows the same CSS intent. A mouse drag is
+  // a legitimate one (a link onto the tab bar), so it stays.
+  const blockDragStart = (event) => {
+    if ((event.pointerType || lastPointerType) === 'touch') blockUnlessAllowed(event)
+  }
   const clearStraySelection = () => {
     const selection = doc.getSelection()
     if (!selection || selection.isCollapsed || isEditable(doc.activeElement)) return
@@ -43,6 +48,7 @@ export function installSelectionGuard(doc = document) {
   doc.addEventListener('pointerdown', rememberPointer, true)
   doc.addEventListener('touchstart', rememberPointer, { capture: true, passive: true })
   doc.addEventListener('selectstart', blockUnlessAllowed, true)
+  doc.addEventListener('dragstart', blockDragStart, true)
   doc.addEventListener('contextmenu', blockContextMenu, true)
   doc.addEventListener('selectionchange', clearStraySelection)
 

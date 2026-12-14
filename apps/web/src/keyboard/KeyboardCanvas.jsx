@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Arc, Circle, Group, Layer, Line, Rect, RegularPolygon, Shape, Stage, Text } from 'react-konva'
 import { hitTest, layoutUnits, WHEEL_HUB, wheelGeometry } from './hit-test.js'
+import { cornerPath, layoutHitShapes } from './key-shapes.js'
 import { cornerIconLayout } from './layouts.js'
 import { createPointerState, pointerDown, pointerMove, pointerTarget, pointerUp, pressedKeyIds, releaseAll } from './pointer-state.js'
 import { observeResize } from '../runtime/observe-resize.js'
+import './keyboard-canvas.css'
 
 // Key body colours, top → bottom of the face. Depth comes from a solid edge under each key, not shadowBlur: a blurred
 // shadow per key over a DPR-3 canvas cost seconds per frame on a 4x-throttled CPU and froze the game beside it.
@@ -102,23 +104,6 @@ function KeyFace({ item, scale, pressed }) {
       />
     )}
   </>
-}
-
-/** The cut-away corner: an arc concentric with the wheel joins the two inner edges of the key's box. */
-function cornerPath(item) {
-  const { x, y, width, height, corner, arc } = item
-  const left = corner === 'top-left' || corner === 'bottom-left'
-  const top = corner === 'top-left' || corner === 'top-right'
-  const outer = { x: left ? x : x + width, y: top ? y : y + height }
-  const inner = { x: left ? x + width : x, y: top ? y + height : y }
-  const spanX = Math.sqrt(Math.max(0, arc.radius ** 2 - (inner.x - arc.cx) ** 2))
-  const spanY = Math.sqrt(Math.max(0, arc.radius ** 2 - (inner.y - arc.cy) ** 2))
-  const a = { x: inner.x, y: arc.cy + (top ? -spanX : spanX) }
-  const b = { x: arc.cx + (left ? -spanY : spanY), y: inner.y }
-  const start = Math.atan2(a.y - arc.cy, a.x - arc.cx)
-  const end = Math.atan2(b.y - arc.cy, b.x - arc.cx)
-  const anticlockwise = ((end - start + 2 * Math.PI) % (2 * Math.PI)) > Math.PI
-  return { outer, inner, a, b, arc, start, end, anticlockwise }
 }
 
 const ICON_COLOUR = { check: '#7fd6ff', back: '#cfe3f2', end: TONE.danger, clear: TONE.warning }
@@ -285,6 +270,7 @@ export function KeyboardCanvas({ layout, onKeyDown, onKeyUp, accessibleLabel = '
   const [pressed, setPressed] = useState(new Set())
   const bounds = useMemo(() => boundsFor(layout.keys), [layout])
   const unitsById = useMemo(() => layoutUnits(layout), [layout])
+  const hitShapes = useMemo(() => layoutHitShapes(layout), [layout])
   const designWidth = bounds.right - bounds.left
   const designHeight = bounds.bottom - bounds.top
   const height = size.height || 360
@@ -425,6 +411,7 @@ export function KeyboardCanvas({ layout, onKeyDown, onKeyUp, accessibleLabel = '
       data-layout-id={layout.id}
       data-key-count={layout.keys.length}
       data-pressed={[...pressed].join(' ')}
+      data-hit={scale > 0 ? 'true' : undefined}
       role="img"
       aria-label={accessibleLabel}
     >
@@ -449,6 +436,19 @@ export function KeyboardCanvas({ layout, onKeyDown, onKeyUp, accessibleLabel = '
             </Group>
           </Layer>
         </Stage>
+      )}
+      {/* The only pointer target: the keys' own shapes. The host and the canvases take no pointer events, so a tap
+          in the blank part of the keyboard's box (between keys, inside the wheel's corners) goes to the game below. */}
+      {scale > 0 && (
+        <svg className="keyboardHit" width={size.width} height={height} aria-hidden="true" focusable="false">
+          <g transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
+            {hitShapes.map((shape, index) => shape.type === 'circle'
+              ? <circle key={index} cx={shape.cx} cy={shape.cy} r={shape.r} fill="none" stroke="none" />
+              : shape.type === 'path'
+                ? <path key={index} d={shape.d} fill="none" stroke="none" />
+                : <rect key={index} x={shape.x} y={shape.y} width={shape.width} height={shape.height} fill="none" stroke="none" />)}
+          </g>
+        </svg>
       )}
     </div>
   )

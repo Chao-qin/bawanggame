@@ -102,12 +102,17 @@ body.runtime-active[data-keypad-style]:not([data-keypad-style="classic"])[data-k
 }
 .keypadFloat {
   position: absolute;
-  pointer-events: auto;
+  /* The box is only as large as the keys' bounds; the gaps inside it are not keys. Keep the box itself out of hit
+     testing so those gaps reach the game: KeyboardCanvas's SVG hit layer is the only target inside it. The drag
+     handle is a sibling with pointer-events: auto (KeypadPiece.jsx). */
+  pointer-events: none;
   touch-action: none;
   transform-origin: 0 0;
   will-change: translate;
 }
 .keypadFloatKeys, .keypadFloatKeys .keyboardCanvas { width: 100%; height: 100%; touch-action: none; }
+/* The translucent keys' wrapper is part of the same transparent box: only the key shapes may take a pointer. */
+.keypadFloat .keypadFloatKeys { pointer-events: none; }
 .keypadFloat[data-dragging] .keypadFloatKeys { outline: 2px dashed color-mix(in srgb, var(--ui-accent) 80%, transparent); outline-offset: 4px; border-radius: 14px; }
 
 /* ---- Hidden (「显示键盘」 off, or the toolbar's keyboard button): the screen gets the whole stage. The extra
