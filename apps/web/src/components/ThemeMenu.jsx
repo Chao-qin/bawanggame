@@ -1,7 +1,9 @@
 import { ActionSheet, Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
-import { THEMES, useTheme } from '../theme.js'
+import { usePopupOpen } from '../popup-open.js'
+import { resolveTheme, THEMES, useGlass, useTheme } from '../theme.js'
+import { Text } from './Text.js'
 import { useActionSheetKeys } from './use-action-sheet-keys.js'
 
 function ThemeIcon() {
@@ -11,10 +13,13 @@ function ThemeIcon() {
   </svg>
 }
 
-/** 「主题」 in the header: an antd-mobile action sheet, with the current palette marked. */
+/** 「主题与材质」 in the header: an antd-mobile action sheet, with the current palette and the material toggle. */
 export function ThemeMenu({ active }) {
   const [choice, setTheme] = useTheme()
+  const [glass, setGlass] = useGlass()
+  const resolved = resolveTheme(choice)
   const [open, setOpen] = useState(false)
+  usePopupOpen(open)
   const button = useRef(null)
   const close = () => {
     setOpen(false)
@@ -24,29 +29,40 @@ export function ThemeMenu({ active }) {
   useActionSheetKeys({
     open,
     popupClass: 'themeActionSheet',
-    label: '主题',
-    actions: THEMES.map(({ id }) => ({ role: 'menuitemradio', checked: choice === id })),
+    label: '主题与材质',
+    actions: [...THEMES.map(({ id }) => ({ role: 'menuitemradio', checked: choice === id })), { role: 'menuitemcheckbox', checked: glass }],
     initialIndex: Math.max(0, THEMES.findIndex(({ id }) => id === choice)),
     onClose: close,
   })
   useEffect(() => { if (!active) setOpen(false) }, [active])
   return <>
-    <Button ref={button} className="headerAction" fill="none" aria-haspopup="dialog" aria-expanded={open} aria-label="主题" onClick={() => setOpen(true)}>
+    <Button ref={button} className="headerAction" fill="none" aria-haspopup="dialog" aria-expanded={open} aria-label="主题与材质" onClick={() => setOpen(true)}>
       <ThemeIcon />
     </Button>
     <ActionSheet
       visible={open}
-      actions={THEMES.map(({ id, label }) => ({
-        key: id,
-        text: <span className="themeActionOption">
-          <span className="themeSwatch" aria-hidden="true">
-            {(id === 'system' ? ['dark', 'light'] : [id]).map((palette) => <i key={palette} data-app-theme={palette} />)}
-          </span>
-          <span>{label}</span>
-          {choice === id && <span className="themeActionCheck" aria-hidden="true">✓</span>}
-        </span>,
-        onClick: () => { setTheme(id); close() },
-      }))}
+      actions={[
+        ...THEMES.map(({ id, label }) => ({
+          key: id,
+          text: <span className="themeActionOption">
+            <span className="themeSwatch" aria-hidden="true">
+              {(id === 'system' ? ['dark', 'light'] : [id]).map((palette) => <i key={palette} data-app-theme={palette} />)}
+            </span>
+            <Text as="span" size="body" weight={choice === id ? 700 : 500}>{label}</Text>
+            {choice === id && <span className="themeActionCheck" aria-hidden="true">✓</span>}
+          </span>,
+          onClick: () => { setTheme(id); close() },
+        })),
+        {
+          key: 'glass',
+          text: <span className="themeActionOption">
+            <span className="themeSwatch" aria-hidden="true"><i data-app-theme={resolved} /></span>
+            <Text as="span" size="body" weight={700}>毛玻璃材质</Text>
+            {glass && <span className="themeActionCheck" aria-hidden="true">✓</span>}
+          </span>,
+          onClick: () => { setGlass(!glass); close() },
+        },
+      ]}
       cancelText="取消"
       closeOnMaskClick
       destroyOnClose

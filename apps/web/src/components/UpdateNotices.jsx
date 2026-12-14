@@ -2,6 +2,7 @@ import { Button, Modal, NoticeBar } from 'antd-mobile'
 import { GiftOutline, SoundOutline } from 'antd-mobile-icons'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
+import { usePopupOpen } from '../popup-open.js'
 import { isEmbeddedHost } from '../online.js'
 import { cachedNotices, CHECK_INTERVAL_MS, hostDismissed, mergeDismissed, refreshNotices, rememberDismissed, resolveNoticesUrl, saveHostDismissed, selectNotices } from '../updates.js'
 import { browserStorage } from '../storage.js'
@@ -175,6 +176,7 @@ export function UpdateNotices({ notices, popups: popupsAllowed }) {
   const { popups, banners, dismiss, markRead } = notices
   const popup = popupsAllowed ? popups[0] : null
   useNativeBack(Boolean(popup), () => dismiss(popup.id))
+  usePopupOpen(Boolean(popup))
 
   return <>
     {banners.length > 0 && (

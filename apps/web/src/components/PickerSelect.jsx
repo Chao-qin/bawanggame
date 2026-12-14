@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Picker } from 'antd-mobile'
 import { DownOutline } from 'antd-mobile-icons'
+import { usePopupOpen } from '../popup-open.js'
 import './picker-select.css'
 
 /**
@@ -10,6 +11,7 @@ import './picker-select.css'
  */
 export function PickerSelect({ value, options, onChange, title, placeholder = '请选择', disabled = false, className = '', getContainer, 'aria-label': ariaLabel }) {
   const [open, setOpen] = useState(false)
+  usePopupOpen(open)
   const current = options.find((option) => option.value === value)
   return <>
     <button type="button" className={`pickerSelect ${className}`} disabled={disabled || !options.length}

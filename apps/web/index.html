@@ -14,13 +14,17 @@
     <script>
       (function () {
         var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d' }
-        var theme
-        try { theme = window.parent.__XIAOCHAO_THEME__ } catch (_) {}
-        try { theme = theme || window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
+        var theme, glass
+        try { theme = window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
+        try { glass = window.localStorage.getItem('xiaochao.glass.v1') } catch (_) {}
+        try { theme = theme || window.parent.__XIAOCHAO_THEME__ } catch (_) {}
+        try { glass = glass || window.parent.__XIAOCHAO_GLASS__ } catch (_) {}
         if (!Object.prototype.hasOwnProperty.call(colors, theme)) {
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         }
+        if (glass !== 'on' && glass !== 'off') glass = 'on'
         document.documentElement.dataset.appTheme = theme
+        document.documentElement.dataset.glass = glass
         document.querySelector('meta[name="theme-color"]').setAttribute('content', colors[theme])
       })()
     </script>
