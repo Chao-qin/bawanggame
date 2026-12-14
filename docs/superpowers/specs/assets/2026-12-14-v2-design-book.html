@@ -430,6 +430,7 @@
   .demo .demo-card b{display:block;font-size:12px}
   .demo .demo-card small{display:block;font-size:8.5px;color:var(--d-muted);margin-top:3px}
   .demo .demo-btn{margin-top:10px;height:32px;border-radius:9px;background:var(--d-accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+  .demo[data-t="glass"]{--d-bg:#e9f1ed;--d-surface:rgba(255,255,255,.74);--d-text:#14202b;--d-muted:#5c6672;--d-accent:#0b6f64;--d-line:rgba(255,255,255,.55)}
   .demo[data-t="dark"]{--d-bg:#0b1220;--d-surface:#131c2e;--d-text:#f2f5fa;--d-muted:#a9b6cc;--d-accent:#2fe0c2;--d-line:#2e3d59}
   .demo[data-t="retro"]{--d-bg:#1a120d;--d-surface:#261a12;--d-text:#ffe9c7;--d-muted:#d0ae86;--d-accent:#ff8a5c;--d-line:#573e2b}
   .demo[data-t="amoled"]{--d-bg:#000;--d-surface:#090909;--d-text:#f2f5fa;--d-muted:#8b97a8;--d-accent:#2fe0c2;--d-line:#222}
@@ -631,6 +632,22 @@
   @media (max-width:1500px){:root{--pw:340px;--ph:736px}.gal{grid-template-columns:repeat(3,340px)}.dirs{grid-template-columns:repeat(3,340px)}.widgets{grid-template-columns:repeat(3,1fr)}}
   @media (max-width:1200px){:root{--pw:320px;--ph:693px}.gal{grid-template-columns:repeat(2,320px)}.dirs{grid-template-columns:repeat(2,320px)}.ds-grid{grid-template-columns:1fr 1fr}.principles{grid-template-columns:1fr 1fr}.roadmap{grid-template-columns:1fr 1fr}.platform-grid{grid-template-columns:1fr 1fr}.tablet,.desktop{transform:scale(.8);transform-origin:top center}}
   @media (max-width:820px){:root{--pw:300px;--ph:650px}.wrap{padding:0 20px}.sec{padding:64px 0}.gal,.dirs{grid-template-columns:1fr}.topnav .links{display:none}.widgets{grid-template-columns:1fr}.ds-grid{grid-template-columns:1fr}.principles{grid-template-columns:1fr}.split{grid-template-columns:1fr}.roadmap{grid-template-columns:1fr}.platform-grid{grid-template-columns:1fr}.tablet,.desktop{transform:scale(.5)}}
+.glass-demo{position:relative;border-radius:22px;overflow:hidden;min-height:260px;padding:14px;background:radial-gradient(420px 260px at 82% 12%,rgba(47,224,194,.55),transparent 62%),radial-gradient(360px 260px at 4% 100%,rgba(255,90,60,.38),transparent 60%),linear-gradient(145deg,#12403c,#0b2333 70%);color:#f2f5fa}
+  .glass-bar,.glass-card,.glass-tabbar,.glass-sheet{background:rgba(19,28,46,.62);border:1px solid rgba(255,255,255,.18);box-shadow:0 18px 40px rgba(0,0,0,.42)}
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    .glass-bar,.glass-card,.glass-tabbar,.glass-sheet{-webkit-backdrop-filter:blur(18px) saturate(130%);backdrop-filter:blur(18px) saturate(130%)}
+  }
+  .glass-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:14px;font-size:12px;font-weight:800}
+  .glass-bar span:last-child{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:#9ff5e3}
+  .glass-card{margin-top:12px;padding:14px;border-radius:18px}
+  .glass-card b{display:block;font-size:18px;letter-spacing:-.02em}
+  .glass-card small{display:block;margin-top:4px;color:#c7d5e2;font-size:11px}
+  .glass-card .gbtn{display:inline-block;margin-top:12px;padding:8px 13px;border-radius:999px;background:#2fe0c2;color:#04221d;font-size:11px;font-weight:800}
+  .glass-tabbar{position:absolute;left:14px;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:6px;border-radius:16px;font-size:9px;font-weight:700;text-align:center;color:#a9b6cc}
+  .glass-tabbar .on{background:rgba(47,224,194,.16);color:#2fe0c2;border-radius:11px;padding:5px 2px}
+  .glass-sheet{margin-top:16px;padding:12px;border-radius:18px;font-size:10.5px;line-height:1.7;color:#dbe5ef}
+  .glass-sheet .handle{width:38px;height:4px;border-radius:999px;background:rgba(255,255,255,.22);margin:0 auto 9px}
+  .glass-note{font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0}
 </style>
 </head>
 <body>
@@ -689,13 +706,14 @@
   <div class="inner">
     <a class="brand" href="#top"><svg><use href="#i-logo"/></svg>小潮霸王</a>
     <span class="tag">V2 DESIGN BOOK</span>
-    <a href="2026-12-14-v2-glass-skin.html" style="font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--teal);border:1px solid rgba(47,224,194,.35);padding:5px 8px;border-radius:999px">R1 · 默认毛玻璃 →</a>
+    <a href="#glass" style="font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--teal);border:1px solid rgba(47,224,194,.35);padding:5px 8px;border-radius:999px">R1 · 默认毛玻璃 →</a>
     <nav class="links">
       <a href="#principles">原则</a>
       <a href="#directions">方向</a>
       <a href="#screens">B+ 页面</a>
       <a href="#features">新功能</a>
       <a href="#system">设计系统</a>
+      <a href="#deep">深层页</a>
       <a href="#player">玩家系统</a>
       <a href="#saves">存档</a>
       <a href="#modals">浮层</a>
@@ -1245,12 +1263,38 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
     <div class="wrap">
       <div class="sec-head">
         <div><div class="no">05 / DESIGN SYSTEM</div><h2>一套系统，支持更多方案</h2></div>
-        <p>布局 × 主题 × 密度 × 媒体比例 = 60 种组合；页面归入 8 个模板。不是为每个方案复制一套 UI。</p>
+        <p>布局 × 材质 × 主题 × 密度 × 媒体比例 = 120 种组合；页面归入 8 个模板。默认毛玻璃，不是为每个方案复制一套 UI。</p>
       </div>
       <div class="ds-grid">
+        <div class="ds-card" id="deep">
+          <h3>深层页面 · L0–L3</h3>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;font-weight:700">
+            <span class="badge">L0 根</span><span>›</span><span class="badge">L1 详情</span><span>›</span><span class="badge">L2 子页</span><span>›</span><span class="badge">L3 编辑</span>
+          </div>
+          <div class="type-row"><span class="t">最大深度</span><code>3 级页面 + 1 层 Sheet/Modal</code></div>
+          <div class="type-row"><span class="t">返回</span><code>层 → 页 → 父级 → 根</code></div>
+          <div class="type-row"><span class="t">深链</span><code>冷启动合成父级栈</code></div>
+          <div class="type-row"><span class="t">底栏</span><code>L1+ 隐藏，L0 显示</code></div>
+          <p class="glass-note">深层页统一 PageBar/返回栈；刷新/切根页签保留各自栈；旧路径保留别名。不要页面套页面。</p>
+        </div>
+        <div class="ds-card" id="glass">
+          <h3>毛玻璃默认皮肤 · Glass</h3>
+          <div class="glass-demo">
+            <div class="glass-bar"><span>小潮霸王</span><span>GLASS · DEFAULT</span></div>
+            <div class="glass-card"><b>继续游戏</b><small>仙剑奇侠传 · 第 3 章 · 2 小时前</small><span class="gbtn">继续</span></div>
+            <div class="glass-sheet"><div class="handle"></div><b style="display:block;font-size:11px;margin-bottom:3px">设置 · 外观</b><span style="color:#a9b6cc">毛玻璃 · 跟随系统明暗 · 减少透明</span></div>
+            <div class="glass-tabbar"><div class="on">首页</div><div>发现</div><div>游戏库</div><div>我的</div></div>
+          </div>
+          <div class="type-row"><span class="t">材质</span><code>blur 18px · tint 72%</code></div>
+          <div class="type-row"><span class="t">默认</span><code>Glass + 跟随系统</code></div>
+          <div class="type-row"><span class="t">范围</span><code>头部 / 底栏 / Sheet / HUD</code></div>
+          <div class="type-row"><span class="t">回退</span><code>不支持 blur / 低端机 → 不透明</code></div>
+          <p class="glass-note">只做骨架层，游戏舞台和长列表正文不用 blur；同一屏最多 2 个主要 blur 层；高对比主题强制纯色。老用户已保存主题不被覆盖。</p>
+        </div>
         <div class="ds-card">
-          <h3>主题包 · 5 套</h3>
+          <h3>材质 · 毛玻璃默认 + 5 套主题</h3>
           <div class="swatches">
+            <div class="swatch" style="background:linear-gradient(160deg,rgba(255,252,245,.9) 0 45%,rgba(47,224,194,.55) 45% 62%,rgba(255,252,245,.8) 62%)"><small>毛玻璃</small></div>
             <div class="swatch" style="background:linear-gradient(160deg,#0b1220 0 45%,#2fe0c2 45% 62%,#131c2e 62%)"><small>夜潮</small></div>
             <div class="swatch lt" style="background:linear-gradient(160deg,#f6f1e6 0 45%,#0b6f64 45% 62%,#fffcf5 62%)"><small>晴滩</small></div>
             <div class="swatch" style="background:linear-gradient(160deg,#1a120d 0 45%,#ff8a5c 45% 62%,#261a12 62%)"><small>复古</small></div>
@@ -1301,13 +1345,13 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
         </div>
         <div class="ds-card">
           <h3>实时主题预览</h3>
-          <div class="demo" id="themeDemo" data-t="light">
+          <div class="demo" id="themeDemo" data-t="glass">
             <div class="demo-top"><span>仙剑奇侠传</span><span>DEMO</span></div>
             <div class="demo-card"><b>继续游戏</b><small>第 3 章 · 苏州城 · 2 小时前</small></div>
             <div class="demo-btn">保存当前进度</div>
           </div>
           <div class="demo-btn-row" id="themeButtons">
-            <button data-theme="light" class="on">晴滩</button><button data-theme="dark">夜潮</button><button data-theme="retro">复古</button><button data-theme="amoled">AMOLED</button><button data-theme="contrast">高对比</button>
+            <button data-theme="glass" class="on">毛玻璃</button><button data-theme="light">晴滩</button><button data-theme="dark">夜潮</button><button data-theme="retro">复古</button><button data-theme="amoled">AMOLED</button><button data-theme="contrast">高对比</button>
           </div>
         </div>
         <div class="ds-card">
