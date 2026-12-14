@@ -47,7 +47,7 @@ function useOwnGames(runtime) {
     const sources = [
       fetchRecent(100).then((recent) => recent.filter((game) => game.kind === runtime && game.file)),
       runtime === 'j2me' ? Promise.resolve(window.LocalJars?.list?.()).then((jars) => (jars || []).map((jar) => ({ file: jar.file, name: jar.name, local: true }))) : [],
-      runtime === 'flash' ? listLocalFlash().then(({ records }) => records.map((record) => ({ file: record.id, name: record.name, local: true, sourceUrl: record.sourceUrl }))) : [],
+      runtime === 'flash' ? listLocalFlash().then(({ records }) => records.map((record) => ({ file: record.id, name: record.name, local: true, sourceUrl: record.sourceUrl, dedupeKey: record.dedupeKey }))) : [],
       runtime === 'flash' ? FLASH_GAMES : fetchServerGames(runtime),
     ]
     // Each as it arrives: a list that hangs or fails does not hold back the others.

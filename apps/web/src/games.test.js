@@ -15,8 +15,14 @@ test('the bundled Gold Miner carries its store code and hash', () => {
 
 test('a local store copy replaces the bundled card and is recognized as the same game', () => {
   assert.equal(matchesBundledFlash(gold, storeCopy), true)
+  // The store resolves codes without case, and a file import stores its hash in dedupeKey instead of a source address.
+  assert.equal(matchesBundledFlash(gold, { sourceUrl: 'https://example.test/__flash/download/1gym-20m5-ttd3' }), true)
+  assert.equal(matchesBundledFlash(gold, { sourceUrl: '', dedupeKey: `sha256:${gold.sha256}` }), true)
+  assert.equal(matchesBundledFlash(gold, { sourceUrl: '', dedupeKey: 'sha256:0000' }), false)
   assert.equal(matchesBundledFlash(gold, { sourceUrl: 'https://example.test/__flash/download/other' }), false)
   assert.equal(matchesBundledFlash(FLASH_GAMES.find((game) => game.file === 'fruit-madness.swf'), storeCopy), false)
+  const imported = { sourceUrl: '', dedupeKey: `sha256:${gold.sha256}` }
+  assert.deepEqual(bundledFlashWithoutCopies([imported]), bundledFlashWithoutCopies([storeCopy]))
   const visible = bundledFlashWithoutCopies([storeCopy])
   assert.equal(visible.includes(gold), false)
   assert.equal(visible.length, FLASH_GAMES.length - 1)

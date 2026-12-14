@@ -1,5 +1,5 @@
-// The games each library tab offers besides those installed in this browser: the server's lists and the bundled Flash
-// games. Shared by the library and the 「键盘」 page.
+// The games each library tab offers besides those installed in this browser: the server's lists. The bundled Flash
+// games live in flash-games.js. Shared by the library and the 「键盘」 page.
 import { shownText } from './names.js'
 import { MRP_CATALOG_URL, normalizeMrpEntry } from './maopao.js'
 import { isEmbeddedHost } from './online.js'

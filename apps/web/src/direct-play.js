@@ -4,6 +4,7 @@
 // the caller shows a clear message instead of a runtime failure.
 import { fetchArtwork } from './artwork.js'
 import { downloads } from './downloads.js'
+import { bundledFlashForStoreCode } from './flash-games.js'
 import { installJar } from './game-install.js'
 import { readBlob, withIdleWatch } from './idle.js'
 import { localJarName } from './lobby-data.js'
@@ -156,6 +157,13 @@ async function ensureStoreJar(game, phase) {
 async function ensureFlashStore(game, phase) {
   const code = String(game.storeCode || flashStoreCode(game.sourceUrl)).toUpperCase()
   if (!FLASH_STORE_CODE.test(code)) throw directError('direct_link_invalid', '游戏编号无效')
+  // The page already ships this game: play the bundled file, so the link cannot create a second copy with its own
+  // save area and its own key scheme.
+  const bundled = bundledFlashForStoreCode(code)
+  if (bundled) {
+    phase({ label: `正在打开内置游戏「${bundled.name}」…` })
+    return { ...game, kind: 'flash', file: bundled.file, name: bundled.name, local: false, sourceUrl: '', dedupeKey: '' }
+  }
   const suffix = '/__flash/download/' + encodeURIComponent(code)
   const downloadUrl = onlineSourceUrl(suffix)
   const dedupeKey = `url:${downloadUrl}`
