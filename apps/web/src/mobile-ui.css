@@ -1967,3 +1967,97 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   .appGuidePill { gap: 8px; }
   .appGuidePill .appGuideActions .adm-button { padding-inline: 9px; }
 }
+
+/* V2 Text primitive. Typography values live here, not in pages. */
+:root {
+  --ui-font-display-size: 28px;
+  --ui-font-display-line: 34px;
+  --ui-font-title-size: 20px;
+  --ui-font-title-line: 26px;
+  --ui-font-heading-size: 17px;
+  --ui-font-heading-line: 24px;
+  --ui-font-body-size: 13px;
+  --ui-font-body-line: 21px;
+  --ui-font-meta-size: 11px;
+  --ui-font-meta-line: 17px;
+  --ui-font-label-size: 9px;
+  --ui-font-label-line: 14px;
+  --ui-font-weight-regular: 400;
+  --ui-font-weight-book: 500;
+  --ui-font-weight-medium: 600;
+  --ui-font-weight-bold: 700;
+  --ui-font-weight-heavy: 800;
+}
+.uiText {
+  min-width: 0;
+  margin: 0;
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: var(--ui-font-body-size);
+  font-weight: var(--ui-font-weight-book);
+  line-height: var(--ui-font-body-line);
+}
+.uiText--display { font-size: var(--ui-font-display-size); font-weight: var(--ui-font-weight-heavy); line-height: var(--ui-font-display-line); letter-spacing: -.02em; }
+.uiText--title { font-size: var(--ui-font-title-size); font-weight: var(--ui-font-weight-heavy); line-height: var(--ui-font-title-line); letter-spacing: -.01em; }
+.uiText--heading { font-size: var(--ui-font-heading-size); font-weight: var(--ui-font-weight-bold); line-height: var(--ui-font-heading-line); }
+.uiText--body { font-size: var(--ui-font-body-size); font-weight: var(--ui-font-weight-book); line-height: var(--ui-font-body-line); }
+.uiText--meta { font-size: var(--ui-font-meta-size); font-weight: var(--ui-font-weight-book); line-height: var(--ui-font-meta-line); }
+.uiText--label { font-size: var(--ui-font-label-size); font-weight: var(--ui-font-weight-bold); line-height: var(--ui-font-label-line); letter-spacing: .08em; text-transform: uppercase; }
+.uiText--mono { font-family: var(--ui-mono-font, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: var(--ui-font-meta-size); line-height: var(--ui-font-meta-line); }
+.uiText--tone-default { color: var(--ui-text); }
+.uiText--tone-muted { color: var(--ui-muted); }
+.uiText--tone-accent { color: var(--ui-accent); }
+.uiText--tone-danger { color: var(--ui-danger); }
+.uiText--tone-success { color: var(--ui-success); }
+.uiText--tone-warning { color: var(--ui-warning); }
+.uiText--tone-inverse { color: var(--ui-text-on-surface); }
+.uiText--w400 { font-weight: var(--ui-font-weight-regular); }
+.uiText--w500 { font-weight: var(--ui-font-weight-book); }
+.uiText--w600 { font-weight: var(--ui-font-weight-medium); }
+.uiText--w700 { font-weight: var(--ui-font-weight-bold); }
+.uiText--w800 { font-weight: var(--ui-font-weight-heavy); }
+.uiText--align-start { text-align: start; }
+.uiText--align-center { text-align: center; }
+.uiText--align-end { text-align: end; }
+.uiText--truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uiText--lines { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }
+.uiText--numeric { font-variant-numeric: tabular-nums; }
+.uiText--nowrap { white-space: nowrap; }
+.uiText--selectable { -webkit-user-select: text; user-select: text; }
+
+/* V2 glass material. Colour themes are untouched; only app chrome gets a translucent surface. */
+:root {
+  --glass-tint: rgb(255 252 245 / 0.72);
+  --glass-tint-strong: rgb(255 252 245 / 0.86);
+  --glass-border: rgb(255 255 255 / 0.58);
+  --glass-blur: 18px;
+  --glass-saturate: 140%;
+}
+[data-app-theme="dark"],
+[data-app-theme="retro"] {
+  --glass-tint: rgb(19 28 46 / 0.64);
+  --glass-tint-strong: rgb(19 28 46 / 0.84);
+  --glass-border: rgb(255 255 255 / 0.18);
+  --glass-saturate: 130%;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-glass="on"] .header,
+  [data-glass="on"] .tabs,
+  [data-glass="on"] .optionSheet,
+  [data-glass="on"] .runtimeSheetPanel,
+  [data-glass="on"] .downloadBall {
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+  [data-glass="on"] .header,
+  [data-glass="on"] .tabs,
+  [data-glass="on"] .downloadBall {
+    background: var(--glass-tint);
+    border-color: var(--glass-border);
+  }
+  [data-glass="on"] .optionSheet,
+  [data-glass="on"] .runtimeSheetPanel {
+    background: var(--glass-tint-strong);
+    border-color: var(--glass-border);
+  }
+}
