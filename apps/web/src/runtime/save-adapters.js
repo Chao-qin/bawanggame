@@ -38,8 +38,8 @@ export function createJ2meAdapter({ saves, gameKey, gameName }) {
       const text = await saves.exportText(id)
       return (await parseSavePackage(text)).slots[0]
     },
-    async importSlot(payload, { name } = {}) {
-      const taken = ((await saves.list()) || []).map((slot) => slot.name)
+    async importSlot(payload, { name, replace = false } = {}) {
+      const taken = replace ? [] : ((await saves.list()) || []).map((slot) => slot.name)
       return saves.importText(JSON.stringify(j2meLegacy({ ...payload, slot: name || payload.slot })), taken)
     },
   }
@@ -74,11 +74,11 @@ export function createMrpAdapter({ saves, gameKey, gameName }) {
         files: (payload.files || []).map((file) => ({ path: file.path, data: file.data, encoding: 'binary' })),
       }
     },
-    async importSlot(payload, { name } = {}) {
+    async importSlot(payload, { name, replace = false } = {}) {
       return saves.importSlot({
         format: MRP_FORMAT, version: 1, game: payload.gameKey, name: name || payload.slot, at: payload.at,
         files: payload.files.map((file) => ({ path: file.path, data: file.data })),
-      })
+      }, { replace })
     },
   }
 }
@@ -108,12 +108,12 @@ export function createFlashLibraryAdapter({ location = globalThis.location } = {
         files: Object.entries(payload.entries || {}).map(([path, value]) => ({ path, data: textToBase64(value), encoding: 'utf8' })),
       }
     },
-    async importSlot(payload, { name } = {}) {
+    async importSlot(payload, { name, replace = false } = {}) {
       const gameId = payload.gameKey
       const entries = Object.fromEntries((payload.files || []).map((file) => [file.path, base64ToText(file.data)]))
       return importFlashSlot({
         format: FLASH_FORMAT, version: 1, game: gameId, name: name || payload.slot, at: payload.at, entries,
-      }, { gameId, location, name: name || payload.slot })
+      }, { gameId, location, name: name || payload.slot, replace })
     },
   }
 }
@@ -145,11 +145,11 @@ export function createFlashAdapter({ gameId, location = globalThis.location } = 
         files: Object.entries(payload.entries || {}).map(([path, value]) => ({ path, data: textToBase64(value), encoding: 'utf8' })),
       }
     },
-    async importSlot(payload, { name } = {}) {
+    async importSlot(payload, { name, replace = false } = {}) {
       const entries = Object.fromEntries((payload.files || []).map((file) => [file.path, base64ToText(file.data)]))
       return importFlashSlot({
         format: FLASH_FORMAT, version: 1, game: payload.gameKey, name: name || payload.slot, at: payload.at, entries,
-      }, { gameId, location, name: name || payload.slot })
+      }, { gameId, location, name: name || payload.slot, replace })
     },
   }
 }

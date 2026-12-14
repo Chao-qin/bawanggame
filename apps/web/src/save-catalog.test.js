@@ -42,7 +42,7 @@ test('export and import route to the owning adapter', async () => {
   assert.equal(exported.files[0].path, 'f1')
   const name = await catalog.importSlot({ platform: 'flash', gameKey: 'g', payload: { slot: 'S' } })
   assert.equal(name, 'S')
-  assert.deepEqual(a.calls, [['export', 'f1'], ['import', 'S', { gameKey: 'g', name: 'S' }]])
+  assert.deepEqual(a.calls, [['export', 'f1'], ['import', 'S', { gameKey: 'g', name: 'S', replace: false }]])
 })
 
 test('plan keeps a newer local slot and applies an older package slot', () => {
@@ -93,4 +93,12 @@ test('apply aborts before writing when the pre-import snapshot fails', async () 
     /快照失败/,
   )
   assert.equal(imported, 0)
+})
+test('apply tells the adapter to replace an existing slot, and rollback can replace all', async () => {
+  const calls = []
+  const catalog = { async importSlot(request) { calls.push(request); return request.payload.slot } }
+  const existing = row({ slot: 'A', at: 1 })
+  await applySaveImport({ apply: [{ slot: row({ slot: 'A' }), local: existing }] }, { catalog })
+  await applySaveImport({ apply: [{ slot: row({ slot: 'B' }) }] }, { catalog, replaceAll: true })
+  assert.deepEqual(calls.map((call) => [call.name, call.replace]), [['A', true], ['B', true]])
 })

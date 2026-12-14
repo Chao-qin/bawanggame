@@ -198,19 +198,21 @@ export async function saveFlashSaves(gameId, name, { storage = globalThis.localS
   return slot
 }
 
-async function makeSlot(gameId, name, entries, size = savedSize(entries)) {
+async function makeSlot(gameId, name, entries, size = savedSize(entries), { replace = false, at = Date.now() } = {}) {
   const slots = await listFlashSaves(gameId)
   const taken = new Set(slots.map((slot) => slot.name))
   const base = String(name || '').trim().slice(0, 40) || '存档'
   let chosen = base
-  for (let index = 2; taken.has(chosen) && index < 1000; index += 1) chosen = `${base} (${index})`
+  if (!replace) {
+    for (let index = 2; taken.has(chosen) && index < 1000; index += 1) chosen = `${base} (${index})`
+  }
   return {
     format: FLASH_SAVE_FORMAT,
     version: 1,
     key: `${gameId}\n${chosen}`,
     game: gameId,
     name: chosen,
-    at: Date.now(),
+    at,
     size,
     entries,
   }
@@ -231,7 +233,7 @@ export async function exportFlashSlot(key, { location = globalThis.location } = 
 }
 
 /** Puts a portable slot back under this page's host. It creates a slot, it does not overwrite the live save area. */
-export async function importFlashSlot(payload, { gameId, location = globalThis.location, name } = {}) {
+export async function importFlashSlot(payload, { gameId, location = globalThis.location, name, replace = false } = {}) {
   if (!payload || payload.format !== FLASH_SAVE_FORMAT || !payload.entries || typeof payload.entries !== 'object') {
     throw new Error('不是 Flash 存档')
   }
@@ -240,7 +242,7 @@ export async function importFlashSlot(payload, { gameId, location = globalThis.l
   const size = savedSize(entries)
   if (!Object.keys(entries).length) throw new Error('存档没有数据')
   if (size > MAX_SLOT_BYTES) throw new Error('游戏存档过大，无法导入')
-  const slot = await makeSlot(gameId, name || payload.name, entries, size)
+  const slot = await makeSlot(gameId, name || payload.name, entries, size, { replace, at: payload.at || Date.now() })
   await run('readwrite', (store) => store.put(slot))
   return slot
 }

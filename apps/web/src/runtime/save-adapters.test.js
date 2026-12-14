@@ -24,9 +24,11 @@ test('J2ME rows use the runtime size and export through its legacy text format',
   assert.equal(slot.files[0].path, '@rms/a')
   assert.match(slot.files[0].checksum, /^(sha256|fnv1a):/)
   await adapter.importSlot({ ...slot, gameKey: 'g', slot: 'A' }, { name: 'A' })
+  await adapter.importSlot({ ...slot, gameKey: 'g', slot: 'A' }, { name: 'A', replace: true })
   assert.deepEqual(calls[0], ['export', 'g\nA'])
   assert.equal(calls[1][0], 'import')
   assert.equal(calls[1][1], 'A')
+  assert.deepEqual(calls[2][2], [])
 })
 
 test('MRP rows and import keep the runtime payload shape', async () => {
@@ -34,7 +36,7 @@ test('MRP rows and import keep the runtime payload shape', async () => {
   const mrp = {
     async list() { return [{ key: 'mrp:g\nA', game: 'mrp:g', name: 'A', auto: true, at: 20, size: 7, files: [{ path: '/a' }] }] },
     async exportSlot() { return { format: 'xiaochao-mrp-saves', game: 'mrp:g', name: 'A', auto: true, at: 20, files: [{ path: '/a', data: textToBase64('x') }] } },
-    async importSlot(payload) { calls.push(payload); return 'A' },
+    async importSlot(payload, options) { calls.push({ payload, options }); return 'A' },
     async copy() {}, async flush() {},
   }
   const adapter = createMrpAdapter({ saves: mrp, gameKey: 'mrp:g', gameName: 'MRP' })
@@ -44,8 +46,9 @@ test('MRP rows and import keep the runtime payload shape', async () => {
   const slot = await adapter.exportSlot('mrp:g\nA')
   assert.equal(slot.platform, 'mrp')
   assert.equal(slot.kind, 'auto')
-  await adapter.importSlot(slot, { name: 'A' })
-  assert.equal(calls[0].format, 'xiaochao-mrp-saves')
-  assert.equal(calls[0].game, 'mrp:g')
-  assert.equal(calls[0].files[0].path, '/a')
+  await adapter.importSlot(slot, { name: 'A', replace: true })
+  assert.equal(calls[0].payload.format, 'xiaochao-mrp-saves')
+  assert.equal(calls[0].payload.game, 'mrp:g')
+  assert.equal(calls[0].payload.files[0].path, '/a')
+  assert.deepEqual(calls[0].options, { replace: true })
 })
