@@ -1,0 +1,75 @@
+.settingsPage {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 24px;
+}
+.settingsPage > .uiSurface {
+  display: grid;
+  gap: 8px;
+}
+.settingsChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.settingsPage .uiListRow {
+  padding-inline: 14px;
+}
+
+.noticePageItem {
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+.noticePageItem:last-child {
+  border-bottom: 0;
+}
+.noticePageButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.noticePageBody {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+
+.downloadPageRow {
+  display: grid;
+  gap: 7px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.downloadPageRow:last-child {
+  border-bottom: 0;
+}
+.downloadPageHead,
+.downloadPageFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.downloadPageTrack {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-raised);
+}
+.downloadPageTrack span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-accent);
+}
+.downloadPageActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}

@@ -177,3 +177,18 @@
 .saveCenterInfo a:active {
   color: var(--ui-accent);
 }
+
+/* Small root-page links next to the save-centre entry. */
+.libraryQuickLinks {
+  display: flex;
+  gap: 14px;
+  margin: -2px 0 10px;
+}
+.libraryQuickLinks a {
+  color: var(--ui-muted);
+  font-size: var(--ui-font-meta-size);
+  text-decoration: none;
+}
+.libraryQuickLinks a:active {
+  color: var(--ui-accent);
+}
