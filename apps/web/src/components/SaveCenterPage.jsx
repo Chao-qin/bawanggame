@@ -1,0 +1,263 @@
+import { Button } from 'antd-mobile'
+import { FolderOutline } from 'antd-mobile-icons'
+import { useEffect, useRef, useState } from 'react'
+import { flashSaveStamp } from '../runtime/flash-saves.js'
+import { applySaveImport, planSaveImport } from '../save-catalog.js'
+import { createSavePackage, parseSavePackage, savePackageFileName } from '../save-package.js'
+import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
+import { saveText } from '../local-backup.js'
+import { Text } from './Text.js'
+import './save-center.css'
+
+const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡' }
+const bytesText = (bytes) => {
+  if (!bytes) return '—'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+function groupRows(rows) {
+  const groups = new Map()
+  for (const row of rows) {
+    const key = `${row.platform}\n${row.gameKey}`
+    if (!groups.has(key)) groups.set(key, { platform: row.platform, gameKey: row.gameKey, gameName: row.gameName, rows: [] })
+    groups.get(key).rows.push(row)
+  }
+  return [...groups.values()]
+}
+
+/** V2 存档中心: every runtime's slots in one list, one portable package, import preview and rollback. */
+export function SaveCenterPage() {
+  const catalog = useRef(null)
+  if (!catalog.current) catalog.current = createSaveLibraryCatalog()
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState('')
+  const [capacity, setCapacity] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [snapshot, setSnapshot] = useState(null)
+  const [report, setReport] = useState(null)
+  const [armed, setArmed] = useState('')
+  const alarm = useRef(true)
+  const file = useRef(null)
+  useEffect(() => () => { alarm.current = false }, [])
+
+  const refresh = async () => {
+    try {
+      const list = await catalog.current.list()
+      if (alarm.current) setRows(list)
+    } catch (err) {
+      if (alarm.current) { setRows([]); setError(err?.message || '无法读取存档') }
+    }
+  }
+  useEffect(() => {
+    refresh()
+    navigator.storage?.estimate?.().then((info) => { if (alarm.current) setCapacity(info) }).catch(() => {})
+    // Only once: the catalogue instance is stable for the life of the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const run = async (key, action) => {
+    if (busy) return
+    setBusy(key)
+    setError('')
+    setNotice('')
+    try {
+      await action()
+      await refresh()
+    } catch (err) {
+      setError(err?.message || '操作失败')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const buildPackage = async (slots) => {
+    const packageSlots = []
+    for (const slot of slots) packageSlots.push(await catalog.current.exportSlot({ platform: slot.platform, gameKey: slot.gameKey, id: slot.id }))
+    return createSavePackage({ slots: packageSlots, app: 'xiaochao', at: Date.now() })
+  }
+
+  const exportSlots = async (slots, name) => {
+    const pkg = await buildPackage(slots)
+    await saveText(JSON.stringify(pkg), name || savePackageFileName(pkg.createdAt))
+    return pkg
+  }
+
+  const exportAll = () => run('export-all', async () => {
+    if (!rows?.length) throw new Error('还没有可导出的存档')
+    await exportSlots(rows)
+    setNotice(`已导出 ${rows.length} 个存档槽`)
+  })
+
+  const exportOne = (row) => run(`export:${row.id}`, async () => {
+    await exportSlots([row], savePackageFileName(Date.now()))
+    setNotice(`已导出「${row.slot}」`)
+  })
+
+  const pickFile = () => file.current?.click()
+
+  const readFile = async (event) => {
+    const picked = event.target.files?.[0]
+    event.target.value = ''
+    if (!picked) return
+    setBusy('read')
+    setError('')
+    setPreview(null)
+    setReport(null)
+    try {
+      const pkg = await parseSavePackage(await picked.text())
+      const local = await catalog.current.list()
+      const plan = planSaveImport(pkg, local)
+      setPreview({ pkg, plan })
+      setNotice(`读取到 ${pkg.slots.length} 个存档槽，准备导入 ${plan.apply.length} 个`)
+    } catch (err) {
+      setError(err?.message || '无法读取存档包')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const confirmImport = () => run('import', async () => {
+    if (!preview) return
+    let backup = null
+    const result = await applySaveImport(preview.plan, {
+      catalog: catalog.current,
+      beforeApply: async (plan) => {
+        const localSlots = plan.apply.map((item) => item.local).filter(Boolean)
+        if (localSlots.length) {
+          backup = await buildPackage(localSlots)
+          setSnapshot(backup)
+        }
+      },
+    })
+    setReport(result)
+    setPreview(null)
+    setNotice(result.failed.length
+      ? `导入完成：成功 ${result.applied.length}，失败 ${result.failed.length}`
+      : `已导入 ${result.applied.length} 个存档槽`)
+  })
+
+  const rollback = () => run('rollback', async () => {
+    if (!snapshot) return
+    const parsed = await parseSavePackage(JSON.stringify(snapshot))
+    const plan = planSaveImport(parsed, [], { newerWins: false })
+    await applySaveImport(plan, { catalog: catalog.current })
+    setSnapshot(null)
+    setNotice('已回滚到导入前快照')
+  })
+
+  const restore = (row) => run(`restore:${row.id}`, async () => {
+    await catalog.current.restore({ platform: row.platform, id: row.id })
+    setNotice(`「${row.slot}」将在下次启动游戏时恢复`)
+  })
+
+  const copy = (row) => run(`copy:${row.id}`, async () => {
+    const name = await catalog.current.copy({ platform: row.platform, id: row.id })
+    setNotice(`已复制为「${name}」`)
+  })
+
+  const remove = (row) => {
+    if (armed !== row.id) { setArmed(row.id); return }
+    setArmed('')
+    return run(`remove:${row.id}`, async () => {
+      await catalog.current.remove({ platform: row.platform, id: row.id })
+      setNotice(`已删除「${row.slot}」`)
+    })
+  }
+
+  const groups = groupRows(rows || [])
+  return <div className="saveCenter">
+    <section className="saveCenterIntro">
+      <Text as="h2" size="title">本机存档</Text>
+      <Text tone="muted">三个运行时共用一个列表。导出包会保留每个槽位里的多个文件；导入前会先比较时间，旧包不会覆盖更新的进度。</Text>
+      {capacity && <Text size="meta" tone="muted">
+        已用 {bytesText(capacity.usage)} / 可用 {bytesText(capacity.quota)} · 存档随站点数据清除，换机前请先导出
+      </Text>}
+    </section>
+
+    <div className="saveCenterToolbar">
+      <Button color="primary" disabled={Boolean(busy) || !rows?.length} loading={busy === 'export-all'} onClick={exportAll}>
+        <Text as="span" weight={700}>导出全部</Text>
+      </Button>
+      <Button fill="outline" disabled={Boolean(busy)} loading={busy === 'read'} onClick={pickFile}>
+        <Text as="span" weight={700}>导入存档包</Text>
+      </Button>
+      <input ref={file} className="saveCenterFile" type="file" accept=".json,application/json" onChange={readFile} />
+    </div>
+
+    {error && <Text className="saveCenterError" role="alert" tone="danger">{error}</Text>}
+    {notice && <Text className="saveCenterNotice" role="status" tone="accent">{notice}</Text>}
+
+    {preview && <section className="saveCenterPreview">
+      <Text as="h3" size="heading">导入预览</Text>
+      <Text size="meta" tone="muted">共 {preview.plan.report.total} 槽 · 导入 {preview.plan.report.apply} · 跳过 {preview.plan.report.skip}（较新 {preview.plan.report.newer} / 替换 {preview.plan.report.replace} / 其他游戏 {preview.plan.report.crossGame}）</Text>
+      {preview.plan.apply.length > 0 && <div className="saveCenterPreviewList">
+        {preview.plan.apply.slice(0, 8).map(({ slot }) => <Text key={`${slot.platform}:${slot.gameKey}:${slot.slot}`} size="meta">
+          {PLATFORM_LABEL[slot.platform] || slot.platform} · {slot.gameName} · {slot.slot} · {flashSaveStamp(slot.at)}
+        </Text>)}
+      </div>}
+      <div className="saveCenterPreviewActions">
+        <Button color="primary" disabled={Boolean(busy) || !preview.plan.apply.length} loading={busy === 'import'} onClick={confirmImport}>
+          <Text as="span" weight={700}>确认导入</Text>
+        </Button>
+        <Button fill="outline" disabled={Boolean(busy)} onClick={() => setPreview(null)}>
+          <Text as="span">取消</Text>
+        </Button>
+      </div>
+    </section>}
+
+    {report?.failed?.length > 0 && <section className="saveCenterPreview">
+      <Text as="h3" size="heading" tone="warning">部分槽位失败</Text>
+      {report.failed.map(({ slot, error: why }) => <Text key={`${slot.platform}:${slot.gameKey}:${slot.slot}`} size="meta" tone="danger">
+        {slot.gameName} · {slot.slot}：{why}
+      </Text>)}
+      {snapshot && <Button fill="outline" color="danger" disabled={Boolean(busy)} onClick={rollback}>
+        <Text as="span">回滚到导入前</Text>
+      </Button>}
+    </section>}
+
+    {rows === null ? <Text tone="muted">读取中…</Text> : rows.length === 0 ? <section className="saveCenterEmpty">
+      <FolderOutline aria-hidden="true" />
+      <Text as="h3" size="heading">还没有存档</Text>
+      <Text size="meta" tone="muted">在游戏里保存一次进度，槽位就会出现在这里。</Text>
+    </section> : groups.map((group) => <section className="saveCenterGame" key={`${group.platform}\n${group.gameKey}`}>
+      <header className="saveCenterGameHead">
+        <div>
+          <Text as="h3" size="heading">{group.gameName || group.gameKey}</Text>
+          <Text size="meta" tone="muted">{PLATFORM_LABEL[group.platform] || group.platform} · {group.rows.length} 槽</Text>
+        </div>
+        <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => run(`export-game:${group.gameKey}`, async () => {
+          await exportSlots(group.rows, savePackageFileName(Date.now()))
+          setNotice(`已导出 ${group.rows.length} 个存档槽`)
+        })}>
+          <Text as="span" size="meta">导出这组</Text>
+        </Button>
+      </header>
+      {group.rows.map((row) => <article className="saveCenterRow" key={`${row.platform}:${row.id}`}>
+        <div className="saveCenterInfo">
+          <Text as="strong" size="body" weight={700}>{row.slot}</Text>
+          <Text size="meta" tone="muted">
+            {flashSaveStamp(row.at)}{row.kind === 'auto' ? ' · 自动备份' : ''} · {bytesText(row.bytes)} · {row.fileCount} 个文件
+          </Text>
+        </div>
+        <div className="saveCenterActions">
+          <Button size="small" disabled={Boolean(busy)} loading={busy === `restore:${row.id}`} onClick={() => restore(row)}>
+            <Text as="span" size="meta">恢复</Text>
+          </Button>
+          <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => copy(row)}>
+            <Text as="span" size="meta">复制</Text>
+          </Button>
+          <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => exportOne(row)}>
+            <Text as="span" size="meta">导出</Text>
+          </Button>
+          <Button size="small" fill="outline" color={armed === row.id ? 'danger' : 'default'} disabled={Boolean(busy)} onClick={() => remove(row)}>
+            <Text as="span" size="meta">{armed === row.id ? '确认删除' : '删除'}</Text>
+          </Button>
+        </div>
+      </article>)}
+    </section>)}
+  </div>
+}

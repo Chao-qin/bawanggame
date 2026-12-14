@@ -182,6 +182,12 @@ export async function listFlashSaves(gameId) {
   return (rows || []).filter((slot) => slot && slot.format === FLASH_SAVE_FORMAT).sort((a, b) => b.at - a.at)
 }
 
+/** Every Flash slot in this origin, for the save centre. */
+export async function listAllFlashSaves() {
+  const rows = await run('readonly', (store) => store.getAll())
+  return (rows || []).filter((slot) => slot && slot.format === FLASH_SAVE_FORMAT).sort((a, b) => b.at - a.at)
+}
+
 export async function saveFlashSaves(gameId, name, { storage = globalThis.localStorage, location = globalThis.location, scope = '' } = {}) {
   const entries = readSaveArea(storage, location, scope)
   if (!Object.keys(entries).length) throw new Error('这个游戏还没有写入存档数据，先玩到游戏内存档后再试')
