@@ -22,6 +22,7 @@ import { useConfirm } from './use-confirm.js'
 import { GameArtwork, LibraryGameEntry, placeLabel, RecentGameEntry } from './GameEntry.jsx'
 import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
 import { Text } from './Text.js'
+import { ContinuePlaying } from './ContinuePlaying.jsx'
 
 const HISTORY_ROW_SIZE = 12
 // The libraries games can be added to, from which files and from which store.
@@ -315,6 +316,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   return (
     <section className="library">
       <ListHeading title={TAB_NAMES[kind]} />
+      <ContinuePlaying kind={kind} games={all} onPlay={handlePlay} onOpenSaves={() => { window.location.hash = '#/saves' }} />
       <a className="saveCenterEntry" href="#/saves">
         <span className="saveCenterEntryIcon" aria-hidden="true"><FolderOutline /></span>
         <span className="saveCenterEntryText">

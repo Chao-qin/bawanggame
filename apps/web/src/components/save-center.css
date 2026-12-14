@@ -145,3 +145,24 @@
   gap: 1px;
   min-width: 0;
 }
+
+/* Home 「继续游戏」: the newest save of the current tab, above the save-centre entry. */
+.continuePlaying {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.continuePlayingHead,
+.continuePlayingActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.continuePlayingActions {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+.continuePlayingActions .adm-button {
+  min-height: 36px;
+}
