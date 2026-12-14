@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DownloadBallAlertIcon, DownloadBallDoneIcon, DownloadBallIcon } from './components/DownloadBallIcons.jsx'
 import { DOWNLOAD_STATUS } from './downloads.js'
 import { canInstall, installDownloaded, resumeDownloaded } from './download-install.js'
@@ -362,7 +362,12 @@ export function DownloadTray() {
   }, [visible.length, open, docked, nudge, position])
 
   useEffect(() => {
-    if (!visible.length) setOpen(false)
+    if (!visible.length) {
+      setOpen(false)
+      // The ball unmounts with the last job, so a held pointer never delivers its release here: forget the drag or the
+      // re-dock guard would keep the next ball whole forever.
+      drag.current = null
+    }
   }, [visible.length])
 
   // The ball hides behind the center; keyboard focus follows the user instead of staying on an invisible button,
@@ -416,6 +421,13 @@ export function DownloadTray() {
   }, [open])
 
   const top = useMemo(() => ballTopFor(position, viewport, screen, docked), [position, viewport, screen, docked])
+  // While a finger moves the ball, the pointer is the only authority for its top: a render triggered by a side change
+  // (or by the jobs list) would otherwise write the memo value, screen avoidance included, over the direct drag write.
+  // A layout effect restores the finger's value after every such render, before it can paint.
+  useLayoutEffect(() => {
+    const state = drag.current
+    if (state?.moved && state.top != null) dockRef.current?.style.setProperty('--ball-top', `${state.top}px`)
+  })
 
   function onBallPointerDown(event) {
     if (event.button !== undefined && event.button !== 0) return
@@ -448,8 +460,10 @@ export function DownloadTray() {
     }
     state.next = next
     // One style write per pointer event: the dock's transform is off the layout path, so the ball stays under the
-    // finger instead of easing behind it (or waiting for the next animation frame).
-    dockRef.current?.style.setProperty('--ball-top', `${clampBallTop(event.clientY, viewport)}px`)
+    // finger instead of easing behind it (or waiting for the next animation frame). `state.top` lets the layout
+    // effect above put the same value back after any render during the drag.
+    state.top = clampBallTop(event.clientY, viewport)
+    dockRef.current?.style.setProperty('--ball-top', `${state.top}px`)
   }
   function onBallPointerUp(event) {
     const state = drag.current

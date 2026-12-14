@@ -582,14 +582,27 @@ try {
   // Release a drag over the picture: the explicit settle must apply the screen avoidance, not leave the last direct
   // drag value over the game (the value the React memo produces can be unchanged and get diffed away).
   const releaseGrip = await evaluate(`(() => {
+    const dock = document.querySelector('.downloadBallDock')
     const box = document.querySelector('.downloadBall').getBoundingClientRect()
-    return { x: Math.min(innerWidth - 2, box.left + 14), y: (box.top + box.bottom) / 2 }
+    // A docked ball is half outside the viewport: grip the visible half, or the touch never reaches it.
+    return { x: dock.classList.contains('left') ? Math.min(innerWidth - 2, box.right - 14) : Math.max(2, box.left + 14), y: (box.top + box.bottom) / 2 }
   })()`)
   await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: releaseGrip.x, y: releaseGrip.y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
   for (const y of [releaseGrip.y + 20, 300, 400]) {
     await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: releaseGrip.x, y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
     await sleep(40)
   }
+  // Pause over the picture: the ball must stay under the finger instead of jumping to the letterbox while a render
+  // re-applies the screen avoidance.
+  await sleep(250)
+  const heldOverPicture = await evaluate(`(() => {
+    const dock = document.querySelector('.downloadBallDock')
+    const ball = document.querySelector('.downloadBall').getBoundingClientRect()
+    const screen = document.getElementById('display').getBoundingClientRect()
+    const center = (ball.top + ball.bottom) / 2
+    return { dragging: dock.hasAttribute('data-dragging'), docked: dock.classList.contains('docked'), center, finger: 400, inside: center > screen.top && center < screen.bottom, error: Math.abs(center - 400) }
+  })()`)
+  check('BALL-5a a drag into the picture keeps the ball under the finger', heldOverPicture.dragging && !heldOverPicture.docked && heldOverPicture.inside && heldOverPicture.error <= 6, heldOverPicture)
   await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await sleep(350)
   const releaseSettled = await evaluate(`(() => {
@@ -602,6 +615,33 @@ try {
   await evaluate(`document.getElementById('display')?.remove(); window.dispatchEvent(new Event('resize')); true`)
   await evaluate(`window.__queue.cancel('store:verify:ball').catch(() => {}); true`)
   await evaluate(`window.__queue.cancel('store:verify:ball2').catch(() => {}); true`)
+
+  // Holding the ball when the last job disappears unmounts the element before its pointerup: the drag guard must not
+  // stay armed, or the next ball never docks after two seconds.
+  await evaluate(`window.__queue.start({ id: 'store:verify:unmount', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '验证卸载中拖拽', kind: 'verify' }).catch(() => {}); true`)
+  await waitFor(`!!document.querySelector('.downloadBall')`, 'the unmount-drag ball')
+  await sleep(300)
+  const unmountGrip = await evaluate(`(() => {
+    const dock = document.querySelector('.downloadBallDock')
+    const box = document.querySelector('.downloadBall').getBoundingClientRect()
+    return { x: dock.classList.contains('left') ? Math.min(innerWidth - 2, box.right - 14) : Math.max(2, box.left + 14), y: (box.top + box.bottom) / 2 }
+  })()`)
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: unmountGrip.x, y: unmountGrip.y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
+  for (const dy of [12, 48]) {
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: unmountGrip.x, y: unmountGrip.y + dy, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
+    await sleep(40)
+  }
+  await evaluate(`window.__queue.cancel('store:verify:unmount').catch(() => {}); true`)
+  await waitFor(`!document.querySelector('.downloadBall')`, 'the held ball to unmount')
+  // The element is gone, so this release cannot reach its handler: cancel it without synthesising a click on whatever
+  // card now sits under the finger.
+  await send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+  await evaluate(`window.__queue.start({ id: 'store:verify:unmount-next', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '验证卸载后新任务', kind: 'verify' }).catch(() => {}); true`)
+  await waitFor(`!!document.querySelector('.downloadBall')`, 'the next ball')
+  await sleep(2600)
+  const nextDocked = await evaluate(`document.querySelector('.downloadBallDock')?.classList.contains('docked') === true`)
+  check('BALL-7 a ball unmounted mid-drag does not keep the next ball out of the dock', nextDocked, { docked: nextDocked })
+  await evaluate(`window.__queue.cancel('store:verify:unmount-next').catch(() => {}); true`)
 
   // A store game whose network bytes finished but whose library write never happened: after a refresh the center installs it.
   await evaluate(`window.__queue.start({
