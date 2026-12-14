@@ -42,7 +42,9 @@ export function iceServersFromEnv(env: NodeJS.ProcessEnv = process.env, now = Da
       if (env.TURN_USERNAME) server.username = env.TURN_USERNAME
       if (env.TURN_CREDENTIAL) server.credential = env.TURN_CREDENTIAL
     }
-    return [server]
+    // Keep a STUN server alongside TURN: host/srflx candidates still connect peer-to-peer when coturn is down,
+    // instead of leaving ICE stuck in checking.
+    return [DEFAULT_ICE[0], server]
   }
   return DEFAULT_ICE
 }

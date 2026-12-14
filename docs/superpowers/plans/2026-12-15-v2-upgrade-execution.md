@@ -16,7 +16,7 @@
 
 ### HTML5 独立 origin（2026-12-15）
 
-- 主站设置 `HTML5_PORT` 后额外监听游戏 origin；`HTML5_ORIGIN` 写入 `/__html5` 的 `X-Html5-Origin`，播放器据此把 iframe 指向独立 origin。
+- 主站设置 `HTML5_PORT` 后额外监听游戏 origin；`HTML5_ORIGIN` 写入 `/__html5` 的 `X-Html5-Origin`，播放器据此把 iframe 指向独立 origin。未配置独立 origin 时，同源回退帧仍用 opaque sandbox；只有设置 `SITE_URL`/`RENDER_EXTERNAL_URL` 时才附加 CSP，绝不反射请求 Host。
 - 游戏 origin 只服务 `/html5-games/` 与 `/html5/bridge.js`，返回 CSP（`default-src 'none'`、脚本/样式仅 self、`connect-src 'self'`、`base-uri 'none'`、`form-action 'none'`）、`nosniff`、`no-referrer`。
 - 独立 origin 下 iframe 保留 `allow-same-origin` 让游戏使用自己的站点存储，但与主站跨源；同源回退仍使用无 `allow-same-origin` 的 opaque sandbox。
 
@@ -30,7 +30,7 @@
 
 - 房主在 Flash 游戏内点「共享」创建 `/__play` 房间；Ruffle 画布经 2D mirror 以 30fps 推流，每个获批客人一条 `RTCPeerConnection`。
 - 客人收到视频后，键盘事件经 `xiaochao-keys` DataChannel 回到房主，再注入 Ruffle；房主可移出客人，断线会清理连接。
-- 默认 ICE 使用公共 STUN；服务端 `/__ice` 支持 `ICE_SERVERS` JSON，或 `TURN_URL` + `TURN_SECRET` 按 RFC 5766 REST 生成短时 TURN 凭据（默认 10 分钟，`TURN_TTL_SECONDS` 可调），也兼容旧的 `TURN_USERNAME`/`TURN_CREDENTIAL`。房主每次批准客人和客人接受 offer 前都会刷新 ICE 配置。
+- 默认 ICE 使用公共 STUN；服务端 `/__ice` 支持 `ICE_SERVERS` JSON，或 `TURN_URL` + `TURN_SECRET` 按 RFC 5766 REST 生成短时 TURN 凭据（默认 10 分钟，`TURN_TTL_SECONDS` 可调），也兼容旧的 `TURN_USERNAME`/`TURN_CREDENTIAL`。TURN 简写会同时保留默认 STUN，coturn 故障时仍可走 P2P。房主每次批准客人和客人接受 offer 前都会刷新 ICE 配置。
 - 音频：在 Ruffle 创建音频图前包装 `AudioNode.connect`，把接到 destination 的节点同时接到 `MediaStreamAudioDestinationNode`，音频轨与视频轨放进同一个 MediaStream 推给客人。
 - Flash 渲染改用 Ruffle canvas 后端，保证 `captureStream` 可读；`verify:flash-local-save` 仍然全 PASS。
 
@@ -74,13 +74,28 @@
 | P3 | 未编码多段 gameKey 的游戏详情显示全部存档 | 缺少 platform/gameKey 时显示「游戏链接不完整」，不查询目录 |
 | P3 | 直接链接返回键需两次 | 复核为退出确认层：第一次返回弹出「退出当前游戏？」，确认后回到列表；未改行为，记录为设计行为 |
 
+## R2 findings 与修复
+
+| 级别 | 问题 | 修复 |
+|---|---|---|
+| P2 | `/__bt` 发 `exists/pass`，随包 `bld/bt.js` 只认 `taken/badpass`，APK 显示英文键 | 服务端改回 `taken/badpass`；Web 与 `bt.js` 同时接受新旧键；`RUNTIME_VERSION` 升级 |
+| P3 | BackupPage 不记录/不回滚仅新建槽 | 抽出 `save-import.js`，两个导入入口共用 created 快照与回滚 |
+| P3 | Flash 音频在渲染期安装，原位重挂后失效 | 安装移入启动 effect，与 cleanup 成对 |
+| P3 | `/__play` TTL 只由信令刷新，纯数据面 30 分钟被关闭 | 房主每 60s 发送 `keepalive`，服务端按任意已认证消息续期 |
+| P3 | HTML5 回退 CSP 反射 Host | 仅使用 `SITE_URL`/`RENDER_EXTERNAL_URL`；无配置时不发 CSP，保留 opaque sandbox |
+| P3 | `TURN_URL` 简写丢弃默认 STUN，TURN 故障时 ICE 卡死 | 返回 `[默认 STUN, TURN]`，并补测试 |
+| P3 | `/__ice` 匿名签发短时凭据 | 已降为短时凭据；限流/房间绑定登记为后续任务 |
+
 ## Review 记录
 
 | 轮次 | Pass | Reviewer | Base | Head | 结果 |
 |---|---|---|---|---|---|
 | R1 | diff | bailian-cli/qwen3.8-flash（low） | 7d0a0d3 | 4e51cdd | fix_required：3 P2 + 5 P3 |
 | R1 | feature-audit | bailian-cli/qwen3.8-flash（medium） | 7d0a0d3 | 4e51cdd | fix_required：1 P2 + 3 P3 |
-| R1 | validation | 待 R2 修复后执行（Android/WebView/网络/性能） | 7d0a0d3 | 4e51cdd | 未开始 |
+| R1 | validation | 待 R3 修复后执行（Android/WebView/网络/性能） | 7d0a0d3 | 4e51cdd | 未开始 |
+| R2 | diff | bailian-cli/qwen3.8-flash（low） | 7d0a0d3 | 2a61a86 | fix_required：1 P2 + 5 P3 |
+| R2 | feature-audit | bailian-cli/qwen3.8-flash（medium） | 7d0a0d3 | 2a61a86 | fix_required：1 P2 + 7 P3（含 TURN 丢 STUN） |
+| R3 | diff / feature-audit / validation | 待启动 | 7d0a0d3 | 本轮修复提交 | 未开始 |
 
 ## P1 实施顺序
 

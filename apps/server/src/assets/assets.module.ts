@@ -5,7 +5,7 @@ import { extname, join, resolve, sep } from 'node:path'
 import { createGzip } from 'node:zlib'
 import { requestUrl } from '../common/http-response.js'
 import { HTML5_ROOT, J2ME_ROOT, LIBRETRO_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
-import { configuredOrigin, requestOrigin } from '../common/site-origin.js'
+import { configuredOrigin } from '../common/site-origin.js'
 import { html5FallbackCsp } from '../html5/csp.js'
 import { isLegacyHost, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
 
@@ -140,9 +140,12 @@ export class AssetsService {
         Vary: 'Accept-Encoding',
       }
       if (isHtml5Asset(target)) {
-        headers['Content-Security-Policy'] = html5FallbackCsp(requestOrigin(req))
         headers['X-Content-Type-Options'] = 'nosniff'
         headers['Referrer-Policy'] = 'no-referrer'
+        // Never reflect the request Host into a policy. Deployments that want the same-origin fallback isolated set
+        // SITE_URL (or use HTML5_PORT/HTML5_ORIGIN); without it the sandbox still isolates the frame.
+        const siteOrigin = configuredOrigin()
+        if (siteOrigin) headers['Content-Security-Policy'] = html5FallbackCsp(siteOrigin)
       }
       if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, headers).end()

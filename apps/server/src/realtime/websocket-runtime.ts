@@ -41,8 +41,10 @@ export function createWebSocketRuntime() {
       if (mode === 'join') return btFail(ws, 'notfound')
       room = { pass, net: url.searchParams.get('net') === 'turn' ? 'turn' : 'auto', peers: new Map() }
       rooms.set(roomKey, room)
-    } else if (mode === 'create') return btFail(ws, 'exists')
-    else if (room.pass !== pass) return btFail(ws, 'pass')
+    // Keep the keys the shipped J2ME client already translates (`taken`/`badpass`): an installed APK cannot be
+    // updated with the server.
+    } else if (mode === 'create') return btFail(ws, 'taken')
+    else if (room.pass !== pass) return btFail(ws, 'badpass')
     if (room.peers.size >= 8) return btFail(ws, 'full')
     let addr = (url.searchParams.get('addr') ?? '').toUpperCase()
     if (!/^[0-9A-F]{12}$/.test(addr) || room.peers.has(addr)) addr = crypto.randomBytes(6).toString('hex').toUpperCase()

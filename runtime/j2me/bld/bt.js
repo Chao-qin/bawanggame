@@ -365,7 +365,9 @@
           reject({
             notfound: tr("Комната не найдена", "Room not found"),
             badpass: tr("Неверный пароль", "Wrong password"),
+            pass: tr("Неверный пароль", "Wrong password"),
             taken: tr("Комната с таким названием уже занята", "A room with this name already exists"),
+            exists: tr("Комната с таким названием уже занята", "A room with this name already exists"),
             noturn: tr("TURN на сервере не настроен", "TURN is not configured on the server"),
             full: tr("Комната заполнена", "Room is full"),
             noname: tr("Введите название комнаты", "Enter a room name")
