@@ -41,6 +41,34 @@ for (const game of catalog.games || []) {
   } catch { /* the catalogue names a file that is not present */ }
 }
 await writeFile(join(gameTarget, 'manifest.json'), JSON.stringify(manifest) + '\n')
+
+// The RN package has no Node server either. Ship the HTML5 catalogue and bridge; the server still scans games/html5
+// on desktop, while the embedded host reads the generated manifest.
+const html5Root = join(root, 'games', 'html5')
+const html5Games = join(root, 'apps', 'web', 'public', 'html5-games')
+await rm(html5Games, { recursive: true, force: true })
+await mkdir(html5Games, { recursive: true })
+await mkdir(join(root, 'apps', 'web', 'public', 'html5'), { recursive: true })
+await copyFile(join(html5Root, 'bridge.js'), join(root, 'apps', 'web', 'public', 'html5', 'bridge.js'))
+const html5Manifest = []
+for (const entry of await readdir(html5Root, { withFileTypes: true })) {
+  if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+  const folder = join(html5Root, entry.name)
+  let index
+  let meta
+  try {
+    index = await stat(join(folder, 'index.html'))
+    meta = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'))
+  } catch { continue }
+  const name = typeof meta.name === 'string' && meta.name.trim() ? meta.name.trim().slice(0, 80) : entry.name
+  const description = typeof meta.description === 'string' ? meta.description.trim().slice(0, 200) : ''
+  const icon = typeof meta.icon === 'string' && /^[\w.-]+\.(svg|png|webp)$/i.test(meta.icon) ? `/html5-games/${entry.name}/${meta.icon}` : null
+  const orientation = meta.orientation === 'portrait' || meta.orientation === 'landscape' ? meta.orientation : 'any'
+  html5Manifest.push({ file: `${entry.name}/index.html`, name, description, icon, orientation, size: index.size })
+  await cp(folder, join(html5Games, entry.name), { recursive: true })
+}
+html5Manifest.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
+await writeFile(join(html5Games, 'manifest.json'), JSON.stringify(html5Manifest) + '\n')
 // The runner is tracked under runtime/ because apps/web/public is build output.
 await copyFile(join(root, 'runtime', 'libretro', 'libretro-runner.html'), join(root, 'apps', 'web', 'public', 'libretro-runner.html'))
 console.log('staged EmulatorJS data -> apps/web/public/emulatorjs/data')

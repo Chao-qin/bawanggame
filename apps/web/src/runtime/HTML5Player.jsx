@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { html5FileUrl, html5Sandbox, html5SaveKey, readHtml5Message, readHtml5Save, writeHtml5Save, HTML5_APP_SOURCE } from '../html5.js'
+import { isEmbeddedHost } from '../online.js'
 import './html5-player.css'
 
 const storage = () => { try { return window.localStorage } catch { return null } }
@@ -16,6 +17,8 @@ export function HTML5Player({ game, onExit }) {
 
   useEffect(() => {
     let alive = true
+    // The APK has no /__html5 route: its games are same-origin assets and the sandbox provides isolation.
+    if (isEmbeddedHost()) { setOriginKnown(true); return () => { alive = false } }
     fetch('/__html5', { method: 'HEAD' })
       .then((response) => { if (alive) setOrigin(response.headers.get('x-html5-origin') || '') })
       .catch(() => {})

@@ -56,6 +56,9 @@ const requiredFiles = [
   'emulatorjs/data/cores/reports/fceumm.json',
   'libretro-games/manifest.json',
   'libretro-games/input-save-demo.nes',
+  'html5-games/manifest.json',
+  'html5-games/demo/index.html',
+  'html5/bridge.js',
 ]
 
 const missing = requiredFiles.filter((entry) => !fs.existsSync(path.join(webRoot, entry)))
