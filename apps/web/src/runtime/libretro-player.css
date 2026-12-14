@@ -1,0 +1,23 @@
+.libretroStage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: stretch;
+  background: #05080d;
+}
+.libretroFrame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #05080d;
+}
+.libretroError,
+.libretroFailure {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--ui-danger, #ff7b7b);
+  text-align: center;
+  font-size: var(--ui-font-meta-size, 12px);
+}

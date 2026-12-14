@@ -12,7 +12,7 @@
 | P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **进行中**：5 个原语 + 首页「继续游戏」+ 存档/设置/我的/公告/下载/设备/游戏详情/备份恢复深层页 + 键盘 L1–L2；账号云备份（V2.1）待做 |
 | P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | **接入中**：三玩家绑定 RuntimeHost；InputHost 路由键盘；Flash 画面盒由 DisplayHost 控制；J2ME/MRP 舞台覆盖已在 flag 后验证 |
 | P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | **进行中**：J2ME 大厅完成；Flash 房主视频+音频推流、客人画面与声音、按键 DataChannel、审批/移出/断线已完成并验证；生产 TURN 需部署配置 |
-| P5 | 新平台：HTML5 + 一个 libretro 核心（feature flag） | **进行中**：HTML5 独立 origin/CSP 与存档桥完成；libretro 的 Node 核心合同（FCEUmm + 自制 ROM）已验证，浏览器核心宿主仍被预构建内核运行时阻塞 |
+| P5 | 新平台：HTML5 + 一个 libretro 核心 | **已完成**：HTML5 独立 origin/CSP 与存档桥完成；libretro 用自托管 EmulatorJS + FCEUmm 运行，启动/输入/电池存档/存档中心/退出已浏览器验证 |
 
 ### HTML5 独立 origin（2026-12-15）
 
@@ -34,10 +34,21 @@
 - 音频：在 Ruffle 创建音频图前包装 `AudioNode.connect`，把接到 destination 的节点同时接到 `MediaStreamAudioDestinationNode`，音频轨与视频轨放进同一个 MediaStream 推给客人。
 - Flash 渲染改用 Ruffle canvas 后端，保证 `captureStream` 可读；`verify:flash-local-save` 仍然全 PASS。
 
-### libretro 核心合同（2026-12-15）
+### libretro 浏览器宿主（2026-12-15）
 
-- `pnpm verify:libretro-core` 用真实 FCEUmm 核心 + 自写 NES 测试卡带验证：256×224 启动、A 键写入电池 RAM、状态保存/恢复、reset 重新读取电池 RAM、卸载后带外部电池 RAM 重载继续。
-- 浏览器宿主暂未启用的原因：RetroKit `cores-latest` 的 FCEUmm/Nestopia 预构建在内核 `callMain` 阶段退出并黑屏；EmulatorJS `.data` 包与适配器运行时（`window.EJS_Runtime`）不匹配。需要选定可用的浏览器内核构建，或改为服务端核心方案后再开放平台入口。
+- 浏览器宿主采用自托管 EmulatorJS 4.2.3（`@emulatorjs/emulatorjs`）+ 固定 FCEUmm 核心；`scripts/stage-emulatorjs.mjs` 在 dev/build 前把前端与核心复制到 `apps/web/public/emulatorjs/data`，生成物不提交。
+- `runtime/libretro/libretro-runner.html` 是与主站同源的跑步器；只通过 `postMessage` 暴露 `ready`/`sram`/`state` 三种消息，主站不直接读取核心内存。
+- `LibretroPlayer` 持有每个 ROM 的电池存档与即时存档（localStorage），启动后回填，运行时每秒取一次电池存档；退出时再写一次。
+- `#/library/libretro` 与 `#/play/libretro/:file` 已开放；直接链接刷新会重新启动并恢复存档。存档中心把 libretro 电池存档作为 `libretro` 平台纳入统一列表、导出与导入。
+- 旧的 RetroKit 预构建内核仍不可用（`callMain` 退出黑屏）；本实现绕开该构建，不删除 Node 合同验证 `pnpm verify:libretro-core`。
+
+浏览器验证（390×844 设备视口，headless Chrome）：
+
+- 启动 1 s 内进入游戏，canvas 390×778。
+- 按 A 后电池存档 `[0,0] → [1,0]`，localStorage 写入 `AQAAAAAA` 与时间戳。
+- 刷新直接链接后重新启动，读回 `[1,0]`；再按 A 变为 `[2,0]`。
+- 存档中心显示 `libretro · 1 槽 / 电池存档 / 2026-12-15 03:20 / 1 个文件`；退出后 iframe 卸载、存档保留。
+- EmulatorJS 前端为 GPL-3.0；当前按自托管方式使用，若后续以非 GPL 方式分发站点需要重新评估宿主或核心许可。
 
 ## P1 实施顺序
 

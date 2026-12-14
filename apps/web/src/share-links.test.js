@@ -84,6 +84,8 @@ test('classifies what a direct link needs before it can play', () => {
   assert.equal(directSource(importedJar), 'local')
   assert.equal(directSource(bundledFlash), 'bundled')
   assert.equal(directSource(mrp), 'mrp')
+  assert.equal(directSource({ kind: 'html5', file: 'demo/index.html', name: 'HTML5' }), 'html5')
+  assert.equal(directSource({ kind: 'libretro', file: 'input-save-demo.nes', name: 'NES' }), 'libretro')
 })
 
 test('links point at the public site from local dev, the app and the packaged page', () => {

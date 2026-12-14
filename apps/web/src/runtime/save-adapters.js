@@ -1,5 +1,6 @@
 import { base64ToText, parseSavePackage, textToBase64 } from '../save-package.js'
 import { exportHtml5Save, HTML5_FORMAT, importHtml5Save, listHtml5Saves, removeHtml5Saves } from './html5-saves.js'
+import { exportLibretroSave, importLibretroSave, LIBRETRO_FORMAT, listLibretroSaves, removeLibretroSave } from './libretro-saves.js'
 import { copyFlashSlot, exportFlashSlot, importFlashSlot, listAllFlashSaves, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
 import { saveRow, createSaveCatalog } from '../save-catalog.js'
 import { createJ2meIndexedAdapter, createMrpIndexedAdapter } from './save-stores.js'
@@ -173,6 +174,25 @@ export function createHtml5LibraryAdapter({ storage = globalThis.localStorage } 
   }
 }
 
+/** Browser libretro saves are one battery file per ROM, owned by the runner's parent. */
+export function createLibretroLibraryAdapter({ storage = globalThis.localStorage } = {}) {
+  const capabilities = ['list', 'remove', 'export', 'import']
+  return {
+    platform: 'libretro',
+    capabilities,
+    async list() {
+      return (listLibretroSaves(storage) || []).map((slot) => saveRow({
+        platform: 'libretro', id: slot.key, gameKey: slot.file, gameName: slot.file.replace(/\.\w+$/i, ''),
+        slot: '电池存档', kind: 'manual', at: slot.at, bytes: slot.bytes,
+        format: LIBRETRO_FORMAT, formatVersion: 1, fileCount: 1, capabilities,
+      }))
+    },
+    async remove(id) { return removeLibretroSave(id, storage) },
+    async exportSlot(id) { return exportLibretroSave(id, storage) },
+    async importSlot(payload) { return importLibretroSave(payload, { storage }) },
+  }
+}
+
 /** The save centre outside a game: every slot in this origin, read through each runtime's own database. */
 export function createSaveLibraryCatalog({ location = globalThis.location } = {}) {
   return createSaveCatalog([
@@ -180,5 +200,6 @@ export function createSaveLibraryCatalog({ location = globalThis.location } = {}
     createMrpIndexedAdapter(),
     createFlashLibraryAdapter({ location }),
     createHtml5LibraryAdapter(),
+    createLibretroLibraryAdapter(),
   ])
 }

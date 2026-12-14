@@ -7,11 +7,12 @@ import { MrpPlayer } from './runtime/MrpPlayer.jsx'
 import { LocalRevivalPlayer } from './runtime/LocalRevivalPlayer.jsx'
 import { FlashPlayer } from './runtime/FlashPlayer.jsx'
 import { HTML5Player } from './runtime/HTML5Player.jsx'
+import { LibretroPlayer } from './runtime/LibretroPlayer.jsx'
 import { RuntimeFailure, RuntimeLoading } from './runtime/RuntimeStatus.jsx'
 import { applyFrameStatus, clearFrameFailure } from './runtime/frame-status.js'
 import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
 import { RuntimeCapture, SchemeNotice } from './runtime/SchemePanel.jsx'
-import { BubbleGameIcon, FlashGameIcon, FlashStoreIcon, Html5GameIcon, JavaGameIcon, JavaStoreIcon } from './components/PlatformIcons.jsx'
+import { BubbleGameIcon, FlashGameIcon, FlashStoreIcon, Html5GameIcon, JavaGameIcon, JavaStoreIcon, LibretroGameIcon } from './components/PlatformIcons.jsx'
 import { ScreenAdjuster, usePhoneScreenPlace, useScreenPlace } from './runtime/ScreenPlace.jsx'
 import { schemeGame } from './keyboard/schemes.js'
 import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
@@ -60,11 +61,11 @@ const DownloadsPage = lazy(() => import('./components/DownloadsPage.jsx').then((
 const NetplayPage = lazy(() => import('./components/NetplayPage.jsx').then((module) => ({ default: module.NetplayPage })))
 const FlashNetplayPage = lazy(() => import('./components/FlashNetplayPage.jsx').then((module) => ({ default: module.FlashNetplayPage })))
 
-const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['html5', Html5GameIcon], ['flash-store', FlashStoreIcon], ['store', JavaStoreIcon]]
+const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['html5', Html5GameIcon], ['libretro', LibretroGameIcon], ['flash-store', FlashStoreIcon], ['store', JavaStoreIcon]]
   .map(([id, Icon]) => ({ id, label: TAB_NAMES[id], Icon }))
 
 const TAB_IDS = new Set(TABS.map((item) => item.id))
-const GAME_KINDS = new Set(['j2me', 'maopao', 'local-revival', 'flash', 'html5'])
+const GAME_KINDS = new Set(['j2me', 'maopao', 'local-revival', 'flash', 'html5', 'libretro'])
 const FRAME_RUNTIME_KINDS = new Set(['j2me', 'maopao'])
 export const RUNTIME_EXIT_MESSAGE = 'xiaochao:runtime-exit'
 const RUNTIME_READY_MESSAGE = 'xiaochao:runtime-ready'
@@ -433,7 +434,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       </div>
       <div ref={stageRef} className="playerStage">
         {/* A game's own 退出游戏 is the player's decision: it leaves at once. The toolbar's back asks first. */}
-        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer key={`flash:${runtimeEpoch}`} game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : game.kind === 'html5' ? <HTML5Player game={game} onExit={onBack} /> : <MrpPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} />}
+        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer key={`flash:${runtimeEpoch}`} game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : game.kind === 'html5' ? <HTML5Player game={game} onExit={onBack} /> : game.kind === 'libretro' ? <LibretroPlayer game={game} /> : <MrpPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} />}
         {adjustingScreen && <ScreenAdjuster place={screenPlace} error={screen.error} onPreview={setScreenDraft} onDone={finishAdjusting}
           box={() => playerRef.current?.querySelector('#display-container, .flashRuffleHost')}
           onSave={(place) => {
