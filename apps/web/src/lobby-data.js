@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { validArtwork } from './artwork.js'
 import { fetchServerGames, SERVER_LISTS } from './games.js'
 import { addFromFile, list as listLocalFlash, remove as removeLocalFlash } from './localFlash.js'
+import { removeGameFlashSaves } from './runtime/flash-saves.js'
 import { onlineAvailable, onlineFetch } from './online.js'
 import { explain, readable } from './readable.js'
 
@@ -217,6 +218,7 @@ export function useLocalJars(enabled, version) {
 export async function uninstallLocalGame(game) {
   if (game.kind === 'flash') {
     await removeLocalFlash(game.file)
+    await removeGameFlashSaves(game).catch(() => {})
   } else {
     if (!hasLocalJars()) throw new Error('本机存储不可用')
     const files = game.localFiles || [game.file]

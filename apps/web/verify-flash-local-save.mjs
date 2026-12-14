@@ -11,8 +11,9 @@ const BASE_URL = process.env.VERIFY_BASE_URL || 'http://127.0.0.1:8080/'
 const CDP_PORT = Number(process.env.VERIFY_CDP_PORT || 9348)
 const PROFILE = `/tmp/xiaochao-flash-local-save-${process.pid}`
 const ID = 'verify-local-save'
-// A 166-byte AVM1 movie: so = SharedObject.getLocal("SaveTest"); so.data.saved = true; so.flush().
-const FIXTURE = 'RldTCKYAAAB4AAVfAAAPoAAADAEARBEAAAAAQwL///8/A3wAAACWBAAAc28AlgoAAFNhdmVUZXN0AJYFAAcBAAAAlg4AAFNoYXJlZE9iamVjdAAclgoAAGdldExvY2FsAFIdlgQAAHNvAByWBgAAZGF0YQBOlgcAAHNhdmVkAJYCAAUBT5YFAAcAAAAAlgQAAHNvAByWBwAAZmx1c2gAUhcAQAAAAA=='
+// A 189-byte AVM1 movie: so = SharedObject.getLocal("SaveTest"); so.data.size = so.getSize(); so.flush().
+// The second launch must read the first launch's object for getSize() to grow; rewriting a constant would not prove it.
+const FIXTURE = 'RldTCL0AAAB4AAVfAAAPoAAADAEARBEAAAAAQwL///8/A5MAAACWBAAAc28AlgoAAFNhdmVUZXN0AJYFAAcBAAAAlg4AAFNoYXJlZE9iamVjdAAclgoAAGdldExvY2FsAFIdlgQAAHNvAByWBgAAZGF0YQBOlgYAAHNpemUAlgUABwAAAACWBAAAc28AHJYJAABnZXRTaXplAFJPlgUABwAAAACWBAAAc28AHJYHAABmbHVzaABSFwBAAAAA'
 const TOUCH = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -84,6 +85,14 @@ async function playOnce() {
   await sleep(300)
 }
 
+async function exitToLibrary() {
+  await evaluate(`window.__XIAOCHAO_NATIVE_BACK_REQUEST__?.(); true`)
+  await waitFor(`!!document.querySelector('.exitConfirm')`, 'the exit confirmation')
+  await evaluate(`document.querySelector('.exitConfirm .optionDanger')?.click(); true`)
+  await waitFor(`location.hash.startsWith('#/library/flash')`, 'the Flash library')
+  await sleep(800)
+}
+
 async function saveArea() {
   return evaluate(`(() => {
     const host = location.hostname
@@ -149,6 +158,8 @@ try {
     }
   })`)
 
+  await evaluate(`[...document.querySelectorAll('button')].find((button) => button.textContent.trim() === '刷新')?.click(); true`)
+  await sleep(500)
   await evaluate(`localStorage.setItem('/' + location.origin + '/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/DeadSave', 'dead'); true`)
   await playOnce()
   const host = new URL(BASE_URL).hostname
@@ -169,9 +180,28 @@ try {
   await navigate('#/library/flash')
   await playOnce()
   const second = await saveArea()
-  check('LOCAL-SAVE-3 re-entering the game keeps the same save area and value',
-    second.length === 1 && second[0].key === stableKey && second[0].value === value,
+  check('LOCAL-SAVE-3 re-entering the game keeps the same save area and reads its data',
+    second.length === 1 && second[0].key === stableKey && second[0].value !== value,
     second.map((entry) => entry.key))
+
+  await exitToLibrary()
+  await waitFor(`[...document.querySelectorAll('.pane:not([hidden]) .card')].some((card) => card.textContent.includes('Save Test'))`, 'the installed game card')
+  await evaluate(`[...document.querySelectorAll('.pane:not([hidden]) .card')].find((card) => card.textContent.includes('Save Test'))?.click(); true`)
+  await waitFor(`[...document.querySelectorAll('.optionBody button')].some((button) => button.textContent.trim().includes('卸载'))`, 'the uninstall action')
+  await evaluate(`[...document.querySelectorAll('.optionBody button')].find((button) => button.textContent.trim().includes('卸载'))?.click(); true`)
+  await waitFor(`!!document.querySelector('.adm-dialog')`, 'the uninstall confirmation')
+  await evaluate(`[...document.querySelectorAll('.adm-dialog button')].find((button) => button.textContent.trim().includes('卸载'))?.click(); true`)
+  await waitFor(`localStorage.getItem(${JSON.stringify(stableKey)}) === null`, 'the save area to be removed on uninstall')
+  const afterUninstall = await evaluate(`new Promise((resolve, reject) => {
+    const request = indexedDB.open('xiaochao.flash-saves')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const all = request.result.transaction('slots').objectStore('slots').getAll()
+      all.onerror = () => reject(all.error)
+      all.onsuccess = () => resolve(all.result.filter((slot) => slot.game === 'flash:${ID}').length)
+    }
+  })`)
+  check('LOCAL-SAVE-5 uninstall removes the game save area and its emulator slots', afterUninstall === 0, afterUninstall)
 
   if (results.some((result) => !result.ok)) throw new Error('flash local save checks failed')
   console.log(`ALL PASS (${results.length})`)

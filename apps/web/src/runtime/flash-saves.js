@@ -193,6 +193,14 @@ export async function removeFlashSaves(key) {
   return run('readwrite', (store) => store.delete(key))
 }
 
+/** The local record is leaving this device: drop the game's own Ruffle save area and its emulator slots too. */
+export async function removeGameFlashSaves(game, { storage = globalThis.localStorage, location = globalThis.location } = {}) {
+  const cleared = writeSaveArea(storage, location, {}, flashSaveScope(game))
+  const slots = await listFlashSaves(`flash:${game.file}`)
+  await Promise.all(slots.map((slot) => removeFlashSaves(slot.key)))
+  return cleared
+}
+
 export function flashSaveStamp(at) {
   const date = new Date(at)
   const two = (value) => String(value).padStart(2, '0')
