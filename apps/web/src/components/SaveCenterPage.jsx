@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { applySaveImport, planSaveImport } from '../save-catalog.js'
 import { createSavePackage, parseSavePackage, savePackageFileName } from '../save-package.js'
+import { latestImportSnapshot, removeImportSnapshot, saveImportSnapshot } from '../save-snapshots.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { saveText } from '../local-backup.js'
 import { Text } from './Text.js'
@@ -55,6 +56,7 @@ export function SaveCenterPage() {
   }
   useEffect(() => {
     refresh()
+    latestImportSnapshot().then((record) => { if (record && alarm.current) setSnapshot(record) }).catch(() => {})
     navigator.storage?.estimate?.().then((info) => { if (alarm.current) setCapacity(info) }).catch(() => {})
     // Only once: the catalogue instance is stable for the life of the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,14 +125,14 @@ export function SaveCenterPage() {
 
   const confirmImport = () => run('import', async () => {
     if (!preview) return
-    let backup = null
     const result = await applySaveImport(preview.plan, {
       catalog: catalog.current,
       beforeApply: async (plan) => {
         const localSlots = plan.apply.map((item) => item.local).filter(Boolean)
         if (localSlots.length) {
-          backup = await buildPackage(localSlots)
-          setSnapshot(backup)
+          const pkg = await buildPackage(localSlots)
+          const record = await saveImportSnapshot(pkg)
+          setSnapshot(record)
         }
       },
     })
@@ -143,11 +145,19 @@ export function SaveCenterPage() {
 
   const rollback = () => run('rollback', async () => {
     if (!snapshot) return
-    const parsed = await parseSavePackage(JSON.stringify(snapshot))
+    const parsed = await parseSavePackage(JSON.stringify(snapshot.package))
     const plan = planSaveImport(parsed, [], { newerWins: false })
-    await applySaveImport(plan, { catalog: catalog.current })
+    await applySaveImport(plan, { catalog: catalog.current, replaceAll: true })
+    await removeImportSnapshot(snapshot.id)
     setSnapshot(null)
     setNotice('已回滚到导入前快照')
+  })
+
+  const dismissSnapshot = () => run('dismiss-snapshot', async () => {
+    if (!snapshot) return
+    await removeImportSnapshot(snapshot.id)
+    setSnapshot(null)
+    setNotice('已保留本次导入结果')
   })
 
   const restore = (row) => run(`restore:${row.id}`, async () => {
@@ -192,6 +202,21 @@ export function SaveCenterPage() {
     {error && <Text className="saveCenterError" role="alert" tone="danger">{error}</Text>}
     {notice && <Text className="saveCenterNotice" role="status" tone="accent">{notice}</Text>}
 
+    {snapshot && <section className="saveCenterPreview saveCenterSnapshot">
+      <Text as="h3" size="heading">导入前快照</Text>
+      <Text size="meta" tone="muted">
+        {flashSaveStamp(snapshot.at)} 的导入前状态。上次导入如果中断或结果不对，可以回滚；保留则删除这份快照。
+      </Text>
+      <div className="saveCenterPreviewActions">
+        <Button color="danger" fill="outline" disabled={Boolean(busy)} loading={busy === 'rollback'} onClick={rollback}>
+          <Text as="span" weight={700}>回滚</Text>
+        </Button>
+        <Button fill="outline" disabled={Boolean(busy)} loading={busy === 'dismiss-snapshot'} onClick={dismissSnapshot}>
+          <Text as="span">保留本次导入</Text>
+        </Button>
+      </div>
+    </section>}
+
     {preview && <section className="saveCenterPreview">
       <Text as="h3" size="heading">导入预览</Text>
       <Text size="meta" tone="muted">共 {preview.plan.report.total} 槽 · 导入 {preview.plan.report.apply} · 跳过 {preview.plan.report.skip}（较新 {preview.plan.report.newer} / 替换 {preview.plan.report.replace} / 其他游戏 {preview.plan.report.crossGame}）</Text>
@@ -215,9 +240,6 @@ export function SaveCenterPage() {
       {report.failed.map(({ slot, error: why }) => <Text key={`${slot.platform}:${slot.gameKey}:${slot.slot}`} size="meta" tone="danger">
         {slot.gameName} · {slot.slot}：{why}
       </Text>)}
-      {snapshot && <Button fill="outline" color="danger" disabled={Boolean(busy)} onClick={rollback}>
-        <Text as="span">回滚到导入前</Text>
-      </Button>}
     </section>}
 
     {rows === null ? <Text tone="muted">读取中…</Text> : rows.length === 0 ? <StateView

@@ -146,11 +146,13 @@ export function createIndexedAdapter(platform, { localStorage: storage = globalT
         files: await portableFiles(platform, slot),
       }
     },
-    async importSlot(payload, { name } = {}) {
+    async importSlot(payload, { name, replace = false } = {}) {
       if (!payload?.gameKey) throw new Error('存档缺少游戏标识')
       const slots = await listIndexedSlots(platform)
       const sameGame = slots.filter((slot) => slot.game === payload.gameKey)
-      const chosen = chooseSaveName(sameGame.map((slot) => slot.name), name || payload.slot)
+      const chosen = replace
+        ? (String(name || payload.slot || '').trim().slice(0, 200) || '导入存档')
+        : chooseSaveName(sameGame.map((slot) => slot.name), name || payload.slot)
       const files = (payload.files || []).map((file) => {
         const bytes = base64ToBytes(file.data)
         // J2ME stores Blobs; MRP stores byte arrays.
@@ -163,7 +165,7 @@ export function createIndexedAdapter(platform, { localStorage: storage = globalT
         gameName: payload.gameName || payload.gameKey,
         name: chosen,
         auto: false,
-        at: Date.now(),
+        at: payload.at || Date.now(),
         files,
       }
       if (platform === 'mrp') slot.size = files.reduce((total, file) => total + file.data.length, 0)

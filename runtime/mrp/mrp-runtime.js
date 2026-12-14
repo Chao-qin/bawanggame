@@ -614,7 +614,7 @@
     });
   }
 
-  function saveImport(payload) {
+  function saveImport(payload, options) {
     if (!payload || payload.format !== SAVE_EXPORT_FORMAT || !Array.isArray(payload.files)) {
       return Promise.reject(new Error('不是冒泡存档'));
     }
@@ -625,9 +625,11 @@
     if (!files.length) return Promise.reject(new Error('存档没有数据'));
     var size = files.reduce(function (total, file) { return total + file.data.length; }, 0);
     if (size > SAVE_MAX_BYTES) return Promise.reject(new Error('游戏数据超过 32 MB，无法导入'));
-    return saveName(String(payload.name || '').trim() || '导入存档').then(function (chosen) {
+    var requested = String(payload.name || '').trim() || '导入存档';
+    var choosing = options && options.replace ? Promise.resolve(requested) : saveName(requested);
+    return choosing.then(function (chosen) {
       var slot = {
-        key: saveGame + '\n' + chosen, game: saveGame, name: chosen, auto: false, at: Date.now(), size: size, files: files
+        key: saveGame + '\n' + chosen, game: saveGame, name: chosen, auto: false, at: payload.at || Date.now(), size: size, files: files
       };
       return saveRun('readwrite', function (store) { return store.put(slot); }).then(function () { return chosen; });
     });

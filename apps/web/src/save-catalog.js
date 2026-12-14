@@ -64,10 +64,10 @@ export function createSaveCatalog(adapters = []) {
       if (typeof adapter.exportSlot !== 'function') throw new Error('这个运行时不能导出存档')
       return adapter.exportSlot(id, { gameKey })
     },
-    async importSlot({ platform, gameKey, payload, name }) {
+    async importSlot({ platform, gameKey, payload, name, replace = false }) {
       const adapter = adapterFor(platform)
       if (typeof adapter.importSlot !== 'function') throw new Error('这个运行时不能导入存档')
-      return adapter.importSlot(payload, { gameKey, name: name || payload?.slot })
+      return adapter.importSlot(payload, { gameKey, name: name || payload?.slot, replace })
     },
     async save({ platform, gameKey, name }) {
       return adapterFor(platform).save(gameKey, name)
@@ -139,7 +139,7 @@ export function planSaveImport(pkg, localRows = [], { newerWins = true, gameKey 
  * is written. Each failure is reported per slot instead of aborting the whole package, and `rollback` receives what
  * was already applied so a caller can restore the snapshot.
  */
-export async function applySaveImport(plan, { catalog, beforeApply, onApplied } = {}) {
+export async function applySaveImport(plan, { catalog, beforeApply, onApplied, replaceAll = false } = {}) {
   if (!catalog || typeof catalog.importSlot !== 'function') throw new Error('缺少存档目录')
   if (beforeApply) await beforeApply(plan)
   const applied = []
@@ -151,6 +151,7 @@ export async function applySaveImport(plan, { catalog, beforeApply, onApplied } 
         gameKey: item.slot.gameKey,
         payload: item.slot,
         name: item.slot.slot,
+        replace: replaceAll || Boolean(item.local),
       })
       applied.push({ slot: item.slot, result })
       if (onApplied) await onApplied(applied[applied.length - 1])
