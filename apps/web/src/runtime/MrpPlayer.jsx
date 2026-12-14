@@ -8,11 +8,12 @@ import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
 import { resolveMrpSource } from '../maopao.js'
 import { downloads } from '../downloads.js'
+import { runtimeInputBridge } from './RuntimeKeypad.jsx'
 import { useRuntimeHost } from './use-runtime-host.js'
 
 export function MrpPlayer({ game, onExit, onReady }) {
   const hostAnchor = useRef(null)
-  useRuntimeHost({ runtime: 'mrp', game, containerRef: hostAnchor, saves: { flush: () => window.MrpSaves?.flush?.() } })
+  useRuntimeHost({ runtime: 'mrp', game, containerRef: hostAnchor, input: runtimeInputBridge, saves: { flush: () => window.MrpSaves?.flush?.() } })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const callbacks = useRef({ onExit, onReady })

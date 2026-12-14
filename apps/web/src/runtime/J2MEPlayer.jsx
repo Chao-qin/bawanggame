@@ -7,6 +7,7 @@ import { cleanupRuntimeArtifacts } from './cleanup.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
 import { downloads } from '../downloads.js'
+import { runtimeInputBridge } from './RuntimeKeypad.jsx'
 import { useRuntimeHost } from './use-runtime-host.js'
 
 const styles = ['/style/main.css', '/style/lcdui.css', '/style/feedback.css']
@@ -14,7 +15,7 @@ const scripts = ['/config/i18n.js', '/ui-feedback.js', '/debug-graphics.js', '/l
 
 export function J2MEPlayer({ game, onExit, onReady }) {
   const hostAnchor = useRef(null)
-  useRuntimeHost({ runtime: 'j2me', game, containerRef: hostAnchor, saves: { flush: () => window.myflushAll?.() } })
+  useRuntimeHost({ runtime: 'j2me', game, containerRef: hostAnchor, input: runtimeInputBridge, saves: { flush: () => window.myflushAll?.() } })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [progress, setProgress] = useState(null)

@@ -48,3 +48,23 @@ test('axes clamp and clear at zero', () => {
   assert.deepEqual(input.held().axes, {})
   assert.deepEqual(events.filter((event) => event.type === 'axis' && event.value === 0).map((event) => event.name), ['left', 'right'])
 })
+test('the controller bridge forwards controls and flushes held sources on exit', async () => {
+  const calls = []
+  const controller = {
+    press: (source, control, label) => calls.push(['press', source, control, label]),
+    release: (source, control) => calls.push(['release', source, control]),
+  }
+  const { createControllerInputBridge } = await import('./input-host.js')
+  const bridge = createControllerInputBridge(controller)
+  bridge.press('t9:1', 'screen:up', '上')
+  bridge.press('t9:2', 'screen:left')
+  assert.equal(bridge.held().controls.length, 2)
+  bridge.flush()
+  assert.deepEqual(calls, [
+    ['press', 't9:1', 'screen:up', '上'],
+    ['press', 't9:2', 'screen:left', ''],
+    ['release', 't9:1', 'screen:up'],
+    ['release', 't9:2', 'screen:left'],
+  ])
+  assert.deepEqual(bridge.held().controls, [])
+})

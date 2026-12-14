@@ -27,16 +27,26 @@ export function createInputRouter({ display, emit } = {}) {
   const keys = new Set()
   const pointers = new Map()
   const axes = new Map()
+  const controls = new Map()
   const send = (event) => emit?.(event)
 
   return {
-    held: () => ({ keys: [...keys], pointers: [...pointers.entries()].map(([id, value]) => ({ id, ...value })), axes: Object.fromEntries(axes) }),
+    held: () => ({ keys: [...keys], pointers: [...pointers.entries()].map(([id, value]) => ({ id, ...value })), axes: Object.fromEntries(axes), controls: [...controls.entries()] }),
     key(code, phase = 'down') {
       const value = String(code || '')
       if (!value || !INPUT_PHASES.includes(phase)) return
       if (phase === 'up') keys.delete(value)
       else keys.add(value)
       send({ type: 'key', code: value, phase })
+    },
+    /** A runtime control such as `screen:up` or a Flash keyboard code, with the source that holds it. */
+    control(control, phase = 'down', { source = 'default', label = '' } = {}) {
+      const value = String(control || '')
+      if (!value || !INPUT_PHASES.includes(phase)) return
+      const id = `${source}|${value}`
+      if (phase === 'up') controls.delete(id)
+      else controls.set(id, { control: value, source, label })
+      send({ type: 'control', control: value, source, label, phase })
     },
     axis(name, value) {
       const key = String(name || '')
@@ -65,9 +75,34 @@ export function createInputRouter({ display, emit } = {}) {
       for (const code of keys) send({ type: 'key', code, phase: 'up' })
       for (const [id, value] of pointers) send({ type: 'pointer', id, phase: 'up', ...value })
       for (const name of axes.keys()) send({ type: 'axis', name, value: 0 })
+      for (const value of controls.values()) send({ type: 'control', control: value.control, source: value.source, label: value.label, phase: 'up' })
       keys.clear()
       pointers.clear()
       axes.clear()
+      controls.clear()
     },
+  }
+}
+/**
+ * Adapts the existing runtime input controller (keymap.js / mrp-runtime.js / Ruffle's controller) to InputHost. The
+ * controller is resolved at emit time because it can be created after the player mounts. Screen keys and physical
+ * controls keep their source/label semantics; InputHost owns the held set and the exit flush.
+ */
+export function createControllerInputBridge(controller) {
+  const input = createInputRouter({
+    emit: (event) => {
+      if (event.type !== 'control') return
+      const api = controller || globalThis.__XIAOCHAO_INPUT_CONTROLLER__
+      if (!api) return
+      if (event.phase === 'up') api.release(event.source, event.control)
+      else api.press(event.source, event.control, event.label)
+    },
+  })
+  return {
+    press: (source, control, label = '') => input.control(control, 'down', { source, label }),
+    release: (source, control) => input.control(control, 'up', { source }),
+    flush: () => input.flush(),
+    held: () => input.held(),
+    router: input,
   }
 }

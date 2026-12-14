@@ -11,6 +11,7 @@ import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashDisplayBox } from './display-host.js'
 import { useRuntimeHost } from './use-runtime-host.js'
+import { createControllerInputBridge } from './input-host.js'
 import { clearBlobSaveArea, localFlashName } from './flash-saves.js'
 import { IME_BLUR_COOLDOWN_MS, IME_TAP_WINDOW_MS, shouldBlurImeFocus, tapAllowsIme } from './flash-ime.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
@@ -117,7 +118,9 @@ const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'ja
 /** `covered`: a sheet or question is open over the game and has the keyboard. `screenPlace`: the 画面方案 (screen-place.js). */
 export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit }) {
   const hostRef = useRef(null)
-  const runtimeHost = useRuntimeHost({ runtime: 'flash', game, containerRef: hostRef, autoDisplay: false })
+  const keypadInput = useRef(null)
+  if (!keypadInput.current) keypadInput.current = createControllerInputBridge()
+  const runtimeHost = useRuntimeHost({ runtime: 'flash', game, containerRef: hostRef, input: keypadInput.current, autoDisplay: false })
   const [playerElement, setPlayerElement] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -324,7 +327,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     {loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}
     {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? before('返回', RUNTIME_NAMES.flash) : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
-    <FlashKeypad target={playerElement} visible={keypadPrefs.visible} layout={layout}
+    <FlashKeypad input={keypadInput.current} target={playerElement} visible={keypadPrefs.visible} layout={layout}
       opacity={effectiveOpacity(keypadPrefs, 'flash')} prefs={keypadPrefs} update={updateKeypadPrefs} />
   </div>
 }
