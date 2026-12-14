@@ -17,8 +17,11 @@ import { isEmbeddedHost } from './online.js'
 import { installErrorReporting } from './error-reporting.js'
 import { installRumble } from './runtime/rumble.js'
 import { installTheme } from './theme.js'
+import { requestPersistentStorage } from './storage-persistence.js'
 
 installTheme()
+// The library and saves are the player's data: ask the browser to keep them when it is under pressure.
+requestPersistentStorage()
 installSelectionGuard()
 const runtimeFrame = isRuntimeFrame()
 // VITE_ANALYTICS_URL: a full URL reports there; 'off' turns reporting off. Unset or empty (a CI variable that was never

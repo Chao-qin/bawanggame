@@ -20,6 +20,10 @@ export const DOWNLOAD_STATUS = Object.freeze({
   paused: 'paused',
   interrupted: 'interrupted',
   failed: 'failed',
+  // The bytes are on disk, but the caller that asked for them (the store's local library, a runtime) has not
+  // confirmed their use yet. Keeping the chunks until `ack` closes the window where a reload or a slow JAR/DB
+  // write lost a finished download with no trace.
+  ready: 'ready',
   done: 'done',
 })
 
@@ -275,17 +279,25 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
     for (const savedJob of saved) {
       if (!savedJob || typeof savedJob.id !== 'string') continue
       const job = copy(savedJob)
-      if (job.status === 'done' || (job.updatedAt && now() - job.updatedAt > ttl)) {
+      if (scope && !job.id.startsWith(scope)) {
+        // A page keeps its hands off another scope's jobs, but expired bytes must not stay forever when the page
+        // that could resume them is never opened again.
+        if (job.updatedAt && now() - job.updatedAt > ttl) await storage.remove(job.id).catch(() => {})
+        continue
+      }
+      // Records from before `ready` existed were removed when they completed; if one is still stored it was not
+      // acknowledged either, so it gets the same recovery path.
+      if (job.status === DOWNLOAD_STATUS.done) job.status = DOWNLOAD_STATUS.ready
+      if (job.updatedAt && now() - job.updatedAt > ttl) {
         await storage.remove(job.id).catch(() => {})
         continue
       }
-      if (scope && !job.id.startsWith(scope)) continue
       job.live = false
       try { job.loaded = await storage.size(job.id) } catch (error) {
         if (degrade(error)) job.loaded = 0
         else job.loaded = Number(job.loaded) || 0
       }
-      if (job.status === 'downloading' || job.status === 'queued') {
+      if (job.status === DOWNLOAD_STATUS.downloading || job.status === DOWNLOAD_STATUS.queued) {
         // Another tab (or the runtime iframe) may still be writing this job; leave it alone. A job from this
         // session's previous document is ours, and an old job with no heartbeat is dead.
         const mine = job.client === clientId
@@ -296,6 +308,17 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         if (held === true) continue
         if (held === null && !mine && !stale) continue
         job.status = DOWNLOAD_STATUS.interrupted
+        await putJob(job).catch(() => {})
+      }
+      if (job.status === DOWNLOAD_STATUS.ready) {
+        // A finished download keeps its bytes until its caller acknowledges them. A record whose chunks are gone
+        // cannot be recovered, so it is dropped instead of offering an install that would fail.
+        if (!job.loaded) {
+          await storage.remove(job.id).catch(() => {})
+          continue
+        }
+        if (job.total && job.loaded < job.total) job.status = DOWNLOAD_STATUS.interrupted
+        else job.total = job.total || job.loaded
         await putJob(job).catch(() => {})
       }
       if (!job.loaded && job.status !== DOWNLOAD_STATUS.interrupted) {
@@ -357,15 +380,23 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
 
   async function finish(job, blob, restarted, entry, heartbeat) {
     clearInterval(heartbeat)
-    const finished = copy(job)
-    finished.status = DOWNLOAD_STATUS.done
-    finished.loaded = blob.size
-    finished.restarted = restarted || undefined
-    if (storage) await storage.remove(job.id).catch(() => {})
-    jobs.delete(job.id)
+    const finished = {
+      ...job,
+      status: DOWNLOAD_STATUS.ready,
+      loaded: blob.size,
+      total: blob.size,
+      live: false,
+      error: null,
+      restarted: restarted || undefined,
+      updatedAt: now(),
+    }
+    // Keep the bytes until the caller says the library/runtime has them. Without this a reload between the last
+    // network chunk and the JAR write left no task and no game (the "downloaded game disappeared" report).
+    jobs.set(job.id, finished)
     pending.delete(job.id)
+    await putJob(finished).catch(() => {})
     entry.running = false
-    entry.resolve({ blob, job: finished })
+    entry.resolve({ blob, job: copy(finished) })
     emitProgress(true)
   }
 
@@ -562,15 +593,11 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       return () => listeners.delete(listener)
     },
     list,
-    async start({ id, url, label = '', kind = '', total = null }) {
+    async start({ id, url, label = '', kind = '', total = null, installer = null }) {
       await ensureReady()
       if (typeof id !== 'string' || !id || typeof url !== 'string' || !url) throw downloadError('invalid_job', '下载任务缺少地址')
       if (scope && !id.startsWith(scope)) throw downloadError('invalid_job', '下载任务不属于当前页面')
       let job = jobs.get(id)
-      if (job && job.status === DOWNLOAD_STATUS.done) {
-        jobs.delete(id)
-        job = null
-      }
       const own = pending.get(id)
       if (own?.running) return own.promise
       const held = await jobLockHeld(id)
@@ -580,30 +607,51 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         // same chunks; tell the player which page owns it.
         let saved
         try { saved = await storage.get(id) } catch (error) { if (!degrade(error)) saved = undefined }
-        if (saved && saved.status !== DOWNLOAD_STATUS.done) {
+        if (saved) {
+          if (saved.status === DOWNLOAD_STATUS.done) saved.status = DOWNLOAD_STATUS.ready
           const stale = !saved.updatedAt || now() - saved.updatedAt > 20_000
           if (!stale && saved.client && saved.client !== clientId
             && (saved.status === DOWNLOAD_STATUS.downloading || saved.status === DOWNLOAD_STATUS.queued)) {
             throw downloadError('busy_elsewhere', '该任务正在另一个页面下载')
           }
-          job = { ...saved, client: clientId, live: true }
+          job = { ...saved, client: clientId, live: saved.status !== DOWNLOAD_STATUS.ready }
           jobs.set(id, job)
         }
       }
       if (!job) {
-        job = { id, url, label, kind, total, loaded: 0, etag: null, status: DOWNLOAD_STATUS.queued, client: clientId, live: true, createdAt: now(), updatedAt: now() }
+        job = { id, url, label, kind, total, installer, loaded: 0, etag: null, status: DOWNLOAD_STATUS.queued, client: clientId, live: true, createdAt: now(), updatedAt: now() }
         jobs.set(id, job)
         await putJob(job)
         emit()
       } else {
+        // A later start may know where the finished file belongs (the store knows the game id and icon). Persisting
+        // it here is what lets the download center install the file without making the player search again.
+        if (installer) job.installer = installer
+        job.url = url || job.url
+        job.label = label || job.label
+        job.kind = kind || job.kind
+        if (job.status === DOWNLOAD_STATUS.ready) {
+          if (job.loaded > 0) {
+            const blob = await storage.blob(id).catch(() => null)
+            if (blob && blob.size === job.loaded && (!job.total || blob.size === job.total)) {
+              job.total = blob.size
+              job.live = false
+              await putJob(job).catch(() => {})
+              const entry = pendingFor(id)
+              entry.running = false
+              entry.resolve({ blob, job: copy(job) })
+              pending.delete(id)
+              emit()
+              return entry.promise
+            }
+          }
+          // The stored chunks are gone or incomplete; a visible re-download is better than an install that fails.
+          await discardChunks(job)
+          job.status = DOWNLOAD_STATUS.queued
+        }
         job.client = clientId
         job.live = true
-        if (!job.loaded) {
-          // The same file was selected again after an empty/failed attempt.
-          job.url = url
-          job.label = label || job.label
-          job.error = null
-        }
+        job.error = null
         const entry = pending.get(id)
         if (entry && !entry.running) {
           // Paused or interrupted earlier in this page: carry on from the stored bytes.
@@ -636,6 +684,12 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       const job = jobs.get(id)
       if (!job) throw downloadError('missing_job', '下载任务不存在')
       if (pending.get(id)?.running) return pending.get(id).promise
+      if (job.status === DOWNLOAD_STATUS.ready && job.loaded > 0) {
+        const blob = await storage.blob(id).catch(() => null)
+        if (blob && blob.size === job.loaded && (!job.total || blob.size === job.total)) {
+          return { blob, job: copy(job) }
+        }
+      }
       const entry = pendingFor(id)
       job.client = clientId
       job.live = true
@@ -674,6 +728,30 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       jobs.delete(id)
       if (storage) await storage.remove(id).catch(() => {})
       emit()
+    },
+    /** The caller has stored/consumed the finished bytes; only now may the chunks be deleted. */
+    async ack(id) {
+      const job = jobs.get(id)
+      if (!job || job.status !== DOWNLOAD_STATUS.ready) return false
+      const entry = pending.get(id)
+      if (entry?.running) return false
+      pending.delete(id)
+      jobs.delete(id)
+      if (storage) await storage.remove(id).catch(() => {})
+      emit()
+      return true
+    },
+    /** The stored bytes of a finished task, for installing from the download center after a refresh. */
+    async readBlob(id) {
+      await ensureReady()
+      if (!storage) return null
+      const job = jobs.get(id)
+      if (job && job.status !== DOWNLOAD_STATUS.ready) return null
+      return storage.blob(id).then((blob) => {
+        if (!blob || !blob.size) return null
+        if (job?.total && blob.size !== job.total) return null
+        return blob
+      }).catch(() => null)
     },
     async fetchBlob(config) {
       const { blob } = await api.start(config)

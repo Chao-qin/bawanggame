@@ -81,6 +81,8 @@ export function J2MEPlayer({ game, onExit, onReady }) {
         return queue.fetchArrayBuffer({ id, url: file, label, kind: 'j2me' })
           .then((buffer) => {
             try { onProgress?.(100) } catch (_) {}
+            // The runtime now owns the bytes; the stored copy can go.
+            queue.ack(id).catch(() => {})
             return buffer
           })
           .finally(() => { if (off) off() })
@@ -98,6 +100,7 @@ export function J2MEPlayer({ game, onExit, onReady }) {
       if (job?.total && bar) bar.value = Math.min(100, Math.round((job.loaded / job.total) * 100))
     })
     const classes = queue.fetchArrayBuffer({ id: classesId, url: '/java/classes.jar', label: '模拟器核心组件', kind: 'j2me' })
+    classes.then(() => queue.ack(classesId)).catch(() => {})
     classes.finally(offClasses).catch(() => {})
     classes.catch(() => {}) // an unused or failed prefetch is not an error; load() retries a failed one
     window.__XIAOCHAO_PREFETCH__ = { 'java/classes.jar': classes }

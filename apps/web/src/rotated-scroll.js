@@ -5,7 +5,8 @@
 // are left alone: the same turned page already makes their drag a vertical one, and the browser handles it.
 import { readLayoutTouches } from './orientation.js'
 
-const POPUPS = '.adm-popup, .adm-center-popup'
+// The download center is a bare dialog too: on a turned page its list needs the same drag handling.
+const POPUPS = '.adm-popup, .adm-center-popup, .downloadCenter'
 const PANS = /^(auto|scroll)$/
 
 const scrolls = (value, size, client) => PANS.test(value) && size > client + 1

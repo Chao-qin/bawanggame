@@ -744,6 +744,12 @@ export default function App() {
   // Changes when a game is installed or removed on any page: every tab reads this device's games again.
   const [localVersion, setLocalVersion] = useState(0)
   const onLocalChange = useCallback(() => setLocalVersion((value) => value + 1), [])
+  // The download center installs a recovered download outside the store; the library must notice that too.
+  useEffect(() => {
+    const changed = () => setLocalVersion((value) => value + 1)
+    window.addEventListener('xiaochao:local-change', changed)
+    return () => window.removeEventListener('xiaochao:local-change', changed)
+  }, [])
   const refresher = useRef({})
   // A page opened over the lobby goes back to what it was opened from; opened by its address, to what is above it.
   // Once per page: a double tap would step back past the one below.
@@ -798,6 +804,8 @@ export default function App() {
     {playing && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
-    <DownloadTray />
+    {/* A framed runtime carries its own ball inside the frame, where it can stay in the letterbox around the game
+        picture. The lobby's ball would sit on top of the frame as a second ball over the emulator. */}
+    {!(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
   </>
 }

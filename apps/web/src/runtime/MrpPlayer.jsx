@@ -57,6 +57,8 @@ export function MrpPlayer({ game, onExit, onReady }) {
         if (!alive || !session.active) return
         mrpObjectUrl = URL.createObjectURL(blob)
         window.__XIAOCHAO_RUNTIME_MRP_URL = mrpObjectUrl
+        // The object URL owns the bytes from here; the download store no longer has to keep them.
+        downloads().ack(`runtime:mrp:${game.file}`).catch(() => {})
         await Promise.all(styles.map((src) => loadStyle(src, session)))
         await loadClassicInOrder(['/config/i18n.js', '/config/settings.js', '/runtime/j2me/touch-layout.js', '/ui-feedback.js', '/keypad-canvas.js', '/runtime/j2me/input-mapping.js', '/touchpad.js', '/maopao/vmrp_v1.0/midi.js', '/mrp-runtime.js', '/runtime/mrp/vmrp/vmrp.js'], session)
         if (!alive || !session.active) return

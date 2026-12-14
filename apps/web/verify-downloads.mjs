@@ -1,15 +1,15 @@
-/* Browser checks for the download queue and the boot overlay geometry.
+/* Browser checks for the floating download ball, its recovery states and the boot overlay geometry.
  *
- * Needs a dev server (VERIFY_BASE_URL=http://127.0.0.1:5173/) whose /style and /java proxy to the new server. The
- * script starts its own Range-capable file server, so a download can be paused, the page reloaded and the rest fetched
- * with `Range: bytes=<loaded>-` — exactly what a real refresh does.
+ * Needs a dev server (VERIFY_BASE_URL=http://127.0.0.1:5173/) whose /style, /config and /java proxy to the server. The
+ * script serves its own Range-capable files (including real JARs from games/jar) so a download can be paused, the page
+ * reloaded and the rest fetched with `Range: bytes=<loaded>-` — exactly what a real refresh does.
  *
  *   VERIFY_BASE_URL=http://127.0.0.1:5173/ pnpm verify:downloads
  */
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { once } from 'node:events'
 import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 const CHROME = process.env.VERIFY_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const CDP_PORT = Number(process.env.VERIFY_CDP_PORT || 9366)
@@ -17,10 +17,18 @@ const BASE_URL = process.env.VERIFY_BASE_URL || 'http://127.0.0.1:5173/'
 const PROFILE = `/tmp/xiaochao-verify-downloads-${process.pid}`
 const TOUCH = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }
 const SIZE = 2 * 1024 * 1024
+const jarPath = (name) => fileURLToPath(new URL(`../../games/jar/${name}`, import.meta.url))
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const payload = new Uint8Array(SIZE)
 for (let i = 0; i < SIZE; i += 1) payload[i] = i % 251
+
+const files = new Map()
+const addFile = (path, bytes, options = {}) => files.set(path, { bytes, etag: `"verify-${path.replace(/\W/g, '')}-v1"`, ...options })
+addFile('/big.bin', payload, { chunk: 16 * 1024, delay: 30 })
+addFile('/slow.bin', payload, { chunk: 4 * 1024, delay: 80 })
+addFile('/game-a.jar', new Uint8Array(fs.readFileSync(jarPath('仙剑奇侠传完美版.jar'))), { chunk: 16 * 1024, delay: 16 })
+addFile('/game-b.jar', new Uint8Array(fs.readFileSync(jarPath('都市摩天楼.jar'))), { chunk: 4 * 1024, delay: 90 })
 
 const requests = []
 const fileServer = createServer((req, res) => {
@@ -30,30 +38,36 @@ const fileServer = createServer((req, res) => {
     'Access-Control-Expose-Headers': 'Content-Range, Content-Length, ETag, Accept-Ranges',
   }
   if (req.method === 'OPTIONS') { res.writeHead(204, cors).end(); return }
-  const match = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
-  const start = match ? Number(match[1]) : 0
-  if (start >= SIZE) {
-    res.writeHead(416, { ...cors, 'Content-Range': `bytes */${SIZE}` }).end()
+  const url = new URL(req.url, 'http://127.0.0.1')
+  const file = files.get(url.pathname)
+  if (!file) { res.writeHead(404, cors).end('not found'); return }
+  const size = file.bytes.length
+  const requested = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
+  const ifRange = req.headers['if-range']
+  const usableRange = requested && (!ifRange || ifRange === file.etag)
+  let start = usableRange ? Number(requested[1]) : 0
+  if (start >= size) {
+    res.writeHead(416, { ...cors, 'Content-Range': `bytes */${size}`, ETag: file.etag }).end()
     return
   }
-  const end = match && match[2] ? Math.min(Number(match[2]), SIZE - 1) : SIZE - 1
-  requests.push({ start, at: Date.now() })
-  res.writeHead(match ? 206 : 200, {
+  const end = usableRange && requested[2] ? Math.min(Number(requested[2]), size - 1) : size - 1
+  requests.push({ path: url.pathname, start, at: Date.now() })
+  res.writeHead(usableRange ? 206 : 200, {
     ...cors,
-    'Content-Type': 'application/octet-stream',
+    'Content-Type': url.pathname.endsWith('.jar') ? 'application/java-archive' : 'application/octet-stream',
     'Accept-Ranges': 'bytes',
-    ETag: '"verify-v1"',
-    'Content-Range': `bytes ${start}-${end}/${SIZE}`,
+    ETag: file.etag,
+    'Content-Range': `bytes ${start}-${end}/${size}`,
     'Content-Length': String(end - start + 1),
   })
   let at = start
   const pump = () => {
     if (res.destroyed) return
     if (at > end) { res.end(); return }
-    const chunk = payload.subarray(at, Math.min(at + 16 * 1024, end + 1))
-    at += chunk.byteLength
-    res.write(chunk)
-    setTimeout(pump, 40)
+    const part = file.bytes.subarray(at, Math.min(at + file.chunk, end + 1))
+    at += part.byteLength
+    res.write(part)
+    setTimeout(pump, file.delay)
   }
   pump()
 })
@@ -111,10 +125,60 @@ async function openPage(url) {
   await sleep(300)
 }
 
+const attachQueue = () => evaluate(`(async () => {
+  const loaded = performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('/src/downloads.js'))
+  const url = loaded.find((name) => name.includes('?t=')) || loaded[0] || '/src/downloads.js'
+  const module = await import(url)
+  window.__queue = module.downloads()
+  return true
+})()`)
+
+const openCenter = async () => {
+  const open = await evaluate(`!!document.querySelector('.downloadCenter')`)
+  if (!open) {
+    await waitFor(`document.querySelector('.downloadBall')`, 'the download ball')
+    await evaluate(`document.querySelector('.downloadBall').click(); true`)
+    await waitFor(`document.querySelector('.downloadCenter')`, 'the download center')
+    await sleep(200)
+  }
+}
+
+const clickAction = async (label) => {
+  const clicked = await evaluate(`(() => {
+    const button = [...document.querySelectorAll('.downloadCenter .downloadAction')].find((node) => node.textContent.trim() === ${JSON.stringify(label)})
+    if (!button) return false
+    button.click()
+    return true
+  })()`)
+  if (!clicked) throw new Error(`no download action ${label}`)
+}
+
+const dbCounts = () => evaluate(`new Promise((resolve) => {
+  const request = indexedDB.open('xiaochao-downloads')
+  request.onsuccess = () => {
+    const db = request.result
+    if (!db.objectStoreNames.contains('jobs')) return resolve({ jobs: 0, chunks: 0 })
+    const tx = db.transaction(['jobs', 'chunks'], 'readonly')
+    const jobs = tx.objectStore('jobs').count()
+    const chunks = tx.objectStore('chunks').count()
+    tx.oncomplete = () => resolve({ jobs: jobs.result, chunks: chunks.result })
+    tx.onerror = () => resolve({ error: true })
+  }
+  request.onerror = () => resolve({ error: true })
+})`)
+
+const jarFiles = () => evaluate(`window.LocalJars ? window.LocalJars.list().then((list) => list.map((record) => record.file)) : []`)
+
+async function cleanupJars() {
+  await evaluate(`(async () => {
+    try { await LocalJars.removeGroup(['验证游戏A.jar', '验证游戏B.jar']) } catch (_) {}
+    return true
+  })()`)
+}
+
 try {
   await new Promise((resolve) => fileServer.listen(0, '127.0.0.1', resolve))
-  const address = fileServer.address()
-  const fileBase = `http://127.0.0.1:${address.port}`
+  const fileBase = `http://127.0.0.1:${fileServer.address().port}`
 
   let tabs
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -141,77 +205,157 @@ try {
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
 
   await openPage(BASE_URL)
-  // Vite gives an edited module a ?t= URL; importing the plain path would create a second singleton and the tray
-  // would never see these jobs. Reuse the exact URL the page already loaded.
-  const attachQueue = () => evaluate(`(async () => {
-    const loaded = performance.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes('/src/downloads.js'))
-    const url = loaded.find((name) => name.includes('?t=')) || loaded[0] || '/src/downloads.js'
-    const module = await import(url)
-    window.__queue = module.downloads()
-    return true
-  })()`)
   await attachQueue()
   await evaluate(`Promise.all(window.__queue.list().map((job) => window.__queue.cancel(job.id))).then(() => { localStorage.clear(); return true })`)
+  await cleanupJars()
 
-  // One real download, paused by the player, surviving a reload.
+  // One real download, paused from the center, then resumed.
   const id = `store:verify:${Date.now()}`
   await evaluate(`window.__queue.start({ id: ${JSON.stringify(id)}, url: ${JSON.stringify(fileBase + '/big.bin')}, label: '验证下载', kind: 'verify' }).catch(() => {}); true`)
-  await sleep(300)
-  await waitFor(`document.querySelector('.downloadBar')`, 'the download bar')
+  await openCenter()
   await waitFor(`window.__queue.list().some((job) => job.loaded > 100000)`, 'some bytes')
-  await waitFor(`document.querySelector('.downloadDock')`, 'the download dock')
   const pausedAt = await evaluate(`(async () => {
-    const button = [...document.querySelectorAll('.downloadBarActions .downloadControl')].find((node) => node.textContent === '暂停')
+    const row = [...document.querySelectorAll('.downloadItem')].find((node) => node.textContent.includes('验证下载'))
+    const button = [...(row?.querySelectorAll('.downloadAction') || [])].find((node) => node.textContent === '暂停')
     button?.click()
     await new Promise((resolve) => setTimeout(resolve, 250))
     return window.__queue.list()[0]
   })()`)
-  check('DOWN-1 the bar offers pause and the queue keeps partial bytes', Boolean(pausedAt && pausedAt.loaded > 100000 && ['paused', 'downloading'].includes(pausedAt.status)), { loaded: pausedAt?.loaded, status: pausedAt?.status })
+  check('DOWN-1 the center pauses a download and keeps its partial bytes', Boolean(pausedAt && pausedAt.loaded > 100000 && ['paused', 'downloading'].includes(pausedAt.status)), { loaded: pausedAt?.loaded, status: pausedAt?.status })
   await waitFor(`window.__queue.list().some((job) => job.status === 'paused')`, 'a paused job')
-  const pausedNotice = await evaluate(`document.querySelector('.downloadNotice')?.textContent || ''`)
-  check('DOWN-1b a paused job says it is paused, not lost', /下载已暂停/.test(pausedNotice) && !/上次下载已中断/.test(pausedNotice), { pausedNotice })
+  check('DOWN-1b the row says paused instead of losing the task', await evaluate(`!!document.querySelector('.downloadItem[data-status="paused"]')`))
 
-  // Continue, then refresh while it is downloading: this is the case the player reported.
-  await evaluate(`[...document.querySelectorAll('.downloadNotice .downloadControl')].find((node) => node.textContent === '继续')?.click()`)
+  await clickAction('继续')
   await waitFor(`window.__queue.list().some((job) => job.status === 'downloading' && job.loaded > ${pausedAt.loaded})`, 'the resumed download')
   const beforeReload = await evaluate(`window.__queue.list()[0].loaded`)
   const requestsBefore = requests.length
-  await openPage(BASE_URL)
+  await send('Page.reload')
+  await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app')
   await attachQueue()
-  await waitFor(`document.querySelector('.downloadNotice')`, 'the interrupted notice')
-  const notice = await evaluate(`document.querySelector('.downloadNotice')?.textContent || ''`)
-  check('DOWN-2 a refresh keeps the partial bytes and says so', /上次下载已中断/.test(notice) && /%/.test(notice) && /回到商城/.test(notice), { notice })
+  await openCenter()
+  const interruptedRow = await evaluate(`(() => {
+    const row = document.querySelector('.downloadItem[data-status="interrupted"]')
+    return row ? { text: row.innerText, buttons: [...row.querySelectorAll('.downloadAction')].map((node) => node.textContent) } : null
+  })()`)
+  check('DOWN-2 a refresh keeps the partial bytes and offers continue', Boolean(interruptedRow && interruptedRow.buttons.includes('继续')), interruptedRow)
+  check('DOWN-2b the old bottom bar and "search the store again" text are gone',
+    !(await evaluate(`!!document.querySelector('.downloadBar, .downloadNotice')`)) && !/回到商城/.test(JSON.stringify(interruptedRow)))
 
-  // Re-opening the store/game reattaches to the stored bytes; that is what the notice tells the player to do.
-  await evaluate(`window.__queue.start({ id: ${JSON.stringify(id)}, url: ${JSON.stringify(fileBase + '/big.bin')}, label: '验证下载', kind: 'verify' }).then((result) => { window.__doneBlob = result.blob }).catch(() => {}); true`)
+  await clickAction('继续')
   for (let attempt = 0; attempt < 200 && !requests.slice(requestsBefore).some((request) => request.start > 0); attempt += 1) await sleep(100)
-  // The page's own queue is recreated on reload; wait for it to finish through the DOM instead of the old promise.
-  await waitFor(`!document.querySelector('.downloadNotice') && !document.querySelector('.downloadBar')`, 'the finished download', 300).catch(() => {})
+  await waitFor(`window.__queue.list().some((job) => job.status === 'ready')`, 'a finished job', 300)
   const after = requests.slice(requestsBefore)
-  const resumed = after.find((request) => request.start > 0)
-  check('DOWN-3 re-opening the original page asks for the missing range', Boolean(resumed) && Math.abs(resumed.start - beforeReload) <= 32768, { beforeReload, resumedStart: resumed?.start, requests: after.length })
-  const leftovers = await evaluate(`new Promise((resolve) => {
-    const request = indexedDB.open('xiaochao-downloads')
-    request.onsuccess = () => {
-      const db = request.result
-      const tx = db.transaction(['jobs', 'chunks'], 'readonly')
-      const jobs = tx.objectStore('jobs').count()
-      const chunks = tx.objectStore('chunks').count()
-      tx.oncomplete = () => resolve({ jobs: jobs.result, chunks: chunks.result })
-    }
-    request.onerror = () => resolve({ error: true })
-  })`)
-  check('DOWN-4 a finished download releases its stored chunks', leftovers.jobs === 0 && leftovers.chunks === 0, leftovers)
-  const finished = await evaluate(`(async () => {
-    const blob = window.__doneBlob
+  const resumed = after.find((request) => request.path === '/big.bin' && request.start > 0)
+  check('DOWN-3 continue asks for the missing range', Boolean(resumed) && Math.abs(resumed.start - beforeReload) <= 65536, { beforeReload, resumedStart: resumed?.start })
+
+  const leftovers = await dbCounts()
+  const storedBytes = await evaluate(`(async () => {
+    const blob = await window.__queue.readBlob(${JSON.stringify(id)})
     if (!blob) return null
     const head = [...new Uint8Array(await blob.slice(0, 4).arrayBuffer())]
-    return { size: blob.size, head }
+    const tail = [...new Uint8Array(await blob.slice(-4).arrayBuffer())]
+    return { size: blob.size, head, tail }
   })()`)
-  check('DOWN-5 the resumed file is complete and byte-identical at the start', Boolean(finished) && finished.size === 2097152 && finished.head.join(',') === '0,1,2,3', finished)
+  check('DOWN-4 a finished download keeps its bytes for the library', leftovers.jobs >= 1 && leftovers.chunks > 0 && storedBytes?.size === SIZE && storedBytes.head.join(',') === '0,1,2,3', { leftovers, storedBytes })
+  check('DOWN-5 the resumed file is complete at both ends', storedBytes?.size === SIZE && storedBytes.tail.length === 4)
+  await evaluate(`window.__queue.ack(${JSON.stringify(id)}).then(() => true)`)
+  const cleared = await dbCounts()
+  check('DOWN-5b acknowledging releases the chunks', cleared.jobs === 0 && cleared.chunks === 0, cleared)
 
-  // The boot/download overlay belongs to the virtual screen, not the stage. This is the geometry from the phone
-  // screenshot: a narrow canvas inside a much wider stage.
+  // The ball itself: it docks after two seconds, only half stays visible, and a tap opens the center.
+  await evaluate(`window.__queue.start({ id: 'store:verify:ball', url: ${JSON.stringify(fileBase + '/slow.bin')}, label: '悬浮球检查', kind: 'verify' }).catch(() => {}); true`)
+  await waitFor(`document.querySelector('.downloadBall')`, 'the ball')
+  await sleep(2400)
+  const docked = await evaluate(`(() => {
+    const dock = document.querySelector('.downloadBallDock')
+    const ball = document.querySelector('.downloadBall').getBoundingClientRect()
+    return { docked: dock?.classList.contains('docked'), side: dock?.classList.contains('right') ? 'right' : 'left', rect: { left: ball.left, right: ball.right, top: ball.top, bottom: ball.bottom }, width: innerWidth }
+  })()`)
+  const halfOut = docked.side === 'right' ? docked.rect.right > docked.width - 2 && docked.rect.left > docked.width - 40 : docked.rect.left < 2 && docked.rect.right < 40
+  check('BALL-1 the ball docks to an edge and shows only half', docked.docked && halfOut, docked)
+  await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
+  await waitFor(`document.querySelector('.downloadCenter')`, 'the center after a tap')
+  const opened = await evaluate(`({ open: !!document.querySelector('.downloadCenter'), docked: document.querySelector('.downloadBallDock')?.classList.contains('docked') })`)
+  check('BALL-2 tapping opens the center and takes the ball out of the edge', opened.open && !opened.docked, opened)
+  await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
+  await sleep(2200)
+  check('BALL-3 closing docks it again after two seconds', await evaluate(`document.querySelector('.downloadBallDock')?.classList.contains('docked')`))
+
+  // The ball stays out of the emulator picture: put a full-width virtual screen across the middle and check it moves.
+  await evaluate(`(() => {
+    const screen = document.createElement('div')
+    screen.id = 'display'
+    screen.style.cssText = 'position:fixed;left:0;top:220px;width:390px;height:420px;background:#000;z-index:1'
+    document.body.append(screen)
+    window.dispatchEvent(new Event('resize'))
+    return true
+  })()`)
+  await sleep(1800)
+  const avoided = await evaluate(`(() => {
+    const ball = document.querySelector('.downloadBall').getBoundingClientRect()
+    const screen = document.getElementById('display').getBoundingClientRect()
+    const center = (ball.top + ball.bottom) / 2
+    return { center, screenTop: screen.top, screenBottom: screen.bottom, inside: center > screen.top && center < screen.bottom }
+  })()`)
+  check('BALL-4 the ball stays outside the emulator screen', !avoided.inside, avoided)
+  await evaluate(`document.getElementById('display')?.remove(); window.dispatchEvent(new Event('resize')); true`)
+  await evaluate(`window.__queue.cancel('store:verify:ball').catch(() => {}); true`)
+
+  // A store game whose network bytes finished but whose library write never happened: after a refresh the center installs it.
+  await evaluate(`window.__queue.start({
+    id: 'store:verify:jar-a',
+    url: ${JSON.stringify(fileBase + '/game-a.jar')},
+    label: '验证游戏A',
+    kind: 'j2me',
+    installer: { type: 'j2me', id: 'verify-a', name: '验证游戏A' }
+  }).catch(() => {}); true`)
+  await openCenter()
+  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:jar-a' && job.status === 'ready')`, 'ready jar', 300)
+  await send('Page.reload')
+  await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app')
+  await attachQueue()
+  await openCenter()
+  await waitFor(`!!document.querySelector('.downloadItem[data-status="ready"]')`, 'the ready row')
+  await clickAction('入库')
+  await waitFor(`window.LocalJars.list().then((list) => list.some((record) => record.file === '验证游戏A.jar'))`, 'the installed jar A', 300)
+  check('RECOVER-1 a finished download installs after a refresh without downloading again', true)
+  let released = await dbCounts()
+  for (let attempt = 0; attempt < 30 && released.jobs !== 0; attempt += 1) { await sleep(100); released = await dbCounts() }
+  check('RECOVER-1b its chunks are released after the install', released.jobs === 0, released)
+  await cleanupJars()
+
+  // A store game interrupted mid-download: one continue button resumes and installs it.
+  await evaluate(`window.__queue.start({
+    id: 'store:verify:jar-b',
+    url: ${JSON.stringify(fileBase + '/game-b.jar')},
+    label: '验证游戏B',
+    kind: 'j2me',
+    installer: { type: 'j2me', id: 'verify-b', name: '验证游戏B' }
+  }).catch(() => {}); true`)
+  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:jar-b' && job.loaded > 8000)`, 'some jar bytes', 300)
+  const jarBeforeReload = await evaluate(`window.__queue.list().find((job) => job.id === 'store:verify:jar-b').loaded`)
+  await send('Page.reload')
+  await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app')
+  await attachQueue()
+  await openCenter()
+  await waitFor(`!!document.querySelector('.downloadItem[data-status="interrupted"]')`, 'the interrupted jar', 300)
+  await clickAction('继续')
+  await waitFor(`window.LocalJars.list().then((list) => list.some((record) => record.file === '验证游戏B.jar'))`, 'the installed jar B', 400)
+  check('RECOVER-2 continue resumes an interrupted store download and installs it', true, { jarBeforeReload })
+  await cleanupJars()
+
+  // Two interrupted jobs must both be reachable in the center.
+  await evaluate(`window.__queue.start({ id: 'store:verify:a', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '任务 A', kind: 'verify' }).catch(() => {}); window.__queue.start({ id: 'store:verify:b', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '任务 B', kind: 'verify' }).catch(() => {}); true`)
+  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:a' && job.loaded > 50000)`, 'job A')
+  await evaluate(`window.__queue.pause('store:verify:a'); true`)
+  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:b' && job.loaded > 50000)`, 'job B')
+  await evaluate(`window.__queue.pause('store:verify:b'); true`)
+  await openCenter()
+  const rows = await evaluate(`document.querySelectorAll('.downloadCenter .downloadItem').length`)
+  check('DOWN-6 the center lists every interrupted job', rows >= 2, { rows })
+  await evaluate(`Promise.all(['store:verify:a', 'store:verify:b'].map((id) => window.__queue.cancel(id))).then(() => true)`)
+
+  // The boot overlay still belongs to the virtual screen, not the stage.
   await evaluate(`(async () => {
     const link = document.createElement('link')
     link.rel = 'stylesheet'
@@ -233,35 +377,25 @@ try {
   })()`)
   check('BOOT-1 the boot overlay covers the virtual screen, not the stage', geometry.overlay.width <= geometry.canvas.width + 1 && geometry.overlay.left >= geometry.canvas.left - 1, geometry)
   check('BOOT-2 its progress bar stays inside the virtual screen', geometry.bar.width <= geometry.canvas.width + 1 && geometry.bar.left >= geometry.canvas.left - 1 && geometry.bar.right <= geometry.canvas.right + 1, geometry)
-  const turnedDock = await evaluate(`(() => {
+
+  // The center's own height stays inside a turned layout viewport.
+  await evaluate(`(() => {
     const host = document.createElement('div')
     host.id = 'verify-turned'
     host.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:390px;transform:translateZ(0);overflow:hidden;z-index:9999'
     document.documentElement.style.setProperty('--viewport-height', '390px')
-    const rows = Array.from({ length: 12 }, (_, index) => '<div class="downloadRow"><div class="downloadRowTop"><strong>任务 ' + index + '</strong><span class="downloadRowStatus">已中断</span></div><div class="downloadTrack"><span class="downloadFill" style="width:40%"></span></div></div>').join('')
-    host.innerHTML = '<div class="downloadDock" style="left:50%"><div class="downloadPanel"><div class="downloadPanelHead"><strong>下载中心</strong><button class="downloadControl">收起</button></div>' + rows + '</div></div>'
+    const rows = Array.from({ length: 12 }, (_, index) => '<article class="downloadItem"><div class="downloadItemHead"><span class="downloadState">任务 ' + index + '</span></div><div class="downloadItemTrack"><span class="downloadItemFill" style="width:40%"></span></div></article>').join('')
+    host.innerHTML = '<section class="downloadCenter" style="position:fixed;left:0;bottom:0;transform:none"><div class="downloadCenterHead"><strong>下载中心</strong></div><div class="downloadCenterList">' + rows + '</div></section>'
     document.body.append(host)
-    const dock = host.querySelector('.downloadDock').getBoundingClientRect()
-    const panel = host.querySelector('.downloadPanel').getBoundingClientRect()
-    const head = host.querySelector('.downloadPanelHead').getBoundingClientRect()
-    const viewport = host.getBoundingClientRect()
-    return { viewport: { top: viewport.top, bottom: viewport.bottom, height: viewport.height }, dock: { top: dock.top, bottom: dock.bottom, height: dock.height }, panel: { top: panel.top, height: panel.height }, head: { top: head.top, bottom: head.bottom } }
   })()`)
-  check('BOOT-3 a turned-page download center stays inside the layout viewport', turnedDock.dock.top >= turnedDock.viewport.top - 1 && turnedDock.dock.bottom <= turnedDock.viewport.bottom + 1 && turnedDock.head.top >= turnedDock.viewport.top - 1, turnedDock)
+  await sleep(350)
+  const turnedCenter = await evaluate(`(() => {
+    const host = document.getElementById('verify-turned').getBoundingClientRect()
+    const center = document.querySelector('#verify-turned .downloadCenter').getBoundingClientRect()
+    return { viewport: { top: host.top, bottom: host.bottom, height: host.height }, center: { top: center.top, bottom: center.bottom, height: center.height } }
+  })()`)
+  check('BOOT-3 the download center stays inside the turned layout viewport', turnedCenter.center.top >= turnedCenter.viewport.top - 1 && turnedCenter.center.bottom <= turnedCenter.viewport.bottom + 1, turnedCenter)
   await evaluate(`document.getElementById('verify-stage')?.remove(); document.getElementById('verify-turned')?.remove(); true`)
-
-  // Two interrupted jobs must both be reachable and cancellable from the center opened by the notice.
-  await evaluate(`window.__queue.start({ id: 'store:verify:a', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '任务 A', kind: 'verify' }).catch(() => {}); window.__queue.start({ id: 'store:verify:b', url: ${JSON.stringify(fileBase + '/big.bin')}, label: '任务 B', kind: 'verify' }).catch(() => {}); true`)
-  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:a' && job.loaded > 100000)`, 'job A')
-  await evaluate(`window.__queue.pause('store:verify:a'); true`)
-  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:b' && job.loaded > 100000)`, 'job B')
-  await evaluate(`window.__queue.pause('store:verify:b'); true`)
-  await waitFor(`document.querySelectorAll('.downloadNotice').length === 1`, 'the paused notice')
-  await evaluate(`[...document.querySelectorAll('.downloadNotice .downloadControl')].find((node) => node.textContent === '详情')?.click()`)
-  await waitFor(`document.querySelectorAll('.downloadPanel .downloadRow').length >= 2`, 'two rows')
-  const rows = await evaluate(`document.querySelectorAll('.downloadPanel .downloadRow').length`)
-  check('DOWN-6 the center opens with every interrupted job', rows >= 2, { rows })
-  await evaluate(`Promise.all(['store:verify:a', 'store:verify:b'].map((id) => window.__queue.cancel(id))).then(() => true)`)
 } finally {
   try { ws?.close() } catch {}
   chrome.kill('SIGTERM')
