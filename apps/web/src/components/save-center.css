@@ -166,3 +166,14 @@
 .continuePlayingActions .adm-button {
   min-height: 36px;
 }
+
+/* Deep links inside the save centre keep the row's typography. */
+.saveCenterGameHead a,
+.saveCenterInfo a {
+  color: inherit;
+  text-decoration: none;
+}
+.saveCenterGameHead a:active,
+.saveCenterInfo a:active {
+  color: var(--ui-accent);
+}

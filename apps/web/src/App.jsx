@@ -62,6 +62,11 @@ const RUNTIME_READY_MESSAGE = 'xiaochao:runtime-ready'
 const RUNTIME_CANCEL_EXIT_MESSAGE = 'xiaochao:runtime-cancel-exit'
 const FRAME_TIMEOUT_MS = 30_000
 const noopCleanup = () => {}
+const decodeRouteParam = (value) => {
+  if (!value) return ''
+  try { return decodeURIComponent(value) } catch { return value }
+}
+
 function routeForLibrary(tab) {
   return { type: 'library', tab: TAB_IDS.has(tab) ? tab : 'j2me' }
 }
@@ -579,7 +584,7 @@ export default function App() {
   const params = useParams()
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
-  const routeType = location.pathname === '/saves'
+  const routeType = /^\/saves(\/|$)/.test(location.pathname)
     ? 'saves'
     : location.pathname === '/test/keyboard'
     ? 'keyboard-test'
@@ -623,6 +628,9 @@ export default function App() {
   const keyboardSystem = route.type === 'keyboard'
   const adminPage = route.type === 'admin'
   const savesPage = route.type === 'saves'
+  const savesDeep = routeType === 'saves'
+    ? { platform: params.platform || '', gameKey: decodeRouteParam(params.gameKey), slot: decodeRouteParam(params.slot) }
+    : null
   const directEntryPath = useRef('')
   const directRun = useRef(0)
   const [directOpen, setDirectOpen] = useState(null)
@@ -903,6 +911,12 @@ export default function App() {
     else navigate(routePath(route.scheme ? { type: 'keyboard' } : routeForLibrary(tab)), { replace: true })
   }, [navigate, route.scheme, tab])
   const openScheme = useCallback((id) => navigate(routePath({ type: 'keyboard', scheme: id })), [navigate])
+  const closeSaves = useCallback(() => {
+    if (!savesDeep?.gameKey) { closeSubPage(); return }
+    const base = `/saves/${savesDeep.platform}/${encodeURIComponent(savesDeep.gameKey)}`
+    if (savesDeep.slot) navigate(base)
+    else navigate('/saves')
+  }, [closeSubPage, navigate, savesDeep])
   const subPageLoading = (title) => <SubPage title={title} onBack={closeSubPage}><StatusBanner tone="loading">加载中</StatusBanner></SubPage>
   // Refresh again when leaving the admin page, where notices may have just been published.
   const notices = useUpdateNotices(!adminPage)
@@ -942,7 +956,7 @@ export default function App() {
     {keyboardSystem && <Suspense fallback={subPageLoading('键盘')}><KeyboardSystemPage scheme={route.scheme} onOpen={openScheme} onBack={closeSubPage} /></Suspense>}
     {adminPage && <Suspense fallback={subPageLoading('公告管理')}><AdminPage onBack={closeSubPage} /></Suspense>}
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
-    {savesPage && <SubPage title="存档中心" onBack={closeSubPage}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage /></Suspense></SubPage>}
+    {savesPage && <SubPage title={savesDeep?.slot || '存档中心'} onBack={closeSaves}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage deep={savesDeep} /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
