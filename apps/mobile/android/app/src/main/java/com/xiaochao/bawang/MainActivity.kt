@@ -1,5 +1,6 @@
 package com.xiaochao.bawang
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -15,7 +16,15 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    XiaochaoLaunch.deliver(XiaochaoLaunch.routeFrom(intent))
     applyImmersiveWindow()
+  }
+
+  /** singleTask: a shortcut or App Link while the app is running arrives here, not in a second activity. */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    XiaochaoLaunch.deliver(XiaochaoLaunch.routeFrom(intent))
   }
 
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {

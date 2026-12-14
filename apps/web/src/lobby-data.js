@@ -172,6 +172,7 @@ export function useLocalJars(enabled, version) {
                 desc: '',
                 size: info.data ? info.data.size : 0,
                 iconUrl,
+                sourceId: info.sourceId,
                 local: true,
               }
             })

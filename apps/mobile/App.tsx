@@ -23,6 +23,7 @@ const GeckoBrowserView = Platform.OS === 'android'
 const hostCapabilities: HostCapability[] = [
   ...(Platform.OS === 'android' ? ['online.fetch' as const] : []),
   ...(NativeModules.XiaochaoOrientation ? ['orientation.lock' as const] : []),
+  ...(NativeModules.XiaochaoShortcut ? ['shortcut.create' as const] : []),
   'files.share' as const,
 ]
 const deviceIdReady = loadDeviceId(RNFS, `${RNFS.DocumentDirectoryPath}/device-id`)
@@ -36,6 +37,17 @@ function AppContent() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [bridgeScript, setBridgeScript] = useState(() => injectedBridge(hostCapabilities))
+  // A shortcut or App Link may start the app before React does. The initial route waits for that hand-off, so the
+  // page's first load already points at the game instead of flashing the lobby.
+  const launchRouteRef = useRef('')
+  // The timestamp makes tapping the same shortcut twice a new request, so it can be handled even when the route is equal.
+  const [launchRequest, setLaunchRequest] = useState<{ route: string; at: number } | null>(null)
+  const launchRequestRef = useRef<{ route: string; at: number } | null>(null)
+  launchRequestRef.current = launchRequest
+  // The route baked into the first page load; its launch request is already applied and must not be re-delivered.
+  const originLaunchAt = useRef<number | null>(null)
+  const handledLaunchAt = useRef(new Set<number>())
+  const [launchReady, setLaunchReady] = useState(Platform.OS !== 'android')
   const [outdatedWebView, setOutdatedWebView] = useState<number | null>(null)
   // 「知道了」 holds until the app restarts; every page load announces itself again (app.ready).
   const webViewWarningDismissed = useRef(false)
@@ -49,6 +61,12 @@ function AppContent() {
     webViewRef.current?.injectJavaScript(script)
   }, [])
 
+  // The cold route stays available until the page has actually loaded, so a failed first load retries with the game.
+  const finishLaunch = useCallback(() => {
+    launchRouteRef.current = ''
+    if (launchRequestRef.current && originLaunchAt.current === launchRequestRef.current.at) setLaunchRequest(null)
+  }, [])
+
   const start = useCallback(async () => {
     setError('')
     setOrigin(null)
@@ -56,17 +74,62 @@ function AppContent() {
       const [nextOrigin, deviceId, dismissed, read] = await Promise.all([startAssetServer(), deviceIdReady, closedNotices.load(), readNotices.load()])
       setBridgeScript(injectedBridge(hostCapabilities, { deviceId, platform: Platform.OS }, { dismissedNotices: dismissed, readNotices: read }))
       // The origin stays the same across launches (fixedPort.ts): the page itself must come from this version of the app,
-      // not from the WebView's cache.
-      setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}`)
+      // not from the WebView's cache. A launch route rides in the hash, which the site's router reads as a play page.
+      const launch = launchRouteRef.current
+      setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}${launch ? '#' + launch : ''}`)
+      // The cold-start route is in the URL: remember it as applied, and never replay it on a later retry/reload.
+      originLaunchAt.current = launchRequestRef.current?.at ?? null
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : String(startError))
     }
   }, [])
 
   useEffect(() => {
+    if (!launchReady) return undefined
     start().catch(() => {})
     return () => { stopAssetServer().catch(() => {}) }
-  }, [start])
+  }, [launchReady, start])
+
+  // Android delivers a launch route once (initial intent) and again for each shortcut/App Link while the app runs.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined
+    let alive = true
+    const apply = (route: unknown) => {
+      if (!alive || typeof route !== 'string' || !route.startsWith('/play/')) return
+      launchRouteRef.current = route
+      setLaunchRequest({ route, at: Date.now() })
+    }
+    const subscription = DeviceEventEmitter.addListener('xiaochaoLaunch', apply)
+    const pending = NativeModules.XiaochaoLaunch?.getLaunchRoute?.()
+    if (pending && typeof pending.then === 'function') {
+      pending.then((route: unknown) => apply(route)).catch(() => {}).finally(() => { if (alive) setLaunchReady(true) })
+    } else {
+      setLaunchReady(true)
+    }
+    return () => {
+      alive = false
+      subscription.remove()
+    }
+  }, [])
+
+  // An intent that arrives while the app is running is delivered as a page event, not as a raw hash write: the page's
+  // router owns the navigation, so leaving a running game still goes through its exit confirmation and save flush.
+  // The page acknowledges the launch; until it does, the event is re-sent (a page may still be loading).
+  useEffect(() => {
+    if (!origin || !launchRequest) return undefined
+    const { route, at } = launchRequest
+    if (originLaunchAt.current === at || handledLaunchAt.current.has(at)) return undefined
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let attempts = 0
+    const fire = () => {
+      if (handledLaunchAt.current.has(at) || attempts >= 4) return
+      attempts += 1
+      injectJavaScript(`window.dispatchEvent(new CustomEvent('xiaochao:launch', { detail: ${JSON.stringify({ route, at })} })); true;`)
+      timer = setTimeout(fire, 1200)
+    }
+    fire()
+    return () => { if (timer) clearTimeout(timer) }
+  }, [injectJavaScript, launchRequest, origin])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -111,6 +174,14 @@ function AppContent() {
       if (Platform.OS === 'ios' && !webViewWarningDismissed.current) setOutdatedWebView(outdatedWebViewVersion((message.payload as { userAgent?: unknown } | undefined)?.userAgent))
       return
     }
+    if (message.type === 'launch.handled') {
+      const at = (message.payload as { at?: unknown } | undefined)?.at
+      if (typeof at === 'number') {
+        handledLaunchAt.current.add(at)
+        if (launchRequestRef.current?.at === at) setLaunchRequest(null)
+      }
+      return
+    }
     if (message.type === 'notices.dismissed' || message.type === 'notices.read') {
       const store = message.type === 'notices.dismissed' ? closedNotices : readNotices
       store.save((message.payload as { ids?: unknown } | undefined)?.ids).catch(() => {})
@@ -118,6 +189,17 @@ function AppContent() {
     }
     if (message.type === 'haptic') {
       dispatchHapticMessage(message, Vibration)
+      return
+    }
+    if (message.type === 'shortcut.create' && message.id) {
+      const id = message.id
+      const reply = (result: unknown) => injectJavaScript(resolveRequestScript(id, result))
+      const create = NativeModules.XiaochaoShortcut?.create
+      if (typeof create !== 'function') {
+        reply({ ok: false, error: '这台设备不支持桌面图标' })
+        return
+      }
+      NativeModules.XiaochaoShortcut.create(message.payload).then(reply, (cause: unknown) => reply({ ok: false, error: String(cause) }))
       return
     }
     if (message.type === 'files.share' && message.id) {
@@ -195,11 +277,11 @@ function AppContent() {
     const subscription = DeviceEventEmitter.addListener('xiaochaoGeckoBrowserEvent', (event: { viewTag: number; type: string; payload?: { data?: string; success?: boolean; message?: string } }) => {
       if (event.viewTag !== findNodeHandle(webViewRef.current)) return
       if (event.type === 'message' && typeof event.payload?.data === 'string') handleMessageData(event.payload.data)
-      if (event.type === 'load' && event.payload?.success) { syncInsets(); setAttempt(0) }
+      if (event.type === 'load' && event.payload?.success) { syncInsets(); setAttempt(0); finishLaunch() }
       if (event.type === 'error') handleWebError({} as WebViewErrorEvent)
     })
     return () => subscription.remove()
-  }, [handleMessageData, handleWebError, origin, syncInsets])
+  }, [finishLaunch, handleMessageData, handleWebError, origin, syncInsets])
 
   const handleNavigation = (_state: WebViewNavigation) => {
     // The bundled page is the only allowed origin; game links stay in the WebView.
@@ -247,7 +329,7 @@ function AppContent() {
               onError={handleWebError}
               onNavigationStateChange={handleNavigation}
               onShouldStartLoadWithRequest={handleShouldStartLoad}
-              onLoadEnd={() => { syncInsets(); setAttempt(0) }}
+              onLoadEnd={() => { syncInsets(); setAttempt(0); finishLaunch() }}
             />
           ) : error ? (
             <View style={styles.center}>

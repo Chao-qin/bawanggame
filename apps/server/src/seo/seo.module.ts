@@ -3,6 +3,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { isLoopbackPeer } from '../common/http-response.js'
 import { HOST, configuredOrigin } from '../common/site-origin.js'
 
+// Android App Links: shared https game links open the app once this certificate is verified for bawanggame.asia. The
+// fingerprint is public (it is the release certificate CI signs the APK with); ANDROID_CERT_SHA256 overrides it.
+const ANDROID_PACKAGE = 'com.xiaochao.bawang'
+const ANDROID_CERT_SHA256 = '28:D1:E1:20:E9:AA:A4:A4:A6:45:45:E4:30:07:58:A4:9A:A8:78:66:08:17:AA:62:A7:DF:64:1B:06:AF:17:3F'
+
 function siteOrigin(req: IncomingMessage) {
   const configured = configuredOrigin()
   if (configured) return configured
@@ -32,6 +37,17 @@ function sitemap(origin: string) {
   </url>
 </urlset>
 `
+}
+
+function androidAssetLinks() {
+  return JSON.stringify([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {
+      namespace: 'android_app',
+      package_name: ANDROID_PACKAGE,
+      sha256_cert_fingerprints: [String(process.env.ANDROID_CERT_SHA256 ?? ANDROID_CERT_SHA256).trim()],
+    },
+  }], null, 2)
 }
 
 function robots(origin: string) {
@@ -65,6 +81,15 @@ class SeoController {
       return
     }
     send(req, res, 'text/plain; charset=utf-8', robots(siteOrigin(req)))
+  }
+
+  @All('.well-known/assetlinks.json')
+  assetLinks(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { Allow: 'GET, HEAD' }).end()
+      return
+    }
+    send(req, res, 'application/json; charset=utf-8', androidAssetLinks())
   }
 
   @All('sitemap.xml')
