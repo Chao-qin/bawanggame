@@ -12,7 +12,7 @@ const platformLabel = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTM
 const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches ? '本机手机浏览器' : '本机桌面浏览器')
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */
-export function ProfilePage({ onOpenSaves, onOpenSettings }) {
+export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
@@ -38,7 +38,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings }) {
     </SurfaceCard>
 
     <SurfaceCard padding="none">
-      <ListRow title="此设备" subtitle={deviceLabel()} meta="本机" />
+      <ListRow title="此设备" subtitle={deviceLabel()} meta="本机" actions={<Button size="small" fill="outline" onClick={onOpenDevice}>详情</Button>} />
       <ListRow title="存储" subtitle={storage ? `已用 ${Math.round(storage.usage / 1024 / 1024)} MB / 可用 ${Math.round(storage.quota / 1024 / 1024)} MB` : '读取中…'} meta="未申请云同步" />
       <ListRow title="设备同步" subtitle="V2 账号与设备同步还未接入" meta="后续" />
     </SurfaceCard>
