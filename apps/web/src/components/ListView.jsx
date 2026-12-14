@@ -7,11 +7,15 @@ import { useRemembered } from '../remembered.js'
 import { clampPage, listStatus, PAGE_SIZE, pageCount, pageNumbers } from '../list.js'
 import './list-view.css'
 
-/** Title row of a list page: what it is, how many games it has and the page's own actions. */
+/** Title row of a list page: what it is, how many games it has and the page's own actions. The count belongs to the
+ *  title, not to the actions: squeezing it between the title and the buttons made the row read as one crowded cluster. */
 export function ListHeading({ title, text, count, children }) {
   return <div className="sectionHeading">
-    <div><h2>{title}</h2>{text && <p className="listHeadingText">{text}</p>}</div>
-    <div className="listHeadingSide">{count && <span className="count" role="status">{count}</span>}{children}</div>
+    <div className="listHeadingMain">
+      <div className="listHeadingTitle"><h2>{title}</h2>{count && <span className="count" role="status">{count}</span>}</div>
+      {text && <p className="listHeadingText">{text}</p>}
+    </div>
+    {children && <div className="listHeadingSide">{children}</div>}
   </div>
 }
 

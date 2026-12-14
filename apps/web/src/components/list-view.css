@@ -1,6 +1,6 @@
 /* The one list of the game pages (ListView.jsx): heading, search row, cards, their states and paging. */
 .listHeadingText { color: var(--ui-muted); font-size: 14px; }
-.listHeadingSide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.listHeadingSide { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
 /* The search stays at hand while a long list scrolls; opaque to its own edges so cards pass behind it. */
 .toolbar {
   position: sticky;

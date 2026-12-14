@@ -423,16 +423,18 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 
 .sectionHeading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
   margin: 22px 0 8px;
 }
+.listHeadingMain { min-width: 0; }
+.listHeadingTitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
 .sectionHeading h2 {
   font: 900 clamp(23px, 4vw, 28px)/1.25 var(--ui-display-font);
 }
-.count { color: var(--ui-muted); font-size: 13px; }
+.count { color: var(--ui-muted); font-size: 13px; white-space: nowrap; }
 .toolbar, .storeActions {
   display: flex;
   align-items: center;
