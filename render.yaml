@@ -11,3 +11,8 @@ services:
       # Optional custom public origin; when unset the service uses Render's RENDER_EXTERNAL_URL.
       - key: SITE_URL
         sync: false
+      # Optional retired domains; their document answers with a migration countdown to SITE_URL.
+      - key: LEGACY_HOSTS
+        sync: false
+      - key: LEGACY_REDIRECT_SECONDS
+        sync: false

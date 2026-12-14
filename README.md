@@ -106,6 +106,8 @@ The React Native app continues to package its local site through `pnpm mobile:pr
 | `ALLOW_PRIVATE=1` | allow the proxy to connect to the local network |
 | `PYTHON` | interpreter used by `start.sh` |
 | `SITE_URL` | public origin used in `/robots.txt` and `/sitemap.xml` (for example `https://games.example`); defaults to the request origin, then Render's `RENDER_EXTERNAL_URL` |
+| `LEGACY_HOSTS` | comma-separated retired hosts (for example `frp-net.com`); their document answers with a countdown to `SITE_URL` instead of the app, while their assets and APIs keep working. Case, spaces and ports are ignored; empty serves the app on every host |
+| `LEGACY_REDIRECT_SECONDS` | seconds the migration notice waits before redirecting (1-30, default 5) |
 
 ## Bluetooth multiplayer
 

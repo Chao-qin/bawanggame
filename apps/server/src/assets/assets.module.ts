@@ -5,6 +5,8 @@ import { extname, join, resolve, sep } from 'node:path'
 import { createGzip } from 'node:zlib'
 import { requestUrl } from '../common/http-response.js'
 import { J2ME_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
+import { configuredOrigin } from '../common/site-origin.js'
+import { isLegacyHost, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -73,12 +75,46 @@ function parseRange(header: string | undefined, size: number) {
   return { start, end: Math.min(end, size - 1) }
 }
 
+// A retired domain answers the document with a countdown to SITE_URL instead of the app. Assets keep being served, so
+// the notice needs no external request, and the redirect keeps the query string and hash the visitor arrived with.
+const DOCUMENT = join(WEB_ROOT, 'index.html')
+
 @Injectable()
 export class AssetsService {
   async send(req: IncomingMessage, res: ServerResponse) {
     const url = requestUrl(req)
-    const target = mappedPath(url.pathname === '/' ? '/index.html' : url.pathname)
+    const target = this.resolveTarget(url)
+    if (this.sendMigrationNotice(req, res, target)) return
     if (!target || !(await this.sendFile(req, res, target, immutableRequest(url)))) res.writeHead(404).end('Not found')
+  }
+
+  // A malformed escape is not a file; answer 404 instead of letting decodeURIComponent throw out of the route.
+  private resolveTarget(url: URL) {
+    try {
+      return mappedPath(url.pathname === '/' ? '/index.html' : url.pathname)
+    } catch {
+      return null
+    }
+  }
+
+  // Whether the request is the document is decided on the resolved path, so /%2Findex.html and /index%2Ehtml cannot
+  // slip past the notice and load the app from a retired domain.
+  private sendMigrationNotice(req: IncomingMessage, res: ServerResponse, target: string | null) {
+    if (target !== DOCUMENT) return false
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false
+    if (!isLegacyHost(req.headers.host, legacyHosts())) return false
+    const origin = configuredOrigin()
+    if (!origin) return false
+    const body = migrationNoticeHtml({ target: origin, seconds: redirectSeconds() })
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': String(Buffer.byteLength(body)),
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    res.end(req.method === 'HEAD' ? undefined : body)
+    return true
   }
 
   private async sendFile(req: IncomingMessage, res: ServerResponse, target: string, immutable: boolean) {

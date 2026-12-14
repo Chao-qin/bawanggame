@@ -7,6 +7,9 @@ services:
     environment:
       TURN: "0"
       SITE_URL: "${SITE_URL:-}"
+      # Retired public hosts that explain the move instead of loading the app.
+      LEGACY_HOSTS: "${LEGACY_HOSTS:-}"
+      LEGACY_REDIRECT_SECONDS: "${LEGACY_REDIRECT_SECONDS:-}"
       LOG_ENV: "${LOG_ENV:-production}"
       LOG_DIR: /app/.data/reporting
       NOTICES_DIR: /app/.data/notices
