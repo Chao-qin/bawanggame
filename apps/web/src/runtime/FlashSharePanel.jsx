@@ -99,6 +99,9 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
     send({ t: 'approve', id: request.id })
     setRequests((list) => list.filter((item) => item.id !== request.id))
     try {
+      // TURN credentials are short-lived: refresh them for each newly approved guest instead of reusing the ones
+      // fetched when the room was created.
+      await loadFlashIceServers()
       stream.current ||= await captureRuffleStream(playerElement)
       await waitForAudioTrack(audioStream)
       const link = await createHostPeer({

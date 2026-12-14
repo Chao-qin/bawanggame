@@ -176,11 +176,16 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
       cleaned = true
       alive = false
       session.invalidate()
+      // Release anything a keypad still holds before the controller goes away; the bridge is reused by the next game.
+      keypadInput.current?.flush?.()
       resetInput()
       failures?.disconnect()
       player?.shadowRoot?.__xiaochaoKeyboardGuardCleanup?.()
       player?.remove()
       player = null
+      // The hook restores AudioNode.prototype: a later session must not keep mirroring into an abandoned stream.
+      audioCapture.current?.uninstall?.()
+      audioCapture.current = null
     }
     function resetInput() {
       if (input && window.__XIAOCHAO_INPUT_CONTROLLER__ === input) delete window.__XIAOCHAO_INPUT_CONTROLLER__

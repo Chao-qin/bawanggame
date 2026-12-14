@@ -2,7 +2,7 @@ import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { copyText } from '../clipboard.js'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
-import { acceptCandidate, acceptGuestOffer, keyMessage } from '../runtime/flash-share.js'
+import { acceptCandidate, acceptGuestOffer, keyMessage, loadFlashIceServers } from '../runtime/flash-share.js'
 import { Chip } from './Chip.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
@@ -84,6 +84,7 @@ export function FlashNetplayPage() {
       if (message.type === 'signal' && meRef.current?.role === 'guest') {
         if (message.payload?.type === 'offer') {
           guestPc.current?.close()
+          await loadFlashIceServers()
           const link = await acceptGuestOffer({
             sdp: message.payload.sdp,
             send: (payload) => send({ t: 'sig', to: '', payload }),

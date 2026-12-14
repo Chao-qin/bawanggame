@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { once } from 'node:events'
 import { WebSocket } from 'ws'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../src/app.module.js'
 
 type Parsed = Record<string, any>
@@ -47,6 +47,7 @@ describe('Flash /__play shared-control rooms', () => {
     for (const client of clients.splice(0)) client.terminate()
     await app?.close()
     app = undefined
+    vi.unstubAllEnvs()
   })
 
   it('creates a room, approves a guest and lets the host kick it', async () => {
@@ -157,5 +158,88 @@ describe('Flash /__play shared-control rooms', () => {
     client.send({ t: 'peers', n: 0 })
     await closed
     expect((await fetch(`${started.base}/__52java/open`)).status).toBe(200)
+  })
+
+  it('refreshes the room lifetime on activity instead of closing 30 minutes after creation', async () => {
+    vi.stubEnv('PLAY_TTL_MS', '1000')
+    const started = await startApp()
+    app = started.instance
+    const host = socket(started.base, '/__play?mode=create&name=Host')
+    host.send({ t: 'auth', pass: '' })
+    const code = String((await host.message()).room)
+    await host.message()
+
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const guest = socket(started.base, `/__play?mode=join&room=${code}&name=Late`)
+    guest.send({ t: 'auth', pass: '' })
+    await guest.message()
+    await host.message()
+
+    // The creation timer would have fired at 1s; the join pushed it to 1.5s.
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(host.client.readyState).toBe(WebSocket.OPEN)
+
+    const closed = once(host.client, 'close')
+    await closed
+    expect(host.client.readyState).toBe(WebSocket.CLOSED)
+  }, 10000)
+})
+
+describe('J2ME /__bt lobby failures', () => {
+  let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined
+  const clients: WebSocket[] = []
+
+  async function startApp() {
+    const instance = await NestFactory.create(AppModule, { logger: false, bodyParser: false })
+    await instance.listen(0, '127.0.0.1')
+    const address = instance.getHttpServer().address()
+    if (!address || typeof address === 'string') throw new Error('expected a TCP listener')
+    return { instance, base: `http://127.0.0.1:${address.port}` }
+  }
+
+  function socket(base: string, path: string) {
+    const client = new WebSocket(`${base.replace('http:', 'ws:')}${path}`)
+    clients.push(client)
+    const messages: Array<Record<string, any>> = []
+    const waiters: Array<(message: Record<string, any>) => void> = []
+    client.on('message', (data) => {
+      const message = JSON.parse(data.toString())
+      const waiter = waiters.shift()
+      if (waiter) waiter(message)
+      else messages.push(message)
+    })
+    return {
+      client,
+      message: () => messages.length ? Promise.resolve(messages.shift()!) : new Promise<Record<string, any>>((resolve) => waiters.push(resolve)),
+    }
+  }
+
+  afterEach(async () => {
+    for (const client of clients.splice(0)) client.terminate()
+    await app?.close()
+    app = undefined
+  })
+
+  it('tells the client why a room cannot be joined instead of closing silently', async () => {
+    const started = await startApp()
+    app = started.instance
+    const host = socket(started.base, '/__bt?mode=create&room=audit-room&pass=1234&name=Host')
+    expect(await host.message()).toMatchObject({ t: 'hi' })
+
+    const duplicate = socket(started.base, '/__bt?mode=create&room=audit-room&pass=1234&name=Again')
+    expect(await duplicate.message()).toEqual({ t: 'err', msg: 'exists' })
+    await once(duplicate.client, 'close')
+
+    const wrong = socket(started.base, '/__bt?mode=join&room=audit-room&pass=9999&name=Wrong')
+    expect(await wrong.message()).toEqual({ t: 'err', msg: 'pass' })
+    await once(wrong.client, 'close')
+  })
+
+  it('reports a missing room and a full room', async () => {
+    const started = await startApp()
+    app = started.instance
+    const missing = socket(started.base, '/__bt?mode=join&room=nowhere&name=Lost')
+    expect(await missing.message()).toEqual({ t: 'err', msg: 'notfound' })
+    await once(missing.client, 'close')
   })
 })

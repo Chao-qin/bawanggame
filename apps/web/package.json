@@ -8,6 +8,7 @@
     "build": "node ../../scripts/stage-emulatorjs.mjs && vite build && rm -rf ../../public && mkdir -p ../../public && cp -R dist/. ../../public && node scripts/stage-flash-assets.mjs"
   },
   "dependencies": {
+    "@emulatorjs/core-fceumm": "4.2.3",
     "@emulatorjs/emulatorjs": "4.2.3",
     "@ruffle-rs/ruffle": "0.8.0",
     "antd-mobile": "5.43.0",

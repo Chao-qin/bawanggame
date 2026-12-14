@@ -60,7 +60,8 @@ test('plan marks a replacement and can refuse another game', () => {
   const pkg = { slots: [row({ at: 300 })] }
   const replace = planSaveImport(pkg, [row({ at: 100 })])
   assert.equal(replace.apply.length, 1)
-  assert.equal(replace.report.replace, 1)
+  assert.equal(replace.report.overwrite, 1)
+  assert.equal(replace.report.skip, 0)
 
   const cross = planSaveImport(pkg, [], { gameKey: 'other' })
   assert.equal(cross.apply.length, 0)

@@ -11,7 +11,7 @@ import { Text } from './Text.js'
 import { StateView } from './StateView.js'
 import './save-center.css'
 
-const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5' }
+const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5', libretro: '经典主机' }
 const bytesText = (bytes) => {
   if (!bytes) return '—'
   if (bytes < 1024) return `${bytes} B`
@@ -129,11 +129,12 @@ export function SaveCenterPage({ deep = null }) {
       catalog: catalog.current,
       beforeApply: async (plan) => {
         const localSlots = plan.apply.map((item) => item.local).filter(Boolean)
-        if (localSlots.length) {
-          const pkg = await buildPackage(localSlots)
-          const record = await saveImportSnapshot(pkg)
-          setSnapshot(record)
-        }
+        // New slots have no pre-import state to restore, so rollback removes them by identity; existing slots are
+        // restored from this package. Both parts are saved even when one of them is empty.
+        const pkg = localSlots.length ? await buildPackage(localSlots) : null
+        const created = plan.apply.filter((item) => !item.local).map(({ slot }) => ({ platform: slot.platform, gameKey: slot.gameKey, slot: slot.slot }))
+        const record = await saveImportSnapshot(pkg, { created })
+        setSnapshot(record)
       },
     })
     setReport(result)
@@ -145,9 +146,18 @@ export function SaveCenterPage({ deep = null }) {
 
   const rollback = () => run('rollback', async () => {
     if (!snapshot) return
-    const parsed = await parseSavePackage(JSON.stringify(snapshot.package))
-    const plan = planSaveImport(parsed, [], { newerWins: false })
-    await applySaveImport(plan, { catalog: catalog.current, replaceAll: true })
+    if (snapshot.package) {
+      const parsed = await parseSavePackage(JSON.stringify(snapshot.package))
+      const plan = planSaveImport(parsed, [], { newerWins: false })
+      await applySaveImport(plan, { catalog: catalog.current, replaceAll: true })
+    }
+    if (snapshot.created?.length) {
+      const live = await catalog.current.list()
+      for (const item of snapshot.created) {
+        const row = live.find((entry) => entry.platform === item.platform && entry.gameKey === item.gameKey && entry.slot === item.slot)
+        if (row) await catalog.current.remove({ platform: row.platform, id: row.id })
+      }
+    }
     await removeImportSnapshot(snapshot.id)
     setSnapshot(null)
     setNotice('已回滚到导入前快照')
@@ -226,7 +236,7 @@ export function SaveCenterPage({ deep = null }) {
 
     {preview && <section className="saveCenterPreview">
       <Text as="h3" size="heading">导入预览</Text>
-      <Text size="meta" tone="muted">共 {preview.plan.report.total} 槽 · 导入 {preview.plan.report.apply} · 跳过 {preview.plan.report.skip}（较新 {preview.plan.report.newer} / 替换 {preview.plan.report.replace} / 其他游戏 {preview.plan.report.crossGame}）</Text>
+      <Text size="meta" tone="muted">共 {preview.plan.report.total} 槽 · 导入 {preview.plan.report.apply}（覆盖 {preview.plan.report.overwrite}） · 跳过 {preview.plan.report.skip}（较新 {preview.plan.report.newer} / 其他游戏 {preview.plan.report.crossGame}）</Text>
       {preview.plan.apply.length > 0 && <div className="saveCenterPreviewList">
         {preview.plan.apply.slice(0, 8).map(({ slot }) => <Text key={`${slot.platform}:${slot.gameKey}:${slot.slot}`} size="meta">
           {PLATFORM_LABEL[slot.platform] || slot.platform} · {slot.gameName} · {slot.slot} · {flashSaveStamp(slot.at)}

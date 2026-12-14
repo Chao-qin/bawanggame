@@ -8,7 +8,7 @@ import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
 import './settings-page.css'
 
-const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5' }
+const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5', libretro: '经典主机' }
 const bytesText = (bytes) => {
   if (!bytes) return '—'
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -19,16 +19,19 @@ const bytesText = (bytes) => {
 export function GameDetailPage({ platform, gameKey, onOpenSaves }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
+  const valid = Boolean(platform && gameKey)
   useEffect(() => {
     let alive = true
+    if (!valid) { setRows([]); return () => { alive = false } }
     createSaveLibraryCatalog().list({ platform, gameKey })
       .then((list) => { if (alive) setRows(list) })
       .catch((why) => { if (alive) { setRows([]); setError(why?.message || '无法读取存档') } })
     return () => { alive = false }
-  }, [platform, gameKey])
+  }, [platform, gameKey, valid])
   const name = rows?.[0]?.gameName || gameKey
   const newest = rows?.[0]
   const bytes = (rows || []).reduce((total, row) => total + (Number(row.bytes) || 0), 0)
+  if (!valid) return <div className="settingsPage"><StateView state="error" title="游戏链接不完整" description="这个地址没有平台和游戏标识，请从存档中心重新进入。" /></div>
   return <div className="settingsPage">
     <SurfaceCard padding="md">
       <Text size="label" tone="accent">{PLATFORM_LABEL[platform] || platform}</Text>

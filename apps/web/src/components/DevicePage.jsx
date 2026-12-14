@@ -8,7 +8,7 @@ import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
 import './settings-page.css'
 
-const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5' }
+const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5', libretro: '经典主机' }
 
 /** L1 设备详情: what this browser can do and where the local data lives. No user-agent string is shown. */
 export function DevicePage({ onOpenSaves, onOpenSettings, onOpenProfile }) {

@@ -18,13 +18,20 @@ export function roomCode(random = Math.random) {
   return `${word}-${String(Math.floor(random() * 90) + 10)}`
 }
 
+const NETPLAY_ERRORS = {
+  notfound: '房间不存在，或密码不对',
+  pass: '密码不对，请重新输入',
+  exists: '这个房间名已被占用，换一个再试',
+  full: '房间已满（最多 8 人）',
+}
+
 export function readNetplayMessage(message) {
   let value
   try { value = typeof message === 'string' ? JSON.parse(message) : message } catch { return null }
   if (!value || typeof value !== 'object') return null
   if (value.t === 'hi') return { type: 'ready', addr: value.addr, name: value.name, net: value.net }
   if (value.t === 'peers') return { type: 'peers', count: Math.max(0, Number(value.n) || 0), list: Array.isArray(value.list) ? value.list.map(String) : [] }
-  if (value.t === 'err') return { type: 'error', message: value.msg === 'notfound' ? '房间不存在，或密码不对' : '无法加入房间' }
+  if (value.t === 'err') return { type: 'error', message: NETPLAY_ERRORS[value.msg] || '无法加入房间' }
   return { type: value.t || 'unknown' }
 }
 

@@ -1,10 +1,21 @@
 import { All, Controller, Module, Res } from '@nestjs/common'
+import { createHmac } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 
 const DEFAULT_ICE = [{ urls: 'stun:stun.l.google.com:19302' }]
+const DEFAULT_TURN_TTL = 600
 
-/** `ICE_SERVERS` is the full JSON list; `TURN_URL` (+ username/credential) is the short form for one TURN server. */
-export function iceServersFromEnv(env: NodeJS.ProcessEnv = process.env) {
+function turnUrls(value: string) {
+  const list = value.split(',').map((url) => url.trim()).filter(Boolean)
+  return list.length > 1 ? list : value.trim()
+}
+
+/**
+ * `ICE_SERVERS` is the full JSON list (including static STUN). `TURN_URL` + `TURN_SECRET` is the short form for a
+ * coturn deployment: the secret signs short-lived credentials, so `/__ice` never hands out the long-lived password.
+ * `TURN_URL` + `TURN_USERNAME`/`TURN_CREDENTIAL` keeps working for older single-server setups.
+ */
+export function iceServersFromEnv(env: NodeJS.ProcessEnv = process.env, now = Date.now()) {
   const raw = (env.ICE_SERVERS ?? '').trim()
   if (raw) {
     try {
@@ -17,9 +28,20 @@ export function iceServersFromEnv(env: NodeJS.ProcessEnv = process.env) {
   }
   const turn = (env.TURN_URL ?? '').trim()
   if (turn) {
-    const server: Record<string, unknown> = { urls: turn }
-    if (env.TURN_USERNAME) server.username = env.TURN_USERNAME
-    if (env.TURN_CREDENTIAL) server.credential = env.TURN_CREDENTIAL
+    const server: Record<string, unknown> = { urls: turnUrls(turn) }
+    const secret = (env.TURN_SECRET ?? '').trim()
+    if (secret) {
+      const configured = Number(env.TURN_TTL_SECONDS)
+      const ttl = Number.isFinite(configured) && configured >= 60 ? Math.min(configured, 24 * 60 * 60) : DEFAULT_TURN_TTL
+      // RFC 5766 REST API: coturn's `use-auth-secret` accepts a username whose prefix is the expiry timestamp and a
+      // credential that is HMAC-SHA1(secret, username), base64 encoded. A leaked credential stops working after ttl.
+      const username = String(Math.floor(now / 1000) + ttl)
+      server.username = username
+      server.credential = createHmac('sha1', secret).update(username).digest('base64')
+    } else {
+      if (env.TURN_USERNAME) server.username = env.TURN_USERNAME
+      if (env.TURN_CREDENTIAL) server.credential = env.TURN_CREDENTIAL
+    }
     return [server]
   }
   return DEFAULT_ICE
@@ -29,7 +51,7 @@ export function iceServersFromEnv(env: NodeJS.ProcessEnv = process.env) {
 class IceController {
   @All('__ice')
   ice(@Res() res: ServerResponse) {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' })
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
     res.end(JSON.stringify({ iceServers: iceServersFromEnv() }))
   }
 }

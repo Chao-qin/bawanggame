@@ -59,9 +59,10 @@ export function snapshotId(at = Date.now(), random = Math.random().toString(36).
 }
 
 /** Stores a package as the rollback point and keeps only the newest few. */
-export async function saveImportSnapshot(pkg, { at = Date.now() } = {}) {
-  if (!pkg || pkg.format !== 'xiaochao-save-package') throw new Error('导入快照不是存档包')
-  const record = { id: snapshotId(at), at, package: pkg }
+export async function saveImportSnapshot(pkg, { at = Date.now(), created = [] } = {}) {
+  if (pkg && pkg.format !== 'xiaochao-save-package') throw new Error('导入快照不是存档包')
+  if (!pkg && !(Array.isArray(created) && created.length)) throw new Error('导入快照没有可回滚的内容')
+  const record = { id: snapshotId(at), at, package: pkg, created: Array.isArray(created) ? created : [] }
   await run('readwrite', (store) => store.put(record))
   const rows = await run('readonly', (store) => store.index('at').getAll())
   await Promise.all((rows || []).sort((a, b) => b.at - a.at).slice(IMPORT_SNAPSHOT_KEEP)
@@ -71,7 +72,7 @@ export async function saveImportSnapshot(pkg, { at = Date.now() } = {}) {
 
 export async function latestImportSnapshot() {
   const rows = await run('readonly', (store) => store.index('at').getAll())
-  return (rows || []).filter((row) => row?.package).sort((a, b) => b.at - a.at)[0] || null
+  return (rows || []).filter((row) => row?.package || row?.created?.length).sort((a, b) => b.at - a.at)[0] || null
 }
 
 export async function removeImportSnapshot(id) {

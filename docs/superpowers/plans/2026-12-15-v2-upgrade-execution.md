@@ -30,13 +30,13 @@
 
 - 房主在 Flash 游戏内点「共享」创建 `/__play` 房间；Ruffle 画布经 2D mirror 以 30fps 推流，每个获批客人一条 `RTCPeerConnection`。
 - 客人收到视频后，键盘事件经 `xiaochao-keys` DataChannel 回到房主，再注入 Ruffle；房主可移出客人，断线会清理连接。
-- 默认 ICE 使用公共 STUN；服务端 `/__ice` 支持 `ICE_SERVERS` JSON 或 `TURN_URL`/`TURN_USERNAME`/`TURN_CREDENTIAL`，播放器启动共享前读取。
+- 默认 ICE 使用公共 STUN；服务端 `/__ice` 支持 `ICE_SERVERS` JSON，或 `TURN_URL` + `TURN_SECRET` 按 RFC 5766 REST 生成短时 TURN 凭据（默认 10 分钟，`TURN_TTL_SECONDS` 可调），也兼容旧的 `TURN_USERNAME`/`TURN_CREDENTIAL`。房主每次批准客人和客人接受 offer 前都会刷新 ICE 配置。
 - 音频：在 Ruffle 创建音频图前包装 `AudioNode.connect`，把接到 destination 的节点同时接到 `MediaStreamAudioDestinationNode`，音频轨与视频轨放进同一个 MediaStream 推给客人。
 - Flash 渲染改用 Ruffle canvas 后端，保证 `captureStream` 可读；`verify:flash-local-save` 仍然全 PASS。
 
 ### libretro 浏览器宿主（2026-12-15）
 
-- 浏览器宿主采用自托管 EmulatorJS 4.2.3（`@emulatorjs/emulatorjs`）+ 固定 FCEUmm 核心；`scripts/stage-emulatorjs.mjs` 在 dev/build 前把前端与核心复制到 `apps/web/public/emulatorjs/data`，生成物不提交。
+- 浏览器宿主采用自托管 EmulatorJS 4.2.3（`@emulatorjs/emulatorjs`）+ `@emulatorjs/core-fceumm`；`scripts/stage-emulatorjs.mjs` 在 dev/build 前把前端、核心的四个变体（含 WebGL2/thread）与 `cores/reports/fceumm.json` 复制到 `apps/web/public/emulatorjs/data`，生成物不提交。首次启动不再回退 `cdn.emulatorjs.org`。
 - `runtime/libretro/libretro-runner.html` 是与主站同源的跑步器；只通过 `postMessage` 暴露 `ready`/`sram`/`state` 三种消息，主站不直接读取核心内存。
 - `LibretroPlayer` 持有每个 ROM 的电池存档与即时存档（localStorage），启动后回填，运行时每秒取一次电池存档；退出时再写一次。
 - `#/library/libretro` 与 `#/play/libretro/:file` 已开放；直接链接刷新会重新启动并恢复存档。存档中心把 libretro 电池存档作为 `libretro` 平台纳入统一列表、导出与导入。
@@ -57,6 +57,30 @@
 - 验证环境：`xiaochao-api35` AVD（Android 15，GeckoView），`app-release-unsigned.apk` 用 debug keystore 签名后 `adb install`。
 - 结果：APK 安装并启动；底部出现「经典主机」；列表显示「输入与存档测试 16 KB」；启动后 GeckoView 内 EmulatorJS 渲染画面与移动按键；按 A 后画面变化；退出再进入恢复同一进度；存档中心显示 `libretro · 1 槽 / 电池存档 / 2026-12-15 03:29 / 8 KB`。
 - 真机尚未验证：当前 `adb devices` 无真实设备，只有模拟器结果；GeckoView 真机的音频、全屏旋转与性能仍需补测。
+
+## R1 findings 与修复
+
+| 级别 | 问题 | 修复 |
+|---|---|---|
+| P2 | `/__play` TTL 不随活动续期，且同 code 新房可能被旧计时器关闭 | `playTouch` 清除并重排计时器；`playCloseRoom` 校验 `playRooms.get(code) === room`；`PLAY_TTL_MS` 可在测试中缩短 |
+| P2 | `/__ice` 下发长期 TURN 凭据 | `TURN_SECRET` 走 HMAC-SHA1 REST 短时凭据；前端每次建 peer 前刷新；静态凭据仅作旧部署兼容 |
+| P2 | EmulatorJS 只 stage 一个核心，首次启动回退 CDN，离线 APK 失败 | 复制核心包全部 `.data` 与 `cores/reports/fceumm.json`；`verify-web-assets` 逐项校验；断网首启验证通过 |
+| P3 | 同源 HTML5 回退无 CSP | `/html5-games/` 与 `/html5/bridge.js` 下发显式 host/path CSP；沙箱 opaque origin 下仍可加载桥 |
+| P3 | Flash 音频钩子不卸载 | `uninstallFlashAudioCapture` 恢复 `AudioNode.prototype`、停止轨道；Flash 卸载时调用；退出清空按键桥 |
+| P3 | 导入回滚残留新槽 | 快照记录本次新建槽的身份；回滚先还原旧槽，再删除新建槽；仅新建槽的导入也可回滚 |
+| P3 | 导入预览把替换同时算进 apply/skip | report 改为 apply + overwrite；skip 只含真正跳过的槽 |
+| P3 | `/collect` 不接受 html5/libretro | 服务端 kind 白名单补齐并加测试 |
+| P3 | J2ME 密码错误/重复建房静默关闭 | `/__bt` 先发 `err`（`pass`/`exists`/`full`）再关闭；前端显示具体原因 |
+| P3 | 未编码多段 gameKey 的游戏详情显示全部存档 | 缺少 platform/gameKey 时显示「游戏链接不完整」，不查询目录 |
+| P3 | 直接链接返回键需两次 | 复核为退出确认层：第一次返回弹出「退出当前游戏？」，确认后回到列表；未改行为，记录为设计行为 |
+
+## Review 记录
+
+| 轮次 | Pass | Reviewer | Base | Head | 结果 |
+|---|---|---|---|---|---|
+| R1 | diff | bailian-cli/qwen3.8-flash（low） | 7d0a0d3 | 4e51cdd | fix_required：3 P2 + 5 P3 |
+| R1 | feature-audit | bailian-cli/qwen3.8-flash（medium） | 7d0a0d3 | 4e51cdd | fix_required：1 P2 + 3 P3 |
+| R1 | validation | 待 R2 修复后执行（Android/WebView/网络/性能） | 7d0a0d3 | 4e51cdd | 未开始 |
 
 ## P1 实施顺序
 

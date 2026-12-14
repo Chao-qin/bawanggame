@@ -8,7 +8,7 @@ import { Text } from './Text.js'
 import './save-center.css'
 
 const PLATFORM_OF_KIND = { j2me: 'j2me', flash: 'flash', maopao: 'mrp', html5: 'html5' }
-const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5' }
+const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5', libretro: '经典主机' }
 
 /** Home 「继续游戏」: the newest save of this library tab, with a direct start and a way into the save centre. */
 export function ContinuePlaying({ kind, games, onPlay, onOpenSaves }) {
