@@ -27,9 +27,12 @@
     "release:version": "changeset version && node scripts/sync-root-version.mjs && pnpm install --lockfile-only",
     "release:check": "node scripts/check-release-version.mjs",
     "verify:downloads": "node apps/web/verify-downloads.mjs",
-    "verify:direct-links": "node apps/web/verify-direct-links.mjs"
+    "verify:direct-links": "node apps/web/verify-direct-links.mjs",
+    "verify:libretro-core": "node apps/web/verify-libretro-core.mjs"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.29.7"
+    "@changesets/cli": "^2.29.7",
+    "romdev-core-fceumm": "0.13.2",
+    "romdev-core-host": "0.14.1"
   }
 }
