@@ -342,12 +342,23 @@ export function DownloadTray() {
     if (max <= min) return Math.max(8, height / 2)
     let y = Math.min(max, Math.max(min, position.ratio * height))
     if (screen) {
+      // A forced 90° turn rotates #root, so getBoundingClientRect() reports physical coordinates while `top` is in
+      // the turned layout. Map the screen rect back before comparing. Fullscreen is different: #root itself is not
+      // rotated there (only the player is), so its coordinates are already layout coordinates.
+      const fullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement)
+      const turned = !fullscreen && document.documentElement?.dataset?.forcedRotation === 'cw'
+      const box = turned ? {
+        left: screen.top,
+        right: screen.top + screen.height,
+        top: height - screen.left - screen.width,
+        bottom: height - screen.left,
+      } : screen
       const half = docked ? 22 : 28
       const ballX = position.side === 'right' ? viewport.width - half : half
-      const overlapsX = ballX + half > screen.left && ballX - half < screen.right
-      if (overlapsX && y + half > screen.top && y - half < screen.bottom) {
-        const above = screen.top - half - 12
-        const below = screen.bottom + half + 12
+      const overlapsX = ballX + half > box.left && ballX - half < box.right
+      if (overlapsX && y + half > box.top && y - half < box.bottom) {
+        const above = box.top - half - 12
+        const below = box.bottom + half + 12
         if (above >= min) y = above
         else if (below <= max) y = below
       }
