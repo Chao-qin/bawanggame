@@ -10,11 +10,3 @@ test('the list count sits with the title, not inside the action cluster', () => 
   assert.match(source, /className="listHeadingTitle"><h2>\{title\}<\/h2>\{count &&/)
   assert.equal(source.includes('listHeadingSide">{count'), false)
 })
-
-test('the lobby header no longer carries the shortcut action group', () => {
-  const source = read('./App.jsx')
-  assert.equal(source.includes('className="headerActions"'), false)
-  assert.equal(source.includes('<DownloadAppButton />'), false)
-  assert.equal(source.includes('<ThemeMenu '), false)
-  assert.equal(source.includes('<NoticeCenter '), false)
-})

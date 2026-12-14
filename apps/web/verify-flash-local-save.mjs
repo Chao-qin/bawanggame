@@ -158,8 +158,10 @@ try {
     }
   })`)
 
-  await evaluate(`[...document.querySelectorAll('button')].find((button) => button.textContent.trim() === '刷新')?.click(); true`)
-  await sleep(500)
+  // The library heading no longer has a 刷新 button: announce the fixture the same way an import does, then wait
+  // for the mounted library to pick it up.
+  await evaluate(`window.dispatchEvent(new CustomEvent('xiaochao:local-change')); true`)
+  await waitFor(`[...document.querySelectorAll('.pane:not([hidden]) .card')].some((card) => card.textContent.includes('Save Test'))`, 'the injected Save Test card')
   await evaluate(`localStorage.setItem('/' + location.origin + '/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/DeadSave', 'dead'); true`)
   await playOnce()
   const host = new URL(BASE_URL).hostname

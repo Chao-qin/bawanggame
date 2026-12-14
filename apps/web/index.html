@@ -14,8 +14,9 @@
     <script>
       (function () {
         var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d' }
-        // The interface has no theme menu: follow the system and ignore any choice the removed menu saved.
         var theme
+        try { theme = window.parent.__XIAOCHAO_THEME__ } catch (_) {}
+        try { theme = theme || window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
         if (!Object.prototype.hasOwnProperty.call(colors, theme)) {
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         }
