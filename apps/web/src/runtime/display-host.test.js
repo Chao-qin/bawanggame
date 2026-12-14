@@ -63,3 +63,12 @@ test('the Flash stage box matches the existing player box in every fit and place
     }
   }
 })
+
+test('the DisplayHost stage override is opt-in', async () => {
+  const { DISPLAY_HOST_KEY, displayHostEnabled } = await import('./use-display-host-stage.js')
+  const storage = (value) => ({ getItem: (key) => (key === DISPLAY_HOST_KEY ? value : null) })
+  assert.equal(displayHostEnabled(storage('on')), true)
+  assert.equal(displayHostEnabled(storage('off')), false)
+  assert.equal(displayHostEnabled(storage(null)), false)
+  assert.equal(displayHostEnabled({ getItem() { throw new Error('denied') } }), false)
+})
