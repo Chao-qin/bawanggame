@@ -11,7 +11,7 @@
 | P1 | 存档中心：统一包 v2、三运行时导出/导入、导入事务、自动备份、存档中心 UI | **核心已完成**：包/目录/适配器/UI/持久化快照/回滚；剩余孤儿存档、槽位时间轴 |
 | P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **进行中**：5 个原语 + 首页「继续游戏」+ 存档/设置/我的/公告/下载深层页 + 键盘 L1–L2；游戏详情/设备详情/云备份待做 |
 | P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | **接入中**：三玩家绑定 RuntimeHost；InputHost 路由键盘；Flash 画面盒由 DisplayHost 控制；J2ME/MRP 舞台覆盖已在 flag 后验证 |
-| P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | 待开始 |
+| P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | **进行中**：J2ME 大厅页完成并验证；Flash 共享控制待做 |
 | P5 | 新平台：HTML5 + 一个 libretro 核心（feature flag） | 待开始 |
 
 ## P1 实施顺序
