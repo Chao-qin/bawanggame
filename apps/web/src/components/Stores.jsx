@@ -4,6 +4,7 @@ import { fetchArtwork, validArtwork } from '../artwork.js'
 import { readBlob, withIdleWatch } from '../idle.js'
 import { duplicateMessage, hasLocalJars, localJarName, useLocalFlash, useOnlineCatalog } from '../lobby-data.js'
 import { addFromUrl, fillArtwork, list as listLocalFlash } from '../localFlash.js'
+import { installJar } from '../game-install.js'
 import { downloads } from '../downloads.js'
 import { percentOf } from '../DownloadTray.jsx'
 import { useDownloads } from '../use-downloads.js'
@@ -93,13 +94,28 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
     if (!name) return setError('请填写游戏名称')
     if (!fields.url.trim()) return setError('请填写文件地址')
     setBusy(true)
+    const jobId = `store:swf:${fields.url.trim()}`
     try {
       await addFromUrl(fields.url, { name, description: fields.description, artwork: validArtwork(fields.artwork) ? fields.artwork : undefined },
-        () => downloads().fetchBlob({ id: `store:swf:${fields.url.trim()}`, url: fields.url.trim(), label: name, kind: 'flash' }))
+        () => downloads().fetchBlob({
+          id: jobId,
+          url: fields.url.trim(),
+          label: name,
+          kind: 'flash',
+          installer: {
+            type: 'flash',
+            name,
+            sourceUrl: fields.url.trim(),
+            description: fields.description,
+            artwork: validArtwork(fields.artwork) ? fields.artwork : undefined,
+          },
+        }))
+      await downloads().ack(jobId).catch(() => {})
       setFields({ name: '', url: '', description: '', artwork: null })
       onAdded(name)
     } catch (cause) {
       if (cause.code === 'cancelled') return
+      if (cause.code === 'already_exists') await downloads().ack(jobId).catch(() => {})
       const text = cause.code === 'already_exists' ? duplicateMessage(name) : explain(cause, '添加失败，请检查地址和网络', 'direct link')
       if (shown.current) setError(text)
       else onFailed(`「${name}」${text}`)
@@ -135,6 +151,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
   async function download(game) {
     setBusy(game.code)
     setMessage(null)
+    const jobId = `store:flash:${game.code}`
     try {
       const suffix = `/__flash/download/${encodeURIComponent(game.code)}`
       const downloadUrl = onlineSourceUrl(suffix)
@@ -144,6 +161,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
         if (!installed.artwork && game.coverUrl) {
           await fillArtwork(installed.id, await fetchArtwork(game.coverUrl))
         }
+        if (onlineMode() !== 'host') await downloads().ack(jobId).catch(() => {})
         onLocalChange()
         setMessage({ text: duplicateMessage(game.name) })
         return
@@ -159,14 +177,23 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
         const response = await onlineFetch(suffix, watch.signal)
         if (!response.ok) throw new Error(`游戏下载失败（HTTP ${response.status}）`)
         return readBlob(response, watch)
-      }, HOST_DOWNLOAD_MS) : () => downloads().fetchBlob({ id: `store:flash:${game.code}`, url: downloadUrl, label: detail.name, kind: 'flash' })
+      }, HOST_DOWNLOAD_MS) : () => downloads().fetchBlob({
+        id: jobId,
+        url: downloadUrl,
+        label: detail.name,
+        kind: 'flash',
+        installer: { type: 'flash', name: detail.name, sourceUrl: downloadUrl, coverUrl: detail.coverUrl || game.coverUrl },
+      })
       await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(detail.coverUrl || game.coverUrl) }, fetchBlob)
+      if (onlineMode() !== 'host') await downloads().ack(jobId).catch(() => {})
       setMessage({ text: `已加入「${detail.name}」，${before('可以在', TAB_NAMES.flash)}页启动。` })
       onLocalChange()
     } catch (cause) {
       if (cause.code === 'cancelled') return
-      if (cause.code === 'already_exists') setMessage({ text: duplicateMessage(game.name) })
-      else setMessage({ text: `下载失败：${explain(cause, '请检查网络后重试', 'web store')}`, failed: true })
+      if (cause.code === 'already_exists') {
+        if (onlineMode() !== 'host') await downloads().ack(jobId).catch(() => {})
+        setMessage({ text: duplicateMessage(game.name) })
+      } else setMessage({ text: `下载失败：${explain(cause, '请检查网络后重试', 'web store')}`, failed: true })
     } finally {
       setBusy('')
     }
@@ -232,6 +259,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
 
   async function download(game) {
     const id = String(game.id)
+    const jobId = `store:j2me:${id}`
     setBusy(id)
     setMessage(null)
     try {
@@ -242,12 +270,15 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
         if (game.iconUrl && records.some((record) => record.sourceId === id && !record.sourceArtwork)) {
           if (await window.LocalJars.fillArtwork(id, await fetchArtwork(game.iconUrl))) onLocalChange()
         }
+        if (onlineMode() === 'server') await downloads().ack(jobId).catch(() => {})
         setMessage({ text: duplicateMessage(game.name) })
         return
       }
       const path = '/__52java/download?id=' + encodeURIComponent(id)
-      const blob = onlineMode() === 'server'
-        ? await downloads().fetchBlob({ id: `store:j2me:${id}`, url: onlineSourceUrl(path), label: game.name, kind: 'j2me' })
+      const queued = onlineMode() === 'server'
+      const installer = { type: 'j2me', id, name: game.name, iconUrl: game.iconUrl }
+      const blob = queued
+        ? await downloads().fetchBlob({ id: jobId, url: onlineSourceUrl(path), label: game.name, kind: 'j2me', installer })
         : await withIdleWatch(async (watch) => {
           const response = await onlineFetch(path, watch.signal)
           if (response.ok) return readBlob(response, watch)
@@ -255,13 +286,16 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
           throw new Error(DOWNLOAD_ERRORS[code] || `服务器没有返回游戏（HTTP ${response.status}）`)
         }, HOST_DOWNLOAD_MS)
       if (!blob.size) throw new Error('下载内容为空')
-      const file = new File([blob], localJarName(game.name, id), { type: 'application/java-archive' })
-      const record = await window.LocalJars.add(file, { sourceId: id, icon: await fetchArtwork(game.iconUrl) })
+      const record = await installJar({ id, name: game.name, iconUrl: game.iconUrl, blob })
+      if (queued) await downloads().ack(jobId).catch(() => {})
       setInstalled([...records, record])
       setMessage({ text: `已加入「${game.name}」，${before('可以在', TAB_NAMES.j2me)}页启动。` })
       onLocalChange()
     } catch (error) {
       if (error.code === 'cancelled') return
+      if (error.code === 'already_installed' && onlineMode() === 'server') {
+        await downloads().ack(jobId).catch(() => {})
+      }
       const upstreamCode = error.upstream === undefined ? undefined : String(error.upstream).split(/\s/)[0]
       const upstreamMessage = DOWNLOAD_ERRORS[upstreamCode]
       if (error.code === 'already_installed') setMessage({ text: duplicateMessage(game.name) })

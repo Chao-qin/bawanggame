@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DOWNLOAD_STATUS } from './downloads.js'
+import { canInstall, installDownloaded, resumeDownloaded } from './download-install.js'
+import { readable } from './readable.js'
 import { useDownloads } from './use-downloads.js'
 
 const ACTIVE = new Set([DOWNLOAD_STATUS.queued, DOWNLOAD_STATUS.downloading])
-const RESUMABLE = new Set([DOWNLOAD_STATUS.paused, DOWNLOAD_STATUS.interrupted, DOWNLOAD_STATUS.failed])
+const ATTENTION = new Set([DOWNLOAD_STATUS.paused, DOWNLOAD_STATUS.interrupted, DOWNLOAD_STATUS.failed])
+const READY = new Set([DOWNLOAD_STATUS.ready, DOWNLOAD_STATUS.done])
+const BALL_STORAGE = 'xiaochao.download-ball'
+const DOCK_AFTER_MS = 2000
+const BALL_ROOM = 30
 
 export function formatBytes(value) {
   const n = Math.max(0, Number(value) || 0)
@@ -20,8 +26,21 @@ export function formatSpeed(bytesPerSecond) {
 
 export function percentOf(job) {
   if (!job) return null
+  if (READY.has(job.status)) return 100
   if (!job.total) return null
   return Math.max(0, Math.min(100, Math.round((job.loaded / job.total) * 100)))
+}
+
+function overallPercent(jobs) {
+  const live = jobs.filter((job) => ACTIVE.has(job.status) || ATTENTION.has(job.status))
+  const pool = live.length ? live : jobs
+  if (!pool.length) return null
+  if (pool.every((job) => READY.has(job.status))) return 100
+  const known = pool.filter((job) => job.total)
+  if (!known.length) return pool.some((job) => job.status === DOWNLOAD_STATUS.downloading) ? null : 0
+  const loaded = known.reduce((total, job) => total + (Number(job.loaded) || 0), 0)
+  const total = known.reduce((sum, job) => sum + job.total, 0)
+  return total ? Math.max(0, Math.min(100, Math.round((loaded / total) * 100))) : null
 }
 
 const STATUS_TEXT = {
@@ -30,6 +49,18 @@ const STATUS_TEXT = {
   [DOWNLOAD_STATUS.paused]: '已暂停',
   [DOWNLOAD_STATUS.interrupted]: '已中断',
   [DOWNLOAD_STATUS.failed]: '下载失败',
+  [DOWNLOAD_STATUS.ready]: '待入库',
+  [DOWNLOAD_STATUS.done]: '待入库',
+}
+
+function stateOf(job) {
+  if (job.status === DOWNLOAD_STATUS.ready || job.status === DOWNLOAD_STATUS.done) {
+    return canInstall(job) ? { label: '待入库', tone: 'ready' } : { label: '已缓存', tone: 'muted' }
+  }
+  const tone = job.status === DOWNLOAD_STATUS.failed ? 'danger'
+    : job.status === DOWNLOAD_STATUS.interrupted || job.status === DOWNLOAD_STATUS.paused ? 'warn'
+      : job.status === DOWNLOAD_STATUS.downloading ? 'accent' : 'muted'
+  return { label: STATUS_TEXT[job.status] || job.status, tone }
 }
 
 /** Samples downloads on a timer: the manager emits bytes, the tray turns them into a human speed. */
@@ -68,108 +99,421 @@ function useSpeed(jobs) {
   return speeds
 }
 
-function JobRow({ job, speed, onAction }) {
+function readBallPosition() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BALL_STORAGE) || '{}')
+    const side = saved.side === 'left' ? 'left' : 'right'
+    const ratio = Number(saved.ratio)
+    return { side, ratio: Number.isFinite(ratio) ? Math.min(0.92, Math.max(0.08, ratio)) : 0.42 }
+  } catch (_) {
+    return { side: 'right', ratio: 0.42 }
+  }
+}
+
+function writeBallPosition(position) {
+  try { localStorage.setItem(BALL_STORAGE, JSON.stringify(position)) } catch (_) {}
+}
+
+function cssNumber(name, fallback) {
+  if (typeof window === 'undefined') return fallback
+  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name))
+  return Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+// The layout viewport, not the physical one: a page the app turned by 90° is as high as --viewport-height on screen.
+function viewportSize() {
+  if (typeof window === 'undefined') return { width: 390, height: 844, safeTop: 0, safeBottom: 0 }
+  return {
+    width: cssNumber('--viewport-width', window.innerWidth || 390),
+    height: cssNumber('--viewport-height', window.innerHeight || 844),
+    safeTop: cssNumber('--safe-area-top', 0),
+    safeBottom: cssNumber('--safe-area-bottom', 0),
+  }
+}
+
+/** The rectangle the emulator draws in. The ball stays in the letterbox instead of on top of the game. */
+function useGameScreenRect() {
+  const [rect, setRect] = useState(null)
+  useEffect(() => {
+    let frame = 0
+    let observer
+    const measure = () => {
+      frame = 0
+      const nodes = [...document.querySelectorAll('#display, .playerStage canvas, .runtime-view canvas, .flashRuffleHost')]
+      let next = null
+      for (const node of nodes) {
+        const box = node.getBoundingClientRect()
+        if (box.width < 40 || box.height < 40) continue
+        if (box.bottom < 0 || box.top > (window.innerHeight || 0)) continue
+        if (!next || box.width * box.height > next.width * next.height) next = { top: box.top, bottom: box.bottom, left: box.left, right: box.right, width: box.width, height: box.height }
+      }
+      setRect((current) => current && next
+        && current.top === next.top && current.bottom === next.bottom && current.left === next.left && current.right === next.right
+        ? current : next)
+    }
+    const schedule = () => {
+      if (frame) return
+      frame = requestAnimationFrame(measure)
+    }
+    schedule()
+    const timer = setInterval(measure, 1500)
+    window.addEventListener('resize', schedule)
+    window.addEventListener('orientationchange', schedule)
+    window.addEventListener('xiaochao:viewportchange', schedule)
+    window.visualViewport?.addEventListener('resize', schedule)
+    if (typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(schedule)
+      document.querySelectorAll('#display, canvas, .flashRuffleHost').forEach((node) => observer.observe(node))
+    }
+    return () => {
+      clearInterval(timer)
+      if (frame) cancelAnimationFrame(frame)
+      window.removeEventListener('resize', schedule)
+      window.removeEventListener('orientationchange', schedule)
+      window.removeEventListener('xiaochao:viewportchange', schedule)
+      window.visualViewport?.removeEventListener('resize', schedule)
+      observer?.disconnect()
+    }
+  }, [])
+  return rect
+}
+
+function useViewport() {
+  const [size, setSize] = useState(viewportSize)
+  useEffect(() => {
+    const update = () => setSize(viewportSize())
+    update()
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    window.addEventListener('xiaochao:viewportchange', update)
+    window.visualViewport?.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
+      window.removeEventListener('xiaochao:viewportchange', update)
+      window.visualViewport?.removeEventListener('resize', update)
+    }
+  }, [])
+  return size
+}
+
+function metaLine(job, speed) {
   const percent = percentOf(job)
-  // 继续 is only safe while the page that asked for the file is still waiting for it. After a reload the
-  // original caller is gone; reopening the store/game reattaches to the stored bytes.
-  const resumable = job.status === DOWNLOAD_STATUS.paused && job.live
+  if (job.status === DOWNLOAD_STATUS.downloading) {
+    return [percent !== null ? `${percent}%` : null, `${formatBytes(job.loaded)}${job.total ? ' / ' + formatBytes(job.total) : ''}`, speed ? formatSpeed(speed) : null]
+      .filter(Boolean).join(' · ')
+  }
+  if (job.status === DOWNLOAD_STATUS.queued) return `${formatBytes(job.loaded)} · 等待前面的任务`
+  if (job.status === DOWNLOAD_STATUS.paused) return `${percent !== null ? `${percent}% · ` : ''}已保存 ${formatBytes(job.loaded)}`
+  if (job.status === DOWNLOAD_STATUS.interrupted) return `${percent !== null ? `${percent}% · ` : ''}已保存 ${formatBytes(job.loaded)}，可继续`
+  if (job.status === DOWNLOAD_STATUS.failed) return `${formatBytes(job.loaded)}${job.total ? ' / ' + formatBytes(job.total) : ''} · 可重试`
+  if (READY.has(job.status)) return `${formatBytes(job.loaded)} · ${canInstall(job) ? '尚未写入本机库' : '已缓存，打开对应游戏后生效'}`
+  return formatBytes(job.loaded)
+}
+
+function JobRow({ job, speed, busy, onAction }) {
+  const percent = percentOf(job)
+  const state = stateOf(job)
+  const resumable = job.status === DOWNLOAD_STATUS.interrupted || job.status === DOWNLOAD_STATUS.paused || job.status === DOWNLOAD_STATUS.failed
   const active = ACTIVE.has(job.status)
-  return <div className="downloadRow">
-    <div className="downloadRowTop">
-      <strong title={job.label || job.url}>{job.label || '下载任务'}</strong>
-      <span className="downloadRowStatus">{STATUS_TEXT[job.status] || job.status}</span>
+  const ready = READY.has(job.status)
+  return <article className="downloadItem" data-status={job.status} data-tone={state.tone}>
+    <div className="downloadItemHead">
+      <span className="downloadState" data-tone={state.tone}>{state.label}</span>
+      <strong className="downloadItemName" title={job.label || job.url}>{job.label || '下载任务'}</strong>
     </div>
-    <div className="downloadTrack" role="progressbar" aria-label={job.label || '下载进度'}
+    <div className="downloadItemTrack" role="progressbar" aria-label={job.label || '下载进度'}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}>
-      <span className={'downloadFill' + (percent === null ? ' downloadFillUnknown' : '')} style={percent === null ? undefined : { width: `${percent}%` }} />
+      <span className={'downloadItemFill' + (percent === null && !ready ? ' downloadItemFillUnknown' : '')}
+        style={percent === null ? undefined : { width: `${percent}%` }} />
     </div>
-    <div className="downloadRowBottom">
-      <span>
-        {percent !== null ? `${percent}% · ` : ''}
-        {formatBytes(job.loaded)}{job.total ? ' / ' + formatBytes(job.total) : ''}
-        {job.status === DOWNLOAD_STATUS.downloading && speed ? ' · ' + formatSpeed(speed) : ''}
-      </span>
-      <span className="downloadRowActions">
-        {active && <button type="button" className="downloadControl" onClick={() => onAction('pause', job)}>暂停</button>}
-        {resumable && <button type="button" className="downloadControl downloadControlPrimary" onClick={() => onAction('resume', job)}>继续</button>}
-        <button type="button" className="downloadControl" onClick={() => onAction('cancel', job)}>取消</button>
+    <div className="downloadItemFoot">
+      <span className="downloadItemMeta">{metaLine(job, speed)}</span>
+      <span className="downloadItemActions">
+        {active && <button type="button" className="downloadAction" disabled={busy} onClick={() => onAction('pause', job)}>暂停</button>}
+        {resumable && <button type="button" className="downloadAction downloadActionPrimary" disabled={busy} onClick={() => onAction('resume', job)}>
+          {job.status === DOWNLOAD_STATUS.failed ? '重试' : '继续'}
+        </button>}
+        {ready && canInstall(job) && <button type="button" className="downloadAction downloadActionPrimary" disabled={busy} onClick={() => onAction('install', job)}>
+          {busy ? '入库中…' : '入库'}
+        </button>}
+        <button type="button" className="downloadAction downloadActionQuiet" disabled={busy} onClick={() => onAction('cancel', job)}>
+          {active || job.status === DOWNLOAD_STATUS.paused ? '取消' : '删除'}
+        </button>
       </span>
     </div>
-    {job.error && <span className="downloadError" role="status">{job.error}</span>}
-  </div>
+    {job.error && <p className="downloadItemError" role="status">{job.error}</p>}
+  </article>
 }
 
 /**
- * The always-available download surface: a compact bar while something runs, a notice when a previous page kept
- * partial bytes, and a list behind it. Fixed to the layout's bottom, inside #root, so it follows a turned page.
+ * One floating ball for every download the page starts. It docks to an edge after two seconds without a tap (only
+ * half of it stays visible) and expands into the download center. While a game runs it sits in the letterbox above or
+ * below the emulator screen instead of over the picture.
  */
 export function DownloadTray() {
   const [jobs, queue] = useDownloads()
   const [open, setOpen] = useState(false)
+  const [docked, setDocked] = useState(true)
+  const [peek, setPeek] = useState(false)
+  const [position, setPosition] = useState(readBallPosition)
+  const [nudge, setNudge] = useState(0)
+  const [busyId, setBusyId] = useState('')
+  const [notice, setNotice] = useState(null)
+  const viewport = useViewport()
+  const screen = useGameScreenRect()
   const speeds = useSpeed(jobs)
-  const visible = jobs.filter((job) => job.status !== DOWNLOAD_STATUS.done)
+  const panelRef = useRef(null)
+  const ballRef = useRef(null)
+  const closeRef = useRef(null)
+  const wasOpen = useRef(false)
+  const drag = useRef(null)
+  const suppressClick = useRef(false)
+  const previousIds = useRef(new Set())
+  const noticeTimer = useRef(0)
+
+  const visible = useMemo(() => jobs.filter((job) => job.status !== DOWNLOAD_STATUS.done || job.loaded > 0), [jobs])
   const active = visible.filter((job) => ACTIVE.has(job.status))
-  const resumable = visible.filter((job) => RESUMABLE.has(job.status))
+  const attention = visible.filter((job) => ATTENTION.has(job.status))
+  const ready = visible.filter((job) => READY.has(job.status))
+  const installable = ready.filter((job) => canInstall(job))
+  const current = active.find((job) => job.status === DOWNLOAD_STATUS.downloading) || active[0] || attention[0] || ready[0]
+  const percent = overallPercent(visible)
+  const jobIds = JSON.stringify(visible.map((job) => job.id))
+
+  const bump = () => setNudge((value) => value + 1)
+  const flash = (text, failed = false) => {
+    setNotice({ text, failed })
+    clearTimeout(noticeTimer.current)
+    noticeTimer.current = setTimeout(() => setNotice(null), 5000)
+  }
+  useEffect(() => () => clearTimeout(noticeTimer.current), [])
+
+  // A new download shows itself for two seconds, then returns to the edge.
+  useEffect(() => {
+    const ids = new Set(visible.map((job) => job.id))
+    if (!ids.size) {
+      previousIds.current = ids
+      return undefined
+    }
+    let added = false
+    for (const id of ids) if (!previousIds.current.has(id)) added = true
+    previousIds.current = ids
+    if (!added) return undefined
+    setDocked(false)
+    setPeek(true)
+    bump()
+    const timer = setTimeout(() => setPeek(false), DOCK_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [jobIds]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Two seconds without a tap: dock to the nearest edge. An open center stays out until it is closed.
+  useEffect(() => {
+    if (!visible.length || open || docked) return undefined
+    const timer = setTimeout(() => setDocked(true), DOCK_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [visible.length, open, docked, nudge, position])
+
+  useEffect(() => {
+    if (!visible.length) setOpen(false)
+  }, [visible.length])
+
+  // The ball hides behind the center; keyboard focus follows the user instead of staying on an invisible button,
+  // and returns to the ball once the center closes.
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true
+      closeRef.current?.focus({ preventScroll: true })
+    } else if (wasOpen.current) {
+      wasOpen.current = false
+      ballRef.current?.focus({ preventScroll: true })
+    }
+  }, [open])
+
+  // Escape closes the center; the backdrop below closes it on a tap without passing that tap to the game. While
+  // the center is open its few controls keep Tab inside instead of walking the header behind the backdrop.
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (event) => {
+      if (event.defaultPrevented) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        bump()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const panel = panelRef.current
+      if (!panel) return
+      const buttons = [...panel.querySelectorAll('button:not([disabled])')]
+      if (!buttons.length) return
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      // A row action can remove its own button while focused; bring focus back into the open dialog instead of
+      // letting Tab walk the header behind the backdrop.
+      if (!panel.contains(document.activeElement)) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first).focus()
+        return
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  const top = useMemo(() => {
+    const height = viewport.height || 844
+    const min = (viewport.safeTop || 0) + BALL_ROOM
+    const max = height - (viewport.safeBottom || 0) - BALL_ROOM
+    if (max <= min) return Math.max(8, height / 2)
+    let y = Math.min(max, Math.max(min, position.ratio * height))
+    if (screen) {
+      // orientation.js already returns getBoundingClientRect() in the turned layout's coordinates for nodes inside
+      // #root, so this rect and `top` share one coordinate system on both normal and forced-rotation pages.
+      const half = docked ? 22 : 28
+      const ballX = position.side === 'right' ? viewport.width - half : half
+      const overlapsX = ballX + half > screen.left && ballX - half < screen.right
+      if (overlapsX && y + half > screen.top && y - half < screen.bottom) {
+        const above = screen.top - half - 12
+        const below = screen.bottom + half + 12
+        if (above >= min) y = above
+        else if (below <= max) y = below
+      }
+    }
+    return Math.min(max, Math.max(min, y))
+  }, [position, viewport, screen, docked])
+
+  function onBallPointerDown(event) {
+    if (event.button !== undefined && event.button !== 0) return
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch (_) {}
+  }
+  function onBallPointerMove(event) {
+    const state = drag.current
+    if (!state || state.id !== event.pointerId) return
+    if (!state.moved && Math.hypot(event.clientX - state.x, event.clientY - state.y) < 6) return
+    state.moved = true
+    // orientation.js already remaps pointer clientX/clientY into the turned layout for elements inside #root.
+    const height = viewport.height || 844
+    const next = {
+      side: event.clientX < viewport.width / 2 ? 'left' : 'right',
+      ratio: Math.min(0.92, Math.max(0.08, event.clientY / height)),
+    }
+    state.next = next
+    setDocked(false)
+    setPosition(next)
+  }
+  function onBallPointerUp(event) {
+    const state = drag.current
+    if (!state || state.id !== event.pointerId) return
+    drag.current = null
+    if (state.moved) {
+      suppressClick.current = true
+      writeBallPosition(state.next || position)
+      setTimeout(() => { suppressClick.current = false }, 350)
+    }
+    bump()
+  }
+  function onBallClick() {
+    if (suppressClick.current) return
+    setOpen((value) => !value)
+    setDocked(false)
+    bump()
+  }
+
+  async function onAction(action, job) {
+    if (action === 'pause') {
+      queue.pause(job.id)
+      return
+    }
+    if (action === 'cancel') {
+      queue.cancel(job.id).catch(() => {})
+      return
+    }
+    setBusyId(job.id)
+    try {
+      if (action === 'install') {
+        const result = await installDownloaded(job, queue)
+        flash(result.duplicate ? `「${result.name}」已在本机库中` : `「${result.name}」已加入本机库`)
+      } else if (action === 'resume') {
+        if (job.live) {
+          // The page that asked for this file still waits for it; it installs/uses the result itself.
+          await queue.resume(job.id)
+        } else if (canInstall(job)) {
+          const result = await resumeDownloaded(job, queue)
+          flash(result.duplicate ? `「${result.name}」已在本机库中` : `「${result.name}」已继续下载并加入本机库`)
+        } else {
+          await queue.resume(job.id)
+          flash('已继续下载；重新打开对应游戏后生效')
+        }
+      }
+    } catch (error) {
+      flash(readable(error, '操作失败，请重试'), true)
+    } finally {
+      setBusyId('')
+    }
+  }
+
   if (!visible.length) return null
 
-  const onAction = (action, job) => {
-    if (action === 'pause') queue.pause(job.id)
-    if (action === 'resume') queue.resume(job.id).catch(() => {})
-    if (action === 'cancel') queue.cancel(job.id).catch(() => {})
-  }
-  const current = active.find((job) => job.status === DOWNLOAD_STATUS.downloading) || active[0] || resumable[0]
-  const currentPercent = percentOf(current)
-  const livePause = current?.status === DOWNLOAD_STATUS.paused && current.live
-  const retryHint = current?.id?.startsWith('store:swf:')
-    ? '回到「直链添加」重新填写同一地址'
-    : current?.id?.startsWith('store:')
-      ? '回到商城重新点击该游戏'
-      : '重新打开游戏'
-  const others = visible.length > 1 ? `（共 ${visible.length} 个任务）` : ''
-  const notice = current && RESUMABLE.has(current.status)
-    ? current.status === DOWNLOAD_STATUS.failed
-      ? `下载失败：${current.label || '任务'}${others}。${retryHint}即可重试`
-      : livePause
-        ? `下载已暂停：${current.label || '任务'}${currentPercent !== null ? `（${currentPercent}%）` : ''}${others}`
-        : `上次下载已中断：${current.label || '任务'}${currentPercent !== null ? `（${currentPercent}%）` : ''}${others}。${retryHint}即可续传`
-    : ''
+  const groups = [
+    { id: 'active', title: '进行中', jobs: active },
+    { id: 'attention', title: '待处理', jobs: attention },
+    { id: 'ready', title: '已下载', jobs: ready },
+  ].filter((group) => group.jobs.length)
 
-  return <div className="downloadDock" data-open={open || undefined}>
-    {notice && <div className="downloadNotice" role="status" aria-live="polite">
-      <span>{notice}</span>
-      <span className="downloadNoticeActions">
-        {livePause && <button type="button" className="downloadControl downloadControlPrimary" onClick={() => onAction('resume', current)}>继续</button>}
-        <button type="button" className="downloadControl" onClick={() => setOpen((value) => !value)}>{open ? '收起' : '详情'}</button>
-        <button type="button" className="downloadControl" onClick={() => onAction('cancel', current)}>取消</button>
-      </span>
-    </div>}
-    {active.length > 0 && !notice && current && <div className="downloadBar">
-      <button type="button" className="downloadBarMain" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label="展开下载中心">
-        <span className="downloadBarText">
-          <strong>{current.label || '下载任务'}</strong>
-          <span>{STATUS_TEXT[current.status]}{currentPercent !== null ? ` · ${currentPercent}%` : ''}
-            {current.status === DOWNLOAD_STATUS.downloading && speeds.get(current.id) ? ` · ${formatSpeed(speeds.get(current.id))}` : ''}
-            {current.error ? ` · ${current.error}` : ''}
-            {active.length > 1 ? ` · 共 ${visible.length} 个任务` : ''}</span>
+  const summary = percent === null ? `${visible.length} 个任务` : `${visible.length} 个任务 · ${percent}%`
+  return <>
+    <div className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}`}
+      style={{ top: `${top}px` }} data-count={visible.length}>
+      <button ref={ballRef} type="button" className="downloadBall" aria-label={`下载中心，${summary}`}
+        aria-expanded={open} onClick={onBallClick}
+        onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}>
+        <span className="downloadBallRing" style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg` }} aria-hidden="true" />
+        <span className="downloadBallCore" aria-hidden="true">
+          {percent === null ? <span className="downloadBallGlyph">↓</span> : <span className="downloadBallPercent">{percent}</span>}
         </span>
-        <span className="downloadTrack downloadTrackCompact" aria-hidden="true">
-          <span className="downloadFill" style={currentPercent === null ? undefined : { width: `${currentPercent}%` }} />
-        </span>
+        {visible.length > 1 && <span className="downloadBallCount" aria-hidden="true">{visible.length}</span>}
+        {(attention.length > 0 || installable.length > 0) && <span className="downloadBallAlert" aria-hidden="true" />}
       </button>
-      <span className="downloadBarActions">
-        {ACTIVE.has(current.status) && <button type="button" className="downloadControl" onClick={() => onAction('pause', current)}>暂停</button>}
-        <button type="button" className="downloadControl" onClick={() => onAction('cancel', current)}>取消</button>
-        <button type="button" className="downloadControl" onClick={() => setOpen((value) => !value)}>{open ? '收起' : '详情'}</button>
-      </span>
-    </div>}
-    {open && <div className="downloadPanel" role="region" aria-label="下载中心">
-      <div className="downloadPanelHead">
-        <strong>下载中心</strong>
-        <button type="button" className="downloadControl" onClick={() => setOpen(false)}>收起</button>
+      {peek && current && <span className="downloadBallPeek" role="status">
+        <strong>{current.label || '下载任务'}</strong>
+        <span>{stateOf(current).label}{percent !== null ? ` · ${percent}%` : ''}</span>
+      </span>}
+    </div>
+    {open && <div className="downloadCenterBackdrop" aria-hidden="true"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={() => { setOpen(false); bump() }} />}
+    {open && <section ref={panelRef} className="downloadCenter" role="dialog" aria-modal="true" aria-label="下载中心">
+      <span className="downloadCenterGrip" aria-hidden="true" />
+      <header className="downloadCenterHead">
+        <div className="downloadCenterTitle">
+          <strong>下载中心</strong>
+          <span>{summary}</span>
+        </div>
+        <div className="downloadCenterHeadActions">
+          {active.some((job) => job.status === DOWNLOAD_STATUS.downloading) && <button type="button" className="downloadAction" onClick={() => active.forEach((job) => queue.pause(job.id))}>全部暂停</button>}
+          <button ref={closeRef} type="button" className="downloadAction downloadActionQuiet" onClick={() => { setOpen(false); bump() }}>收起</button>
+        </div>
+      </header>
+      {notice && <p className="downloadCenterNotice" data-failed={notice.failed || undefined} role="status">{notice.text}</p>}
+      {!queue.persistent && <p className="downloadCenterNote">当前浏览器无法保存下载进度，刷新后需要重新下载。</p>}
+      {installable.length > 0 && <p className="downloadCenterNote">已下载完的游戏还没有写入本机库。点「入库」即可，不必重新下载。</p>}
+      {attention.some((job) => !job.live) && <p className="downloadCenterNote">暂停或中断的任务保留了已下载部分，点「继续」会从断点续传。</p>}
+      <div className="downloadCenterList">
+        {groups.map((group) => <section key={group.id} className="downloadGroup" data-group={group.id}>
+          <h2 className="downloadGroupTitle">{group.title}<span>{group.jobs.length}</span></h2>
+          {group.jobs.map((job) => <JobRow key={job.id} job={job} speed={speeds.get(job.id)}
+            busy={busyId === job.id} onAction={onAction} />)}
+        </section>)}
       </div>
-      {!queue.persistent && <p className="downloadPanelNote">当前浏览器无法保存下载进度，刷新后需要重新下载。</p>}
-      {visible.some((job) => RESUMABLE.has(job.status) && !job.live) && <p className="downloadPanelNote">中断的任务会保留已下载部分；回到商城或游戏重新开始即可续传。</p>}
-      {visible.map((job) => <JobRow key={job.id} job={job} speed={speeds.get(job.id)} onAction={onAction} />)}
-    </div>}
-  </div>
+    </section>}
+  </>
 }

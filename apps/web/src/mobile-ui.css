@@ -1300,167 +1300,322 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   transform: translateX(var(--viewport-height)) rotate(90deg) !important;
 }
 
-/* Download tray: one compact bar for what is running, a notice for what a refresh interrupted, and a list behind
-   both. It sits inside #root so a turned page rotates it with everything else, and above the player toolbar. */
-.downloadDock {
+/* Downloads: one floating ball, docked to the page edge after two seconds, expanding into a grouped center. The ball
+   is outside the emulator's picture (see useGameScreenRect), so it never sits on top of the game canvas. */
+.downloadBallDock {
   position: fixed;
-  z-index: 640;
-  left: 50%;
-  bottom: calc(var(--safe-area-bottom, 0px) + 12px);
-  transform: translateX(-50%);
-  width: min(560px, calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px) - 24px));
+  z-index: 700;
+  top: 42%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  transition: top var(--ui-motion-fast) var(--ui-ease-standard);
+}
+.downloadBallDock.right { right: 0; }
+.downloadBallDock.left { left: 0; }
+.downloadBallDock > * { pointer-events: auto; }
+
+.downloadBall {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: 50%;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow);
+  cursor: pointer;
+  touch-action: none;
+  transform: translateX(0);
+  transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-fast) var(--ui-ease-standard);
+}
+.downloadBallDock.right.docked .downloadBall { transform: translateX(50%); }
+.downloadBallDock.left.docked .downloadBall { transform: translateX(-50%); }
+.downloadBallDock.docked .downloadBall { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28); }
+.downloadBall:active { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32); }
+
+.downloadBallRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--ui-accent) var(--ball-progress, 0deg), var(--ui-border) 0);
+  transition: background var(--ui-motion-fast) var(--ui-ease-standard);
+}
+.downloadBallCore {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ui-surface);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.downloadBallGlyph { font-size: 20px; font-weight: 600; color: var(--ui-accent); }
+.downloadBallPercent { font-size: 13px; letter-spacing: -0.02em; }
+.downloadBallCount {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.downloadBallAlert {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ui-danger);
+  border: 2px solid var(--ui-surface);
+}
+.downloadBallPeek {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--ui-text);
-  pointer-events: none;
-}
-.downloadDock > * { pointer-events: auto; }
-.downloadBar,
-.downloadNotice,
-.downloadPanel {
+  gap: 2px;
+  max-width: 190px;
+  padding: 7px 10px;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-md);
   background: var(--ui-surface);
   box-shadow: var(--ui-shadow);
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+  animation: downloadPeekIn var(--ui-motion-fast) var(--ui-ease-standard);
 }
-.downloadBar {
+.downloadBallDock.right .downloadBallPeek { right: 64px; text-align: right; align-items: flex-end; }
+.downloadBallDock.left .downloadBallPeek { left: 64px; align-items: flex-start; }
+.downloadBallPeek strong,
+.downloadBallPeek span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.downloadBallPeek strong { font-size: 12px; }
+.downloadBallPeek span { color: var(--ui-muted); }
+.downloadBallDock.docked .downloadBallPeek { display: none; }
+
+@keyframes downloadPeekIn {
+  from { opacity: 0; transform: translateY(-50%) translateX(6px); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0); }
+}
+
+.downloadCenter {
+  position: fixed;
+  z-index: 710;
+  left: 50%;
+  bottom: calc(var(--safe-area-bottom, 0px) + 12px);
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px) - 16px));
+  max-height: min(560px, calc(var(--viewport-height, 100vh) - var(--safe-area-top, 0px) - var(--safe-area-bottom, 0px) - 64px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-text);
+  pointer-events: auto;
+  animation: downloadCenterIn var(--ui-motion-fast) var(--ui-ease-standard);
+  overscroll-behavior: contain;
+}
+@keyframes downloadCenterIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+.downloadCenterGrip {
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 999px;
+  background: var(--ui-border);
+  flex: none;
+}
+.downloadCenterHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px 10px;
+  border-bottom: 1px solid var(--ui-border);
+  flex: none;
+}
+.downloadCenterTitle { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.downloadCenterTitle strong { font-size: 15px; }
+.downloadCenterTitle span { color: var(--ui-muted); font-size: 12px; }
+.downloadCenterHeadActions { display: flex; gap: 6px; flex: none; }
+.downloadCenterNotice,
+.downloadCenterNote {
+  margin: 8px 14px 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.downloadCenterNotice {
+  padding: 8px 10px;
+  border-radius: var(--ui-radius-sm);
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-surface));
+  color: var(--ui-text);
+}
+.downloadCenterNotice[data-failed] {
+  background: color-mix(in srgb, var(--ui-danger) 14%, var(--ui-surface));
+  color: var(--ui-text);
+}
+.downloadCenterNote { color: var(--ui-muted); }
+.downloadCenterList {
+  overflow: auto;
+  padding: 6px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+.downloadGroup { display: flex; flex-direction: column; gap: 8px; }
+.downloadGroupTitle {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
+  margin: 4px 4px 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 600;
 }
-.downloadBarMain {
-  flex: 1;
-  min-width: 0;
+.downloadGroupTitle span { font-weight: 400; opacity: 0.8; }
+
+.downloadItem {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-left-width: 3px;
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-raised);
 }
-.downloadBarText {
+.downloadItem[data-tone="accent"] { border-left-color: var(--ui-accent); }
+.downloadItem[data-tone="warn"] { border-left-color: var(--ui-warning, #d69e2e); }
+.downloadItem[data-tone="danger"] { border-left-color: var(--ui-danger); }
+.downloadItem[data-tone="ready"] { border-left-color: var(--ui-accent); }
+.downloadItemHead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.downloadState {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--ui-muted) 16%, transparent);
+  color: var(--ui-text);
+}
+.downloadState[data-tone="accent"] { background: color-mix(in srgb, var(--ui-accent) 18%, transparent); }
+.downloadState[data-tone="warn"] { background: color-mix(in srgb, var(--ui-warning, #d69e2e) 18%, transparent); }
+.downloadState[data-tone="danger"] { background: color-mix(in srgb, var(--ui-danger) 18%, transparent); }
+.downloadState[data-tone="ready"] { background: color-mix(in srgb, var(--ui-accent) 20%, transparent); font-weight: 600; }
+.downloadItemName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.downloadItemTrack {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ui-surface);
+  overflow: hidden;
+}
+.downloadItemFill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ui-accent), color-mix(in srgb, var(--ui-accent) 70%, #fff));
+  transition: width var(--ui-motion-fast) var(--ui-ease-standard);
+}
+.downloadItemFillUnknown { width: 32%; animation: downloadSweep var(--ui-motion-loop) var(--ui-ease-in-out) infinite; }
+@keyframes downloadSweep {
+  0% { margin-left: -32%; }
+  100% { margin-left: 100%; }
+}
+.downloadItemFoot {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
   min-width: 0;
 }
-.downloadBarText strong,
-.downloadBarText span {
+.downloadItemMeta {
+  color: var(--ui-muted);
+  font-size: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.downloadBarText strong { flex: 1; min-width: 0; font-size: 13px; }
-.downloadBarText span { flex: none; color: var(--ui-muted); font-size: 12px; }
-.downloadBarActions,
-.downloadNoticeActions,
-.downloadRowActions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.downloadControl {
-  min-height: 32px;
-  padding: 4px 10px;
+.downloadItemActions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.downloadItemError { margin: 0; color: var(--ui-danger); font-size: 12px; }
+
+.downloadAction {
+  min-height: 30px;
+  padding: 3px 11px;
   border: 1px solid var(--ui-border);
   border-radius: 999px;
   background: transparent;
   color: var(--ui-text);
   font: inherit;
   font-size: 12px;
-  line-height: 1;
+  line-height: 1.2;
   cursor: pointer;
   touch-action: manipulation;
 }
-.downloadControl:active { transform: scale(0.97); }
-.downloadControlPrimary {
+.downloadAction:active { transform: scale(0.97); }
+.downloadAction:disabled { opacity: 0.55; }
+.downloadActionPrimary {
   border-color: transparent;
   background: var(--ui-accent);
   color: var(--ui-accent-ink);
   font-weight: 600;
 }
-.downloadNotice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-color: color-mix(in srgb, var(--ui-accent) 45%, var(--ui-border));
-}
-.downloadNotice > span:first-child { flex: 1; min-width: 0; }
-.downloadTrack {
-  position: relative;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--ui-raised);
-  overflow: hidden;
-}
-.downloadTrackCompact { flex: none; width: 100%; }
-.downloadFill {
-  display: block;
-  height: 100%;
-  width: 0;
-  border-radius: inherit;
-  background: var(--ui-accent);
-  transition: width var(--ui-motion-fast) var(--ui-ease-standard);
-}
-.downloadFillUnknown {
-  width: 32%;
-  animation: downloadSweep var(--ui-motion-loop) var(--ui-ease-in-out) infinite;
-}
-@keyframes downloadSweep {
-  0% { margin-left: -32%; }
-  100% { margin-left: 100%; }
-}
-.downloadPanel {
-  /* Never vh: on a turned page the layout viewport is swapped, so vh refers to the physical screen and the panel's
-     header/close button would be clipped above #root. Reserve room for the bar and the notice. */
-  max-height: min(420px, max(120px, calc(var(--viewport-height, 100dvh) - var(--safe-area-top, 0px) - var(--safe-area-bottom, 0px) - 140px)));
-  overflow: auto;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.downloadPanelHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.downloadPanelHead strong { font-size: 14px; }
-.downloadPanelNote {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.downloadRow { display: flex; flex-direction: column; gap: 6px; }
-.downloadRowTop,
-.downloadRowBottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.downloadRowTop strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
-.downloadRowStatus { flex: none; color: var(--ui-muted); font-size: 12px; }
-.downloadRowBottom { color: var(--ui-muted); font-size: 12px; }
-.downloadError { color: var(--ui-danger); font-size: 12px; }
+.downloadActionQuiet { border-color: transparent; color: var(--ui-muted); }
+
 @media (max-width: 480px) {
-  .downloadDock { width: calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px) - 16px); }
-  .downloadBar { flex-wrap: wrap; }
-  .downloadBarActions { width: 100%; justify-content: flex-end; }
+  .downloadCenter { width: calc(100% - var(--safe-area-left, 0px) - var(--safe-area-right, 0px) - 12px); }
+}
+@media (max-width: 350px) {
+  .downloadItemFoot { flex-wrap: wrap; }
+  .downloadItemActions { width: 100%; justify-content: flex-end; }
+}
+
+.downloadBallDock.docked .downloadBallPercent,
+.downloadBallDock.docked .downloadBallGlyph { opacity: 0; }
+.downloadBallDock.right.docked .downloadBallCount { right: auto; left: 6px; top: 6px; }
+.downloadBallDock.left.docked .downloadBallCount { left: auto; right: 6px; top: 6px; }
+.downloadBall:focus-visible,
+.downloadAction:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+
+/* The center is its own surface; the ball tucking behind it left a bright sliver at the panel's edge. */
+.downloadBallDock.open { visibility: hidden; pointer-events: none; }
+
+.downloadCenterBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 709;
+  background: rgb(0 0 0 / 0.18);
+  animation: downloadBackdropIn var(--ui-motion-fast) var(--ui-ease-standard);
+}
+@keyframes downloadBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
