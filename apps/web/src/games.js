@@ -54,7 +54,7 @@ export const SERVER_LISTS = {
   j2me: { url: () => (isEmbeddedHost() ? '/jar-manifest.json' : '/__jars'), timeout: 8000, normalize: normalizeServerJar },
   maopao: { url: () => MRP_CATALOG_URL, timeout: 30000, normalize: normalizeMrpEntry },
   html5: { url: () => '/__html5', timeout: 8000, normalize: normalizeHtml5 },
-  libretro: { url: () => '/__libretro', timeout: 8000, normalize: normalizeLibretro },
+  libretro: { url: () => (isEmbeddedHost() ? '/libretro-games/manifest.json' : '/__libretro'), timeout: 8000, normalize: normalizeLibretro },
 }
 
 /** The server's games of a type; a type without a list has none. */

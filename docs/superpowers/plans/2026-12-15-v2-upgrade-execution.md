@@ -50,6 +50,14 @@
 - 存档中心显示 `libretro · 1 槽 / 电池存档 / 2026-12-15 03:20 / 1 个文件`；退出后 iframe 卸载、存档保留。
 - EmulatorJS 前端为 GPL-3.0；当前按自托管方式使用，若后续以非 GPL 方式分发站点需要重新评估宿主或核心许可。
 
+### Android（2026-12-15，模拟器）
+
+- `pnpm mobile:prepare-web` 把构建后的 `public/`、运行时与游戏打进 APK 资源；`verify-web-assets` 现在要求 `libretro-runner.html`、`emulatorjs/data/loader.js`、`emulatorjs/data/cores/fceumm-wasm.data`、`libretro-games/manifest.json` 与测试 ROM 存在。
+- 内嵌包没有 Node 服务，`games.js` 在 `host=rn` 时从 `/libretro-games/manifest.json` 读取 libretro 目录；桌面仍走 `/__libretro`。
+- 验证环境：`xiaochao-api35` AVD（Android 15，GeckoView），`app-release-unsigned.apk` 用 debug keystore 签名后 `adb install`。
+- 结果：APK 安装并启动；底部出现「经典主机」；列表显示「输入与存档测试 16 KB」；启动后 GeckoView 内 EmulatorJS 渲染画面与移动按键；按 A 后画面变化；退出再进入恢复同一进度；存档中心显示 `libretro · 1 槽 / 电池存档 / 2026-12-15 03:29 / 8 KB`。
+- 真机尚未验证：当前 `adb devices` 无真实设备，只有模拟器结果；GeckoView 真机的音频、全屏旋转与性能仍需补测。
+
 ## P1 实施顺序
 
 1. `save-package.js`：包 v2（`formatVersion`、一槽多文件、`files[].checksum`、profile/settings），旧 J2ME JSON 包兼容。
