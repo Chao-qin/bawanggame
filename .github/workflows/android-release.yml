@@ -81,9 +81,9 @@ jobs:
           ANDROID_VERSION_NAME: ${{ github.ref_name }}
           ANDROID_VERSION_CODE: ${{ github.run_number }}
           # Usage statistics endpoint for the APK and the site archive built here (docs/reporting.md); defaults to production.
-          VITE_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://frp-net.com:59352/collect' }}
+          VITE_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://bawanggame.asia/collect' }}
           # New-version popups and announcements (docs/release.md); defaults to production.
-          VITE_NOTICES_URL: ${{ vars.NOTICES_URL || 'https://frp-net.com:59352/api/notices' }}
+          VITE_NOTICES_URL: ${{ vars.NOTICES_URL || 'https://bawanggame.asia/api/notices' }}
           # Short game links; the APK page runs on localhost, so it asks the public site instead (docs/release.md).
           VITE_SHARE_URL: ${{ vars.SHARE_URL || 'https://bawanggame.asia/api/share-links' }}
         run: pnpm mobile:build-android

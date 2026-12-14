@@ -124,6 +124,10 @@ try {
   assert.equal(notice.headers.get('cache-control'), 'no-store')
   assert.match(notice.body, /smoke\.example/)
   assert.equal((await requestAs('old.example', '/index.html')).headers.get('cache-control'), 'no-store')
+  // Escaped spellings resolve to the same document, and a port nginx strips before matching must still reach the
+  // notice instead of a 500 from the upstream.
+  assert.equal((await requestAs('old.example', '/%2Findex.html')).headers.get('cache-control'), 'no-store')
+  assert.equal((await requestAs('old.example:abc', '/')).headers.get('cache-control'), 'no-store')
   // Everything but the document keeps the static handling of the live domain.
   assert.equal((await requestAs('old.example', entry)).headers.get('cache-control'), 'public, max-age=31536000, immutable')
   assert.match((await requestAs('old.example', '/robots.txt')).body, /Sitemap: https:\/\/smoke\.example\/sitemap\.xml/)
