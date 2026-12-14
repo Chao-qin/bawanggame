@@ -53,6 +53,7 @@ const SettingsPage = lazy(() => import('./components/SettingsPage.jsx').then((mo
 const ProfilePage = lazy(() => import('./components/ProfilePage.jsx').then((module) => ({ default: module.ProfilePage })))
 const NoticesPage = lazy(() => import('./components/NoticesPage.jsx').then((module) => ({ default: module.NoticesPage })))
 const DownloadsPage = lazy(() => import('./components/DownloadsPage.jsx').then((module) => ({ default: module.DownloadsPage })))
+const NetplayPage = lazy(() => import('./components/NetplayPage.jsx').then((module) => ({ default: module.NetplayPage })))
 
 const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['flash-store', FlashStoreIcon], ['store', JavaStoreIcon]]
   .map(([id, Icon]) => ({ id, label: TAB_NAMES[id], Icon }))
@@ -606,6 +607,8 @@ export default function App() {
       ? 'notices'
     : location.pathname === '/downloads'
       ? 'downloads'
+    : location.pathname === '/netplay'
+      ? 'netplay'
     : location.pathname === '/test/keyboard'
     ? 'keyboard-test'
     : /^\/keyboard(\/|$)/.test(location.pathname)
@@ -648,7 +651,9 @@ export default function App() {
                   ? { type: 'notices' }
                   : routeType === 'downloads'
                     ? { type: 'downloads' }
-                    : routeForLibrary(tab)
+                    : routeType === 'netplay'
+                      ? { type: 'netplay' }
+                      : routeForLibrary(tab)
   const [nativeBackSignal, requestBack] = useNativeBackRequest()
   const mainRef = useRef(null)
   const playing = route.type === 'play'
@@ -660,6 +665,7 @@ export default function App() {
   const profilePage = route.type === 'me'
   const noticesPage = route.type === 'notices'
   const downloadsPage = route.type === 'downloads'
+  const netplayPage = route.type === 'netplay'
   const savesDeep = routeType === 'saves'
     ? { platform: params.platform || '', gameKey: decodeRouteParam(params.gameKey), slot: decodeRouteParam(params.slot) }
     : null
@@ -993,6 +999,7 @@ export default function App() {
     {profilePage && <SubPage title="我的" onBack={closeSubPage}><Suspense fallback={subPageLoading('我的')}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} /></Suspense></SubPage>}
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={subPageLoading('公告')}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={subPageLoading('下载中心')}><DownloadsPage /></Suspense></SubPage>}
+    {netplayPage && <SubPage title="联机大厅" onBack={closeSubPage}><Suspense fallback={subPageLoading('联机大厅')}><NetplayPage /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
