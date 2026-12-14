@@ -45,18 +45,38 @@ export function AppDownloadGuide({ variant = null }) {
     window.open(APK_DOWNLOAD_URL, '_blank', 'noopener')
   }
 
-  return <aside className={full ? 'appGuide appGuideCard' : 'appGuide appGuidePill'} role="complementary"
-    aria-label="下载小潮霸王 App" aria-live="polite">
-    <div className="appGuideIcon" aria-hidden="true"><DownlandOutline /></div>
+  const close = (
+    <Button size="small" fill="none" className="appGuideClose" onClick={() => setClosed(true)} aria-label="关闭下载提示">
+      <CloseOutline aria-hidden="true" />
+    </Button>
+  )
+  const copy = (
     <div className="appGuideCopy">
       <strong>{reason.title}</strong>
       {full && <p>{reason.body}</p>}
     </div>
-    <div className="appGuideActions">
-      <Button size="small" color="primary" onClick={download}>{full ? '下载 App' : '装 App'}</Button>
-      <Button size="small" fill="none" className="appGuideClose" onClick={() => setClosed(true)} aria-label="关闭下载提示">
-        <CloseOutline aria-hidden="true" />
+  )
+
+  // The lobby card stacks the invitation above a full-width button, so the copy keeps the card's full width on a phone.
+  if (full) {
+    return <aside className="appGuide appGuideCard" role="complementary" aria-label="下载小潮霸王 App" aria-live="polite">
+      <div className="appGuideHead">
+        <div className="appGuideIcon" aria-hidden="true"><DownlandOutline /></div>
+        {copy}
+        {close}
+      </div>
+      <Button block color="primary" className="appGuideDownload" onClick={download}>
+        <DownlandOutline aria-hidden="true" />下载 App
       </Button>
+    </aside>
+  }
+
+  return <aside className="appGuide appGuidePill" role="complementary" aria-label="下载小潮霸王 App" aria-live="polite">
+    <div className="appGuideIcon" aria-hidden="true"><DownlandOutline /></div>
+    {copy}
+    <div className="appGuideActions">
+      <Button size="small" color="primary" onClick={download}>装 App</Button>
+      {close}
     </div>
   </aside>
 }
