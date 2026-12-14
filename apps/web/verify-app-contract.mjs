@@ -189,7 +189,7 @@ try {
   const afterRefresh = await evaluate(`(() => { const main = document.querySelector('.main'); return { top: main.scrollTop, max: main.scrollHeight - main.clientHeight } })()`)
   check('STATE-3 refresh keeps the scroll position', refreshed === true && afterRefresh.top > 0 && afterRefresh.top === Math.min(800, afterRefresh.max), { refreshed, afterRefresh })
   await evaluate(`document.querySelectorAll('.tabs .tab')[0].click(); true`)
-  await waitFor(`document.querySelectorAll('.card').length > 0`, 'the Java library after the refresh check', 200)
+  await waitFor(`document.querySelectorAll('.pane:not([hidden]) .card').length > 0`, 'the Java library after the refresh check', 200)
   await sleep(500)
 
   // TOUCH-1/2: hover is inert on touch; the press state answers.
