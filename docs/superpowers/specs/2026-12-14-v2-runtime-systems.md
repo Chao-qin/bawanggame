@@ -1,6 +1,6 @@
 # 小潮霸王 V2 · 模拟器运行时系统升级
 
-> 配套：[V2 升级蓝图](2026-12-14-v2-upgrade-blueprint.md) · [V2 设计系统](2026-12-14-v2-design-system.md) · [UI 覆盖清单](2026-12-14-v2-ui-coverage.md) · [新功能蓝图](2026-12-14-v2-feature-blueprint.md)
+> 配套：[V2 升级蓝图](2026-12-14-v2-upgrade-blueprint.md) · [V2 设计系统](2026-12-14-v2-design-system.md) · [UI 覆盖清单](2026-12-14-v2-ui-coverage.md) · [新功能蓝图](2026-12-14-v2-feature-blueprint.md) · [现有功能兼容性总表](2026-12-14-v2-compatibility.md)
 > 状态：R1 新增范围稿，未实施
 > 目标：V2 不只换大厅和存档，模拟器内部的**画面系统、键盘/输入系统、内核系统**也要同步升级，并统一到 `RuntimeHost` 的契约里；不重写引擎，只重做宿主与交互层。
 > 基线：`v1.7.1`（`c6b9cd7`）

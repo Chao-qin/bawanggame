@@ -1,6 +1,6 @@
 # 小潮霸王 V2 · 设计系统规格
 
-> 配套：[Design Book](assets/2026-12-14-v2-design-book.html) · [毛玻璃预览](assets/2026-12-14-v2-glass-skin.html) · [升级蓝图](2026-12-14-v2-upgrade-blueprint.md) · [UI 覆盖清单](2026-12-14-v2-ui-coverage.md) · [运行时系统升级](2026-12-14-v2-runtime-systems.md)
+> 配套：[Design Book](assets/2026-12-14-v2-design-book.html) · [毛玻璃预览](assets/2026-12-14-v2-glass-skin.html) · [升级蓝图](2026-12-14-v2-upgrade-blueprint.md) · [UI 覆盖清单](2026-12-14-v2-ui-coverage.md) · [运行时系统升级](2026-12-14-v2-runtime-systems.md) · [现有功能兼容性总表](2026-12-14-v2-compatibility.md)
 > 目标：让 A / B / B+ 三个布局方案、6 套主题、毛玻璃/纯色两种材质、2 种密度、2 种媒体比例共用一套 token 与组件，而不是复制页面。
 > 状态：R1，默认毛玻璃；旧 token 迁移见 §13。
 

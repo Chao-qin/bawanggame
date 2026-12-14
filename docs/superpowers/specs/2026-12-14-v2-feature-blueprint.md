@@ -1,6 +1,6 @@
 # 小潮霸王 V2 · 新功能蓝图
 
-> 配套：[V2 升级蓝图](2026-12-14-v2-upgrade-blueprint.md) · [Design Book](assets/2026-12-14-v2-design-book.html) · [UI 覆盖清单](2026-12-14-v2-ui-coverage.md) · [运行时系统升级](2026-12-14-v2-runtime-systems.md)
+> 配套：[V2 升级蓝图](2026-12-14-v2-upgrade-blueprint.md) · [Design Book](assets/2026-12-14-v2-design-book.html) · [UI 覆盖清单](2026-12-14-v2-ui-coverage.md) · [运行时系统升级](2026-12-14-v2-runtime-systems.md) · [联机系统设计](2026-12-14-v2-netplay-design.md) · [现有功能兼容性总表](2026-12-14-v2-compatibility.md)
 > 状态：功能方向稿（R1，已补本地账本/存储/条件类型，未实施）
 > 目标：V2 不是换皮。每个功能都要回答“玩家为什么用、入口在哪、数据从哪来、怎么验收”。
 
@@ -11,7 +11,7 @@
 | F01 | 每日一局 | 每天打开都有理由；不用想玩什么 | P2 | 手机稿 | 目录、日期种子 |
 | F02 | 成就与奖杯 | 给游玩一个可见的目标 | P2 | 手机稿 | 游玩记录、存档、统计 |
 | F03 | 收藏与想玩 | 把“以后要玩”的 game 留住 | P2 | 概念卡 | 目录、本机元数据 |
-| F04 | 联机大厅 | 把蓝牙联机从隐藏功能变成入口 | P4 | 手机稿 | 现有 `/__bt` 房间协议 |
+| F04 | 联机大厅 | 把蓝牙/共享控制联机从隐藏功能变成入口 | P4 | 设计稿 | 现有 `/__bt` + Flash netplay spec |
 | F05 | 游戏年报 | 把一年游玩变成值得分享的回忆 | P3 | 手机稿 | 统计、Canvas |
 | F06 | 分享卡片 | 把进度和成就带出应用 | P3 | 组件稿 | Canvas、深链 |
 | F07 | 存档时光机 | 回到任意存档；分支不覆盖 | P1 | 组件稿 | 三套存档 DB |
@@ -189,48 +189,69 @@ Wish { gameId, at, note? }
 
 ## F04 · 联机大厅
 
+详细设计见 [V2 联机系统设计](2026-12-14-v2-netplay-design.md)；Flash 媒体/共享键盘细节以 [Flash Netplay](2026-12-05-flash-netplay-design.md) 为准。
+
 ### 用户问题
 
-蓝牙联机已经存在，但入口藏在游戏内；玩家不知道能联机、怎么邀请朋友、房间在哪。
+联机能力已经存在，但入口藏在游戏内，且 J2ME 蓝牙与 Flash 共享控制是两种完全不同的联机；玩家不知道能联机、怎么邀请朋友、房间在哪。
+
+### V2 的两种模式
+
+| 模式 | 谁在跑游戏 | 传输 | 首批 |
+|---|---|---|---|
+| **BT · 蓝牙联机** | 每个玩家各自跑 J2ME 游戏，游戏通过 JSR-82 互传字节 | WebRTC DataChannel 网状；失败回退 TURN/WS 中继 | V2.0 |
+| **Stream · 共享控制** | 只有房主跑 Flash 游戏，画面/声音推给客人，客人发按键 | WebRTC 媒体 + DataChannel | V2.1 |
+
+- **不做**：MRP/HTML5/libretro 通用联机、确定性同步、每玩家角色分离、语音/聊天、公开排行榜。
+- 目录用 `netplay: { capable, mode, minPlayers, maxPlayers, joinPolicy }` 声明；没有 capability 不显示入口。
 
 ### 行为
 
-- 「发现/游戏详情」出现联机入口；大厅展示正在进行的房间、附近房间、邀请码。
-- 创建房间：选择游戏、模式（Auto/P2P/TURN）、人数、密码（可选）。
-- 邀请：6 位房间码、邀请链接、二维码；好友输入/扫码加入。
-- 房间内：玩家列表、延迟/连接方式、准备状态、开始游戏、离开。
-- 观战：只读画面/比分（V2 可先只做房间列表，不做观战）。
+- 「发现/游戏详情」出现联机入口；大厅展示公开房间（默认关闭）、邀请码、最近房间。
+- 创建房间：游戏、模式、人数、密码、可见性、连接方式（Auto/P2P/TURN）。
+- 邀请：6 位房间码、邀请链接、二维码；密码不写进公开分享文本。
+- 房间内：成员、角色、连接方式、RTT、审批/踢人/关闭；Stream 客人等待房主审批。
+- J2ME：房间只提供发现/信令/中继，游戏内蓝牙协议不变；房间主人≠游戏主机。
+- Stream：房主最多 3 客；客人看 `<video>`、用本地键盘布局发按键；断线释放按键。
+- 公开目录默认关闭；房主显式 opt-in；不做房间聊天。
 
 ### 复用现有能力
 
-- `/__bt` 房间协议与 WebRTC/TURN 回退（`runtime/j2me/bt.js`、`apps/server/src/realtime/websocket-runtime.ts`）。
-- 现有房间创建/加入窗口与 `?room=&pass=&btname=&mode=&net=` 参数。
-- 现有连接状态点（绿/黄/红）与 Settings “网络游戏”。
+- **J2ME**：`/__bt` 已实现 `hi/inq/sdp/reg/conn/sig/p2p/close`、WebRTC DataChannel、WS 中继、Auto/P2P/TURN（`runtime/j2me/bld/bt.js`、`websocket-runtime.ts`）。
+- **Flash**：`2026-12-05-flash-netplay-design.md` 已定义 `/__play`、房主 canvas/audio 推流、共享键盘 refcount、审批/TURN；V2 补统一房间服务与 Lobby。
+- **TURN**：`TURN_URL`/`TURN_SECRET`/`turnserver.conf` 已有部署；V2 新增 `/__net/ice` 短时凭据下发。
 
 ### 数据与接口
 
 ```text
-POST /__bt/rooms            创建房间（复用现有）
-GET  /__bt/rooms?game=...   房间列表（新增，只返回公开房间）
-GET  /__bt/rooms/:code      房间详情
-POST /__bt/rooms/:code/join 加入
+POST   /api/net/rooms              创建房间
+GET    /api/net/rooms              公开目录（默认关闭）
+GET    /api/net/rooms/:code        加入前检查
+DELETE /api/net/rooms/:code        房主关闭
+WS     /__net/rooms/:code          控制面：auth/审批/成员/踢人/关闭
+WS     /__bt                        J2ME 数据面（保留旧 query）
+WS     /__play                      Flash 数据面（按 Flash spec）
+GET    /__net/ice                   TURN/STUN 短时凭据
 ```
 
-- 房间列表只暴露房主昵称、游戏、人数、模式、延迟；不暴露 IP、密码。
-- 私密房间不出现在列表，只可通过房间码/邀请链接加入。
-- 房间生命周期与现有协议一致；服务器只做 introduce，不转发游戏数据（除 TURN/WS 回退）。
+- 房间 TTL 30 分钟无活动；房主离开关闭；客人断线保留 30 秒重连。
+- 密码只存 hash，不进 URL/日志/二维码；公开目录不返回密码/IP。
+- 房间码 6 位；失败统一错误；按设备+IP 限流；跨房间信令丢弃。
 
 ### 验收
 
-- 创建/加入/邀请链接/二维码全流程；断线重连；房主离开后房间关闭。
-- 私密房间不出现在公开列表；错误房间码有明确提示。
-- 移动网络/TURN 回退可用；延迟显示与现有一致。
-- 无房间/加载失败/人数满有状态页。
+- 创建/加入/邀请链接/二维码/审批/踢人/关闭全流程；私密房间不出现在公开列表。
+- J2ME 两窗口完成发现/连接/收发/退出；旧 `?room=&pass=&btname=&mode=&net=` 仍可用。
+- Flash 房主 + 1–3 客完成推流/观看/共享键盘；断线释放按键；房主离开关闭房间。
+- P2P/TURN/WS 回退可用；无 TURN 有明确提示；GeckoView 真机至少一条路径有证据。
+- 错误房间码/密码错/满员/过期/限流有明确状态页；单机回归不变。
 
 ### 风险
 
-- 公开房间列表带来滥用/骚扰；V2 只做房间码 + 附近房间，公开列表默认关闭或需要开关。
-- 房间码可被猜测；使用 6 位以上随机码 + 密码可选 + 频率限制。
+- J2ME 与 Flash 是两套数据面，不能用一个“联机引擎”概括；UI 必须说清模式。
+- 公开目录/房间码带来滥用；默认私密 + 审批 + 限流。
+- Flash 共享键盘依赖 SWF 接受合成键盘事件；首批用 Fruit Madness 冒烟，不承诺所有游戏。
+- TURN 容量/成本与 GeckoView WebRTC 行为需真机验证。
 
 ---
 
@@ -430,6 +451,8 @@ PlayLedgerRow { gameKey, dateKey, activeMs, lastAt }
 | P2 | F01 每日一局、F02 成就、F03 收藏 | 提升打开率与留存；先做本地账本与 profile DB |
 | P3 | F05 年报、F06 分享、F08 方案市场 | 内容传播与输入体验；依赖账本与 InputHost |
 | P4 | F04 联机大厅、F09 每周挑战、F10 百科 | 依赖联机/内容运营，后置 |
+
+> F04 分两步：V2.0 先做 J2ME BT 大厅（复用 `/__bt`）；V2.1 再做 Flash 共享控制（`/__play`）。不要把两种模式塞进同一批。详见 [联机系统设计](2026-12-14-v2-netplay-design.md)。
 
 ## 3. 验收与证据
 
