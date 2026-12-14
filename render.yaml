@@ -16,3 +16,7 @@ services:
         sync: false
       - key: LEGACY_REDIRECT_SECONDS
         sync: false
+      # Optional origin written into new short links. Unset uses the request origin; the production App Links host
+      # is mapped to https://www.bawanggame.asia automatically.
+      - key: SHORT_URL_ORIGIN
+        sync: false

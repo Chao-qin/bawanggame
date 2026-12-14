@@ -8,6 +8,7 @@ import { bundledFlashWithoutCopies } from '../flash-games.js'
 import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
 import { filterGames } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
+import { copyShareLink } from '../short-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
 import { importGames } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
@@ -82,6 +83,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const loading = server.loading || local.loading || localFlash.loading
   const failed = [server, local, localFlash].filter((source) => source.error)
   const settled = useRef(false)
+  const shareRun = useRef(0)
   if (!loading) settled.current = true
   const javaGames = useMemo(() => {
     if (kind !== 'j2me') return []
@@ -209,16 +211,27 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
 
   async function shareGame(game) {
+    // A second share must win over a slower answer for the first one; otherwise the clipboard and notice can end up
+    // describing the game the player shared before.
+    const run = ++shareRun.current
     const route = shareRoute(game, kind)
     if (!route) {
       setNotice({ text: '这款游戏没有在线来源，无法生成可恢复的链接。', failed: true })
       return
     }
+    setNotice({ text: `正在为「${game.name}」生成短链接…` })
     try {
-      await copyText(absolutePlayUrl(route))
-      setNotice({ text: `已复制「${game.name}」的游戏链接，发给朋友即可直接开玩。` })
+      const result = await copyShareLink(route, {
+        longUrl: absolutePlayUrl(route),
+        copy: copyText,
+        current: () => run === shareRun.current,
+      })
+      if (result.stale) return
+      setNotice({ text: result.short
+        ? `已复制「${game.name}」的短链接，发给朋友即可直接开玩。`
+        : `已复制「${game.name}」的游戏链接，发给朋友即可直接开玩。` })
     } catch (error) {
-      setNotice({ text: explain(error, '复制失败，请手动复制地址栏里的链接', 'share'), failed: true })
+      if (run === shareRun.current) setNotice({ text: explain(error, '复制失败，请手动复制地址栏里的链接', 'share'), failed: true })
     }
   }
 

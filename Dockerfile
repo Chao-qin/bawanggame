@@ -45,7 +45,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 NGINX_TEMPLATE=/app/nginx.conf TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices
+ENV NODE_ENV=production PORT=8080 NGINX_TEMPLATE=/app/nginx.conf TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices SHARE_DIR=/app/.data/share-links
 
 COPY --from=build /app/public/ public/
 COPY --from=production-dependencies /app/node_modules/ node_modules/
@@ -63,7 +63,7 @@ RUN find public runtime maopao-revival -type f -size +1k \
       \( -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.html' -o -name '*.json' -o -name '*.svg' \
          -o -name '*.wasm' -o -name '*.uc2' -o -name '*.ext' -o -name '*.webmanifest' \) \
       -exec gzip -9 -k -f {} +
-RUN install -d -o node -g node "$TURN_STATE_DIR" "$LOG_DIR" "$NOTICES_DIR"
+RUN install -d -o node -g node "$TURN_STATE_DIR" "$LOG_DIR" "$NOTICES_DIR" "$SHARE_DIR"
 
 USER node
 EXPOSE 8080 3478/tcp 3478/udp 49160-49200/udp

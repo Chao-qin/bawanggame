@@ -14,6 +14,7 @@ const apiTarget = `http://127.0.0.1:${process.env.PORT || 8080}`
 const proxyTargets = [
   '/collect',
   '/api',
+  '^/s(?:/|$)',
   '/__icon',
   '/__jars',
   '/__52java',

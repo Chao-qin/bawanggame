@@ -24,12 +24,15 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
         <!-- Shared game links (https://bawanggame.asia/#/play/...) open the app when Android has verified the
-             /.well-known/assetlinks.json certificate. The custom scheme is what home-screen icons use. -->
+             /.well-known/assetlinks.json certificate. The custom scheme is what home-screen icons use. Short links
+             live at /s/<code> (by default on https://www.bawanggame.asia); the path filter keeps that page in the
+             browser, where the server's 302 reaches the game. Claiming all paths made an installed APK open to an
+             empty lobby, because its launch parser only understands a #/play/... fragment. -->
         <intent-filter android:autoVerify="true">
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="https" android:host="bawanggame.asia" />
+            <data android:scheme="https" android:host="bawanggame.asia" android:path="/" />
         </intent-filter>
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />

@@ -13,6 +13,10 @@ services:
       LOG_ENV: "${LOG_ENV:-production}"
       LOG_DIR: /app/.data/reporting
       NOTICES_DIR: /app/.data/notices
+      SHARE_DIR: /app/.data/share-links
+      # Optional short-link origin. Unset means the server uses the request origin, with the production App Links host
+      # mapped to https://www.bawanggame.asia automatically; set it for a self-hosted deployment with its own short host.
+      SHORT_URL_ORIGIN: "${SHORT_URL_ORIGIN:-}"
       # Empty keeps the notice admin API (and GitHub release sync) off.
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       FEISHU_APP_ID: "${FEISHU_APP_ID:-}"
@@ -25,6 +29,7 @@ services:
     volumes:
       - reporting-logs:/app/.data/reporting
       - notices:/app/.data/notices
+      - share-links:/app/.data/share-links
       - type: bind
         source: ./games/jar
         target: /app/games/jar
@@ -35,3 +40,4 @@ services:
 volumes:
   reporting-logs:
   notices:
+  share-links:

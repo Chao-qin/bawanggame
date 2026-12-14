@@ -7,7 +7,8 @@ import { NoticesModule } from './notices/notices.module.js'
 import { RealtimeModule } from './realtime/realtime.module.js'
 import { ReportingModule } from './reporting/reporting.module.js'
 import { SeoModule } from './seo/seo.module.js'
+import { SharesModule } from './shares/shares.module.js'
 
 // Routes register in import order; AssetsModule holds the catch-all route and must stay last.
-@Module({ imports: [ReportingModule, NoticesModule, JavaModule, FlashModule, JarsModule, RealtimeModule, SeoModule, AssetsModule] })
+@Module({ imports: [ReportingModule, NoticesModule, JavaModule, FlashModule, JarsModule, RealtimeModule, SeoModule, SharesModule, AssetsModule] })
 export class AppModule {}
