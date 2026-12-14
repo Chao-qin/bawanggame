@@ -9,7 +9,8 @@ import { get as getLocalFlash } from '../localFlash.js'
 import { FlashKeypad } from './FlashKeypad.jsx'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
-import { flashPlayerBox } from './flash-player-box.js'
+import { flashDisplayBox } from './display-host.js'
+import { useRuntimeHost } from './use-runtime-host.js'
 import { clearBlobSaveArea, localFlashName } from './flash-saves.js'
 import { IME_BLUR_COOLDOWN_MS, IME_TAP_WINDOW_MS, shouldBlurImeFocus, tapAllowsIme } from './flash-ime.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
@@ -116,6 +117,7 @@ const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'ja
 /** `covered`: a sheet or question is open over the game and has the keyboard. `screenPlace`: the 画面方案 (screen-place.js). */
 export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit }) {
   const hostRef = useRef(null)
+  const runtimeHost = useRuntimeHost({ runtime: 'flash', game, containerRef: hostRef, autoDisplay: false })
   const [playerElement, setPlayerElement] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -141,17 +143,19 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     if (!host || !playerElement) return undefined
     const place = () => {
       const rect = host.getBoundingClientRect()
-      const box = flashPlayerBox(keypadPrefs.fit, rect, movie, screenPlace)
+      const box = flashDisplayBox(keypadPrefs.fit, rect, movie, screenPlace)
       const style = playerElement.style
       if (!box) {
         Object.assign(style, { left: '0px', top: '0px', width: '100%', height: '100%' })
+        runtimeHost.current?.setDisplay({ left: 0, top: 0, width: rect.width, height: rect.height, container: { width: rect.width, height: rect.height } })
         return
       }
       Object.assign(style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
+      runtimeHost.current?.setDisplay({ ...box, container: { width: rect.width, height: rect.height }, content: movie ? { width: movie.width, height: movie.height } : undefined })
     }
     place()
     return observeResize(host, place, { win: window })
-  }, [playerElement, movie, keypadPrefs.fit, screenPlace])
+  }, [playerElement, movie, keypadPrefs.fit, screenPlace, runtimeHost])
 
   useEffect(() => {
     let alive = true

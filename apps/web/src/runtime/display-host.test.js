@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { computeDisplayBox, contentToScreen, normalizeDisplaySettings, screenToContent } from './display-host.js'
+import { computeDisplayBox, contentToScreen, flashDisplayBox, normalizeDisplaySettings, screenToContent } from './display-host.js'
 
 const container = { width: 400, height: 300 }
 const content = { width: 160, height: 144 }
@@ -50,4 +50,16 @@ test('display settings normalise to supported values', () => {
     mode: 'fill', aspect: '4:3', filter: 'crt', rotation: 270, fullscreen: true,
   })
   assert.deepEqual(normalizeDisplaySettings({ mode: 'nope', aspect: 'x', filter: 'x', rotation: 45 }).mode, 'aspect')
+})
+test('the Flash stage box matches the existing player box in every fit and place case', async () => {
+  const { flashPlayerBox } = await import('./flash-player-box.js')
+  const container = { width: 400, height: 600 }
+  const movie = { width: 800, height: 600 }
+  for (const fit of ['contain', 'width', 'height']) {
+    for (const place of [{ zoom: 1, x: 0, y: 0 }, { zoom: 2, x: 0, y: 0 }, { zoom: 1, x: 0.25, y: -0.5 }]) {
+      const expected = flashPlayerBox(fit, container, movie, place)
+      const actual = flashDisplayBox(fit, container, movie, place)
+      assert.deepEqual(actual, expected, `${fit} ${JSON.stringify(place)}`)
+    }
+  }
 })

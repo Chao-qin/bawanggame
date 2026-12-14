@@ -7,11 +7,14 @@ import { cleanupRuntimeArtifacts } from './cleanup.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
 import { downloads } from '../downloads.js'
+import { useRuntimeHost } from './use-runtime-host.js'
 
 const styles = ['/style/main.css', '/style/lcdui.css', '/style/feedback.css']
 const scripts = ['/config/i18n.js', '/ui-feedback.js', '/debug-graphics.js', '/libs/encoding.js', '/libs/webaudio-tinysynth.min.js', '/libs/PicoAudio.min.js', '/libs/picoaudio-synth.js', '/libs/BenzAMRRecorder.min.js', '/bld/native.js', '/config/default.js', '/config/settings.js', '/config/localjars.js', '/config/urlparams.js', '/screen.js', '/bld/j2me.js', '/bld/main-all.js', '/runtime/j2me/compat-i18n.js', '/debug-native.js', '/bld/lcdui.js', '/bld/net.js', '/btroom.js', '/bld/bt.js', '/bld/media.js', '/runtime/j2me/compat-vendor.js', '/bld/micro3d.js', '/bld/m3g.js', '/files.js', '/runtime/j2me/saves.js', '/runtime-extras.js', '/runtime/j2me/touch-layout.js', '/panel.js', '/keypad-canvas.js', '/runtime/j2me/input-mapping.js', '/touchpad.js', '/keymap.js']
 
 export function J2MEPlayer({ game, onExit, onReady }) {
+  const hostAnchor = useRef(null)
+  useRuntimeHost({ runtime: 'j2me', game, containerRef: hostAnchor, saves: { flush: () => window.myflushAll?.() } })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [progress, setProgress] = useState(null)
@@ -187,5 +190,5 @@ export function J2MEPlayer({ game, onExit, onReady }) {
     // Only a different game restarts the runtime (and then it is refused: one game per runtime frame).
   }, [game.file, game.local])
   // A failed boot has already removed the runtime stylesheets: the phone markup would show as raw text.
-  return <div className="runtime-view">{loading && !error ? <RuntimeLoading label={progress ? `正在加载模拟器（${progress.done}/${progress.total}）…` : undefined} /> : null}{error ? <RuntimeFailure message={error} /> : <PhoneMarkup />}</div>
+  return <div ref={hostAnchor} className="runtime-view">{loading && !error ? <RuntimeLoading label={progress ? `正在加载模拟器（${progress.done}/${progress.total}）…` : undefined} /> : null}{error ? <RuntimeFailure message={error} /> : <PhoneMarkup />}</div>
 }
