@@ -360,14 +360,17 @@ try {
   // The ball itself: it docks after two seconds, only half stays visible, and a tap opens the center.
   await evaluate(`window.__queue.start({ id: 'store:verify:ball', url: ${JSON.stringify(fileBase + '/slow.bin')}, label: '悬浮球检查', kind: 'verify' }).catch(() => {}); true`)
   await waitFor(`document.querySelector('.downloadBall')`, 'the ball')
-  await sleep(2400)
+  await sleep(1200)
+  check('BALL-1a the ball is still out before two seconds', await evaluate(`!document.querySelector('.downloadBallDock')?.classList.contains('docked')`))
+  await sleep(1200)
   const docked = await evaluate(`(() => {
     const dock = document.querySelector('.downloadBallDock')
     const ball = document.querySelector('.downloadBall').getBoundingClientRect()
     return { docked: dock?.classList.contains('docked'), side: dock?.classList.contains('right') ? 'right' : 'left', rect: { left: ball.left, right: ball.right, top: ball.top, bottom: ball.bottom }, width: innerWidth }
   })()`)
   const halfOut = docked.side === 'right' ? docked.rect.right > docked.width - 2 && docked.rect.left > docked.width - 40 : docked.rect.left < 2 && docked.rect.right < 40
-  check('BALL-1 the ball docks to an edge and shows only half', docked.docked && halfOut, docked)
+  const visibleWidth = docked.side === 'right' ? docked.width - Math.max(0, docked.rect.left) : Math.min(docked.width, docked.rect.right)
+  check('BALL-1 the ball docks to an edge and shows only half', docked.docked && halfOut && visibleWidth >= 24 && visibleWidth <= 34, { ...docked, visibleWidth })
   await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
   await waitFor(`document.querySelector('.downloadCenter')`, 'the center after a tap')
   const opened = await evaluate(`({ open: !!document.querySelector('.downloadCenter'), docked: document.querySelector('.downloadBallDock')?.classList.contains('docked') })`)
