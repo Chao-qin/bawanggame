@@ -131,6 +131,29 @@ function clampBallTop(clientY, viewport) {
   return max <= min ? Math.max(8, height / 2) : Math.min(max, Math.max(min, y))
 }
 
+/** Where the ball's centre settles for a saved position: inside the safe room and out of the emulator picture. */
+function ballTopFor(position, viewport, screen, docked) {
+  const height = viewport.height || 844
+  const min = (viewport.safeTop || 0) + BALL_ROOM
+  const max = height - (viewport.safeBottom || 0) - BALL_ROOM
+  if (max <= min) return Math.max(8, height / 2)
+  let y = Math.min(max, Math.max(min, position.ratio * height))
+  if (screen) {
+    // orientation.js already returns getBoundingClientRect() in the turned layout's coordinates for nodes inside
+    // #root, so this rect and the ball's top share one coordinate system on both normal and forced-rotation pages.
+    const half = docked ? 22 : 28
+    const ballX = position.side === 'right' ? viewport.width - half : half
+    const overlapsX = ballX + half > screen.left && ballX - half < screen.right
+    if (overlapsX && y + half > screen.top && y - half < screen.bottom) {
+      const above = screen.top - half - 12
+      const below = screen.bottom + half + 12
+      if (above >= min) y = above
+      else if (below <= max) y = below
+    }
+  }
+  return Math.min(max, Math.max(min, y))
+}
+
 // The layout viewport, not the physical one: a page the app turned by 90° is as high as --viewport-height on screen.
 function viewportSize() {
   if (typeof window === 'undefined') return { width: 390, height: 844, safeTop: 0, safeBottom: 0 }
@@ -298,7 +321,7 @@ export function DownloadTray() {
     : active.length ? 'accent' : 'ready'
   const BallIcon = ballTone === 'danger' || ballTone === 'warn' ? DownloadBallAlertIcon
     : ballTone === 'ready' ? DownloadBallDoneIcon : DownloadBallIcon
-  // A percentage only reads when the ball is whole; the docked half keeps the mark instead, and its ring carries the
+  // A percentage only reads when the ball is whole; the docked half shows waves instead, and its ring carries the
   // percentage across the visible semicircle.
   const showPercent = !docked && ballTone === 'accent' && percent !== null
   // No total yet: the ring reports "still working" in both the whole and the docked half.
@@ -330,10 +353,11 @@ export function DownloadTray() {
     return () => clearTimeout(timer)
   }, [jobIds]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Two seconds without a tap: dock to the nearest edge. An open center stays out until it is closed.
+  // Two seconds without a tap: dock to the nearest edge. An open center stays out until it is closed, and a finger on
+  // the ball keeps it whole for as long as it is held; the release's bump() starts a fresh timer.
   useEffect(() => {
     if (!visible.length || open || docked) return undefined
-    const timer = setTimeout(() => setDocked(true), DOCK_AFTER_MS)
+    const timer = setTimeout(() => { if (!drag.current) setDocked(true) }, DOCK_AFTER_MS)
     return () => clearTimeout(timer)
   }, [visible.length, open, docked, nudge, position])
 
@@ -391,27 +415,7 @@ export function DownloadTray() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
-  const top = useMemo(() => {
-    const height = viewport.height || 844
-    const min = (viewport.safeTop || 0) + BALL_ROOM
-    const max = height - (viewport.safeBottom || 0) - BALL_ROOM
-    if (max <= min) return Math.max(8, height / 2)
-    let y = Math.min(max, Math.max(min, position.ratio * height))
-    if (screen) {
-      // orientation.js already returns getBoundingClientRect() in the turned layout's coordinates for nodes inside
-      // #root, so this rect and `top` share one coordinate system on both normal and forced-rotation pages.
-      const half = docked ? 22 : 28
-      const ballX = position.side === 'right' ? viewport.width - half : half
-      const overlapsX = ballX + half > screen.left && ballX - half < screen.right
-      if (overlapsX && y + half > screen.top && y - half < screen.bottom) {
-        const above = screen.top - half - 12
-        const below = screen.bottom + half + 12
-        if (above >= min) y = above
-        else if (below <= max) y = below
-      }
-    }
-    return Math.min(max, Math.max(min, y))
-  }, [position, viewport, screen, docked])
+  const top = useMemo(() => ballTopFor(position, viewport, screen, docked), [position, viewport, screen, docked])
 
   function onBallPointerDown(event) {
     if (event.button !== undefined && event.button !== 0) return
@@ -453,9 +457,13 @@ export function DownloadTray() {
     drag.current = null
     dockRef.current?.removeAttribute('data-dragging')
     if (state.moved) {
+      const next = state.next || position
       suppressClick.current = true
-      setPosition(state.next || position)
-      writeBallPosition(state.next || position)
+      setPosition(next)
+      writeBallPosition(next)
+      // The drag wrote `--ball-top` directly; React may not rewrite it if the memo value happens to be unchanged, so
+      // settle it here explicitly (this is what applies the emulator-screen avoidance after a release over the game).
+      dockRef.current?.style.setProperty('--ball-top', `${ballTopFor(next, viewport, screen, false)}px`)
       setTimeout(() => { suppressClick.current = false }, 350)
     }
     bump()

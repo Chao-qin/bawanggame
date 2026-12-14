@@ -399,10 +399,21 @@ try {
       const rect = node.getBoundingClientRect()
       return { left: rect.left, right: rect.right, animation: getComputedStyle(node).animationName }
     })
+    // A layer box is 200% wide, so overlap alone is weak evidence. Hit-test a grid in the visible lower half and
+    // require the waves to actually cover part of it (a clipped-away or zero-size layer yields no hits).
+    const core = ball.querySelector('.downloadBallCore')?.getBoundingClientRect()
+    let waveHits = 0
+    if (core) {
+      for (let x = Math.max(core.left, left) + 2; x <= Math.min(core.right, right) - 2; x += 3) {
+        for (let y = core.top + core.height * 0.45; y <= core.bottom - 2; y += 3) {
+          if (document.elementFromPoint(x, y)?.closest?.('.downloadBallWaves')) waveHits += 1
+        }
+      }
+    }
     const inside = (rect) => rect.left >= left - 0.5 && rect.right <= right + 0.5 && rect.top >= -0.5 && rect.bottom <= innerHeight + 0.5
     return {
       side: dock.classList.contains('right') ? 'right' : 'left', docked: dock.classList.contains('docked'),
-      waves: true, icon: Boolean(icon), glyph, layers: layers.length,
+      waves: true, icon: Boolean(icon), glyph, layers: layers.length, waveHits,
       wavesInside: layers.every((layer) => layer.right > left + 0.5 && layer.left < right - 0.5),
       wavesAnimated: layers.every((layer) => layer.animation.includes('downloadBallWaveMove')),
       badgeInside: inside(pill), badgeText: badge.textContent,
@@ -430,7 +441,7 @@ try {
   const rightMarks = await readDockedMarks()
   check('BALL-1b the docked right half shows animated waves in the visible half, no cropped icon',
     rightMarks.docked && rightMarks.side === 'right' && rightMarks.waves && !rightMarks.icon && rightMarks.layers === 3
-      && rightMarks.wavesInside && rightMarks.wavesAnimated && rightMarks.badgeInside
+      && rightMarks.wavesInside && rightMarks.wavesAnimated && rightMarks.waveHits > 0 && rightMarks.badgeInside
       && rightMarks.badgeText === '2' && !rightMarks.glyph, rightMarks)
 
   // The ball follows the pointer while dragging; it must not ease behind it. Sample the ball's centre against the
@@ -443,8 +454,11 @@ try {
     ball.addEventListener('pointermove', (event) => { window.__ballFinger = event.clientY }, true)
     const tick = () => {
       if (!window.__ballRec) return
-      const rect = ball.getBoundingClientRect()
-      if (window.__ballFinger != null) window.__ballLag.push(Math.abs((rect.top + rect.bottom) / 2 - window.__ballFinger))
+      // Only sample once the 6 px drag deadband has been crossed: before that the ball is meant to stay still.
+      if (document.querySelector('.downloadBallDock')?.hasAttribute('data-dragging') && window.__ballFinger != null) {
+        const rect = ball.getBoundingClientRect()
+        window.__ballLag.push(Math.abs((rect.top + rect.bottom) / 2 - window.__ballFinger))
+      }
       requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
@@ -456,7 +470,7 @@ try {
   })()`)
   await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: dragGrip.x, y: dragGrip.y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
   for (let step = 1; step <= 24; step += 1) {
-    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: dragGrip.x, y: dragGrip.y + (120 * step) / 24, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: dragGrip.x, y: dragGrip.y + (192 * step) / 24, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
     await sleep(16)
   }
   await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
@@ -482,8 +496,43 @@ try {
   const leftMarks = await readDockedMarks()
   check('BALL-1c the docked left half shows animated waves in the visible half, no cropped icon',
     leftMarks.docked && leftMarks.side === 'left' && leftMarks.waves && !leftMarks.icon && leftMarks.layers === 3
-      && leftMarks.wavesInside && leftMarks.wavesAnimated && leftMarks.badgeInside
+      && leftMarks.wavesInside && leftMarks.wavesAnimated && leftMarks.waveHits > 0 && leftMarks.badgeInside
       && leftMarks.badgeText === '2' && !leftMarks.glyph, leftMarks)
+
+  // The bands must stay legible on both palettes: the first version was white-on-white in the light theme.
+  const waveContrast = await evaluate(`(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    const rgb = (color) => {
+      ctx.clearRect(0, 0, 1, 1)
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, 1, 1)
+      return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3)
+    }
+    const luminance = ([r, g, b]) => {
+      const channel = (value) => { value /= 255; return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4 }
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    }
+    const contrast = (a, b) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+      return (hi + 0.05) / (lo + 0.05)
+    }
+    const root = document.documentElement
+    const original = root.dataset.appTheme
+    const read = (theme) => {
+      root.dataset.appTheme = theme
+      const surface = rgb(getComputedStyle(root).getPropertyValue('--ui-surface'))
+      const fills = [...document.querySelectorAll('.downloadBallWaves path')].map((node) => getComputedStyle(node).fill)
+      return { surface, best: Math.max(...fills.map((fill) => contrast(rgb(fill), surface))) }
+    }
+    const light = read('light')
+    const dark = read('dark')
+    root.dataset.appTheme = original || 'dark'
+    return { light, dark }
+  })()`)
+  check('BALL-6 docked waves keep visible contrast in light and dark themes',
+    waveContrast.light.best >= 1.3 && waveContrast.dark.best >= 1.3, waveContrast)
 
   await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
   await waitFor(`document.querySelector('.downloadCenter')`, 'the center after a tap')
@@ -529,6 +578,27 @@ try {
     return { center, screenTop: screen.top, screenBottom: screen.bottom, inside: center > screen.top && center < screen.bottom }
   })()`)
   check('BALL-4 the ball stays outside the emulator screen', !avoided.inside, avoided)
+
+  // Release a drag over the picture: the explicit settle must apply the screen avoidance, not leave the last direct
+  // drag value over the game (the value the React memo produces can be unchanged and get diffed away).
+  const releaseGrip = await evaluate(`(() => {
+    const box = document.querySelector('.downloadBall').getBoundingClientRect()
+    return { x: Math.min(innerWidth - 2, box.left + 14), y: (box.top + box.bottom) / 2 }
+  })()`)
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: releaseGrip.x, y: releaseGrip.y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
+  for (const y of [releaseGrip.y + 20, 300, 400]) {
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: releaseGrip.x, y, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
+    await sleep(40)
+  }
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await sleep(350)
+  const releaseSettled = await evaluate(`(() => {
+    const ball = document.querySelector('.downloadBall').getBoundingClientRect()
+    const screen = document.getElementById('display').getBoundingClientRect()
+    const center = (ball.top + ball.bottom) / 2
+    return { center, screenTop: screen.top, screenBottom: screen.bottom, outside: center <= screen.top - 28 || center >= screen.bottom + 28 }
+  })()`)
+  check('BALL-5 releasing a drag over the emulator settles the ball outside the picture', releaseSettled.outside, releaseSettled)
   await evaluate(`document.getElementById('display')?.remove(); window.dispatchEvent(new Event('resize')); true`)
   await evaluate(`window.__queue.cancel('store:verify:ball').catch(() => {}); true`)
   await evaluate(`window.__queue.cancel('store:verify:ball2').catch(() => {}); true`)

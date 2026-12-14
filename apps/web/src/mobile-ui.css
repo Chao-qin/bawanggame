@@ -1337,7 +1337,7 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 
 /* The ball is a small sphere: a tinted core, a rim in the state colour and a progress ring that takes its colour
    from the same state (accent while downloading, amber for a stopped task, red for a failure, green when the bytes
-   are ready to install). The docked half keeps the mark, see the side rules below. */
+   are ready to install). The docked half shows animated waves instead of a cropped mark; see the wave rules below. */
 .downloadBall {
   --ball-tone: var(--ui-accent);
   position: relative;
@@ -1476,6 +1476,7 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   display: block;
   width: 200%;
   height: 22px;
+  opacity: 0.6;
   animation: downloadBallWaveMove var(--ui-motion-wave) var(--ui-ease-constant) infinite;
 }
 .downloadBallWaves i svg {
@@ -1483,21 +1484,22 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   width: 100%;
   height: 100%;
 }
-/* Light bands over the tone-tinted core: a tint-on-tint wave disappeared against the sphere. */
-.downloadBallWaves i path { fill: rgb(255 255 255 / 0.34); }
+/* The bands mix the state tone with --ui-text, which is dark on light themes and light on dark ones: unlike white
+   or tint-on-tint bands, they stay visible on the sphere in every palette. */
+.downloadBallWaves i path { fill: color-mix(in srgb, var(--ball-tone) 45%, var(--ui-text)); }
 .downloadBallWaves i:nth-child(2) {
   bottom: 3px;
-  opacity: 0.75;
+  opacity: 0.5;
   animation-duration: var(--ui-motion-wave-slow);
   animation-direction: reverse;
 }
-.downloadBallWaves i:nth-child(2) path { fill: rgb(255 255 255 / 0.2); }
+.downloadBallWaves i:nth-child(2) path { fill: color-mix(in srgb, var(--ball-tone) 25%, var(--ui-text)); }
 .downloadBallWaves i:nth-child(3) {
   bottom: 6px;
-  opacity: 0.6;
+  opacity: 0.45;
   animation-duration: var(--ui-motion-wave-fast);
 }
-.downloadBallWaves i:nth-child(3) path { fill: color-mix(in srgb, var(--ball-tone) 45%, white); }
+.downloadBallWaves i:nth-child(3) path { fill: color-mix(in srgb, var(--ball-tone) 65%, var(--ui-text)); }
 /* The docked centre is off screen: keep the waves in the visible half. */
 .downloadBallDock.right.docked .downloadBallWaves { translate: -13px 0; }
 .downloadBallDock.left.docked .downloadBallWaves { translate: 13px 0; }
@@ -1505,8 +1507,6 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 .downloadBallSpinning .downloadBallIcon { animation: downloadBallBreathe var(--ui-motion-loop) var(--ui-ease-in-out) infinite; }
 .downloadBallDock.peek .downloadBallCore { animation: downloadBallArrive var(--ui-motion-slow) var(--ui-ease-standard); }
 
-/* Right-docked the visible half is the ball's left; with `right: 0` the count pill would sit on the hidden edge. */
-.downloadBallDock.right.docked .downloadBallCount { right: auto; left: 0; }
 .downloadBallCount {
   position: absolute;
   top: -5px;
