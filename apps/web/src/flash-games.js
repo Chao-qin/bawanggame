@@ -19,10 +19,20 @@ export const bundledFlashForStoreCode = (code) => {
  *  source address was not kept. */
 export function matchesBundledFlash(game, local) {
   if (!game?.storeCode || !local) return false
+  // A record that carries its own hash is believed only through that hash: an edited source URL or dedupeKey must not
+  // let different bytes masquerade as the bundled game. Only records from before hashes were stored fall back to the
+  // address identities.
+  if (local.sha256) return Boolean(game.sha256 && local.sha256 === game.sha256)
   return Boolean(
     flashStoreCode(local.sourceUrl) === game.storeCode.toUpperCase() ||
-    (game.sha256 && (local.dedupeKey === `sha256:${game.sha256}` || local.sha256 === game.sha256)),
+    (game.sha256 && local.dedupeKey === `sha256:${game.sha256}`),
   )
+}
+
+/** The local record that already is the bundled game behind this route, if any. */
+export function localCopyOfBundled(game, records = []) {
+  const bundled = FLASH_GAMES.find((item) => item.file === game?.file)
+  return bundled ? records.find((record) => matchesBundledFlash(bundled, record)) : undefined
 }
 
 /** The bundled Flash games that do not have a local store copy: one card, not 内置 + 本机已安装. */

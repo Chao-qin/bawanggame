@@ -4,7 +4,7 @@
 // the caller shows a clear message instead of a runtime failure.
 import { fetchArtwork } from './artwork.js'
 import { downloads } from './downloads.js'
-import { bundledFlashForStoreCode, matchesBundledFlash } from './flash-games.js'
+import { bundledFlashForStoreCode, localCopyOfBundled, matchesBundledFlash } from './flash-games.js'
 import { installJar } from './game-install.js'
 import { readBlob, withIdleWatch } from './idle.js'
 import { localJarName } from './lobby-data.js'
@@ -163,9 +163,17 @@ async function ensureFlashStore(game, phase) {
   // The page already ships some store games. A local copy wins either way: the library hides the bundled card while
   // it exists, so this link must play that copy or its key scheme and save area would diverge from the library's.
   const bundled = bundledFlashForStoreCode(code)
-  const installed = bundled
-    ? (await listLocalFlash()).records.find((record) => record.dedupeKey === dedupeKey || matchesBundledFlash(bundled, record))
-    : await findLocalFlash(dedupeKey)
+  let installed = null
+  if (bundled) {
+    try {
+      installed = (await listLocalFlash()).records.find((record) => record.dedupeKey === dedupeKey || matchesBundledFlash(bundled, record))
+    } catch (_) {
+      // Storage is unavailable: the bundled file needs none, so the link still opens the game below.
+      installed = null
+    }
+  } else {
+    installed = await findLocalFlash(dedupeKey)
+  }
   if (installed) return installedFlash(game, installed)
   if (bundled) {
     phase({ label: `正在打开内置游戏「${bundled.name}」…` })
@@ -268,8 +276,16 @@ export async function ensureDirectGame(game, { phase = () => {} } = {}) {
   switch (directSource(game)) {
     case 'jar':
     case 'mrp':
-    case 'bundled':
       return game
+    case 'bundled': {
+      // A link to the shipped game must still play the library's local copy when one exists, or the link and the
+      // library would use different save areas and key schemes. No record (or no storage) plays the shipped file.
+      try {
+        const local = localCopyOfBundled(game, (await listLocalFlash()).records)
+        if (local) return installedFlash(game, local)
+      } catch (_) {}
+      return game
+    }
     case 'store':
       return ensureStoreJar(game, notify)
     case 'flash':
