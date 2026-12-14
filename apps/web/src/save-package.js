@@ -5,7 +5,7 @@ export const SAVE_PACKAGE_FORMAT = 'xiaochao-save-package'
 export const SAVE_PACKAGE_VERSION = 2
 export const SAVE_PACKAGE_MAX_BYTES = 128 * 1024 * 1024
 export const LEGACY_J2ME_FORMAT = 'xiaochao-j2me-saves'
-export const SAVE_PLATFORMS = ['j2me', 'flash', 'mrp', 'html5']
+export const SAVE_PLATFORMS = ['j2me', 'flash', 'mrp', 'html5', 'libretro']
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()

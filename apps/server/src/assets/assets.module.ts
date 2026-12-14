@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 import { createGzip } from 'node:zlib'
 import { requestUrl } from '../common/http-response.js'
-import { HTML5_ROOT, J2ME_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
+import { HTML5_ROOT, J2ME_ROOT, LIBRETRO_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
 import { configuredOrigin } from '../common/site-origin.js'
 import { isLegacyHost, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
 
@@ -30,7 +30,7 @@ function mappedPath(urlPath: string) {
     ['java/', join(J2ME_ROOT, 'java') + sep], ['libs/', join(J2ME_ROOT, 'libs') + sep],
     ['style/', join(J2ME_ROOT, 'style') + sep], ['jar/', JARS_ROOT + sep],
     ['maopao/', MRP_ROOT + sep], ['runtime/j2me/', J2ME_ROOT + sep], ['runtime/mrp/', MRP_RUNTIME_ROOT + sep],
-    ['html5-games/', HTML5_ROOT + sep],
+    ['html5-games/', HTML5_ROOT + sep], ['libretro-games/', LIBRETRO_ROOT + sep],
   ]
   for (const [prefix, base] of aliases) {
     if (path.startsWith(prefix)) {

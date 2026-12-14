@@ -49,6 +49,8 @@ export function directSource(game) {
   if (game.kind === 'j2me') return 'jar'
   if (game.kind === 'flash') return 'bundled'
   if (game.kind === 'maopao') return 'mrp'
+  if (game.kind === 'html5') return 'html5'
+  if (game.kind === 'libretro') return 'libretro'
   return 'unknown'
 }
 

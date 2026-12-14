@@ -25,6 +25,8 @@ const proxyTargets = [
   '/jar',
   '/maopao',
   '/compat.html',
+  '/emulatorjs',
+  '/libretro-games',
   '/java',
   '/style',
   '/config',
