@@ -1,7 +1,7 @@
 import { All, Controller, HttpException, Inject, Module, Param, Req, Res } from '@nestjs/common'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
-import { clientAddress } from '../common/http-response.js'
+import { clientAddress, isLoopbackPeer } from '../common/http-response.js'
 import { configuredOrigin, requestOrigin, shortOrigin } from '../common/site-origin.js'
 import { readBody } from '../reporting/reporting.module.js'
 import { normalizeShareRoute, ShareRouteError } from './share-route.js'
@@ -31,6 +31,18 @@ export class ShareLimit {
     }
     return true
   }
+}
+
+/**
+ * The rate-limit key. Behind Cloudflare the loopback nginx sees one edge address for many visitors, so the address
+ * Cloudflare vouches for is used only when the request really came through that loopback proxy.
+ */
+export function shareAddress(req: IncomingMessage) {
+  if (isLoopbackPeer(req)) {
+    const forwarded = req.headers['cf-connecting-ip']
+    if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.trim()
+  }
+  return clientAddress(req)
 }
 
 function corsHeaders(origin: string | undefined) {
@@ -117,7 +129,7 @@ class ShareLinksController {
     if (!originAllowed(req, origin)) { send(req, res, 403, { error: 'origin_not_allowed' }); return }
     const type = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()
     if (type !== 'application/json') { send(req, res, 415, { error: 'json_required' }, origin); return }
-    if (!this.limit.allow(clientAddress(req))) { send(req, res, 429, { error: 'too_many_requests' }, origin); return }
+    if (!this.limit.allow(shareAddress(req))) { send(req, res, 429, { error: 'too_many_requests' }, origin); return }
 
     let input: unknown
     try {

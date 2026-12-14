@@ -69,9 +69,9 @@ https://bawanggame.asia/#/play/j2me/...?tab=j2me&name=...&src=store&id=12
 
 ### 3.4 站点源
 
-抽出 `requestOrigin(req)` 复用于 SEO 与重定向：优先 `SITE_URL`/`RENDER_EXTERNAL_URL`，否则使用可信的 `X-Forwarded-Proto` + Host。短链返回的 `url` 使用 `shortOrigin(req)`：`SHORT_URL_ORIGIN`（生产默认 `https://www.bawanggame.asia`）优先，未设置时回退请求源。
+抽出 `requestOrigin(req)` 复用于 SEO 与重定向：优先 `SITE_URL`/`RENDER_EXTERNAL_URL`，否则使用可信的 `X-Forwarded-Proto` + Host。短链返回的 `url` 使用 `shortOrigin(req)`：`SHORT_URL_ORIGIN` 显式配置优先；未设置时使用请求源，但生产 App Links 裸域 `bawanggame.asia` 自动映射为 `https://www.bawanggame.asia`。这样漏配环境变量也不会让旧 APK 抢走短链，自托管域名仍保持自身源。
 
-短链刻意使用 App Links 未认领的 `www` 主机：已安装 APK 的 launch parser 只认 `#/play/...`，无法解析 `/s/<code>`；若短链落在 `bawanggame.asia`，旧 APK 会把页面抢进应用并停在大厅。`www` 上的 `/s/<code>` 留在浏览器，302 后进入 `#/play/...`，旧 APK 也能继续使用。新 APK 的 manifest 同时把 https filter 限定为 `path="/"` 和 `pathPrefix="/play/"`，不再认领 `/s/`。
+短链刻意使用 App Links 未认领的 `www` 主机：已安装 APK 的 launch parser 只认 `#/play/...`，无法解析 `/s/<code>`；若短链落在 `bawanggame.asia`，旧 APK 会把页面抢进应用并停在大厅。`www` 上的 `/s/<code>` 留在浏览器，302 后进入 `#/play/...`，旧 APK 也能继续使用。新 APK 的 manifest 同时把 https filter 限定为 `path="/"`（站内路由都在 hash 里），不再认领 `/s/`。
 
 ## 4. 客户端
 
@@ -104,4 +104,6 @@ https://bawanggame.asia/#/play/j2me/...?tab=j2me&name=...&src=store&id=12
 - 短链数据在无持久卷的部署（如 Render 免费实例）会随重启丢失；此时短链失效，但旧长链接仍可用。
 - 短链服务不可用时客户端会回退长链，用户不会得到错误提示（仅提示文案不同）。
 - 旧 APK 仍生成旧长链接；打开新短链时依赖 `www` 主机不被旧 APK 认领，浏览器 302 后进入新路由。该行为需在 Android 真机确认。
-- `www.bawanggame.asia` 必须与主站由同一服务端提供；若更换域名或短链主机，需要同步 `SHORT_URL_ORIGIN`。
+- `www.bawanggame.asia` 必须与主站由同一服务端提供；更换域名或自托管短链主机时，需要设置 `SHORT_URL_ORIGIN`。
+- 存储中单个损坏条目会被跳过，但整个 JSON 文件损坏时短链接口仍返回 503；客户端回退长链，不影响分享。
+- 经平台代理（如 Cloudflare）进入时，`CF-Connecting-IP` 仅在 loopback nginx 对端被信任为限流键；其他代理拓扑下可能退化为共享 IP 桶。

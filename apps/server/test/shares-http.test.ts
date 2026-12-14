@@ -1,12 +1,25 @@
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
+import type { IncomingMessage } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../src/app.module.js'
+import { shareAddress } from '../src/shares/shares.module.js'
 
 const route = '/play/j2me/%E4%BB%99%E5%89%91.jar?tab=j2me&name=%E4%BB%99%E5%89%91&src=store&id=12'
+
+const request = (remoteAddress: string, headers: Record<string, string> = {}) =>
+  ({ socket: { remoteAddress }, headers }) as unknown as IncomingMessage
+
+describe('share rate-limit address', () => {
+  it('uses Cloudflare\'s address only from the loopback nginx peer', () => {
+    expect(shareAddress(request('127.0.0.1', { 'cf-connecting-ip': ' 203.0.113.7 ' }))).toBe('203.0.113.7')
+    expect(shareAddress(request('198.51.100.9', { 'cf-connecting-ip': '203.0.113.7' }))).toBe('198.51.100.9')
+    expect(shareAddress(request('127.0.0.1'))).toBe('127.0.0.1')
+  })
+})
 
 describe('short share links HTTP', () => {
   let directory: string
@@ -64,6 +77,12 @@ describe('short share links HTTP', () => {
     const head = await fetch(link.url, { method: 'HEAD', redirect: 'manual' })
     expect(head.status).toBe(302)
     expect(head.headers.get('location')).toBe(`${base}/#${route}`)
+  })
+
+  it('keeps production short links off the App Links host even when SHORT_URL_ORIGIN is unset', async () => {
+    vi.stubEnv('SITE_URL', 'https://bawanggame.asia')
+    const link = await (await post({ route })).json() as { code: string; url: string }
+    expect(link.url).toBe(`https://www.bawanggame.asia/s/${link.code}`)
   })
 
   it('mints short URLs on the configured short host while redirecting to the canonical request origin', async () => {

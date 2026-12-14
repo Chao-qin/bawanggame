@@ -113,7 +113,7 @@ export function normalizeShareRoute(input: unknown): string {
     params.set('code', code.toUpperCase())
   }
 
-  // A payment of wrong shape is worse than no link: each recoverable source names exactly the field the receiver
+  // A payload of the wrong shape is worse than no link: each recoverable source names exactly the field the receiver
   // needs to find the game again.
   if (src === 'store' && id === undefined) throw new ShareRouteError('id')
   if (src === 'flash' && code === undefined) throw new ShareRouteError('code')

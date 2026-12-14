@@ -27,11 +27,14 @@ export const HOST = /^[A-Za-z0-9.\-:[\]]+$/
  * used, believing X-Forwarded-Proto only from the loopback nginx in the Docker image. The result is always a valid
  * http(s) origin, so a short link, a canonical sitemap entry or a redirect never inherits an unusable Host.
  */
+const APP_LINK_HOST = 'bawanggame.asia'
+const APP_LINK_SHORT_FALLBACK = 'https://www.bawanggame.asia'
+
 /**
  * The origin used on a newly created short link. It may differ from the canonical site origin: Android App Links
  * claim the bare host, and an installed APK cannot resolve a `/s/` path, so short links use an origin the app does not
- * claim (`SHORT_URL_ORIGIN`, production `https://www.bawanggame.asia`). Unset keeps the request's own origin, as for a
- * self-hosted deployment with one host.
+ * claim (`SHORT_URL_ORIGIN`, production `https://www.bawanggame.asia`). When the variable is unset, this production
+ * host gets that fallback automatically; every other deployment keeps its own request origin.
  */
 export function shortOrigin(req: IncomingMessage, env: NodeJS.ProcessEnv = process.env) {
   const value = String(env.SHORT_URL_ORIGIN ?? '').trim()
@@ -43,7 +46,13 @@ export function shortOrigin(req: IncomingMessage, env: NodeJS.ProcessEnv = proce
       // Fall through to the request origin.
     }
   }
-  return requestOrigin(req)
+  const origin = requestOrigin(req)
+  try {
+    if (new URL(origin).hostname.toLowerCase() === APP_LINK_HOST) return APP_LINK_SHORT_FALLBACK
+  } catch {
+    // A malformed request origin cannot be compared; use it as requestOrigin already sanitized it.
+  }
+  return origin
 }
 
 export function requestOrigin(req: IncomingMessage) {

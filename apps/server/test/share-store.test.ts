@@ -49,6 +49,15 @@ describe('ShareLinkStore', () => {
     expect(JSON.parse(await readFile(join(directory, 'share-links.json'), 'utf8'))).toHaveLength(2)
   })
 
+  it('skips one edited or legacy entry instead of disabling every link', async () => {
+    const valid = { code: 'ABCDEFG', route: routeOne, created_at: '2026-01-01T00:00:00.000Z' }
+    await writeFile(join(directory, 'share-links.json'), JSON.stringify([valid, { code: 'bad', route: '/nope', created_at: 'x' }]))
+    const store = new ShareLinkStore(directory)
+    expect(await store.resolve(valid.code)).toEqual(valid)
+    await store.create(routeTwo)
+    expect(JSON.parse(await readFile(join(directory, 'share-links.json'), 'utf8'))).toHaveLength(2)
+  })
+
   it('refuses a damaged file instead of replacing it', async () => {
     await writeFile(join(directory, 'share-links.json'), '{ not json')
     const store = new ShareLinkStore(directory)

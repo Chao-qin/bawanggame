@@ -64,7 +64,16 @@ export class ShareLinkStore {
     }
     const parsed: unknown = JSON.parse(text)
     if (!Array.isArray(parsed)) throw new Error(`${FILE} is not an array`)
-    const links = parsed.map(entry)
+    // One edited or legacy entry must not disable every short link. Invalid entries are skipped in memory and dropped
+    // by the next successful write; the file itself is never rewritten just because it was read.
+    const links: ShareLink[] = []
+    parsed.forEach((value, index) => {
+      try {
+        links.push(entry(value))
+      } catch (error) {
+        process.stderr.write(`Skipping invalid share link entry ${index}: ${error instanceof Error ? error.message : String(error)}\n`)
+      }
+    })
     this.index(links)
     return links
   }

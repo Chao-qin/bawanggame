@@ -16,7 +16,7 @@ services:
         sync: false
       - key: LEGACY_REDIRECT_SECONDS
         sync: false
-      # Origin written into new short links; Android App Links claim the bare host, so keep this a host the app
-      # does not claim (production: https://www.bawanggame.asia). Empty uses the request origin.
+      # Optional origin written into new short links. Unset uses the request origin; the production App Links host
+      # is mapped to https://www.bawanggame.asia automatically.
       - key: SHORT_URL_ORIGIN
         sync: false

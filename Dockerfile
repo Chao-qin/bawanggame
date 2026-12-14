@@ -45,7 +45,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 NGINX_TEMPLATE=/app/nginx.conf TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices SHARE_DIR=/app/.data/share-links SHORT_URL_ORIGIN=https://www.bawanggame.asia
+ENV NODE_ENV=production PORT=8080 NGINX_TEMPLATE=/app/nginx.conf TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices SHARE_DIR=/app/.data/share-links
 
 COPY --from=build /app/public/ public/
 COPY --from=production-dependencies /app/node_modules/ node_modules/

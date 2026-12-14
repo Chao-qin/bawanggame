@@ -22,6 +22,31 @@ export function shareApiUrl(configured = import.meta.env?.VITE_SHARE_URL, locati
   return PUBLIC_SITE_URL + SHARE_PATH
 }
 
+/**
+ * Copies `longUrl` first, still inside the tap's user activation, then replaces it with a short link when the server
+ * answers. `current()` lets a later share win: once it returns false this call stops writing the clipboard or a notice
+ * and returns `{ stale: true }`. A failed second copy keeps the long link that is already on the clipboard.
+ */
+export async function copyShareLink(route, options = {}) {
+  const { longUrl, copy, current = () => true } = options
+  const create = options.create ?? createShortLink
+  if (!longUrl || typeof copy !== 'function') throw new Error('没有可复制的内容')
+  await copy(longUrl)
+  if (!current()) return { stale: true }
+  const short = await create(route)
+  if (!current()) return { stale: true }
+  if (short) {
+    try {
+      await copy(short)
+      if (!current()) return { stale: true }
+      return { link: short, short: true }
+    } catch (_) {
+      // The long link is still copied; report it rather than claiming a short link that never made the clipboard.
+    }
+  }
+  return { link: longUrl, short: false }
+}
+
 /** Creates a short link for `route`, or '' when the service is unavailable, rejects the route or answers late. */
 export async function createShortLink(route, options = {}) {
   if (!route) return ''

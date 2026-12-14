@@ -33,7 +33,6 @@
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" android:host="bawanggame.asia" android:path="/" />
-            <data android:scheme="https" android:host="bawanggame.asia" android:pathPrefix="/play/" />
         </intent-filter>
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
