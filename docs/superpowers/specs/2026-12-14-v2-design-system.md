@@ -346,7 +346,7 @@ Layout schemes        A 经典页签 / B 数字掌机 / B+ 现代媒体库
 
 **迁移与治理**
 
-- 新增 `apps/web/src/components/Text.jsx` 与 `text.css`（或 token 类），默认 `span`，不引入运行时依赖。
+- 新增 `apps/web/src/components/Text.js` 与 `mobile-ui.css` 的 token 类，默认 `span`，不引入运行时依赖。
 - 先做组件与 token，再按页面批次迁移：PageBar/按钮/列表 → 详情/设置 → 运行时 HUD/键帽 → 空/错/离线。
 - 增加 lint/CI：禁止在 `apps/web/src` 组件里写 `font-size`/`font-weight`/`line-height`/`color` 字面量；JSX 文本节点必须包在 `Text`（`verify:text` 或自定义 ESLint 规则），白名单仅限 `<title>`、属性、第三方运行时。
 - 迁移期允许旧页面暂时保留，但新增/重绘页面必须用 `Text`；不一次性批量替换造成回归。

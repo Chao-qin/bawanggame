@@ -4,7 +4,7 @@ const SIZES = new Set(['display', 'title', 'heading', 'body', 'meta', 'label', '
 const TONES = new Set(['default', 'muted', 'accent', 'danger', 'success', 'warning', 'inverse'])
 const WEIGHTS = new Set([400, 500, 600, 700, 800])
 const ALIGNS = new Set(['start', 'center', 'end'])
-const DEV = typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production'
+const DEV = Boolean(import.meta.env?.DEV) || (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production')
 
 /**
  * The one text primitive. It renders a span by default and keeps every typographic choice in

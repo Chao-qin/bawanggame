@@ -2110,7 +2110,13 @@ html[data-glass="on"] body[data-popup-open="true"] .tabs {
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-glass] .header::before,
   [data-glass] .headerBar::before { background: var(--ui-background); }
-  [data-glass] .adm-popup :is(.optionSheet, .runtimeSheet) { background: var(--ui-surface); }
+  [data-glass] .header,
+  [data-glass] .headerBar { border-bottom-color: var(--ui-border); }
+  [data-glass] .tabs { border-top-color: var(--ui-border); }
+  [data-glass] .adm-popup :is(.optionSheet, .runtimeSheet) {
+    background: var(--ui-surface);
+    border-color: var(--ui-border);
+  }
 }
 /* The ball keeps its state-tinted sphere; glass only adds a highlight, never a moving blur layer. */
 [data-glass] .downloadBall::after {
@@ -2122,7 +2128,13 @@ html[data-glass="on"] body[data-popup-open="true"] .tabs {
   [data-glass] .header::before,
   [data-glass] .headerBar::before { background: var(--ui-background); }
   /* The scrim is the text-bearing sheet surface when blur is off. */
-  [data-glass] .adm-popup :is(.optionSheet, .runtimeSheet) { background: var(--ui-glass-scrim); }
+  [data-glass] .adm-popup :is(.optionSheet, .runtimeSheet) {
+    background: var(--ui-glass-scrim);
+    border-color: var(--ui-border);
+  }
+  [data-glass] .header,
+  [data-glass] .headerBar { border-bottom-color: var(--ui-border); }
+  [data-glass] .tabs { border-top-color: var(--ui-border); }
   [data-glass] .header::before,
   [data-glass] .headerBar::before,
   [data-glass] .adm-popup :is(.optionSheet, .runtimeSheet),

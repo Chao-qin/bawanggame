@@ -80,3 +80,17 @@ test('invalid variants fall back to body/default instead of emitting arbitrary c
 test('selectable opts out of the app-wide no-selection contract', () => {
   assert.match(html({ selectable: true }), /uiText--selectable/)
 })
+
+test('warns when truncation hides text without a full-value label', () => {
+  const warnings = []
+  const original = console.warn
+  console.warn = (...args) => warnings.push(args.join(' '))
+  try {
+    html({ truncate: true })
+    html({ lines: 2 })
+    html({ truncate: true, title: '完整文字' })
+  } finally {
+    console.warn = original
+  }
+  assert.equal(warnings.filter((line) => line.includes('[Text]')).length, 2)
+})
