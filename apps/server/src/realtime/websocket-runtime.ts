@@ -239,11 +239,15 @@ export function createWebSocketRuntime() {
         return
       }
       if (message.t === 'sig') {
-        if (!peer) return
+        // A guest is approved from the host's closure, so this socket's own `peer` can still be null.
+        const sender = peer
+          ?? [...room.guests.values()].find((guest) => guest.ws === ws)
+          ?? (room.host?.ws === ws ? room.host : null)
+        if (!sender) return
         const targetId = String(message.to ?? '')
-        const target = peer.role === 'host' ? room.guests.get(targetId) : room.host
+        const target = sender.role === 'host' ? room.guests.get(targetId) : room.host
         if (!target || String(message.payload ?? '').length > 32 * 1024) return
-        playSend(target, { t: 'sig', from: peer.id, payload: message.payload })
+        playSend(target, { t: 'sig', from: sender.id, payload: message.payload })
         return
       }
       if (message.t === 'bye') { try { ws.close() } catch {} }

@@ -80,6 +80,31 @@ describe('Flash /__play shared-control rooms', () => {
     expect(host.client.readyState).toBe(WebSocket.OPEN)
   })
 
+  it('relays WebRTC signaling in both directions after approval', async () => {
+    const started = await startApp()
+    app = started.instance
+    const host = socket(started.base, '/__play?mode=create&name=Host')
+    host.send({ t: 'auth', pass: '' })
+    const hostHi = await host.message()
+    const code = String(hostHi.room)
+    await host.message()
+
+    const guest = socket(started.base, `/__play?mode=join&room=${code}&name=Guest`)
+    guest.send({ t: 'auth', pass: '' })
+    await guest.message()
+    const request = await host.message()
+    host.send({ t: 'approve', id: request.id })
+    const guestHi = await guest.message()
+    await host.message()
+    await guest.message()
+
+    guest.send({ t: 'sig', to: '', payload: { type: 'answer', sdp: 'guest-answer' } })
+    expect(await host.message()).toEqual({ t: 'sig', from: guestHi.id, payload: { type: 'answer', sdp: 'guest-answer' } })
+
+    host.send({ t: 'sig', to: guestHi.id, payload: { type: 'offer', sdp: 'host-offer' } })
+    expect(await guest.message()).toEqual({ t: 'sig', from: hostHi.id, payload: { type: 'offer', sdp: 'host-offer' } })
+  })
+
   it('rejects a wrong password and closes the room with its host', async () => {
     const started = await startApp()
     app = started.instance

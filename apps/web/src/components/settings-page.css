@@ -88,3 +88,13 @@
   color: var(--ui-text);
   font: inherit;
 }
+
+.flashShareVideo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--ui-radius-md);
+  background: #05080d;
+  object-fit: contain;
+  display: block;
+  margin-bottom: 8px;
+}
