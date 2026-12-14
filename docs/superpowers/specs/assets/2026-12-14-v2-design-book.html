@@ -648,6 +648,26 @@
   .glass-sheet{margin-top:16px;padding:12px;border-radius:18px;font-size:10.5px;line-height:1.7;color:#dbe5ef}
   .glass-sheet .handle{width:38px;height:4px;border-radius:999px;background:rgba(255,255,255,.22);margin:0 auto 9px}
   .glass-note{font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0}
+
+  /* R1 补充页面稿：13 个漏项 */
+  .r1-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+  .r1-card{padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--card);min-width:0}
+  .r1-card h3{margin:0 0 2px;font-size:13px}
+  .r1-card .r1-id{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--teal)}
+  .r1-phone{margin-top:10px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--paper);color:#14171c}
+  .r1-bar{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:1px solid rgba(20,20,20,.1);font-size:10px;font-weight:800}
+  .r1-bar i{width:8px;height:8px;border:1.5px solid currentColor;border-right:0;border-bottom:0;transform:rotate(-45deg);display:inline-block}
+  .r1-body{padding:9px;display:grid;gap:6px;min-height:92px;align-content:start}
+  .r1-row{display:flex;align-items:center;gap:6px;padding:6px 7px;border-radius:8px;background:rgba(20,20,20,.05);font-size:9px;color:#4c4a3c}
+  .r1-row b{font-size:9.5px;color:#14171c}
+  .r1-row .dot{width:6px;height:6px;border-radius:50%;background:#0b6f64}
+  .r1-row .warn{background:#b3261e}
+  .r1-btn{display:inline-block;padding:4px 8px;border-radius:999px;background:#0b6f64;color:#fff;font-size:8.5px;font-weight:800;justify-self:start}
+  .r1-state{display:inline-block;padding:2px 6px;border-radius:999px;background:rgba(11,111,100,.12);color:#0b6f64;font-size:8px;font-weight:800}
+  .r1-state.warn{background:rgba(179,38,30,.12);color:#b3261e}
+  .r1-note{font-size:10px;line-height:1.6;color:#6f6a5f;margin:9px 0 0}
+  .r1-deep{display:flex;gap:4px;align-items:center;font-size:8.5px;font-weight:800;color:#6f6a5f;flex-wrap:wrap}
+  .r1-deep span{padding:2px 5px;border-radius:999px;background:rgba(20,20,20,.06)}
 </style>
 </head>
 <body>
@@ -711,6 +731,7 @@
       <a href="#principles">原则</a>
       <a href="#directions">方向</a>
       <a href="#screens">B+ 页面</a>
+      <a href="#r1-pages">R1 页面</a>
       <a href="#features">新功能</a>
       <a href="#system">设计系统</a>
       <a href="#deep">深层页</a>
@@ -1368,11 +1389,10 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
         </div>
         <div class="ds-card">
           <h3>覆盖率</h3>
-          <div class="type-row"><span class="t">玩家页面 / 表面</span><code>87</code></div>
-          <div class="type-row"><span class="t">浮层 / 挂件</span><code>24</code></div>
-          <div class="type-row"><span class="t">有明确处理</span><code>111 / 111</code></div>
-          <div class="type-row"><span class="t">新版设计覆盖</span><code>108 / 111 · 97.3%</code></div>
-          <p style="font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0">3 个保留项：local-revival 画面、键盘测试工具页、桌面站提示，全部登记在覆盖清单。</p>
+          <div class="type-row"><span class="t">V2 范围总单元</span><code>125</code></div>
+          <div class="type-row"><span class="t">有明确处理</span><code>125 / 125</code></div>
+          <div class="type-row"><span class="t">新版设计覆盖</span><code>122 / 125 · 97.6%</code></div>
+          <p style="font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0">R1 13 张补充页面稿已并入 `#r1-pages`；3 个保留项：local-revival 画面、键盘测试工具页、桌面站提示。</p>
         </div>
         <div class="ds-card">
           <h3>无障碍</h3>
@@ -1389,6 +1409,69 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
           <p style="font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0">每个组件都有默认、按下、选中、禁用、加载、错误六种状态；页面不写一次性样式。</p>
         </div>
       </div>
+    </div>
+  </section>
+  <section class="sec light reveal" id="r1-pages">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="no">05.1 / R1 PAGES</div><h2>补齐 13 个 R1 页面稿</h2></div>
+        <p>覆盖清单从 109/125 补到 122/125。每张都是可实现的页面/状态稿，不是概念卡；实现时按模板替换为真实组件。</p>
+      </div>
+      <div class="r1-grid">
+        <article class="r1-card"><div class="r1-id">R1-A17</div><h3>全局导航壳</h3>
+          <div class="r1-phone"><div class="r1-bar"><b>小潮霸王</b><span style="margin-left:auto">⌕ ◉</span></div><div class="r1-body"><div class="r1-row"><span class="dot"></span><b>首页 · 继续游戏</b></div><div class="r1-row"><span class="dot"></span><b>发现 · 新上架</b></div><div class="r1-tabs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:5px;border-radius:10px;background:rgba(20,20,20,.06);font-size:8px;text-align:center"><span style="color:#0b6f64;font-weight:800">首页</span><span>发现</span><span>游戏库</span><span>我的</span></div></div></div>
+          <p class="r1-note">A/B+ 共用；L1+ 隐藏底栏，PageBar 返回。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-B15</div><h3>ROM / 文件导入</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>导入游戏</b></div><div class="r1-body"><div class="r1-row"><b>选择文件</b><span style="margin-left:auto">.nes / .gba</span></div><div class="r1-row"><span class="dot"></span>校验 SHA-256</div><div class="r1-row"><span class="dot"></span>许可与来源</div><span class="r1-btn">安装</span><span class="r1-state warn">文件过大</span></div></div>
+          <p class="r1-note">SAF/文件选择、失败重试；不提供 ROM 下载。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-B16</div><h3>孤儿存档</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>存档中心</b></div><div class="r1-body"><div class="r1-row"><b>仙剑奇侠传</b><span style="margin-left:auto">3 槽</span></div><div class="r1-row"><span class="dot"></span>游戏未安装 · 可安装后关联</div><span class="r1-btn">安装游戏</span><span class="r1-state">保留不删</span></div></div>
+          <p class="r1-note">卸载/下架不丢存档；安装后自动关联。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-C19</div><h3>画面缩放 / 滤镜</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>设置 · 画面</b></div><div class="r1-body"><div class="r1-row"><b>缩放</b><span style="margin-left:auto">整数倍</span></div><div class="r1-row"><b>滤镜</b><span style="margin-left:auto">Nearest</span></div><div class="r1-row"><b>旋转</b><span style="margin-left:auto">90°</span></div><span class="r1-btn">截图</span><span class="r1-state">像素对齐</span></div></div>
+          <p class="r1-note">integer/aspect/fit/fill/custom；每游戏记忆。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-C20</div><h3>内核版本 / 健康</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>运行时信息</b></div><div class="r1-body"><div class="r1-row"><b>Ruffle 0.8</b><span style="margin-left:auto">已缓存</span></div><div class="r1-row"><span class="dot"></span>启动 1.2s · FPS 58</div><div class="r1-row"><span class="warn dot"></span>崩溃 1 次 · 重试</div><span class="r1-btn">返回大厅</span></div></div>
+          <p class="r1-note">版本、缓存、更新、回滚、崩溃恢复；GeckoView 真机。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-E19</div><h3>隐私政策 / 协议</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>隐私政策</b></div><div class="r1-body"><div class="r1-row"><b>我们收集什么</b></div><div class="r1-row">账号、存档、设备；不收集游戏内容</div><div class="r1-row"><b>你的权利</b></div><div class="r1-row">导出 / 删除 / 退出登录</div></div></div>
+          <p class="r1-note">登录前可查；长文独立滚动；未成年人提示。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-E20</div><h3>数据导出</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>导出我的数据</b></div><div class="r1-body"><div class="r1-row"><span class="dot"></span>存档与设置</div><div class="r1-row"><span class="dot"></span>收藏 / 成就 / 笔记</div><div class="r1-row"><span class="dot"></span>游玩账本</div><span class="r1-btn">生成包</span><span class="r1-state">不含账号密码</span></div></div>
+          <p class="r1-note">ZIP 包、进度、失败重试；隐私合规。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-E21</div><h3>云备份进度</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>云备份</b></div><div class="r1-body"><div class="r1-row"><b>上传中</b><span style="margin-left:auto">68%</span></div><div class="r1-row">12 个存档 · 2.4 MB</div><div class="r1-row"><span class="warn dot"></span>弱网，可取消重试</div><span class="r1-btn">取消</span><span class="r1-state warn">仅本机</span></div></div>
+          <p class="r1-note">上传/下载/校验/取消/失败；不含游戏本体。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-E22</div><h3>同步冲突</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>同步冲突</b></div><div class="r1-body"><div class="r1-row"><b>本机</b><span style="margin-left:auto">10:32</span></div><div class="r1-row"><b>云端</b><span style="margin-left:auto">09:58</span></div><div class="r1-row">较新的覆盖较旧；导入前快照</div><span class="r1-btn">查看摘要</span><span class="r1-state warn">不会覆盖新进度</span></div></div>
+          <p class="r1-note">逐槽比较、预备份、回滚。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-F13</div><h3>原生宿主启动 / 错误</h3>
+          <div class="r1-phone" style="background:#0b1220;color:#f2f5fa"><div class="r1-bar" style="border-color:rgba(255,255,255,.12)"><b>小潮霸王</b></div><div class="r1-body"><div class="r1-row" style="background:rgba(255,255,255,.08);color:#dbe5ef">正在启动本机服务…</div><div class="r1-row" style="background:rgba(255,90,60,.14);color:#ffb4a8">启动失败 · 端口被占用</div><span class="r1-btn">重试</span><span class="r1-state">离线说明</span></div></div>
+          <p class="r1-note">GeckoView 启动/错误/离线；不白屏。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-F14</div><h3>引擎版本提示</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>网页组件过旧</b></div><div class="r1-body"><div class="r1-row">当前 87 · 建议 110+</div><div class="r1-row">部分页面与游戏可能无法运行</div><span class="r1-btn">去更新</span><span class="r1-state">本次忽略</span></div></div>
+          <p class="r1-note">GeckoView/iOS 版本说明；不阻断已可运行的游戏。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-G25</div><h3>存档导入预览 / 回滚</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>导入预览</b></div><div class="r1-body"><div class="r1-row"><b>12 个槽位</b><span style="margin-left:auto">覆盖 4</span></div><div class="r1-row">跳过 8 个较新槽位</div><div class="r1-row"><span class="warn dot"></span>已创建预备份</div><span class="r1-btn">确认导入</span><span class="r1-state">可回滚</span></div></div>
+          <p class="r1-note">逐槽覆盖/跳过、预备份、失败回滚。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-G26</div><h3>材质 / 透明度设置</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>外观</b></div><div class="r1-body"><div class="r1-row"><b>毛玻璃</b><span style="margin-left:auto">开</span></div><div class="r1-row"><b>减少透明</b><span style="margin-left:auto">关</span></div><div class="r1-row"><b>密度</b><span style="margin-left:auto">舒适</span></div><span class="r1-state">低端机自动关闭</span></div></div>
+          <p class="r1-note">材质/透明度/降级；布局不变。</p>
+        </article>
+      </div>
+      <p class="r1-note" style="margin-top:18px">R1-A17/B15/B16/C19/C20/E19/E20/E21/E22/F13/F14/G25/G26 共 13 个；加毛玻璃默认稿，R1 14 个单元全部有页面稿。实现前仍需按真实组件替换静态示意。</p>
     </div>
   </section>
   <section class="sec reveal" id="features">

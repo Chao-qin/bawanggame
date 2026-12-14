@@ -132,7 +132,7 @@
 
 | ID | 现有功能 | V2 变化 | 级别 | 必须保持 | 验证 |
 |---|---|---|---|---|---|
-| CMP-90 | 夜潮/晴滩/复古/跟随系统 | 默认毛玻璃 + 6 主题 | C1 | 老用户保存值不覆盖；主题可切 | `theme.test.js` + 截图 |
+| CMP-90 | 夜潮/晴滩/复古/跟随系统；V2 默认毛玻璃材质 | 默认材质 + 6 主题 | C1 | 老用户保存值不覆盖；玻璃可关闭；主题可切 | `theme.test.js` + 截图 |
 | CMP-91 | 颜色对比度自动测试 | 新 token | C0 | 每种主题 AA | `theme.test.js` |
 | CMP-92 | reduced motion 单一开关 | 新动画 | C0 | 全部动画即时/循环停止 | `motion.test.js` |
 | CMP-93 | 44px 触控、hover/press 分离、无选字/缩放 | 新组件 | C0 | 触控/焦点/无障碍 | `app-contract.test.js` |
@@ -203,6 +203,7 @@
 ```text
 xiaochao-tab
 xiaochao.theme.v1
+xiaochao.glass.v1
 xiaochao.input.v1.* / xiaochao.input.schemes.v1 / xiaochao.input.schemes.v2
 xiaochao.saves / xiaochao.flash-saves / xiaochao.mrp-saves
 xiaochao-play-history
