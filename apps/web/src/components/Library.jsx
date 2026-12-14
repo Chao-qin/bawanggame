@@ -2,9 +2,12 @@ import { Button } from 'antd-mobile'
 import { CloseOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { copyText } from '../clipboard.js'
 import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
+import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
 import { FLASH_GAMES } from '../games.js'
 import { filterGames } from '../list.js'
+import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
 import { backupFileName, exportGames, importGames, saveText } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
@@ -40,7 +43,7 @@ function GameRow({ title, items, onOpen }) {
   )
 }
 
-function GameMenu({ game, onStart, onSelect, onRemove, onClose }) {
+function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, shareable, shortcut, onClose }) {
   return <Sheet open={Boolean(game)} label="游戏选项" className="gameMenu" onClose={onClose}>
     {game && <>
       <div className="optionHead">
@@ -50,6 +53,8 @@ function GameMenu({ game, onStart, onSelect, onRemove, onClose }) {
       </div>
       <div className="optionBody">
         <Button className="optionButton" color="primary" onClick={() => { onStart(game); onClose() }}>启动</Button>
+        {shareable && <Button className="optionButton" onClick={() => { onShare(game); onClose() }}>复制链接</Button>}
+        {shortcut && <Button className="optionButton" onClick={() => { onShortcut(game); onClose() }}>添加到桌面</Button>}
         {game.local && <Button className="optionButton" onClick={() => { onSelect(game); onClose() }}>选择</Button>}
         {game.local && <Button className="optionButton optionDanger" color="danger" fill="outline" onClick={() => { onRemove(game); onClose() }}>卸载</Button>}
       </div>
@@ -203,6 +208,38 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     setRemoving(false)
   }
 
+  async function shareGame(game) {
+    const route = shareRoute(game, kind)
+    if (!route) {
+      setNotice({ text: '这款游戏没有在线来源，无法生成可恢复的链接。', failed: true })
+      return
+    }
+    try {
+      await copyText(absolutePlayUrl(route))
+      setNotice({ text: `已复制「${game.name}」的游戏链接，发给朋友即可直接开玩。` })
+    } catch (error) {
+      setNotice({ text: explain(error, '复制失败，请手动复制地址栏里的链接', 'share'), failed: true })
+    }
+  }
+
+  async function pinGame(game) {
+    if (busy) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const result = await createGameShortcut(game, shortcutRoute(game, kind))
+      setNotice({ text: result?.pinned === false
+        ? '已加入应用长按菜单的快捷方式（当前桌面不支持直接放置图标）。'
+        : result?.pinned === true
+          ? '已请求添加桌面图标，请在系统提示里确认。'
+          : '已添加桌面图标，点图标可直接进入游戏。' })
+    } catch (error) {
+      setNotice({ text: `添加桌面图标失败：${explain(error, '系统不支持或操作被取消', 'shortcut')}`, failed: true })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const all = useMemo(
     () => (kind === 'flash' ? FLASH_GAMES.concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games),
     [kind, server.games, javaGames, localFlash.games],
@@ -326,6 +363,10 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       <GameMenu
         game={menuGame}
         onStart={handlePlay}
+        shareable={Boolean(shareSource(menuGame))}
+        shortcut={canCreateGameShortcut()}
+        onShare={shareGame}
+        onShortcut={pinGame}
         onSelect={selectGame}
         onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : game.kind === 'flash' ? `卸载「${game.name}」及其存档？` : `卸载「${game.name}」？这会删除本机副本。`)}
         onClose={() => setMenuGame(null)}

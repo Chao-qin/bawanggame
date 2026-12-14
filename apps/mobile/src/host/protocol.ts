@@ -29,7 +29,7 @@ export function encodeHostMessage(type: string, payload?: unknown, id?: string):
 
 /** Host features the page may rely on; the page checks them before using a request type. The app announces only
  *  those it can serve on this device (hostCapabilities in App.tsx). */
-export type HostCapability = 'online.fetch' | 'orientation.lock' | 'files.share'
+export type HostCapability = 'online.fetch' | 'orientation.lock' | 'files.share' | 'shortcut.create'
 
 /** Script that settles the page's pending `request(type, payload)` with `result`. */
 export function resolveRequestScript(id: string, result: unknown): string {

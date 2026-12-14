@@ -1,0 +1,52 @@
+import { Button } from 'antd-mobile'
+import { CloseOutline, DownlandOutline } from 'antd-mobile-icons'
+import { useEffect, useState } from 'react'
+import { pickGuideReason } from '../app-guide.js'
+import { isEmbeddedHost } from '../online.js'
+import { APK_DOWNLOAD_URL } from '../updates.js'
+
+function isStandalone() {
+  return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
+}
+
+/**
+ * The web page's (never the app's) invitation to install the app. It shows at least once per open: as a soft card in
+ * the lobby, or a small non-blocking pill during a game. Closing it lasts until the next open.
+ */
+export function AppDownloadGuide({ variant = null }) {
+  const [reason] = useState(() => pickGuideReason())
+  const [visible, setVisible] = useState(false)
+  const [closed, setClosed] = useState(false)
+  const embedded = isEmbeddedHost()
+  const standalone = isStandalone()
+  const full = variant === 'lobby'
+
+  useEffect(() => {
+    if (!variant || closed || embedded || standalone || visible) return undefined
+    // The lobby card can arrive soon; during a game it waits until the first rush of play is over.
+    const timer = setTimeout(() => setVisible(true), full ? 2400 : 7000)
+    return () => clearTimeout(timer)
+  }, [variant, closed, embedded, standalone, visible, full])
+
+  if (!variant || !visible || closed || embedded || standalone) return null
+
+  const download = () => {
+    setClosed(true)
+    window.open(APK_DOWNLOAD_URL, '_blank', 'noopener')
+  }
+
+  return <aside className={full ? 'appGuide appGuideCard' : 'appGuide appGuidePill'} role="complementary"
+    aria-label="下载小潮霸王 App" aria-live="polite">
+    <div className="appGuideIcon" aria-hidden="true"><DownlandOutline /></div>
+    <div className="appGuideCopy">
+      <strong>{reason.title}</strong>
+      {full && <p>{reason.body}</p>}
+    </div>
+    <div className="appGuideActions">
+      <Button size="small" color="primary" onClick={download}>{full ? '下载 App' : '装 App'}</Button>
+      <Button size="small" fill="none" className="appGuideClose" onClick={() => setClosed(true)} aria-label="关闭下载提示">
+        <CloseOutline aria-hidden="true" />
+      </Button>
+    </div>
+  </aside>
+}

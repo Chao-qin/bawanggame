@@ -145,7 +145,8 @@ export function randomId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
-function normalizedUrl(value) {
+/** The canonical address two records of the same SWF are deduped by. */
+export function normalizedSwfUrl(value) {
   let url
   try { url = new URL(String(value), window.location.href) } catch (_) { throw flashError('invalid_url', '请输入有效的 SWF 地址') }
   if (!['http:', 'https:'].includes(url.protocol)) throw flashError('invalid_url', 'SWF 地址只能使用 HTTP 或 HTTPS')
@@ -183,7 +184,7 @@ export async function validateSwf(blob) {
 export const fetchSwf = (url) => withIdleWatch((watch) => readSwf(url, watch))
 
 async function readSwf(url, { signal, touch }) {
-  let sourceUrl = normalizedUrl(url)
+  let sourceUrl = normalizedSwfUrl(url)
   let response
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
     try {
@@ -197,7 +198,7 @@ async function readSwf(url, { signal, touch }) {
     if (redirects === MAX_REDIRECTS) throw flashError('redirect_error', 'SWF 重定向次数过多')
     const location = response.headers.get('location')
     if (!location) throw flashError('redirect_error', 'SWF 重定向地址不可用')
-    try { sourceUrl = normalizedUrl(new URL(location, sourceUrl).href) } catch (_) { throw flashError('redirect_error', 'SWF 重定向地址无效') }
+    try { sourceUrl = normalizedSwfUrl(new URL(location, sourceUrl).href) } catch (_) { throw flashError('redirect_error', 'SWF 重定向地址无效') }
   }
   if (!response) throw flashError('network_error', '无法下载 SWF')
   if (response.type === 'opaqueredirect') throw flashError('redirect_error', 'SWF 重定向需要目标站点允许跨域读取')
@@ -324,7 +325,7 @@ export async function addFromFile(file, metadata = {}) {
 
 /** Adds a SWF identified by `url`; `fetchBlob` fetches it some other way when the URL itself is not fetchable. */
 export async function addFromUrl(url, metadata = {}, fetchBlob) {
-  const sourceUrl = normalizedUrl(url)
+  const sourceUrl = normalizedSwfUrl(url)
   const dedupeKey = `url:${sourceUrl}`
   if (await has(dedupeKey)) throw alreadyExists()
   const blob = fetchBlob ? await validateSwf(await fetchBlob()) : await fetchSwf(sourceUrl)

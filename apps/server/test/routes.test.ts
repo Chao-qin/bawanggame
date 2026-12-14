@@ -159,6 +159,23 @@ describe('module routes', () => {
     expect(await head.text()).toBe('')
   })
 
+  it('serves Android App Links verification for the release certificate', async () => {
+    const response = await fetch(`${base}/.well-known/assetlinks.json`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    const links = await response.json()
+    expect(links).toEqual([{
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'com.xiaochao.bawang',
+        sha256_cert_fingerprints: ['28:D1:E1:20:E9:AA:A4:A4:A6:45:45:E4:30:07:58:A4:9A:A8:78:66:08:17:AA:62:A7:DF:64:1B:06:AF:17:3F'],
+      },
+    }])
+    expect((await fetch(`${base}/.well-known/assetlinks.json`, { method: 'HEAD' })).status).toBe(200)
+    expect((await fetch(`${base}/.well-known/assetlinks.json`, { method: 'POST' })).status).toBe(405)
+  })
+
   it('uses SITE_URL ahead of the request origin and rejects non-read methods', async () => {
     process.env.SITE_URL = 'https://games.example/base'
     try {

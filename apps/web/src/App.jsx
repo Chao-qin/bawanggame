@@ -17,7 +17,11 @@ import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
 import { DownloadAppButton } from './components/DownloadAppButton.jsx'
+import { AppDownloadGuide } from './components/AppDownloadGuide.jsx'
+import { DirectPlayGate } from './components/DirectPlayGate.jsx'
 import { DownloadTray } from './DownloadTray.jsx'
+import { ensureDirectGame, messageOf } from './direct-play.js'
+import { buildPlayRoute } from './share-links.js'
 import { NoticeCenter, UpdateNotices, useUpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
@@ -69,14 +73,7 @@ function routePath(route) {
   if (route.type === 'keyboard-test') return '/test/keyboard'
   if (route.type === 'keyboard') return route.scheme ? '/keyboard/scheme/' + encodeURIComponent(route.scheme) : '/keyboard'
   if (route.type === 'admin') return '/admin'
-  if (route.type === 'play') {
-    const params = new URLSearchParams()
-    params.set('tab', route.tab)
-    params.set('name', route.game.name || route.game.file)
-    if (route.game.local) params.set('local', '1')
-    const suffix = params.toString()
-    return '/play/' + encodeURIComponent(route.game.kind) + '/' + encodeURIComponent(route.game.file) + (suffix ? '?' + suffix : '')
-  }
+  if (route.type === 'play') return buildPlayRoute(route.game, route.tab)
   return '/library/' + route.tab
 }
 
@@ -596,10 +593,14 @@ export default function App() {
   const gameName = query.get('name') || gameFile.split('/').pop() || gameFile
   const gameLocal = query.get('local') === '1'
   const gameKind = params.kind
+  const gameSrc = query.get('src') || ''
+  const gameSourceId = query.get('id') || ''
+  const gameSourceUrl = query.get('url') || ''
+  const gameStoreCode = query.get('code') || ''
   // Same object for the same game across renders (see RuntimeFramePage).
   const game = useMemo(() => (routeType === 'play' && GAME_KINDS.has(gameKind) && gameFile
-    ? { kind: gameKind, file: gameFile, name: gameName, vendor: '', desc: '', size: 0, iconUrl: null, local: gameLocal }
-    : null), [routeType, gameKind, gameFile, gameName, gameLocal])
+    ? { kind: gameKind, file: gameFile, name: gameName, vendor: '', desc: '', size: 0, iconUrl: null, local: gameLocal, src: gameSrc, sourceId: gameSourceId, sourceUrl: gameSourceUrl, storeCode: gameStoreCode }
+    : null), [routeType, gameKind, gameFile, gameName, gameLocal, gameSrc, gameSourceId, gameSourceUrl, gameStoreCode])
   const route = routeType === 'play' && game
     ? routeForGame(game, query.get('tab') || tab)
     : routeType === 'keyboard-test'
@@ -615,7 +616,9 @@ export default function App() {
   const keyboardTest = route.type === 'keyboard-test'
   const keyboardSystem = route.type === 'keyboard'
   const adminPage = route.type === 'admin'
-  const directEntryStarted = useRef(false)
+  const directEntryPath = useRef('')
+  const directRun = useRef(0)
+  const [directOpen, setDirectOpen] = useState(null)
   const pendingDirectPlay = useRef(null)
   // Set while the app itself leaves a play route (exiting a game, or turning a direct link into lobby + game): only
   // navigations the user starts (back button, swipe, native back) go through the exit confirmation. Without it the
@@ -626,7 +629,10 @@ export default function App() {
   const blocker = useBlocker(shouldBlock)
 
   useEffect(() => {
-    if (!playing) exitingRef.current = false
+    if (!playing) {
+      exitingRef.current = false
+      directEntryPath.current = ''
+    }
   }, [playing])
 
   // One play per game entry, whichever document runs it (frame or app page); leaving the route ends it. A direct
@@ -678,17 +684,63 @@ export default function App() {
   // The blocker itself, not its state: a second back press while the question is open is another one.
   }, [blocker, requestBack])
 
+  // A shared link may name a game this device does not have. Resolve (and, when the link carries a source, download
+  // and install) before a player is mounted, so an unavailable game shows this page instead of a runtime failure.
+  const resolveDirectPlay = useCallback(async (requested) => {
+    const run = ++directRun.current
+    const update = (patch) => {
+      if (run === directRun.current) setDirectOpen({ status: 'working', game: requested.game, ...patch })
+    }
+    update({ label: '正在检查本机游戏…' })
+    try {
+      const resolved = await ensureDirectGame(requested.game, {
+        phase: ({ label, jobId }) => update({ label, jobId }),
+      })
+      if (run !== directRun.current) return
+      pendingDirectPlay.current = routePath({ ...requested, game: resolved })
+      setDirectOpen(null)
+      // The app's own redirect, not the player leaving a game: without this the blocker stopped it, popped an exit
+      // confirmation over a game that had not started, and the lobby navigation that followed relaunched the game.
+      exitingRef.current = true
+      navigate(routePath(routeForLibrary(requested.tab)), { replace: true })
+    } catch (error) {
+      if (run !== directRun.current) return
+      setDirectOpen({ status: 'error', game: requested.game, message: messageOf(error) })
+    }
+  }, [navigate])
+
+  const leaveDirectPlay = useCallback(() => {
+    directRun.current += 1
+    directEntryPath.current = ''
+    setDirectOpen(null)
+    exitingRef.current = true
+    if (blocker.state === 'blocked') {
+      blocker.proceed()
+      return
+    }
+    navigate(routePath(routeForLibrary(tab)), { replace: true })
+  }, [blocker, navigate, tab])
+
+  const retryDirectPlay = useCallback(() => {
+    if (route.type !== 'play') return
+    directEntryPath.current = routePath(route)
+    resolveDirectPlay(route)
+  }, [route, resolveDirectPlay])
+
+  useNativeBack(Boolean(directOpen), leaveDirectPlay, { escape: true })
+
+  useEffect(() => {
+    if (blocker.state === 'blocked' && directOpen) leaveDirectPlay()
+  }, [blocker, directOpen, leaveDirectPlay])
+
   // A game opened by direct link gets a library entry beneath it, so back and exit land in the lobby. The
   // pending game lives in a ref, not in that entry's history state: state survives, and returning to the
   // entry later (back from the game) would launch the game again.
   useEffect(() => {
-    if (route.type === 'play' && !location.state?.xiaochaoGameEntry && !directEntryStarted.current) {
-      directEntryStarted.current = true
-      pendingDirectPlay.current = routePath(route)
-      // The app's own redirect, not the player leaving a game: without this the blocker stopped it, popped an exit
-      // confirmation over a game that had not started, and the lobby navigation that followed relaunched the game.
-      exitingRef.current = true
-      navigate(routePath(routeForLibrary(route.tab)), { replace: true })
+    const path = route.type === 'play' ? routePath(route) : ''
+    if (route.type === 'play' && !location.state?.xiaochaoGameEntry && directEntryPath.current !== path) {
+      directEntryPath.current = path
+      resolveDirectPlay(route)
       return
     }
     if (route.type === 'library' && pendingDirectPlay.current) {
@@ -696,7 +748,7 @@ export default function App() {
       pendingDirectPlay.current = null
       navigate(target, { state: { xiaochaoGameEntry: true, originTab: route.tab } })
     }
-  }, [location.state, navigate, route])
+  }, [location.state, navigate, resolveDirectPlay, route])
 
   // The scroll events that follow a flick can still be in flight when a tap leaves the page. Reading the container
   // at the moment of leaving keeps the page's place, which the tab or the game returns to.
@@ -801,11 +853,13 @@ export default function App() {
     {keyboardSystem && <Suspense fallback={subPageLoading('键盘')}><KeyboardSystemPage scheme={route.scheme} onOpen={openScheme} onBack={closeSubPage} /></Suspense>}
     {adminPage && <Suspense fallback={subPageLoading('公告管理')}><AdminPage onBack={closeSubPage} /></Suspense>}
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
-    {playing && (FRAME_RUNTIME_KINDS.has(route.game.kind)
+    {playing && !directOpen && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
+    {directOpen && <DirectPlayGate direct={directOpen} onRetry={retryDirectPlay} onBack={leaveDirectPlay} />}
     {/* A framed runtime carries its own ball inside the frame, where it can stay in the letterbox around the game
         picture. The lobby's ball would sit on top of the frame as a second ball over the emulator. */}
-    {!(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
+    {!directOpen && !(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
+    <AppDownloadGuide variant={lobbyTab ? 'lobby' : playing && !directOpen ? 'play' : null} />
   </>
 }

@@ -23,6 +23,7 @@ const GeckoBrowserView = Platform.OS === 'android'
 const hostCapabilities: HostCapability[] = [
   ...(Platform.OS === 'android' ? ['online.fetch' as const] : []),
   ...(NativeModules.XiaochaoOrientation ? ['orientation.lock' as const] : []),
+  ...(NativeModules.XiaochaoShortcut ? ['shortcut.create' as const] : []),
   'files.share' as const,
 ]
 const deviceIdReady = loadDeviceId(RNFS, `${RNFS.DocumentDirectoryPath}/device-id`)
@@ -36,6 +37,12 @@ function AppContent() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [bridgeScript, setBridgeScript] = useState(() => injectedBridge(hostCapabilities))
+  // A shortcut or App Link may start the app before React does. The initial route waits for that hand-off, so the
+  // page's first load already points at the game instead of flashing the lobby.
+  const launchRouteRef = useRef('')
+  // The timestamp makes tapping the same shortcut twice a new request, so it navigates even when the route is equal.
+  const [launchRequest, setLaunchRequest] = useState<{ route: string; at: number } | null>(null)
+  const [launchReady, setLaunchReady] = useState(Platform.OS !== 'android')
   const [outdatedWebView, setOutdatedWebView] = useState<number | null>(null)
   // 「知道了」 holds until the app restarts; every page load announces itself again (app.ready).
   const webViewWarningDismissed = useRef(false)
@@ -56,17 +63,48 @@ function AppContent() {
       const [nextOrigin, deviceId, dismissed, read] = await Promise.all([startAssetServer(), deviceIdReady, closedNotices.load(), readNotices.load()])
       setBridgeScript(injectedBridge(hostCapabilities, { deviceId, platform: Platform.OS }, { dismissedNotices: dismissed, readNotices: read }))
       // The origin stays the same across launches (fixedPort.ts): the page itself must come from this version of the app,
-      // not from the WebView's cache.
-      setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}`)
+      // not from the WebView's cache. A launch route rides in the hash, which the site's router reads as a play page.
+      const launch = launchRouteRef.current
+      setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}${launch ? '#' + launch : ''}`)
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : String(startError))
     }
   }, [])
 
   useEffect(() => {
+    if (!launchReady) return undefined
     start().catch(() => {})
     return () => { stopAssetServer().catch(() => {}) }
-  }, [start])
+  }, [launchReady, start])
+
+  // Android delivers a launch route once (initial intent) and again for each shortcut/App Link while the app runs.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined
+    let alive = true
+    const apply = (route: unknown) => {
+      if (!alive || typeof route !== 'string' || !route.startsWith('/play/')) return
+      launchRouteRef.current = route
+      setLaunchRequest({ route, at: Date.now() })
+    }
+    const subscription = DeviceEventEmitter.addListener('xiaochaoLaunch', apply)
+    const pending = NativeModules.XiaochaoLaunch?.getLaunchRoute?.()
+    if (pending && typeof pending.then === 'function') {
+      pending.then((route: unknown) => apply(route)).catch(() => {}).finally(() => { if (alive) setLaunchReady(true) })
+    } else {
+      setLaunchReady(true)
+    }
+    return () => {
+      alive = false
+      subscription.remove()
+    }
+  }, [])
+
+  // An intent that arrives after the page is already loaded navigates it in place; a reload would lose game state.
+  useEffect(() => {
+    if (!origin || !launchRequest) return
+    const hash = '#' + launchRequest.route.replace(/^#/, '')
+    injectJavaScript(`if (window.location.hash !== ${JSON.stringify(hash)}) window.location.hash = ${JSON.stringify(hash)}; true;`)
+  }, [injectJavaScript, launchRequest, origin])
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -118,6 +156,17 @@ function AppContent() {
     }
     if (message.type === 'haptic') {
       dispatchHapticMessage(message, Vibration)
+      return
+    }
+    if (message.type === 'shortcut.create' && message.id) {
+      const id = message.id
+      const reply = (result: unknown) => injectJavaScript(resolveRequestScript(id, result))
+      const create = NativeModules.XiaochaoShortcut?.create
+      if (typeof create !== 'function') {
+        reply({ ok: false, error: '这台设备不支持桌面图标' })
+        return
+      }
+      NativeModules.XiaochaoShortcut.create(message.payload).then(reply, (cause: unknown) => reply({ ok: false, error: String(cause) }))
       return
     }
     if (message.type === 'files.share' && message.id) {

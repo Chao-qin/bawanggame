@@ -23,6 +23,20 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- Shared game links (https://bawanggame.asia/#/play/...) open the app when Android has verified the
+             /.well-known/assetlinks.json certificate. The custom scheme is what home-screen icons use. -->
+        <intent-filter android:autoVerify="true">
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="bawanggame.asia" />
+        </intent-filter>
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="xiaochao" />
+        </intent-filter>
       </activity>
     </application>
 </manifest>
