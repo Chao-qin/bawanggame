@@ -17,7 +17,7 @@ const bytesText = (bytes) => {
 }
 
 /** L1 设置: theme/material, the default phone keypad and local data. */
-export function SettingsPage({ onOpenSaves, onOpenProfile }) {
+export function SettingsPage({ onOpenSaves, onOpenProfile, onOpenBackup }) {
   const [theme, setTheme] = useTheme()
   const [glass, setGlass] = useGlass()
   const [keypad, setKeypad] = useKeypadPrefs('phone')
@@ -52,6 +52,7 @@ export function SettingsPage({ onOpenSaves, onOpenProfile }) {
 
     <SurfaceCard padding="none">
       <ListRow title="存档中心" subtitle="查看、导出、导入三套存档" actions={<Button size="small" fill="outline" onClick={onOpenSaves}>打开</Button>} />
+      <ListRow title="备份与恢复" subtitle="本机备份包、导入预览与云备份状态" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />
       <ListRow title="我的 / 设备" subtitle="本机玩家、存储和设备信息" actions={<Button size="small" fill="outline" onClick={onOpenProfile}>打开</Button>} />
       <ListRow title="本机存储" subtitle={storage ? `已用 ${bytesText(storage.usage)} / 可用 ${bytesText(storage.quota)}` : '读取中…'} meta="存档随站点数据清除" />
     </SurfaceCard>

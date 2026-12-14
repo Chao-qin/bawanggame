@@ -90,3 +90,9 @@ test('an unknown format and empty slots are refused', async () => {
 test('the package filename is stable and sortable', () => {
   assert.equal(savePackageFileName(new Date(2026, 11, 15, 9, 5).getTime()), 'xiaochao-saves-20261215-0905.json')
 })
+test('accepts an HTML5 save slot in the same package', async () => {
+  const html5 = { ...slot, platform: 'html5', gameKey: 'demo/index.html', gameName: '像素计数器', format: 'xiaochao-html5-saves', files: [{ path: 'save.json', data: textToBase64('{"count":3}'), encoding: 'utf8' }] }
+  const pkg = await createSavePackage({ slots: [html5] })
+  assert.equal(pkg.slots[0].platform, 'html5')
+  assert.equal(pkg.slots[0].gameKey, 'demo/index.html')
+})

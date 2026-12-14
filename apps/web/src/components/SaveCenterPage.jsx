@@ -258,6 +258,7 @@ export function SaveCenterPage({ deep = null }) {
       <header className="saveCenterGameHead">
         <div>
           <Text as="a" href={`#/saves/${group.platform}/${encodeURIComponent(group.gameKey)}`} size="heading">{group.gameName || group.gameKey}</Text>
+          <Text as="a" href={`#/games/${group.platform}/${encodeURIComponent(group.gameKey)}`} size="meta" tone="accent">详情</Text>
           <Text size="meta" tone="muted">{PLATFORM_LABEL[group.platform] || group.platform} · {group.rows.length} 槽</Text>
         </div>
         <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => run(`export-game:${group.gameKey}`, async () => {
