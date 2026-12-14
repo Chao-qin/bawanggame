@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { applyTheme, installTheme, readTheme, THEME_KEY, THEMES, writeTheme } from './theme.js'
+import { applyTheme, installTheme, readGlass, readTheme, GLASS_KEY, THEME_KEY, THEMES, writeGlass, writeTheme } from './theme.js'
 
 const css = readFileSync(new URL('./mobile-ui.css', import.meta.url), 'utf8')
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
@@ -76,6 +76,76 @@ test('without storage the choice still applies, and the runtime frame takes it f
   assert.equal(shown(frame), 'light')
 })
 
+test('glass is on by default and can be turned off without changing the theme', () => {
+  const win = fakeWindow({ light: true })
+  installTheme(win)
+  assert.equal(readGlass(win), true)
+  assert.equal(win.document.documentElement.dataset.glass, 'on')
+  writeGlass(false, win)
+  assert.equal(readGlass(win), false)
+  assert.equal(win.document.documentElement.dataset.glass, 'off')
+  assert.equal(win.stored[GLASS_KEY], 'off')
+  assert.equal(shown(win), 'light')
+  writeGlass(true, win)
+  assert.equal(win.document.documentElement.dataset.glass, 'on')
+  assert.equal(win.stored[GLASS_KEY], 'on')
+  assert.equal(shown(win), 'light')
+})
+
+test('a stored glass choice beats a parent-provided flag', () => {
+  const parent = fakeWindow()
+  parent.__XIAOCHAO_GLASS__ = 'on'
+  const win = fakeWindow({ parent })
+  installTheme(win)
+  assert.equal(readGlass(win), true)
+  writeGlass(false, win)
+  assert.equal(readGlass(win), false)
+  assert.equal(win.document.documentElement.dataset.glass, 'off')
+})
+
+test('glass changes reach another document through the storage event', () => {
+  const stored = {}
+  const app = fakeWindow({ stored })
+  const tab = fakeWindow({ stored })
+  installTheme(app)
+  installTheme(tab)
+  writeGlass(false, app)
+  tab.dispatchEvent(storageEvent(GLASS_KEY))
+  assert.equal(tab.document.documentElement.dataset.glass, 'off')
+  writeGlass(true, app)
+  tab.dispatchEvent(storageEvent(GLASS_KEY))
+  assert.equal(tab.document.documentElement.dataset.glass, 'on')
+})
+
+test('the boot script in index.html picks the same glass choice as the module', () => {
+  const boot = html.match(/<script>([\s\S]*?)<\/script>/)[1]
+  for (const stored of [{}, { [GLASS_KEY]: 'off' }, { [GLASS_KEY]: 'on' }]) {
+    for (const light of [false, true]) {
+      const expected = fakeWindow({ light, stored })
+      const actual = fakeWindow({ light, stored: { ...stored } })
+      applyTheme(expected)
+      new Function('window', 'document', boot)(actual, actual.document)
+      assert.equal(actual.document.documentElement.dataset.glass, expected.document.documentElement.dataset.glass)
+    }
+  }
+})
+
+test('glass tints app chrome without filtering the header box that hosts fixed sheets', () => {
+  assert.match(css, /\[data-glass\] :is\(\.header, \.headerBar\)::before/)
+  assert.match(css, /\[data-glass="on"\] :is\(\.header, \.headerBar\)::before,\s*\n\s*\[data-glass="on"\] \.adm-popup :is\(\.optionSheet, \.runtimeSheet\)/)
+  assert.doesNotMatch(css, /\[data-glass="on"\] \.header\s*\{[^}]*backdrop-filter/)
+  assert.doesNotMatch(css, /\[data-glass="on"\] \.runtimeSheetPanel\s*\{[^}]*backdrop-filter/)
+  assert.match(css, /\[data-glass\] \.adm-popup :is\(\.optionSheet, \.runtimeSheet\)/)
+  assert.match(css, /@supports \(\(backdrop-filter: blur\(1px\)\)/)
+  assert.match(css, /\[data-glass\] \.downloadBall::after/)
+  assert.doesNotMatch(css, /\[data-glass="on"\] \.downloadBall\s*\{[^}]*backdrop-filter/)
+  assert.doesNotMatch(css, /\[data-glass="on"\][^{]*\.playerStage/)
+  assert.doesNotMatch(css, /\[data-glass="on"\][^{]*\.playerCanvas/)
+  assert.match(css, /--ui-glass-tint: rgb\(255 252 245 \/ 0\.72\)/)
+  assert.match(css, /--ui-glass-scrim:/)
+  assert.match(css, /prefers-reduced-transparency: reduce/)
+})
+
 test('the boot script in index.html picks the same theme and browser colour as the module', () => {
   const boot = html.match(/<script>([\s\S]*?)<\/script>/)[1]
   for (const choice of [...THEMES.map(({ id }) => id), 'constructor', undefined]) {
@@ -86,6 +156,7 @@ test('the boot script in index.html picks the same theme and browser colour as t
         applyTheme(expected)
         new Function('window', 'document', boot)(actual, actual.document)
         assert.equal(shown(actual), shown(expected))
+        assert.equal(actual.document.documentElement.dataset.glass, expected.document.documentElement.dataset.glass)
         assert.equal(actual.meta.content, expected.meta.content)
       }
     }
