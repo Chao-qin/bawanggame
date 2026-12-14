@@ -9,9 +9,9 @@
 |---|---|---|
 | P0 | V2 设计收口 126/126、Text/毛玻璃基础 | 已完成（PR #154，main `d38b6bb`） |
 | P1 | 存档中心：统一包 v2、三运行时导出/导入、导入事务、自动备份、存档中心 UI | **核心已完成**：包/目录/适配器/UI/持久化快照/回滚；剩余孤儿存档、槽位时间轴 |
-| P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **进行中**：5 个原语 + 首页「继续游戏」+ 存档/设置/我的/公告/下载/设备/游戏详情/备份恢复深层页 + 键盘 L1–L2；账号云备份（V2.1）待做 |
-| P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | **接入中**：三玩家绑定 RuntimeHost；InputHost 路由键盘；Flash 画面盒由 DisplayHost 控制；J2ME/MRP 舞台覆盖已在 flag 后验证 |
-| P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | **进行中**：J2ME 大厅完成；Flash 房主视频+音频推流、客人画面与声音、按键 DataChannel、审批/移出/断线已完成并验证；生产 TURN 需部署配置 |
+| P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **本机范围已完成**：5 个原语 + 首页「继续游戏」+ 存档/设置/我的/公告/下载/设备/游戏详情/备份恢复深层页 + 键盘 L1–L2；账号云备份按蓝图归 V2.1，未接入 |
+| P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | **已接入**：三玩家绑定 RuntimeHost；InputHost 路由键盘；Flash 画面盒由 DisplayHost 控制；J2ME/MRP 舞台覆盖已在 flag 后验证；默认切换仍待真机矩阵 |
+| P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | **已完成**：J2ME 大厅；Flash 房主视频+音频推流、客人画面与声音、按键 DataChannel、审批/移出/断线、60s 保活；生产 TURN 需部署 `TURN_URL`/`TURN_SECRET` |
 | P5 | 新平台：HTML5 + 一个 libretro 核心 | **已完成**：HTML5 独立 origin/CSP 与存档桥完成；libretro 用自托管 EmulatorJS + FCEUmm 运行，启动/输入/电池存档/存档中心/退出已浏览器验证 |
 
 ### HTML5 独立 origin（2026-12-15）
@@ -93,6 +93,15 @@
 | P2 | 备份页在全槽跳过的导入上仍可确认，`beforeApply` 收到空 plan 后创建空快照并抛错 | 确认按钮按 `plan.apply.length` 禁用；`beforeApply` 对空 plan 直接返回；实测第二次导入显示「将导入 0 个」且按钮禁用、无错误 |
 | P2 | APK 内 HTML5 标签请求 `/__html5` 404 | build 时打包 `html5-games`、`html5/bridge.js` 并生成 manifest；RN host 读内嵌清单；`verify-web-assets` 校验；模拟器断网实测列表、启动与存档恢复 |
 
+### R3 validation 证据（2026-12-15）
+
+- Web：全部 7 个游戏/商城 tab、存档中心、备份、设置、我的、公告、下载、设备、联机、Flash 共享、游戏详情与直链均渲染；HTML5 桌面存档 3 → 退出重进 +1 次 → 4。
+- APK（API 35 模拟器，非真机）：`html5-games/manifest.json`、demo、`html5/bridge.js`、四个 FCEUmm 变体、reports、libretro ROM/manifest/runner、`bld/bt.js` 新旧键均在包内；飞行模式下列表 → 启动 → 点击计数 2 → 退出重进恢复 2；经典主机离线启动、A 键计数 0→1、退出重进恢复 1；logcat 无错误。
+- 网络：`/__ice` 返回默认 STUN + 600s TURN REST 凭据，credential 重算一致且不含 secret；无 TURN 时仅 STUN；`SITE_URL` 下 HTML5 回退带 CSP，无 `SITE_URL` 时无 CSP；断网列表给出明确失败提示。
+- 性能：Flash 共享同机 loopback 5.04s 131 帧 ≈ 26 FPS（headless SwiftShader，不代表真机/硬件浏览器）。
+- 测试：`pnpm test` 服务端 146、Web 547 全通过。
+- 仍缺：真实 Android 设备、iOS、真实 coturn 中继、真机性能；桌面无 WebGL2 的 headless libretro 仍会因 SwiftShader `GLctx` 失败（环境相关，Android 正常）。
+
 ## Review 记录
 
 | 轮次 | Pass | Reviewer | Base | Head | 结果 |
@@ -104,7 +113,7 @@
 | R2 | feature-audit | bailian-cli/qwen3.8-flash（medium） | 7d0a0d3 | 2a61a86 | fix_required：1 P2 + 7 P3（含 TURN 丢 STUN） |
 | R3 | diff | bailian-cli/qwen3.8-flash（low） | 7d0a0d3 | 21350e5 | 1 P2：空导入抛错；已在 ebd3862 修复 |
 | R3 | feature-audit | bailian-cli/qwen3.8-flash（medium） | 7d0a0d3 | ebd3862 | 1 P2：APK 内 HTML5 标签 404；已修复 |
-| R3 | validation | 待启动 | 7d0a0d3 | ebd3862 | 未开始 |
+| R3 | validation | bailian-cli/qwen3.8-flash（medium） | 7d0a0d3 | e6b9f80 | **pass**：无 P0–P2；P3 为环境/既有问题 |
 
 ## P1 实施顺序
 
