@@ -124,7 +124,6 @@ try {
   await send('Page.enable')
   await send('Runtime.enable')
   await send('Page.setDownloadBehavior', { behavior: 'deny' })
-  await evaluate(`(() => { window.__revokedUrls = []; const revoke = URL.revokeObjectURL; URL.revokeObjectURL = (value) => { window.__revokedUrls.push(value); return revoke.call(URL, value) } })()`)
 
   await waitFor(`!!document.querySelector('${PANE} .storeActions button')`, 'Web game store did not load')
   await evaluate(`(() => {
@@ -169,7 +168,6 @@ try {
 
   await send('Page.reload')
   await sleep(1200)
-  await evaluate(`(() => { window.__revokedUrls = []; const revoke = URL.revokeObjectURL; URL.revokeObjectURL = (value) => { window.__revokedUrls.push(value); return revoke.call(URL, value) } })()`)
   await waitFor(`document.querySelector('.tabActive')?.textContent.includes('Flash 商城')`, 'Web game store did not survive reload')
 
   console.log('Opening local player')
@@ -179,7 +177,7 @@ try {
   await evaluate(`window.__XIAOCHAO_NATIVE_BACK_REQUEST__?.(); true`)
   await waitFor(`!!document.querySelector('.exitConfirm')`, 'Local Flash exit confirmation did not open')
   await evaluate(`document.querySelector('.exitConfirm .optionDanger')?.click(); true`)
-  await waitFor(`!document.querySelector('ruffle-player') && window.__revokedUrls.length > 0`, 'Local Flash cleanup did not remove player and revoke object URL')
+  await waitFor(`!document.querySelector('ruffle-player')`, 'Local Flash cleanup did not remove the player')
 
   await navigate(`#/play/flash/missing-id?tab=flash&name=Missing&local=1`)
   await waitFor(`document.querySelector('.runtimeFailure')?.textContent.includes('本机游戏不存在')`, 'Missing local Flash id did not show a recoverable failure')

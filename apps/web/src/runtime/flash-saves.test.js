@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readSaveArea, savedSize, writeSaveArea } from './flash-saves.js'
+import { flashSaveScope, localFlashName, readSaveArea, savedSize, writeSaveArea } from './flash-saves.js'
 
 function storageOf(values) {
   const map = new Map(Object.entries(values))
@@ -80,4 +80,24 @@ test('a scoped save area stays on this host and matches a whole path segment', (
   assert.equal(storage.map.get('127.0.0.1/flash/game.swf/test'), 'D')
   assert.equal(storage.map.get('127.0.0.1/flash/my-game.swf/test'), 'B')
   assert.equal(storage.map.get('other/flash/game.swf/test'), 'C')
+})
+
+test('a downloaded game gets a stable virtual movie name for its own saves', () => {
+  assert.equal(localFlashName('0d6a53d0-3a0d-4c0f-b72d-08ff5c8fe4f9'), 'local-flash-0d6a53d0-3a0d-4c0f-b72d-08ff5c8fe4f9.swf')
+  assert.equal(localFlashName('same id'), localFlashName('same id'))
+  assert.equal(localFlashName('a/b:c'), 'local-flash-a_b_c.swf')
+  assert.equal(flashSaveScope({ file: 'sample-game.swf' }), 'sample-game.swf')
+  const id = 'record-1'
+  const scope = flashSaveScope({ file: id, local: true })
+  assert.equal(scope, localFlashName(id))
+  const storage = enumerable({
+    '127.0.0.1/local-flash-record-1.swf/highscore': 'A',
+    '127.0.0.1/local-flash-record-2.swf/highscore': 'B',
+    '/http://127.0.0.1:8080/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/highscore': 'old blob save',
+  })
+  assert.deepEqual(readSaveArea(storage, location, scope), { '127.0.0.1/local-flash-record-1.swf/highscore': 'A' })
+  assert.equal(writeSaveArea(storage, location, { '127.0.0.1/local-flash-record-1.swf/highscore': 'C' }, scope), true)
+  assert.equal(storage.map.get('127.0.0.1/local-flash-record-1.swf/highscore'), 'C')
+  assert.equal(storage.map.get('127.0.0.1/local-flash-record-2.swf/highscore'), 'B')
+  assert.equal(storage.map.get('/http://127.0.0.1:8080/8a3c1c0c-2a95-4d26-95c3-45d69d61e4cb/highscore'), 'old blob save')
 })

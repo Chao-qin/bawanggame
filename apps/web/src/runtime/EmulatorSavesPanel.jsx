@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input } from 'antd-mobile'
-import { flashSaveStamp, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
+import { flashSaveScope, flashSaveStamp, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
 
 /** Emulator-level save slots: a slot is the game's own save area (J2ME record stores and memory card, the MRP virtual
  *  file system, Ruffle's SharedObjects), so it works whether or not the game offers a save menu. A restore restarts the
@@ -43,6 +43,7 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
   const api = useRuntimeSaves(runtime)
   const flash = runtime === 'flash'
   const gameId = flash ? `flash:${game.file}` : ''
+  const flashScope = flash ? flashSaveScope(game) : ''
   const [slots, setSlots] = useState(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState('')
@@ -80,7 +81,7 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
     setBusy('save')
     setNotice(null)
     try {
-      if (flash) await saveFlashSaves(gameId, name, { scope: game.file })
+      if (flash) await saveFlashSaves(gameId, name, { scope: flashScope })
       else {
         if (!api) throw new Error('游戏还没有启动完成，稍后再试')
         await api.save(String(name || '').trim() || `存档 ${stamp(Date.now())}`)
@@ -100,7 +101,7 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
     setBusy(`load:${slot.key}`)
     setNotice(null)
     try {
-      if (flash) await restoreFlashSaves(slot.key, { scope: game.file })
+      if (flash) await restoreFlashSaves(slot.key, { scope: flashScope })
       else {
         if (!api) throw new Error('游戏还没有启动完成，稍后再试')
         await api.restore(slot.key)
@@ -140,7 +141,6 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
   const supported = flash || Boolean(RUNTIME_SAVES[runtime])
   const ready = supported && (flash || Boolean(api))
   if (!supported) return <p className="emulatorSavesNote">这个游戏类型没有模拟器存档。</p>
-  if (flash && game.local) return <p className="emulatorSavesNote">本机导入的 Flash 游戏由浏览器的临时地址加载，本地存档没有稳定的名字，模拟器存档槽不适用。重装前可用游戏库的「备份」保留游戏本体。</p>
   return <div className="emulatorSaves">
     <section className="runtimeSheetSection">
       <h3>保存当前进度</h3>

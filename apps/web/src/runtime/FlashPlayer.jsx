@@ -10,6 +10,7 @@ import { FlashKeypad } from './FlashKeypad.jsx'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashPlayerBox } from './flash-player-box.js'
+import { localFlashName } from './flash-saves.js'
 import { IME_BLUR_COOLDOWN_MS, IME_TAP_WINDOW_MS, shouldBlurImeFocus, tapAllowsIme } from './flash-ime.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
 import { INPUT_ENGINE_URL, screenKeypad } from '../keyboard/system.js'
@@ -155,7 +156,6 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
   useEffect(() => {
     let alive = true
     let player = null
-    let objectUrl = ''
     let cleaned = false
     let input = null
     let failures = null
@@ -170,10 +170,6 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
       player?.shadowRoot?.__xiaochaoKeyboardGuardCleanup?.()
       player?.remove()
       player = null
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl)
-        objectUrl = ''
-      }
     }
     function resetInput() {
       if (input && window.__XIAOCHAO_INPUT_CONTROLLER__ === input) delete window.__XIAOCHAO_INPUT_CONTROLLER__
@@ -245,15 +241,17 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           if (metadata?.width > 0 && metadata?.height > 0) setMovie({ width: metadata.width, height: metadata.height })
         })
         ensureActive()
-        let source = '/flash/' + encodeURIComponent(game.file)
+        const loading = player
         if (game.local) {
           const record = await getLocalFlash(game.file)
-          objectUrl = URL.createObjectURL(record.data)
-          source = objectUrl
+          const data = new Uint8Array(await record.data.arrayBuffer())
+          ensureActive()
+          // Play from data with a stable virtual movie URL. A blob: URL has a random id each launch, and Ruffle keys
+          // the game's own shared objects by that URL: the game would start with a fresh, empty save area every time.
+          await loading.ruffle().load({ data, swfFileName: localFlashName(game.file) })
+        } else {
+          await loading.ruffle().load('/flash/' + encodeURIComponent(game.file))
         }
-        ensureActive()
-        const loading = player
-        await loading.ruffle().load(source)
         if (!alive || !session.active) destroyDetachedPlayer(loading)
         ensureActive()
         // The on-screen keyboard, gamepads and remapped keyboard keys go through the shared input engine and reach the
