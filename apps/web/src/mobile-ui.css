@@ -1884,7 +1884,10 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 .appGuidePill .appGuideActions { pointer-events: auto; }
 .appGuidePill .appGuideActions .adm-button { min-width: 44px; min-height: 44px; padding-inline: 12px; font-size: 13px; }
 .appGuideClose {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   height: 44px;
   min-width: 44px;
