@@ -126,3 +126,33 @@ export function normalizeDisplaySettings(value = {}) {
     fullscreen: Boolean(value.fullscreen),
   }
 }
+
+/**
+ * The Flash stage box expressed through the DisplayHost contract. `fit` follows the player's existing choices:
+ * contain = aspect, width/height = that axis fills and the other is cropped. The 画面方案 zoom/offset is applied after.
+ */
+export function flashDisplayBox(fit, container, content, place = { zoom: 1, x: 0, y: 0 }) {
+  const cw = finite(container?.width)
+  const ch = finite(container?.height)
+  const iw = finite(content?.width)
+  const ih = finite(content?.height)
+  if (!(cw > 0 && ch > 0 && iw > 0 && ih > 0)) return null
+  const ratio = iw / ih
+  const zoom = Number.isFinite(Number(place.zoom)) ? Number(place.zoom) : 1
+  let width
+  let height
+  if (fit === 'width') {
+    width = cw * zoom
+    height = width / ratio
+  } else if (fit === 'height') {
+    height = ch * zoom
+    width = height * ratio
+  } else {
+    const box = computeDisplayBox({ container, content, mode: 'aspect' })
+    width = box.width * zoom
+    height = box.height * zoom
+  }
+  const x = Number.isFinite(Number(place.x)) ? Number(place.x) : 0
+  const y = Number.isFinite(Number(place.y)) ? Number(place.y) : 0
+  return { left: (cw - width) / 2 + x * cw, top: (ch - height) / 2 + y * ch, width, height }
+}

@@ -8,8 +8,11 @@ import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
 import { resolveMrpSource } from '../maopao.js'
 import { downloads } from '../downloads.js'
+import { useRuntimeHost } from './use-runtime-host.js'
 
 export function MrpPlayer({ game, onExit, onReady }) {
+  const hostAnchor = useRef(null)
+  useRuntimeHost({ runtime: 'mrp', game, containerRef: hostAnchor, saves: { flush: () => window.MrpSaves?.flush?.() } })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const callbacks = useRef({ onExit, onReady })
@@ -93,5 +96,5 @@ export function MrpPlayer({ game, onExit, onReady }) {
       cleanupRuntimeArtifacts()
     }
   }, [game.file])
-  return <div className="runtime-view">{loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}{error ? <RuntimeFailure message={error} /> : <PhoneMarkup mrp />}</div>
+  return <div ref={hostAnchor} className="runtime-view">{loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}{error ? <RuntimeFailure message={error} /> : <PhoneMarkup mrp />}</div>
 }
