@@ -6,10 +6,36 @@ export const HTML5_SAVE_PREFIX = 'xiaochao.html5.save.'
 const HTML5_AT_PREFIX = 'xiaochao.html5.at.'
 
 /** The frame URL for a catalogue file, or null for anything that tries to leave the catalogue folder. */
-export function html5FileUrl(file) {
+function originBase(origin) {
+  if (!origin) return ''
+  try {
+    const url = new URL(origin)
+    return /^https?:$/.test(url.protocol) ? url.origin : null
+  } catch { return null }
+}
+
+export function html5FileUrl(file, origin = '') {
   if (typeof file !== 'string' || !file || file.startsWith('/') || file.includes('\\') || file.includes('..')) return null
   if (!/^[\w.-]+(\/[\w.-]+)*\/index\.html$/i.test(file)) return null
-  return `/html5-games/${file}`
+  const base = originBase(origin)
+  if (base === null) return null
+  return `${base}/html5-games/${file}`
+}
+
+export function html5IsIsolatedOrigin(origin = '', appOrigin = '') {
+  if (!origin || !appOrigin) return false
+  try {
+    const game = new URL(origin)
+    const app = new URL(appOrigin)
+    if (!/^https?:$/.test(game.protocol) || !/^https?:$/.test(app.protocol)) return false
+    return game.origin !== app.origin
+  } catch { return false }
+}
+
+export function html5Sandbox(origin = '', appOrigin = '') {
+  return html5IsIsolatedOrigin(origin, appOrigin)
+    ? 'allow-scripts allow-same-origin allow-pointer-lock allow-forms'
+    : 'allow-scripts allow-pointer-lock allow-forms'
 }
 
 export function html5SaveKey(file) {

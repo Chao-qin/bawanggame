@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { html5FileUrl, html5SaveKey, readHtml5Message, readHtml5Save, writeHtml5Save } from './html5.js'
+import { html5FileUrl, html5IsIsolatedOrigin, html5Sandbox, html5SaveKey, readHtml5Message, readHtml5Save, writeHtml5Save } from './html5.js'
 import { exportHtml5Save, importHtml5Save, listHtml5Saves, removeHtml5Saves } from './runtime/html5-saves.js'
 
 function memoryStorage() {
@@ -16,12 +16,24 @@ function memoryStorage() {
 
 test('HTML5 frames stay inside the catalogue folder', () => {
   assert.equal(html5FileUrl('demo/index.html'), '/html5-games/demo/index.html')
+  assert.equal(html5FileUrl('demo/index.html', 'http://127.0.0.1:8115'), 'http://127.0.0.1:8115/html5-games/demo/index.html')
+  assert.equal(html5FileUrl('demo/index.html', 'https://games.example.com/'), 'https://games.example.com/html5-games/demo/index.html')
+  assert.equal(html5FileUrl('demo/index.html', 'javascript:alert(1)'), null)
+  assert.equal(html5FileUrl('demo/index.html', 'not a url'), null)
   assert.equal(html5FileUrl('my game/index.html'), null)
   assert.equal(html5FileUrl('../secrets/index.html'), null)
   assert.equal(html5FileUrl('/absolute/index.html'), null)
   assert.equal(html5FileUrl('demo/other.html'), null)
   assert.equal(html5FileUrl(''), null)
   assert.equal(html5FileUrl(null), null)
+})
+
+test('a separate game origin keeps same-origin inside the frame but not with the app', () => {
+  assert.equal(html5IsIsolatedOrigin('http://127.0.0.1:8115', 'http://127.0.0.1:8114'), true)
+  assert.equal(html5IsIsolatedOrigin('http://127.0.0.1:8114', 'http://127.0.0.1:8114'), false)
+  assert.equal(html5Sandbox('http://127.0.0.1:8115', 'http://127.0.0.1:8114'), 'allow-scripts allow-same-origin allow-pointer-lock allow-forms')
+  assert.equal(html5Sandbox('', 'http://127.0.0.1:8114'), 'allow-scripts allow-pointer-lock allow-forms')
+  assert.equal(html5Sandbox('javascript:alert(1)', 'http://127.0.0.1:8114'), 'allow-scripts allow-pointer-lock allow-forms')
 })
 
 test('HTML5 saves are per game and tolerate broken JSON', () => {

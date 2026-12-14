@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { html5FileUrl, html5SaveKey, readHtml5Message, readHtml5Save, writeHtml5Save, HTML5_APP_SOURCE } from '../html5.js'
+import { html5FileUrl, html5Sandbox, html5SaveKey, readHtml5Message, readHtml5Save, writeHtml5Save, HTML5_APP_SOURCE } from '../html5.js'
 import './html5-player.css'
 
 const storage = () => { try { return window.localStorage } catch { return null } }
@@ -10,9 +10,21 @@ export function HTML5Player({ game, onExit }) {
   const frame = useRef(null)
   const [status, setStatus] = useState('loading')
   const [notice, setNotice] = useState('')
-  const src = html5FileUrl(game.file)
+  const [origin, setOrigin] = useState('')
+  const [originKnown, setOriginKnown] = useState(false)
+  const src = originKnown ? html5FileUrl(game.file, origin) : null
 
   useEffect(() => {
+    let alive = true
+    fetch('/__html5', { method: 'HEAD' })
+      .then((response) => { if (alive) setOrigin(response.headers.get('x-html5-origin') || '') })
+      .catch(() => {})
+      .finally(() => { if (alive) setOriginKnown(true) })
+    return () => { alive = false }
+  }, [game.file])
+
+  useEffect(() => {
+    if (!src) return undefined
     const receive = (event) => {
       const target = frame.current?.contentWindow
       if (!target || event.source !== target) return
@@ -34,8 +46,9 @@ export function HTML5Player({ game, onExit }) {
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
-  }, [game.file, onExit])
+  }, [game.file, onExit, src])
 
+  if (!originKnown) return <div className="html5Stage html5StageError" role="status">正在确认游戏来源…</div>
   if (!src) return <div className="html5Stage html5StageError" role="alert">这个 HTML5 游戏的入口无效。</div>
   return <div className="html5Stage" data-status={status}>
     <iframe
@@ -43,7 +56,7 @@ export function HTML5Player({ game, onExit }) {
       className="html5Frame"
       title={game.name || 'HTML5 游戏'}
       src={src}
-      sandbox="allow-scripts allow-pointer-lock allow-forms"
+      sandbox={html5Sandbox(origin, window.location.origin)}
       allow="gamepad; fullscreen"
       onLoad={() => setStatus('loaded')}
     />
