@@ -53,7 +53,7 @@ export const SERVER_LISTS = {
   // the Node endpoint so its live catalog and icon extraction still work.
   j2me: { url: () => (isEmbeddedHost() ? '/jar-manifest.json' : '/__jars'), timeout: 8000, normalize: normalizeServerJar },
   maopao: { url: () => MRP_CATALOG_URL, timeout: 30000, normalize: normalizeMrpEntry },
-  html5: { url: () => '/__html5', timeout: 8000, normalize: normalizeHtml5 },
+  html5: { url: () => (isEmbeddedHost() ? '/html5-games/manifest.json' : '/__html5'), timeout: 8000, normalize: normalizeHtml5 },
   libretro: { url: () => (isEmbeddedHost() ? '/libretro-games/manifest.json' : '/__libretro'), timeout: 8000, normalize: normalizeLibretro },
 }
 

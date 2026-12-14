@@ -86,6 +86,13 @@
 | P3 | `TURN_URL` 简写丢弃默认 STUN，TURN 故障时 ICE 卡死 | 返回 `[默认 STUN, TURN]`，并补测试 |
 | P3 | `/__ice` 匿名签发短时凭据 | 已降为短时凭据；限流/房间绑定登记为后续任务 |
 
+### R3 修复
+
+| 级别 | 问题 | 修复 |
+|---|---|---|
+| P2 | 备份页在全槽跳过的导入上仍可确认，`beforeApply` 收到空 plan 后创建空快照并抛错 | 确认按钮按 `plan.apply.length` 禁用；`beforeApply` 对空 plan 直接返回；实测第二次导入显示「将导入 0 个」且按钮禁用、无错误 |
+| P2 | APK 内 HTML5 标签请求 `/__html5` 404 | build 时打包 `html5-games`、`html5/bridge.js` 并生成 manifest；RN host 读内嵌清单；`verify-web-assets` 校验；模拟器断网实测列表、启动与存档恢复 |
+
 ## Review 记录
 
 | 轮次 | Pass | Reviewer | Base | Head | 结果 |
@@ -95,7 +102,9 @@
 | R1 | validation | 待 R3 修复后执行（Android/WebView/网络/性能） | 7d0a0d3 | 4e51cdd | 未开始 |
 | R2 | diff | bailian-cli/qwen3.8-flash（low） | 7d0a0d3 | 2a61a86 | fix_required：1 P2 + 5 P3 |
 | R2 | feature-audit | bailian-cli/qwen3.8-flash（medium） | 7d0a0d3 | 2a61a86 | fix_required：1 P2 + 7 P3（含 TURN 丢 STUN） |
-| R3 | diff / feature-audit / validation | 待启动 | 7d0a0d3 | 本轮修复提交 | 未开始 |
+| R3 | diff | bailian-cli/qwen3.8-flash（low） | 7d0a0d3 | 21350e5 | 1 P2：空导入抛错；已在 ebd3862 修复 |
+| R3 | feature-audit | bailian-cli/qwen3.8-flash（medium） | 7d0a0d3 | ebd3862 | 1 P2：APK 内 HTML5 标签 404；已修复 |
+| R3 | validation | 待启动 | 7d0a0d3 | ebd3862 | 未开始 |
 
 ## P1 实施顺序
 
