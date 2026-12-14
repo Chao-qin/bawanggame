@@ -285,6 +285,10 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         if (job.updatedAt && now() - job.updatedAt > ttl) await storage.remove(job.id).catch(() => {})
         continue
       }
+      // A second restore (the tray mounts again after a framed game) must not replace the queue's live object with
+      // the older stored copy: that would clear `live` on a paused store download and let the center install it while
+      // its original caller is still waiting. The in-memory job is authoritative while this document owns it.
+      if (jobs.has(job.id)) continue
       // Records from before `ready` existed were removed when they completed; if one is still stored it was not
       // acknowledged either, so it gets the same recovery path.
       if (job.status === DOWNLOAD_STATUS.done) job.status = DOWNLOAD_STATUS.ready

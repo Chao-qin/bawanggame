@@ -478,3 +478,29 @@ test('ack ignores a task that is still downloading', async () => {
   assert.equal(queue.list()[0].status, 'downloading')
   await queue.cancel('game:live')
 })
+
+test('a second restore leaves the current document queue untouched', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(all, { chunk: 4 })
+  const queue = manager(store, fetcher.fetchImpl)
+  const promise = queue.start({ id: 'game:restore-live', url: '/jar/live.jar', label: 'L' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  await waitFor(() => queue.list()[0]?.loaded === 4)
+
+  // A tray remount calls restore() again; it must not turn the running job into an interrupted stored copy.
+  const again = await queue.restore()
+  assert.equal(again.length, 1)
+  assert.equal(again[0].status, 'downloading')
+  assert.equal(again[0].live, true)
+  assert.equal(again[0].loaded, 4)
+
+  queue.pause('game:restore-live')
+  await waitFor(() => queue.list()[0]?.status === 'paused')
+  const paused = await queue.restore()
+  assert.equal(paused[0].status, 'paused')
+  assert.equal(paused[0].live, true)
+  await queue.cancel('game:restore-live')
+  await promise.catch(() => {})
+})
