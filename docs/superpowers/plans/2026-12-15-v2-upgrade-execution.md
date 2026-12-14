@@ -1,0 +1,34 @@
+# V2 升级执行计划（单 PR）
+
+> 目标：在同一个 PR 内按 R1 蓝图推进 V2 主体功能；不发布版本。
+> 设计来源：`docs/superpowers/specs/2026-12-14-v2-upgrade-blueprint.md`、`2026-12-14-v2-design-system.md`、`2026-12-14-v2-runtime-systems.md`、`2026-12-14-v2-netplay-design.md`、`2026-12-14-v2-compatibility.md`。
+
+## 状态
+
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| P0 | V2 设计收口 126/126、Text/毛玻璃基础 | 已完成（PR #154，main `d38b6bb`） |
+| P1 | 存档中心：统一包 v2、三运行时导出/导入、导入事务、自动备份、存档中心 UI | **进行中** |
+| P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | 待开始 |
+| P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | 待开始 |
+| P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | 待开始 |
+| P5 | 新平台：HTML5 + 一个 libretro 核心（feature flag） | 待开始 |
+
+## P1 实施顺序
+
+1. `save-package.js`：包 v2（`formatVersion`、一槽多文件、`files[].checksum`、profile/settings），旧 J2ME JSON 包兼容。
+2. 运行时适配：
+   - J2ME：复用 `Saves.exportText/importText`。
+   - MRP：补 `export/import/copy`，自动槽 1 → 3。
+   - Flash：补槽位 `export/import/copy`，host 前缀归一化。
+3. `save-catalog.js`：统一行 `{platform, gameKey, gameName, slot, kind, at, bytes, format, formatVersion, files, capabilities}`；只读聚合，不复制第二事实源。
+4. 导入事务：导入前快照、逐槽比较 `at`、staging、失败回滚、逐槽报告。
+5. UI：存档中心列表、单游戏时间轴、导入预览、容量提示、孤儿存档。
+6. 验证：三运行时“存档 → 退出 → 重进 → 读档”；导出 → 清站点数据 → 导入 → 读档；旧包不覆盖新槽。
+
+## 不可破坏
+
+- 现有三套存储 DB 仍是唯一事实源；不迁移、不双写。
+- 旧槽、旧 J2ME 导出包、旧本地游戏备份继续可读。
+- J2ME/Flash/MRP 的启动、输入、退出、自动备份行为零回归。
+- 不改变现有路由；新增入口走 V2 导航。

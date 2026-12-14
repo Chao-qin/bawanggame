@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clearBlobSaveArea, flashSaveScope, localFlashName, readSaveArea, savedSize, writeSaveArea } from './flash-saves.js'
+import { clearBlobSaveArea, flashSaveScope, hostEntries, localFlashName, readSaveArea, relativeEntries, savedSize, writeSaveArea } from './flash-saves.js'
 
 function storageOf(values) {
   const map = new Map(Object.entries(values))
@@ -122,4 +122,21 @@ test('the unreachable blob-era save keys of this origin are cleared, others are 
   ])
   assert.equal(clearBlobSaveArea(null, { origin: 'http://127.0.0.1:8080' }), 0)
   assert.equal(clearBlobSaveArea(storage, {}), 0)
+})
+
+test('a portable Flash slot strips this host and puts it back on import', () => {
+  const entries = {
+    '127.0.0.1/flash/game.swf/highscore': 'A',
+    '127.0.0.1/flash/game.swf/level': 'B',
+    'other/flash/game.swf/highscore': 'C',
+  }
+  const relative = relativeEntries(entries, location)
+  assert.deepEqual(relative, {
+    'flash/game.swf/highscore': 'A',
+    'flash/game.swf/level': 'B',
+    'other/flash/game.swf/highscore': 'C',
+  })
+  assert.deepEqual(hostEntries({ 'flash/game.swf/highscore': 'A' }, location), {
+    '127.0.0.1/flash/game.swf/highscore': 'A',
+  })
 })

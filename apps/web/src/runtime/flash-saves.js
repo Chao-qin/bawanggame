@@ -153,6 +153,30 @@ export function savedSize(entries) {
   return Object.entries(entries || {}).reduce((total, [key, value]) => total + key.length + String(value).length, 0)
 }
 
+/** Strips this page's host so a slot can move to another device; keys from another host are kept as they are. */
+export function relativeEntries(entries, location = globalThis.location) {
+  const host = hostOf(location)
+  const prefix = host ? `${host}/` : ''
+  const out = {}
+  for (const [key, value] of Object.entries(entries || {})) {
+    if (typeof value !== 'string') continue
+    out[key.startsWith(prefix) ? key.slice(prefix.length) : key] = value
+  }
+  return out
+}
+
+/** Puts a portable slot back under this page's host. */
+export function hostEntries(entries, location = globalThis.location) {
+  const host = hostOf(location)
+  const prefix = host ? `${host}/` : ''
+  const out = {}
+  for (const [key, value] of Object.entries(entries || {})) {
+    if (typeof value !== 'string') continue
+    out[key.startsWith(`${host}/`) ? key : `${prefix}${key}`] = value
+  }
+  return out
+}
+
 export async function listFlashSaves(gameId) {
   const rows = await run('readonly', (store) => store.index('game').getAll(gameId))
   return (rows || []).filter((slot) => slot && slot.format === FLASH_SAVE_FORMAT).sort((a, b) => b.at - a.at)
@@ -163,12 +187,18 @@ export async function saveFlashSaves(gameId, name, { storage = globalThis.localS
   if (!Object.keys(entries).length) throw new Error('这个游戏还没有写入存档数据，先玩到游戏内存档后再试')
   const size = savedSize(entries)
   if (size > MAX_SLOT_BYTES) throw new Error('游戏存档过大，无法保存')
+  const slot = await makeSlot(gameId, name, entries, size)
+  await run('readwrite', (store) => store.put(slot))
+  return slot
+}
+
+async function makeSlot(gameId, name, entries, size = savedSize(entries)) {
   const slots = await listFlashSaves(gameId)
   const taken = new Set(slots.map((slot) => slot.name))
   const base = String(name || '').trim().slice(0, 40) || '存档'
   let chosen = base
   for (let index = 2; taken.has(chosen) && index < 1000; index += 1) chosen = `${base} (${index})`
-  const slot = {
+  return {
     format: FLASH_SAVE_FORMAT,
     version: 1,
     key: `${gameId}\n${chosen}`,
@@ -178,8 +208,43 @@ export async function saveFlashSaves(gameId, name, { storage = globalThis.localS
     size,
     entries,
   }
+}
+
+/** A slot as a portable record: the host prefix is stripped, so another device's host can put it back. */
+export async function exportFlashSlot(key, { location = globalThis.location } = {}) {
+  const slot = await run('readonly', (store) => store.get(key))
+  if (!slot || slot.format !== FLASH_SAVE_FORMAT) throw new Error('存档不存在')
+  return {
+    format: FLASH_SAVE_FORMAT,
+    version: 1,
+    game: slot.game,
+    name: slot.name,
+    at: slot.at,
+    entries: relativeEntries(slot.entries, location),
+  }
+}
+
+/** Puts a portable slot back under this page's host. It creates a slot, it does not overwrite the live save area. */
+export async function importFlashSlot(payload, { gameId, location = globalThis.location, name } = {}) {
+  if (!payload || payload.format !== FLASH_SAVE_FORMAT || !payload.entries || typeof payload.entries !== 'object') {
+    throw new Error('不是 Flash 存档')
+  }
+  if (!gameId) throw new Error('缺少游戏标识')
+  const entries = hostEntries(payload.entries, location)
+  const size = savedSize(entries)
+  if (!Object.keys(entries).length) throw new Error('存档没有数据')
+  if (size > MAX_SLOT_BYTES) throw new Error('游戏存档过大，无法导入')
+  const slot = await makeSlot(gameId, name || payload.name, entries, size)
   await run('readwrite', (store) => store.put(slot))
   return slot
+}
+
+export async function copyFlashSlot(key, name) {
+  const slot = await run('readonly', (store) => store.get(key))
+  if (!slot || slot.format !== FLASH_SAVE_FORMAT) throw new Error('存档不存在')
+  const copy = await makeSlot(slot.game, name || slot.name, { ...slot.entries })
+  await run('readwrite', (store) => store.put(copy))
+  return copy
 }
 
 export async function restoreFlashSaves(key, { storage = globalThis.localStorage, location = globalThis.location, scope = '' } = {}) {
