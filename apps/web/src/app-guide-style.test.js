@@ -30,4 +30,6 @@ test('the lobby card stacks its copy above a full-width download button', () => 
   const card = block(read('./mobile-ui.css'), '.appGuideCard')
   assert.match(card, /display:\s*grid/)
   assert.equal(declaration(block(read('./mobile-ui.css'), '.appGuideHead'), 'display'), 'flex')
+  // The base .appGuide only positions the guide now; the pill still needs its own one-line flex row.
+  assert.equal(declaration(block(read('./mobile-ui.css'), '.appGuidePill'), 'display'), 'flex')
 })
