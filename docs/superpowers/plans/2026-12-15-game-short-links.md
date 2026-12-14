@@ -15,7 +15,8 @@
    - `apps/web/src/short-links.js` 与测试。
    - `apps/web/src/components/Library.jsx`：先短链后回退。
 4. **部署配置**
-   - `Dockerfile`、`compose.yaml`、`nginx.conf`、`apps/web/vite.config.js`、`android-release.yml`、`.env.example`。
+   - `Dockerfile`、`compose.yaml`、`nginx.conf`、`apps/web/vite.config.js`、`android-release.yml`、`.env.example`、`render.yaml`。
+   - `SHORT_URL_ORIGIN`：短链写在 `www` 主机，避开已安装 APK 的 App Links；新 APK manifest 只认领 `/` 与 `/play/`。
 5. **文档与发版**
    - `.changeset/short-share-links.md`（minor）。
    - `docs/release.md` 补充短链配置。

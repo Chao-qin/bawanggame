@@ -14,6 +14,9 @@ services:
       LOG_DIR: /app/.data/reporting
       NOTICES_DIR: /app/.data/notices
       SHARE_DIR: /app/.data/share-links
+      # Short links use this origin so an installed Android APK (which claims the bare host) keeps the page in the
+      # browser and lets the server's 302 reach the game. Empty falls back to the request origin.
+      SHORT_URL_ORIGIN: "${SHORT_URL_ORIGIN:-https://www.bawanggame.asia}"
       # Empty keeps the notice admin API (and GitHub release sync) off.
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       FEISHU_APP_ID: "${FEISHU_APP_ID:-}"

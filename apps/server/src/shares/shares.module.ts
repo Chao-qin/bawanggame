@@ -2,7 +2,7 @@ import { All, Controller, HttpException, Inject, Module, Param, Req, Res } from 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { clientAddress } from '../common/http-response.js'
-import { configuredOrigin, requestOrigin } from '../common/site-origin.js'
+import { configuredOrigin, requestOrigin, shortOrigin } from '../common/site-origin.js'
 import { readBody } from '../reporting/reporting.module.js'
 import { normalizeShareRoute, ShareRouteError } from './share-route.js'
 import { ShareLinkStore } from './share-store.js'
@@ -137,7 +137,7 @@ class ShareLinksController {
     }
     try {
       const link = await this.store.create(route)
-      send(req, res, 200, { ...link, url: `${requestOrigin(req)}/s/${link.code}` }, origin)
+      send(req, res, 200, { ...link, url: `${shortOrigin(req)}/s/${link.code}` }, origin)
     } catch (error) {
       process.stderr.write(`Share link creation failed: ${error instanceof Error ? error.message : String(error)}\n`)
       send(req, res, 503, { error: 'share_unavailable' }, origin)

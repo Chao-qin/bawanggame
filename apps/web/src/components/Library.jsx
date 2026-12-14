@@ -83,6 +83,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const loading = server.loading || local.loading || localFlash.loading
   const failed = [server, local, localFlash].filter((source) => source.error)
   const settled = useRef(false)
+  const shareRun = useRef(0)
   if (!loading) settled.current = true
   const javaGames = useMemo(() => {
     if (kind !== 'j2me') return []
@@ -210,6 +211,9 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
 
   async function shareGame(game) {
+    // A second share must win over a slower answer for the first one; otherwise the clipboard and notice can end up
+    // describing the game the player shared before.
+    const run = ++shareRun.current
     const route = shareRoute(game, kind)
     if (!route) {
       setNotice({ text: '这款游戏没有在线来源，无法生成可恢复的链接。', failed: true })
@@ -221,12 +225,15 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     try {
       await copyText(absolutePlayUrl(route))
     } catch (error) {
-      setNotice({ text: explain(error, '复制失败，请手动复制地址栏里的链接', 'share'), failed: true })
+      if (run === shareRun.current) setNotice({ text: explain(error, '复制失败，请手动复制地址栏里的链接', 'share'), failed: true })
       return
     }
+    if (run !== shareRun.current) return
     let short = await createShortLink(route)
+    if (run !== shareRun.current) return
     if (short) {
       try { await copyText(short) } catch (_) { short = '' }
+      if (run !== shareRun.current) return
     }
     setNotice({ text: short
       ? `已复制「${game.name}」的短链接，发给朋友即可直接开玩。`

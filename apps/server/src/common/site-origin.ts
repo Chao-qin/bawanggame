@@ -27,6 +27,25 @@ export const HOST = /^[A-Za-z0-9.\-:[\]]+$/
  * used, believing X-Forwarded-Proto only from the loopback nginx in the Docker image. The result is always a valid
  * http(s) origin, so a short link, a canonical sitemap entry or a redirect never inherits an unusable Host.
  */
+/**
+ * The origin used on a newly created short link. It may differ from the canonical site origin: Android App Links
+ * claim the bare host, and an installed APK cannot resolve a `/s/` path, so short links use an origin the app does not
+ * claim (`SHORT_URL_ORIGIN`, production `https://www.bawanggame.asia`). Unset keeps the request's own origin, as for a
+ * self-hosted deployment with one host.
+ */
+export function shortOrigin(req: IncomingMessage, env: NodeJS.ProcessEnv = process.env) {
+  const value = String(env.SHORT_URL_ORIGIN ?? '').trim()
+  if (value) {
+    try {
+      const url = new URL(value)
+      if (url.protocol === 'http:' || url.protocol === 'https:') return url.origin
+    } catch {
+      // Fall through to the request origin.
+    }
+  }
+  return requestOrigin(req)
+}
+
 export function requestOrigin(req: IncomingMessage) {
   const configured = configuredOrigin()
   if (configured) return configured

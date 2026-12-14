@@ -20,6 +20,7 @@ describe('short share links HTTP', () => {
     vi.stubEnv('LOG_DIR', join(directory, 'reporting'))
     vi.stubEnv('SITE_URL', '')
     vi.stubEnv('RENDER_EXTERNAL_URL', '')
+    vi.stubEnv('SHORT_URL_ORIGIN', '')
     vi.stubEnv('ADMIN_PASSWORD', '')
     for (const key of ['FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_SPREADSHEET_TOKEN']) vi.stubEnv(key, '')
     vi.spyOn(process.stderr, 'write').mockReturnValue(true)
@@ -63,6 +64,15 @@ describe('short share links HTTP', () => {
     const head = await fetch(link.url, { method: 'HEAD', redirect: 'manual' })
     expect(head.status).toBe(302)
     expect(head.headers.get('location')).toBe(`${base}/#${route}`)
+  })
+
+  it('mints short URLs on the configured short host while redirecting to the canonical request origin', async () => {
+    vi.stubEnv('SHORT_URL_ORIGIN', 'https://www.bawanggame.asia')
+    const link = await (await post({ route })).json() as { code: string; url: string }
+    expect(link.url).toBe(`https://www.bawanggame.asia/s/${link.code}`)
+
+    const redirect = await fetch(`${base}/s/${link.code}`, { redirect: 'manual' })
+    expect(redirect.headers.get('location')).toBe(`${base}/#${route}`)
   })
 
   it('answers unknown codes with a readable 404 and refuses other methods', async () => {

@@ -44,6 +44,8 @@ PR 和 `main` 的推送由 `CI` workflow 检查：版本字段、Web 构建、�
 | GitHub 仓库变量 | `NOTICES_URL` | 发版流程传给 `VITE_NOTICES_URL`，见上文「仓库需要的配置」 |
 | 构建变量 | `VITE_SHARE_URL` | 可选。短链接口地址；`off` 关闭短链并回退长链接。网页默认同源 `/api/share-links`，APK 默认请求 `https://bawanggame.asia/api/share-links` |
 | GitHub 仓库变量 | `SHARE_URL` | 可选。发版流程传给 `VITE_SHARE_URL`；不设置时 APK 使用生产短链接口 |
+| 服务端环境变量 | `SHARE_DIR` | 短链映射目录，默认 `.data/share-links`（Docker 镜像为 `/app/.data/share-links`，Compose 挂了持久卷 `share-links`） |
+| 服务端环境变量 | `SHORT_URL_ORIGIN` | 新短链使用的站点源，默认 `https://www.bawanggame.asia`。Android App Links 认领 `bawanggame.asia`，`/s/<code>` 留在浏览器后由服务端 302 进入游戏；留空则使用请求自身的源 |
 
 后台的会话 Cookie 带 `Secure`，浏览器只在 HTTPS 或本机 `localhost` 上保存它，所以 `#/admin` 必须通过 HTTPS 或在服务器本机打开；用普通 HTTP 访问时能登录但会话保存不下来，页面会提示。同一 IP 1 分钟内输错 5 次密码会被锁 1 分钟；服务在反向代理后面时所有人可能共用一个 IP，输错过多会让所有人暂时无法登录（已登录的不受影响）。
 
