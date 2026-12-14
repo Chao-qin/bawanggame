@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { DownloadBallAlertIcon, DownloadBallDoneIcon, DownloadBallIcon } from './components/DownloadBallIcons.jsx'
 import { DOWNLOAD_STATUS } from './downloads.js'
 import { canInstall, installDownloaded, resumeDownloaded } from './download-install.js'
 import { readable } from './readable.js'
@@ -280,6 +281,16 @@ export function DownloadTray() {
   const current = active.find((job) => job.status === DOWNLOAD_STATUS.downloading) || active[0] || attention[0] || ready[0]
   const percent = overallPercent(visible)
   const jobIds = JSON.stringify(visible.map((job) => job.id))
+  // One colour and one mark for the whole ball: a task that stopped outranks new bytes, which outrank "ready".
+  const ballTone = attention.length
+    ? (attention.some((job) => job.status === DOWNLOAD_STATUS.failed) ? 'danger' : 'warn')
+    : active.length ? 'accent' : 'ready'
+  const BallIcon = ballTone === 'danger' || ballTone === 'warn' ? DownloadBallAlertIcon
+    : ballTone === 'ready' ? DownloadBallDoneIcon : DownloadBallIcon
+  // A percentage only reads when the ball is whole; the docked half keeps the mark instead, and its ring carries the
+  // percentage across the visible semicircle.
+  const showPercent = !docked && ballTone === 'accent' && percent !== null
+  const spinning = !docked && percent === null && active.some((job) => job.status === DOWNLOAD_STATUS.downloading)
 
   const bump = () => setNudge((value) => value + 1)
   const flash = (text, failed = false) => {
@@ -471,19 +482,26 @@ export function DownloadTray() {
 
   const summary = percent === null ? `${visible.length} 个任务` : `${visible.length} 个任务 · ${percent}%`
   return <>
-    <div className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}`}
+    <div className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}${peek ? ' peek' : ''}`}
       style={{ top: `${top}px` }} data-count={visible.length}>
-      <button ref={ballRef} type="button" className="downloadBall" aria-label={`下载中心，${summary}`}
-        aria-expanded={open} onClick={onBallClick}
+      <button ref={ballRef} type="button" className={'downloadBall' + (spinning ? ' downloadBallSpinning' : '')}
+        data-tone={ballTone} aria-label={`下载中心，${summary}`} aria-expanded={open} onClick={onBallClick}
         onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}>
-        <span className="downloadBallRing" style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg` }} aria-hidden="true" />
+        <span className={'downloadBallRing' + (spinning ? ' downloadBallRingSpinning' : '')}
+          style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg`, '--ball-progress-half': `${percent * 1.8}deg` }}
+          aria-hidden="true" />
         <span className="downloadBallCore" aria-hidden="true">
-          {percent === null ? <span className="downloadBallGlyph">↓</span> : <span className="downloadBallPercent">{percent}</span>}
+          {showPercent
+            ? <span className="downloadBallReadout">
+              <span className="downloadBallReadoutIcon"><DownloadBallIcon /></span>
+              <span className="downloadBallPercent">{percent}<span className="downloadBallPercentSign">%</span></span>
+            </span>
+            : <span className="downloadBallIcon"><BallIcon /></span>}
         </span>
         {visible.length > 1 && <span className="downloadBallCount" aria-hidden="true">{visible.length}</span>}
         {(attention.length > 0 || installable.length > 0) && <span className="downloadBallAlert" aria-hidden="true" />}
       </button>
-      {peek && current && <span className="downloadBallPeek" role="status">
+      {peek && current && <span className="downloadBallPeek" data-tone={ballTone} role="status">
         <strong>{current.label || '下载任务'}</strong>
         <span>{stateOf(current).label}{percent !== null ? ` · ${percent}%` : ''}</span>
       </span>}

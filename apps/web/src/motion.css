@@ -11,8 +11,11 @@
   /* Repeating placeholders and boot marks. */
   --ui-motion-loop: 1400ms;
   --ui-motion-boot: 1600ms;
+  /* Indeterminate progress: one even turn, no acceleration. */
+  --ui-motion-spin: 1100ms;
   --ui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ui-ease-in-out: ease-in-out;
+  --ui-ease-constant: linear;
 }
 /* The player's system setting wins over every component: loops stop, entrances finish at once, smooth scrolling
    becomes an instant jump. `!important` is deliberate: this rule must beat component and library styles that load
