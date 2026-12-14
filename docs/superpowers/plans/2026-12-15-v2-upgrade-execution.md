@@ -8,9 +8,9 @@
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | P0 | V2 设计收口 126/126、Text/毛玻璃基础 | 已完成（PR #154，main `d38b6bb`） |
-| P1 | 存档中心：统一包 v2、三运行时导出/导入、导入事务、自动备份、存档中心 UI | **进行中** |
-| P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | 待开始 |
-| P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | 待开始 |
+| P1 | 存档中心：统一包 v2、三运行时导出/导入、导入事务、自动备份、存档中心 UI | **核心已完成**：包/目录/适配器/UI/持久化快照/回滚；剩余孤儿存档、槽位时间轴 |
+| P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **进行中**：前 5 个原语完成，继续游戏/深层页待做 |
+| P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | **契约完成**：KernelRegistry/DisplayHost/InputHost/RuntimeHost；J2ME/Flash/MRP 接入待做 |
 | P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | 待开始 |
 | P5 | 新平台：HTML5 + 一个 libretro 核心（feature flag） | 待开始 |
 
