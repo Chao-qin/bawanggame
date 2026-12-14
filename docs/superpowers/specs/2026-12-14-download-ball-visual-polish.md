@@ -28,6 +28,8 @@
 - `apps/web/src/DownloadTray.jsx`：球状态色、图标选择、整球/半球内容与环角度变量。
 - `apps/web/src/mobile-ui.css`：球、环、核心、角标、提醒点、气泡的样式与停靠态规则。
 - `apps/web/src/motion.css`：`--ui-motion-spin`、`--ui-ease-constant` token。
+- `apps/web/verify-downloads.mjs`：双任务左右停靠的图标/角标几何检查。
+- `apps/web/src/theme.test.js`：状态色角标前景对比对。
 - `.changeset/download-ball-polish.md`。
 
 ## 不可破坏的现有行为
