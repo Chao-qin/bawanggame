@@ -168,7 +168,15 @@ try {
   const reselected = await evaluate(`document.querySelector('.main').scrollTop`)
   check('STATE-2 active tab tap returns to the top', reselected === 0, { reselected })
 
-  // STATE-3: refreshing data does not yank the list to the top.
+  // STATE-3: refreshing data does not yank the list to the top. The library heading no longer carries a 刷新 button,
+  // so exercise the same contract on the Java store, whose heading still does.
+  await evaluate(`(() => {
+    const tab = [...document.querySelectorAll('.tabs .tab')].find((item) => item.textContent.includes('Java 商城'))
+    tab?.click()
+    return Boolean(tab)
+  })()`)
+  await waitFor(`document.querySelectorAll('.storeCard').length > 0`, 'the Java store list for the refresh check', 200)
+  await sleep(500)
   await evaluate(`document.querySelector('.main').scrollTop = 800; true`)
   await sleep(300)
   const refreshed = await evaluate(`(() => {
@@ -180,6 +188,9 @@ try {
   await sleep(1500)
   const afterRefresh = await evaluate(`(() => { const main = document.querySelector('.main'); return { top: main.scrollTop, max: main.scrollHeight - main.clientHeight } })()`)
   check('STATE-3 refresh keeps the scroll position', refreshed === true && afterRefresh.top > 0 && afterRefresh.top === Math.min(800, afterRefresh.max), { refreshed, afterRefresh })
+  await evaluate(`document.querySelectorAll('.tabs .tab')[0].click(); true`)
+  await waitFor(`document.querySelectorAll('.card').length > 0`, 'the Java library after the refresh check', 200)
+  await sleep(500)
 
   // TOUCH-1/2: hover is inert on touch; the press state answers.
   const tabSelector = '.tabs .tab:not(.tabActive)'
