@@ -12,7 +12,13 @@
 | P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **进行中**：5 个原语 + 首页「继续游戏」+ 存档/设置/我的/公告/下载/设备详情深层页 + 键盘 L1–L2；游戏详情/云备份待做 |
 | P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | **接入中**：三玩家绑定 RuntimeHost；InputHost 路由键盘；Flash 画面盒由 DisplayHost 控制；J2ME/MRP 舞台覆盖已在 flag 后验证 |
 | P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | **进行中**：J2ME 大厅页与 Flash 共享控制大厅（创建/审批/移出/断线清理）完成并验证；媒体与按键 DataChannel 待做 |
-| P5 | 新平台：HTML5 + 一个 libretro 核心（feature flag） | **进行中**：HTML5 平台完成；libretro 的 Node 核心合同（FCEUmm + 自制 ROM）已验证，浏览器核心宿主仍被预构建内核运行时阻塞 |
+| P5 | 新平台：HTML5 + 一个 libretro 核心（feature flag） | **进行中**：HTML5 独立 origin/CSP 与存档桥完成；libretro 的 Node 核心合同（FCEUmm + 自制 ROM）已验证，浏览器核心宿主仍被预构建内核运行时阻塞 |
+
+### HTML5 独立 origin（2026-12-15）
+
+- 主站设置 `HTML5_PORT` 后额外监听游戏 origin；`HTML5_ORIGIN` 写入 `/__html5` 的 `X-Html5-Origin`，播放器据此把 iframe 指向独立 origin。
+- 游戏 origin 只服务 `/html5-games/` 与 `/html5/bridge.js`，返回 CSP（`default-src 'none'`、脚本/样式仅 self、`connect-src 'self'`、`base-uri 'none'`、`form-action 'none'`）、`nosniff`、`no-referrer`。
+- 独立 origin 下 iframe 保留 `allow-same-origin` 让游戏使用自己的站点存储，但与主站跨源；同源回退仍使用无 `allow-same-origin` 的 opaque sandbox。
 
 ### libretro 核心合同（2026-12-15）
 

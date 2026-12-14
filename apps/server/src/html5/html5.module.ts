@@ -38,7 +38,11 @@ class Html5Controller {
   @All('__html5')
   async list(@Res() res: ServerResponse) {
     const games = await this.html5.list()
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' })
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      'X-Html5-Origin': (process.env.HTML5_ORIGIN ?? '').trim(),
+    })
     res.end(JSON.stringify(games))
   }
 }
