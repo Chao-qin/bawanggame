@@ -1,5 +1,5 @@
 // HTML5 games run in a sandboxed frame without same-origin access. The app owns their saves and passes them over the
-// bridge (public/html5/bridge.js); these helpers keep the URL and the stored JSON in one place.
+// bridge (/html5/bridge.js); these helpers keep the URL and the stored JSON in one place.
 export const HTML5_BRIDGE_SOURCE = 'xiaochao-html5'
 export const HTML5_APP_SOURCE = 'xiaochao-app'
 export const HTML5_SAVE_PREFIX = 'xiaochao.html5.save.'
