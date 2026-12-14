@@ -2,6 +2,7 @@ import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { copyText } from '../clipboard.js'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
+import { acceptCandidate, acceptGuestOffer, keyMessage } from '../runtime/flash-share.js'
 import { Chip } from './Chip.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
@@ -16,7 +17,7 @@ const savedName = () => {
 /** L1 Flash 共享控制大厅: create/join a /__play room. The host approves guests and may kick them; the host player
  *  still streams the game, so this page only owns the signaling half until a game is opened. */
 export function FlashNetplayPage() {
-  const [mode, setMode] = useState('create')
+  const [mode, setMode] = useState('join')
   const [name, setName] = useState(() => savedName() || `Player${Math.floor(Math.random() * 90) + 10}`)
   const [pass, setPass] = useState('')
   const [gameId, setGameId] = useState('')
@@ -29,10 +30,20 @@ export function FlashNetplayPage() {
   const [requests, setRequests] = useState([])
   const socket = useRef(null)
   const meRef = useRef(null)
+  const guestPc = useRef(null)
+  const guestChannel = useRef(null)
+  const pendingIce = useRef([])
+  const video = useRef(null)
+  const [remote, setRemote] = useState(null)
 
   useEffect(() => { meRef.current = me }, [me])
 
   const close = () => {
+    guestPc.current?.close()
+    guestPc.current = null
+    guestChannel.current = null
+    pendingIce.current = []
+    setRemote(null)
     socket.current?.close()
     socket.current = null
     setStatus('idle')
@@ -40,7 +51,7 @@ export function FlashNetplayPage() {
     setPeers([])
     setRequests([])
   }
-  useEffect(() => () => socket.current?.close(), [])
+  useEffect(() => () => { guestPc.current?.close(); socket.current?.close() }, [])
 
   const send = (message) => {
     const ws = socket.current
@@ -56,10 +67,11 @@ export function FlashNetplayPage() {
     const ws = new WebSocket(flashPlayUrl({ mode, room: mode === 'join' ? room.trim().toLowerCase() : '', name: name.trim() }))
     socket.current = ws
     ws.onopen = () => send({ t: 'auth', pass, gameId: gameId.trim() })
-    ws.onmessage = (event) => {
+    ws.onmessage = async (event) => {
       const message = readPlayMessage(event.data)
       if (!message) return
       if (message.type === 'ready') {
+        meRef.current = message
         setMe(message)
         setStatus('ready')
         if (message.role === 'host') setNotice('房间已创建，把房间号发给朋友')
@@ -69,6 +81,24 @@ export function FlashNetplayPage() {
       if (message.type === 'wait') { setStatus('waiting'); return }
       if (message.type === 'peers') { setPeers(message.list); setRequests((list) => list.filter((item) => !message.list.some((peer) => peer.id === item.id))); return }
       if (message.type === 'joinreq') { setRequests((list) => [...list.filter((item) => item.id !== message.id), message]); return }
+      if (message.type === 'signal' && meRef.current?.role === 'guest') {
+        if (message.payload?.type === 'offer') {
+          guestPc.current?.close()
+          const link = await acceptGuestOffer({
+            sdp: message.payload.sdp,
+            send: (payload) => send({ t: 'sig', to: '', payload }),
+            onStream: setRemote,
+            onState: (state) => { if (state === 'failed' || state === 'closed') setRemote(null) },
+          })
+          guestPc.current = link.pc
+          guestChannel.current = link.channel
+          for (const candidate of pendingIce.current.splice(0)) await acceptCandidate(link.pc, candidate)
+        } else if (message.payload?.type === 'candidate') {
+          if (guestPc.current) await acceptCandidate(guestPc.current, message.payload.candidate)
+          else pendingIce.current.push(message.payload.candidate)
+        }
+        return
+      }
       if (message.type === 'error') { setError(message.message); setStatus('error'); ws.close(); return }
     }
     ws.onerror = () => { setError('共享控制服务连接失败'); setStatus('error') }
@@ -95,14 +125,42 @@ export function FlashNetplayPage() {
   }
 
   const isHost = me?.role === 'host'
+  const isGuest = me?.role === 'guest'
   const otherPeers = peers.filter((peer) => peer.id !== me?.id)
+
+  useEffect(() => {
+    if (!video.current || !remote) return
+    video.current.srcObject = remote
+    video.current.play?.().catch(() => {})
+  }, [remote])
+
+  useEffect(() => {
+    if (!isGuest || !remote) return undefined
+    const channel = () => guestChannel.current?.current
+    const down = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return
+      const ch = channel()
+      if (ch?.readyState !== 'open') return
+      ch.send(keyMessage('down', event.code))
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(event.code)) event.preventDefault()
+    }
+    const up = (event) => {
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return
+      const ch = channel()
+      if (ch?.readyState === 'open') ch.send(keyMessage('up', event.code))
+    }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+  }, [isGuest, remote])
   return <div className="settingsPage">
     <SurfaceCard padding="md">
       <Text as="h2" size="heading">{mode === 'create' ? '创建共享房间' : '加入共享房间'}</Text>
-      <Text size="meta" tone="muted">同一款 Flash 游戏由房主运行并分享画面；客人按键会送进这个唯一游戏，房主可以随时移出客人。</Text>
+      <Text size="meta" tone="muted">房主在 Flash 游戏内点「共享」创建房间；客人在下面加入后会看到房主画面，按键会送进这个唯一游戏。</Text>
       <div className="settingsChips" role="group" aria-label="房间模式">
-        <Chip selected={mode === 'create'} onClick={() => { close(); setMode('create') }}>创建</Chip>
         <Chip selected={mode === 'join'} onClick={() => { close(); setMode('join') }}>加入</Chip>
+        <Chip selected={mode === 'create'} onClick={() => { close(); setMode('create') }}>仅开房</Chip>
       </div>
     </SurfaceCard>
 
@@ -130,6 +188,10 @@ export function FlashNetplayPage() {
 
     {status === 'waiting' && <StateView state="loading" title="等待房主同意" description="房主同意后会自动进入房间。" />}
     {error && <StateView state="error" title="共享控制失败" description={error} />}
+    {isGuest && status === 'ready' && <SurfaceCard padding="md">
+      {remote ? <video ref={video} className="flashShareVideo" autoPlay playsInline muted tabIndex={0} aria-label="房主画面" /> : <Text size="meta" tone="muted">正在接收房主画面…</Text>}
+      <Text size="meta" tone="muted">{remote ? '按键会送进房主的游戏；点画面后可直接使用键盘。' : '房主同意并完成连接后，画面会自动出现。'}</Text>
+    </SurfaceCard>}
     {status === 'ready' && <SurfaceCard padding="none">
       <ListRow title={isHost ? `房间 ${me?.room}` : '已进入房间'} subtitle={isHost ? (pass ? '需要密码' : '无密码') : `房主房间 ${me?.room}`} meta={isHost ? '房主' : '客人'} />
       {gameId && isHost && <ListRow title="游戏标识" subtitle={gameId} />}

@@ -7,6 +7,7 @@ import { observeResize } from './observe-resize.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
 import { FlashKeypad } from './FlashKeypad.jsx'
+import { FlashSharePanel } from './FlashSharePanel.jsx'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashDisplayBox } from './display-host.js'
@@ -214,6 +215,9 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           forceAlign: true,
           // 播放器自带的启动标志和右键菜单会露出播放器的名字。
           splashScreen: false,
+          // Canvas rendering keeps the picture readable by `captureStream` for shared control; the WebGL surface is
+          // not reliably readable after a frame is composited.
+          preferredRenderer: 'canvas',
           contextMenu: 'off',
           // Ruffle 自带的默认字体只有拉丁字形，使用设备字体（_sans、宋体等）的中文文本会整段不显示。
           // 附带中文字体并把默认字体都指向它；未知字体名在 Ruffle 里回退到 _sans，同样用这份字体。
@@ -327,6 +331,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     {loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}
     {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? before('返回', RUNTIME_NAMES.flash) : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
+    {playerElement && !error && <FlashSharePanel game={game} playerElement={playerElement} />}
     <FlashKeypad input={keypadInput.current} target={playerElement} visible={keypadPrefs.visible} layout={layout}
       opacity={effectiveOpacity(keypadPrefs, 'flash')} prefs={keypadPrefs} update={updateKeypadPrefs} />
   </div>
