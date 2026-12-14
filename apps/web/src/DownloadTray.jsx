@@ -376,9 +376,17 @@ export function DownloadTray() {
     if (!state || state.id !== event.pointerId) return
     if (!state.moved && Math.hypot(event.clientX - state.x, event.clientY - state.y) < 6) return
     state.moved = true
-    const next = {
+    // Pointer coordinates are physical. On a forced 90° turn the layout's x is the physical y and its y is the
+    // physical width minus x. Fullscreen keeps #root unrotated.
+    const fullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement)
+    const turned = !fullscreen && document.documentElement?.dataset?.forcedRotation === 'cw'
+    const height = viewport.height || 844
+    const next = turned ? {
+      side: event.clientY < viewport.width / 2 ? 'left' : 'right',
+      ratio: Math.min(0.92, Math.max(0.08, (height - event.clientX) / height)),
+    } : {
       side: event.clientX < viewport.width / 2 ? 'left' : 'right',
-      ratio: Math.min(0.92, Math.max(0.08, event.clientY / (viewport.height || 844))),
+      ratio: Math.min(0.92, Math.max(0.08, event.clientY / height)),
     }
     state.next = next
     setDocked(false)
