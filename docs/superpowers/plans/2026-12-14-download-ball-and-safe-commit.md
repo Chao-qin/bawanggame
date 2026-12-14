@@ -1,7 +1,7 @@
 # 计划：下载悬浮球与安全提交
 
 1. `downloads.js`
-   - 增加 `ready` 状态与 `READY_TTL`。
+   - 增加 `ready` 状态；`ready` 豁免中断 TTL，直到 `ack` 或玩家删除。
    - `finish()` 保留分块并持久化任务；新增 `ack(id)`、`readBlob(id)`。
    - `restore()` 保留 `ready`，旧 `done` 迁移为 `ready`。
    - `start()` 对 `ready` 任务直接读回 Blob、不请求网络；支持持久化 `installer`。

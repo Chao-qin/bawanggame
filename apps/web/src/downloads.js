@@ -320,8 +320,14 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
           await storage.remove(job.id).catch(() => {})
           continue
         }
-        if (job.total && job.loaded < job.total) job.status = DOWNLOAD_STATUS.interrupted
-        else job.total = job.total || job.loaded
+        if (job.total && job.loaded < job.total) {
+          // A short finished record becomes a visible interrupted task; refresh its timestamp so the ordinary
+          // unfinished-task TTL starts from this visit, not from the old finish.
+          job.status = DOWNLOAD_STATUS.interrupted
+          job.updatedAt = now()
+        } else {
+          job.total = job.total || job.loaded
+        }
         await putJob(job).catch(() => {})
       }
       if (!job.loaded && job.status !== DOWNLOAD_STATUS.interrupted) {

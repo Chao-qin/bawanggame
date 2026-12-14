@@ -263,7 +263,10 @@ export function DownloadTray() {
   const viewport = useViewport()
   const screen = useGameScreenRect()
   const speeds = useSpeed(jobs)
+  const panelRef = useRef(null)
+  const ballRef = useRef(null)
   const closeRef = useRef(null)
+  const wasOpen = useRef(false)
   const drag = useRef(null)
   const suppressClick = useRef(false)
   const previousIds = useRef(new Set())
@@ -315,19 +318,42 @@ export function DownloadTray() {
     if (!visible.length) setOpen(false)
   }, [visible.length])
 
-  // The ball hides behind the center; keyboard focus follows the user instead of staying on an invisible button.
+  // The ball hides behind the center; keyboard focus follows the user instead of staying on an invisible button,
+  // and returns to the ball once the center closes.
   useEffect(() => {
-    if (open) closeRef.current?.focus({ preventScroll: true })
+    if (open) {
+      wasOpen.current = true
+      closeRef.current?.focus({ preventScroll: true })
+    } else if (wasOpen.current) {
+      wasOpen.current = false
+      ballRef.current?.focus({ preventScroll: true })
+    }
   }, [open])
 
-  // Escape closes the center; the backdrop below closes it on a tap without passing that tap to the game.
+  // Escape closes the center; the backdrop below closes it on a tap without passing that tap to the game. While
+  // the center is open its few controls keep Tab inside instead of walking the header behind the backdrop.
   useEffect(() => {
     if (!open) return undefined
     const onKey = (event) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      event.preventDefault()
-      setOpen(false)
-      bump()
+      if (event.defaultPrevented) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        bump()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const buttons = [...(panelRef.current?.querySelectorAll('button:not([disabled])') || [])]
+      if (!buttons.length) return
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -438,7 +464,7 @@ export function DownloadTray() {
   return <>
     <div className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}`}
       style={{ top: `${top}px` }} data-count={visible.length}>
-      <button type="button" className="downloadBall" aria-label={`下载中心，${summary}`}
+      <button ref={ballRef} type="button" className="downloadBall" aria-label={`下载中心，${summary}`}
         aria-expanded={open} onClick={onBallClick}
         onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}>
         <span className="downloadBallRing" style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg` }} aria-hidden="true" />
@@ -456,7 +482,7 @@ export function DownloadTray() {
     {open && <div className="downloadCenterBackdrop" aria-hidden="true"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={() => { setOpen(false); bump() }} />}
-    {open && <section className="downloadCenter" role="dialog" aria-modal="false" aria-label="下载中心">
+    {open && <section ref={panelRef} className="downloadCenter" role="dialog" aria-modal="true" aria-label="下载中心">
       <span className="downloadCenterGrip" aria-hidden="true" />
       <header className="downloadCenterHead">
         <div className="downloadCenterTitle">

@@ -532,3 +532,50 @@ test('a ready job with missing chunks resumes from the bytes that are really sto
   assert.equal(await store.size('store:j2me:short'), all.length)
   await queue.ack('store:j2me:short')
 })
+
+test('a short ready record becomes a visible interrupted task with a fresh TTL', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'store:j2me:short-old', url: '/__52java/download?id=short-old', label: 'Short old', total: all.length, loaded: all.length, status: 'ready', createdAt: now - 8 * 24 * 60 * 60 * 1000, updatedAt: now - 8 * 24 * 60 * 60 * 1000 })
+  await store.append('store:j2me:short-old', 0, new Blob([all.slice(0, 4)]))
+  const queue = createDownloads({ store, fetchImpl: async () => { throw new Error('must not fetch') }, now: () => now, clientId: 'test-tab' })
+  const restored = await queue.restore()
+  assert.equal(restored[0].status, 'interrupted')
+  assert.equal(restored[0].loaded, 4)
+  assert.ok(restored[0].updatedAt >= now)
+
+  // Six days later the refreshed timestamp still keeps the interrupted bytes; the old finish time would be 14 days old.
+  const later = createDownloads({ store, fetchImpl: async () => { throw new Error('must not fetch') }, now: () => now + 6 * 24 * 60 * 60 * 1000, clientId: 'test-tab' })
+  const kept = await later.restore()
+  assert.equal(kept.length, 1)
+  assert.equal(kept[0].status, 'interrupted')
+  await later.cancel('store:j2me:short-old')
+})
+
+test('start() on an in-memory ready job whose chunks were evicted downloads it again', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const fetcher = gatedFetch(all, { chunk: 4 })
+  const queue = manager(store, fetcher.fetchImpl)
+  const first = queue.start({ id: 'store:j2me:evicted', url: '/jar/evicted.jar', label: 'Evicted' })
+  await waitFor(() => fetcher.started === 1)
+  fetcher.release()
+  fetcher.release()
+  fetcher.release()
+  const done = await first
+  assert.equal(done.job.status, 'ready')
+  assert.equal(await store.size('store:j2me:evicted'), all.length)
+
+  await store.clear('store:j2me:evicted')
+  const second = queue.start({ id: 'store:j2me:evicted', url: '/jar/evicted.jar', label: 'Evicted' })
+  await waitFor(() => fetcher.started === 2, 'the re-download')
+  assert.equal(fetcher.calls[1].Range, undefined)
+  fetcher.release()
+  fetcher.release()
+  fetcher.release()
+  const again = await second
+  assert.equal(await again.blob.text(), 'abcdefghij')
+  assert.equal(again.job.status, 'ready')
+  await queue.ack('store:j2me:evicted')
+})
