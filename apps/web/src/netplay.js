@@ -27,3 +27,34 @@ export function readNetplayMessage(message) {
   if (value.t === 'err') return { type: 'error', message: value.msg === 'notfound' ? '房间不存在，或密码不对' : '无法加入房间' }
   return { type: value.t || 'unknown' }
 }
+
+// Flash shared control (/__play). The host streams the game and approves who may send keys; this module only builds
+// the signaling URL and normalizes server messages, the media/input data plane rides on the same socket later.
+export function flashPlayUrl({ mode = 'create', room = '', name = '', location = globalThis.location } = {}) {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const query = new URLSearchParams({ mode, name })
+  if (room) query.set('room', room)
+  return `${protocol}//${location.host}/__play?${query}`
+}
+
+const PLAY_ERRORS = {
+  join: '房间不存在，或密码不对',
+  full: '房间已满（房主加 3 位客人）',
+  rejected: '房主拒绝了这次加入',
+  kicked: '你已被房主移出房间',
+  closed: '房间已关闭',
+  throttled: '请求过于频繁，稍后再试',
+}
+
+export function readPlayMessage(message) {
+  let value
+  try { value = typeof message === 'string' ? JSON.parse(message) : message } catch { return null }
+  if (!value || typeof value !== 'object') return null
+  if (value.t === 'hi') return { type: 'ready', id: String(value.id || ''), role: value.role === 'guest' ? 'guest' : 'host', room: String(value.room || ''), gameId: String(value.gameId || '') }
+  if (value.t === 'peers') return { type: 'peers', count: Math.max(0, Number(value.n) || 0), list: Array.isArray(value.list) ? value.list.map((peer) => ({ id: String(peer?.id || ''), name: String(peer?.name || ''), role: peer?.role === 'host' ? 'host' : 'guest' })) : [] }
+  if (value.t === 'joinreq') return { type: 'joinreq', id: String(value.id || ''), name: String(value.name || '') }
+  if (value.t === 'wait') return { type: 'wait' }
+  if (value.t === 'sig') return { type: 'signal', from: String(value.from || ''), payload: value.payload }
+  if (value.t === 'err') return { type: 'error', message: PLAY_ERRORS[value.msg] || '联机服务返回了一个错误' }
+  return { type: value.t || 'unknown' }
+}
