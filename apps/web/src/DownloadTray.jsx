@@ -452,7 +452,8 @@ export function DownloadTray() {
       </span>}
     </div>
     {open && <div className="downloadCenterBackdrop" aria-hidden="true"
-      onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setOpen(false); bump() }} />}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={() => { setOpen(false); bump() }} />}
     {open && <section ref={panelRef} className="downloadCenter" role="dialog" aria-modal="false" aria-label="下载中心">
       <span className="downloadCenterGrip" aria-hidden="true" />
       <header className="downloadCenterHead">

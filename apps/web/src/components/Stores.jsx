@@ -102,7 +102,13 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
           url: fields.url.trim(),
           label: name,
           kind: 'flash',
-          installer: { type: 'flash', name, sourceUrl: fields.url.trim() },
+          installer: {
+            type: 'flash',
+            name,
+            sourceUrl: fields.url.trim(),
+            description: fields.description,
+            artwork: validArtwork(fields.artwork) ? fields.artwork : undefined,
+          },
         }))
       await downloads().ack(jobId).catch(() => {})
       setFields({ name: '', url: '', description: '', artwork: null })

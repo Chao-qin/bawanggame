@@ -504,3 +504,40 @@ test('a second restore leaves the current document queue untouched', async () =>
   await queue.cancel('game:restore-live')
   await promise.catch(() => {})
 })
+
+test('a ready download is not purged by the interrupted-task TTL', async () => {
+  const store = createMemoryStore()
+  const now = Date.now()
+  const old = now - 8 * 24 * 60 * 60 * 1000
+  await store.put({ id: 'store:j2me:old', url: '/__52java/download?id=old', label: 'Old', total: 4, loaded: 4, status: 'ready', installer: { type: 'j2me', id: 'old', name: 'Old' }, createdAt: old, updatedAt: old })
+  await store.append('store:j2me:old', 0, new Blob([bytes('abcd')]))
+  const queue = createDownloads({ store, fetchImpl: async () => { throw new Error('must not fetch') }, now: () => now, clientId: 'test-tab' })
+  const restored = await queue.restore()
+  assert.equal(restored.length, 1)
+  assert.equal(restored[0].status, 'ready')
+  assert.equal(restored[0].loaded, 4)
+  assert.equal(await queue.ack('store:j2me:old'), true)
+  assert.equal(await store.size('store:j2me:old'), 0)
+})
+
+test('a ready job with missing chunks resumes from the bytes that are really stored', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'store:j2me:short', url: '/__52java/download?id=short', label: 'Short', total: 10, loaded: 10, status: 'ready', installer: { type: 'j2me', id: 'short', name: 'Short' }, createdAt: now, updatedAt: now })
+  await store.append('store:j2me:short', 0, new Blob([all.slice(0, 4)]))
+  const fetcher = gatedFetch(all, { chunk: 4 })
+  const queue = manager(store, fetcher.fetchImpl)
+  const promise = queue.start({ id: 'store:j2me:short', url: '/__52java/download?id=short', label: 'Short' })
+  await waitFor(() => fetcher.started === 1, 'the re-download')
+  // The stored size, not the stale ready metadata, decides where the transfer continues.
+  assert.equal(fetcher.calls[0].Range, 'bytes=4-')
+  fetcher.release()
+  fetcher.release()
+  fetcher.release()
+  const { blob, job } = await promise
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(job.status, 'ready')
+  assert.equal(await store.size('store:j2me:short'), all.length)
+  await queue.ack('store:j2me:short')
+})

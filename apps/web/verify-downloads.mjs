@@ -36,6 +36,7 @@ function readJar(name) {
 }
 addFile('/game-a.jar', readJar('仙剑奇侠传完美版.jar'), { chunk: 16 * 1024, delay: 16 })
 addFile('/game-b.jar', readJar('都市摩天楼.jar'), { chunk: 4 * 1024, delay: 90 })
+addFile('/sample.swf', new Uint8Array(fs.readFileSync(fileURLToPath(new URL('../../games/flash/sample-game.swf', import.meta.url)))), { chunk: 16 * 1024, delay: 8 })
 
 const requests = []
 const fileServer = createServer((req, res) => {
@@ -175,7 +176,27 @@ const dbCounts = () => evaluate(`new Promise((resolve) => {
   request.onerror = () => resolve({ error: true })
 })`)
 
-const jarFiles = () => evaluate(`window.LocalJars ? window.LocalJars.list().then((list) => list.map((record) => record.file)) : []`)
+const clearFlash = () => evaluate(`new Promise((resolve) => {
+  // Open at the same version as localFlash and create its schema: opening without a version first would leave a
+  // version-0 connection behind and block the app's own upgrade to version 1.
+  const request = indexedDB.open('flash-local', 1)
+  request.onupgradeneeded = () => {
+    const db = request.result
+    if (!db.objectStoreNames.contains('games')) {
+      const store = db.createObjectStore('games', { keyPath: 'id' })
+      store.createIndex('dedupeKey', 'dedupeKey', { unique: true })
+    }
+  }
+  request.onsuccess = () => {
+    const db = request.result
+    if (!db.objectStoreNames.contains('games')) { db.close(); resolve(true); return }
+    const tx = db.transaction('games', 'readwrite')
+    tx.objectStore('games').clear()
+    tx.oncomplete = () => { db.close(); resolve(true) }
+    tx.onerror = () => { db.close(); resolve(false) }
+  }
+  request.onerror = () => resolve(false)
+})`)
 
 async function cleanupJars() {
   await evaluate(`(async () => {
@@ -319,6 +340,7 @@ try {
   }).catch(() => {}); true`)
   await openCenter()
   await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:jar-a' && job.status === 'ready')`, 'ready jar', 300)
+  const jarARequests = requests.filter((request) => request.path === '/game-a.jar').length
   await send('Page.reload')
   await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app')
   await attachQueue()
@@ -326,11 +348,46 @@ try {
   await waitFor(`!!document.querySelector('.downloadItem[data-status="ready"]')`, 'the ready row')
   await clickAction('入库')
   await waitFor(`window.LocalJars.list().then((list) => list.some((record) => record.file === '验证游戏A.jar'))`, 'the installed jar A', 300)
-  check('RECOVER-1 a finished download installs after a refresh without downloading again', true)
+  check('RECOVER-1 a finished download installs after a refresh', true)
+  check('RECOVER-1c installing did not request the file again', requests.filter((request) => request.path === '/game-a.jar').length === jarARequests, { before: jarARequests, after: requests.filter((request) => request.path === '/game-a.jar').length })
   let released = await dbCounts()
   for (let attempt = 0; attempt < 30 && released.jobs !== 0; attempt += 1) { await sleep(100); released = await dbCounts() }
   check('RECOVER-1b its chunks are released after the install', released.jobs === 0, released)
   await cleanupJars()
+
+  // A direct-link SWF recovered after a refresh keeps its name, description and bytes.
+  await clearFlash()
+  await evaluate(`window.__queue.start({
+    id: 'store:verify:swf',
+    url: ${JSON.stringify(fileBase + '/sample.swf')},
+    label: '验证 SWF',
+    kind: 'flash',
+    installer: { type: 'flash', name: '验证 SWF', sourceUrl: ${JSON.stringify(fileBase + '/sample.swf')}, description: '验证描述', artwork: new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }) }
+  }).catch(() => {}); true`)
+  await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:swf' && job.status === 'ready')`, 'ready swf', 300)
+  await send('Page.reload')
+  await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app')
+  await attachQueue()
+  await openCenter()
+  await waitFor(`!!document.querySelector('.downloadItem[data-status="ready"]')`, 'the ready swf row')
+  await clickAction('入库')
+  await waitFor(`(async () => {
+    const records = await new Promise((resolve) => {
+        const request = indexedDB.open('flash-local')
+        request.onsuccess = () => {
+          const db = request.result
+          if (!db.objectStoreNames.contains('games')) return resolve([])
+          const tx = db.transaction('games', 'readonly')
+          const all = tx.objectStore('games').getAll()
+          tx.oncomplete = () => resolve(all.result)
+          tx.onerror = () => resolve([])
+        }
+      request.onerror = () => resolve([])
+    })
+    return records.some((record) => record.name === '验证 SWF' && record.description === '验证描述' && record.sourceUrl === ${JSON.stringify(fileBase + '/sample.swf')} && record.artwork?.size === 4)
+  })()`, 'the installed swf record', 300)
+  check('RECOVER-3 a recovered direct-link SWF keeps its description and bytes', true)
+  await clearFlash()
 
   // A store game interrupted mid-download: one continue button resumes and installs it.
   await evaluate(`window.__queue.start({
@@ -342,6 +399,7 @@ try {
   }).catch(() => {}); true`)
   await waitFor(`window.__queue.list().some((job) => job.id === 'store:verify:jar-b' && job.loaded > 8000)`, 'some jar bytes', 300)
   const jarBeforeReload = await evaluate(`window.__queue.list().find((job) => job.id === 'store:verify:jar-b').loaded`)
+  const jarBRequests = requests.length
   await send('Page.reload')
   await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app')
   await attachQueue()
@@ -349,7 +407,9 @@ try {
   await waitFor(`!!document.querySelector('.downloadItem[data-status="interrupted"]')`, 'the interrupted jar', 300)
   await clickAction('继续')
   await waitFor(`window.LocalJars.list().then((list) => list.some((record) => record.file === '验证游戏B.jar'))`, 'the installed jar B', 400)
+  const jarBResume = requests.slice(jarBRequests).find((request) => request.path === '/game-b.jar' && request.start > 0)
   check('RECOVER-2 continue resumes an interrupted store download and installs it', true, { jarBeforeReload })
+  check('RECOVER-2b it asked for the missing range, not the whole file again', Boolean(jarBResume), { jarBeforeReload, start: jarBResume?.start })
   await cleanupJars()
 
   // Two interrupted jobs must both be reachable in the center.

@@ -25,7 +25,7 @@ export async function installDownloaded(job, queue = downloads()) {
     if (installer.type === 'j2me') {
       await installJar({ id: installer.id, name: installer.name || job.label, iconUrl: installer.iconUrl, blob })
     } else {
-      await installSwf({ name: installer.name || job.label, sourceUrl: installer.sourceUrl, coverUrl: installer.coverUrl, blob })
+      await installSwf({ name: installer.name || job.label, sourceUrl: installer.sourceUrl, coverUrl: installer.coverUrl, blob, description: installer.description, artwork: installer.artwork })
     }
   } catch (error) {
     if (!DUPLICATE.has(error?.code)) throw error
