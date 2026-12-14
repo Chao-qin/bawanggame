@@ -2,7 +2,7 @@
 
 ## Context
 
-- PR: pending (branch `fix/flash-local-shared-save`)
+- PR: #139 `fix: 保留本机 Flash 游戏自己的存档`
 - Base SHA: `eae6fcc` (`origin/main`)
 - Head SHA: `0f45a08`
 - Reviewer model: `sub2api/deepseek-v4.1-flash`
