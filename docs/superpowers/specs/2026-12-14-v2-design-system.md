@@ -134,10 +134,11 @@ Layout schemes        A 经典页签 / B 数字掌机 / B+ 现代媒体库
 
 **默认与迁移**
 
-- 首次启动无 `xiaochao.theme.v1`：`data-app-theme="glass"`，按 `prefers-color-scheme` 选浅/深 tone。
-- 已有保存值：保持原选择；在设置里新增“毛玻璃（推荐）”选项，用户可主动切换。
-- `system` 作为“跟随系统”的毛玻璃 tone 保留；不把老用户强制迁移到 glass。
-- 设置项：主题（毛玻璃/夜潮/晴滩/复古/AMOLED/高对比）、减少透明效果、密度、布局方案。
+- 毛玻璃是独立材质维度（`data-glass="on|off"` + `xiaochao.glass.v1`），不是颜色主题；颜色主题仍是 跟随系统/夜潮/晴滩/复古。
+- 首次启动、以及没有 `xiaochao.glass.v1` 的已有用户：默认 `data-glass="on"`（毛玻璃），颜色主题保持原选择；两者互不覆盖。
+- 用户可在「主题与材质」里关闭毛玻璃：`data-glass="off"` 保留 tint 与边框，只关闭 blur；选择跨标签页与运行时帧同步。
+- `prefers-reduced-transparency: reduce`、`data-glass="off"` 或浏览器不支持 `backdrop-filter`：回退到不透明表面或保留 tint，布局与尺寸不变。
+- 后续设置项：主题、减少透明效果（显式开关）、密度、布局方案；高对比主题强制关闭玻璃。
 
 ## 2. 字体
 
