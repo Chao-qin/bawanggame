@@ -1,0 +1,147 @@
+.saveCenter {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+.saveCenterIntro {
+  display: grid;
+  gap: 6px;
+}
+.saveCenterIntro h2 {
+  margin: 0;
+}
+.saveCenterToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.saveCenterToolbar .adm-button {
+  min-height: 40px;
+}
+.saveCenterFile {
+  display: none;
+}
+.saveCenterError,
+.saveCenterNotice {
+  padding: 9px 12px;
+  border-radius: var(--ui-radius-md);
+}
+.saveCenterError {
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 42%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-danger) 12%, var(--ui-surface));
+}
+.saveCenterNotice {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 36%, var(--ui-border));
+  background: var(--ui-accent-soft);
+}
+.saveCenterPreview,
+.saveCenterGame {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+}
+.saveCenterPreviewList {
+  display: grid;
+  gap: 4px;
+}
+.saveCenterPreviewActions,
+.saveCenterToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.saveCenterEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 38px 16px;
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  color: var(--ui-muted);
+  text-align: center;
+}
+.saveCenterEmpty svg {
+  width: 34px;
+  height: 34px;
+}
+.saveCenterGameHead,
+.saveCenterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.saveCenterGameHead {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.saveCenterGameHead > div,
+.saveCenterInfo {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.saveCenterRow {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.saveCenterRow:last-child {
+  border-bottom: 0;
+}
+.saveCenterActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.saveCenterActions .adm-button {
+  min-height: 32px;
+}
+@media (max-width: 420px) {
+  .saveCenterRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .saveCenterActions {
+    justify-content: flex-start;
+  }
+}
+/* Lobby entry: a small module above the library toolbar, not a fifth header button (no crowding at 320px). */
+.saveCenterEntry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-decoration: none;
+}
+.saveCenterEntry:active {
+  background: var(--ui-raised);
+}
+.saveCenterEntryIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.saveCenterEntryIcon svg {
+  width: 20px;
+  height: 20px;
+}
+.saveCenterEntryText {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}

@@ -48,6 +48,7 @@ import { readText, writeText } from './storage.js'
 const KeyboardTestPage = lazy(() => import('./keyboard/KeyboardTestPage.jsx').then((module) => ({ default: module.KeyboardTestPage })))
 const KeyboardSystemPage = lazy(() => import('./keyboard/KeyboardSystemPage.jsx').then((module) => ({ default: module.KeyboardSystemPage })))
 const AdminPage = lazy(() => import('./admin/AdminPage.jsx').then((module) => ({ default: module.AdminPage })))
+const SaveCenterPage = lazy(() => import('./components/SaveCenterPage.jsx').then((module) => ({ default: module.SaveCenterPage })))
 
 const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['flash-store', FlashStoreIcon], ['store', JavaStoreIcon]]
   .map(([id, Icon]) => ({ id, label: TAB_NAMES[id], Icon }))
@@ -586,7 +587,9 @@ export default function App() {
   const params = useParams()
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
-  const routeType = location.pathname === '/test/keyboard'
+  const routeType = location.pathname === '/saves'
+    ? 'saves'
+    : location.pathname === '/test/keyboard'
     ? 'keyboard-test'
     : /^\/keyboard(\/|$)/.test(location.pathname)
       ? 'keyboard'
@@ -618,13 +621,16 @@ export default function App() {
         ? { type: 'keyboard', scheme: params.scheme || null }
         : routeType === 'admin'
           ? { type: 'admin' }
-          : routeForLibrary(tab)
+          : routeType === 'saves'
+            ? { type: 'saves' }
+            : routeForLibrary(tab)
   const [nativeBackSignal, requestBack] = useNativeBackRequest()
   const mainRef = useRef(null)
   const playing = route.type === 'play'
   const keyboardTest = route.type === 'keyboard-test'
   const keyboardSystem = route.type === 'keyboard'
   const adminPage = route.type === 'admin'
+  const savesPage = route.type === 'saves'
   const directEntryPath = useRef('')
   const directRun = useRef(0)
   const [directOpen, setDirectOpen] = useState(null)
@@ -944,6 +950,7 @@ export default function App() {
     {keyboardSystem && <Suspense fallback={subPageLoading('键盘')}><KeyboardSystemPage scheme={route.scheme} onOpen={openScheme} onBack={closeSubPage} /></Suspense>}
     {adminPage && <Suspense fallback={subPageLoading('公告管理')}><AdminPage onBack={closeSubPage} /></Suspense>}
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
+    {savesPage && <SubPage title="存档中心" onBack={closeSubPage}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}

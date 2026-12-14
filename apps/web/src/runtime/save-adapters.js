@@ -1,6 +1,7 @@
 import { base64ToText, parseSavePackage, textToBase64 } from '../save-package.js'
-import { copyFlashSlot, exportFlashSlot, importFlashSlot, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
-import { saveRow } from '../save-catalog.js'
+import { copyFlashSlot, exportFlashSlot, importFlashSlot, listAllFlashSaves, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
+import { saveRow, createSaveCatalog } from '../save-catalog.js'
+import { createJ2meIndexedAdapter, createMrpIndexedAdapter } from './save-stores.js'
 
 const J2ME_FORMAT = 'xiaochao-j2me-saves'
 const MRP_FORMAT = 'xiaochao-mrp-saves'
@@ -82,7 +83,42 @@ export function createMrpAdapter({ saves, gameKey, gameName }) {
   }
 }
 
-/** Flash slots are key/value SharedObjects; the package keeps each key as one UTF-8 file. */
+/** Every Flash slot in this origin; the save centre can open it without a game frame. */
+export function createFlashLibraryAdapter({ location = globalThis.location } = {}) {
+  const capabilities = ['list', 'remove', 'restore', 'export', 'import', 'copy']
+  return {
+    platform: 'flash',
+    capabilities,
+    async list() {
+      const slots = await listAllFlashSaves()
+      return (slots || []).map((slot) => saveRow({
+        platform: 'flash', id: slot.key, gameKey: slot.game, gameName: slot.game.replace(/^flash:/, ''),
+        slot: slot.name, kind: 'manual', at: slot.at, bytes: slot.size, format: FLASH_FORMAT, formatVersion: 1,
+        fileCount: Object.keys(slot.entries || {}).length, capabilities,
+      }))
+    },
+    async remove(id) { return removeFlashSaves(id) },
+    async restore(id) { return restoreFlashSaves(id, { location }) },
+    async copy(id, name) { return copyFlashSlot(id, name) },
+    async exportSlot(id) {
+      const payload = await exportFlashSlot(id, { location })
+      return {
+        platform: 'flash', gameKey: payload.game, gameName: payload.game.replace(/^flash:/, ''), slot: payload.name,
+        kind: 'manual', at: payload.at, format: FLASH_FORMAT, formatVersion: 1,
+        files: Object.entries(payload.entries || {}).map(([path, value]) => ({ path, data: textToBase64(value), encoding: 'utf8' })),
+      }
+    },
+    async importSlot(payload, { name } = {}) {
+      const gameId = payload.gameKey
+      const entries = Object.fromEntries((payload.files || []).map((file) => [file.path, base64ToText(file.data)]))
+      return importFlashSlot({
+        format: FLASH_FORMAT, version: 1, game: gameId, name: name || payload.slot, at: payload.at, entries,
+      }, { gameId, location, name: name || payload.slot })
+    },
+  }
+}
+
+/** The Flash runtime adapter for the open game: it can also save the live save area. */
 export function createFlashAdapter({ gameId, location = globalThis.location } = {}) {
   if (!gameId) throw new Error('Flash 存档缺少游戏标识')
   const capabilities = ['list', 'save', 'remove', 'restore', 'export', 'import', 'copy']
@@ -116,4 +152,12 @@ export function createFlashAdapter({ gameId, location = globalThis.location } = 
       }, { gameId, location, name: name || payload.slot })
     },
   }
+}
+/** The save centre outside a game: every slot in this origin, read through each runtime's own database. */
+export function createSaveLibraryCatalog({ location = globalThis.location } = {}) {
+  return createSaveCatalog([
+    createJ2meIndexedAdapter(),
+    createMrpIndexedAdapter(),
+    createFlashLibraryAdapter({ location }),
+  ])
 }

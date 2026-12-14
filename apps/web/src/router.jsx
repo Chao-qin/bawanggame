@@ -51,6 +51,7 @@ export function createApplicationRouter(runtimeFrame) {
         children: [
           { path: 'library/:tab?' },
           { path: 'play/:kind/*' },
+          { path: 'saves' },
           { path: 'test/keyboard' },
           { path: 'keyboard' },
           { path: 'keyboard/scheme/:scheme' },
