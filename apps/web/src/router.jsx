@@ -6,7 +6,7 @@ import { reportError } from './error-reporting.js'
 import App, { isRuntimeFrame, RUNTIME_EXIT_MESSAGE, RuntimeFramePage } from './App.jsx'
 import { readText } from './storage.js'
 
-const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'flash-store', 'store'])
+const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'html5', 'flash-store', 'store'])
 
 function RouteFailure() {
   const error = useRouteError()

@@ -15,5 +15,6 @@ export function resolveGameForSave(row, games = []) {
     const file = key.replace(/^mrp:/, '')
     return games.find((game) => game.file === file) || null
   }
+  if (row.platform === 'html5') return games.find((game) => game.file === key) || null
   return null
 }

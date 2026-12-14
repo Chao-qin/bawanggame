@@ -55,3 +55,11 @@ export function JavaStoreIcon(props) {
     <path d="M13.9 11.7h.8a1.2 1.2 0 0 1 0 2.4h-.8" />
   </svg>
 }
+
+export function Html5GameIcon(props) {
+  return <svg {...base} {...props}>
+    <rect x="3.2" y="4.4" width="17.6" height="15.2" rx="2.6" />
+    <path d="m10 9.1 4.8 2.9-4.8 2.9V9.1Z" />
+    <path d="M3.6 7.6h16.8" />
+  </svg>
+}
