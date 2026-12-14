@@ -54,6 +54,7 @@ const ProfilePage = lazy(() => import('./components/ProfilePage.jsx').then((modu
 const NoticesPage = lazy(() => import('./components/NoticesPage.jsx').then((module) => ({ default: module.NoticesPage })))
 const DownloadsPage = lazy(() => import('./components/DownloadsPage.jsx').then((module) => ({ default: module.DownloadsPage })))
 const NetplayPage = lazy(() => import('./components/NetplayPage.jsx').then((module) => ({ default: module.NetplayPage })))
+const FlashNetplayPage = lazy(() => import('./components/FlashNetplayPage.jsx').then((module) => ({ default: module.FlashNetplayPage })))
 
 const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['flash-store', FlashStoreIcon], ['store', JavaStoreIcon]]
   .map(([id, Icon]) => ({ id, label: TAB_NAMES[id], Icon }))
@@ -609,6 +610,8 @@ export default function App() {
       ? 'downloads'
     : location.pathname === '/netplay'
       ? 'netplay'
+    : location.pathname === '/flash-room'
+      ? 'flash-room'
     : location.pathname === '/test/keyboard'
     ? 'keyboard-test'
     : /^\/keyboard(\/|$)/.test(location.pathname)
@@ -653,7 +656,9 @@ export default function App() {
                     ? { type: 'downloads' }
                     : routeType === 'netplay'
                       ? { type: 'netplay' }
-                      : routeForLibrary(tab)
+                      : routeType === 'flash-room'
+                        ? { type: 'flash-room' }
+                        : routeForLibrary(tab)
   const [nativeBackSignal, requestBack] = useNativeBackRequest()
   const mainRef = useRef(null)
   const playing = route.type === 'play'
@@ -666,6 +671,7 @@ export default function App() {
   const noticesPage = route.type === 'notices'
   const downloadsPage = route.type === 'downloads'
   const netplayPage = route.type === 'netplay'
+  const flashRoomPage = route.type === 'flash-room'
   const savesDeep = routeType === 'saves'
     ? { platform: params.platform || '', gameKey: decodeRouteParam(params.gameKey), slot: decodeRouteParam(params.slot) }
     : null
@@ -1000,6 +1006,7 @@ export default function App() {
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={subPageLoading('公告')}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={subPageLoading('下载中心')}><DownloadsPage /></Suspense></SubPage>}
     {netplayPage && <SubPage title="联机大厅" onBack={closeSubPage}><Suspense fallback={subPageLoading('联机大厅')}><NetplayPage /></Suspense></SubPage>}
+    {flashRoomPage && <SubPage title="Flash 共享" onBack={closeSubPage}><Suspense fallback={subPageLoading('Flash 共享')}><FlashNetplayPage /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
