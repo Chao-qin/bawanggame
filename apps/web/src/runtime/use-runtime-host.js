@@ -11,12 +11,12 @@ import { createRuntimeHost } from './runtime-host.js'
  * and the input router is flushed when the player leaves. The engine keeps its existing boot path, so this is an
  * additive host around it rather than a second loader.
  */
-export function useRuntimeHost({ runtime, game, containerRef, contentRef, saves, mode = 'aspect', autoDisplay = true }) {
+export function useRuntimeHost({ runtime, game, containerRef, contentRef, saves, input: inputBridge, mode = 'aspect', autoDisplay = true }) {
   const hostRef = useRef(null)
   useEffect(() => {
     const manifest = KERNEL_MANIFESTS[runtime]
     if (!manifest) return undefined
-    const input = createInputRouter()
+    const input = inputBridge || createInputRouter()
     const host = createRuntimeHost({
       manifest,
       input,
@@ -32,7 +32,8 @@ export function useRuntimeHost({ runtime, game, containerRef, contentRef, saves,
       if (!element) return
       const rect = element.getBoundingClientRect()
       if (!rect.width || !rect.height) return
-      const content = contentRef?.current
+      const canvas = element.querySelector?.('#canvas')
+      const content = contentRef?.current || (canvas?.width > 0 && canvas?.height > 0 ? { width: canvas.width, height: canvas.height } : null)
       host.setDisplay(computeDisplayBox({
         container: { width: rect.width, height: rect.height },
         content: content?.width > 0 && content?.height > 0 ? content : { width: rect.width, height: rect.height },
@@ -48,6 +49,6 @@ export function useRuntimeHost({ runtime, game, containerRef, contentRef, saves,
       if (hostRef.current === host) hostRef.current = null
       if (window.__XIAOCHAO_RUNTIME_HOST__ === host) delete window.__XIAOCHAO_RUNTIME_HOST__
     }
-  }, [runtime, game?.file, mode])
+  }, [runtime, game?.file, mode, inputBridge])
   return hostRef
 }
