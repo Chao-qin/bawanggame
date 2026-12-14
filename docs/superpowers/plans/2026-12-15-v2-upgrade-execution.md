@@ -12,7 +12,12 @@
 | P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **进行中**：5 个原语 + 首页「继续游戏」+ 存档/设置/我的/公告/下载深层页 + 键盘 L1–L2；游戏详情/设备详情/云备份待做 |
 | P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | **接入中**：三玩家绑定 RuntimeHost；InputHost 路由键盘；Flash 画面盒由 DisplayHost 控制；J2ME/MRP 舞台覆盖已在 flag 后验证 |
 | P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | **进行中**：J2ME 大厅页与 Flash 共享控制大厅（创建/审批/移出/断线清理）完成并验证；媒体与按键 DataChannel 待做 |
-| P5 | 新平台：HTML5 + 一个 libretro 核心（feature flag） | **进行中**：HTML5 沙箱运行器、存档桥、目录/示例与存档中心适配完成；libretro 核心待做 |
+| P5 | 新平台：HTML5 + 一个 libretro 核心（feature flag） | **进行中**：HTML5 平台完成；libretro 的 Node 核心合同（FCEUmm + 自制 ROM）已验证，浏览器核心宿主仍被预构建内核运行时阻塞 |
+
+### libretro 核心合同（2026-12-15）
+
+- `pnpm verify:libretro-core` 用真实 FCEUmm 核心 + 自写 NES 测试卡带验证：256×224 启动、A 键写入电池 RAM、状态保存/恢复、reset 重新读取电池 RAM、卸载后带外部电池 RAM 重载继续。
+- 浏览器宿主暂未启用的原因：RetroKit `cores-latest` 的 FCEUmm/Nestopia 预构建在内核 `callMain` 阶段退出并黑屏；EmulatorJS `.data` 包与适配器运行时（`window.EJS_Runtime`）不匹配。需要选定可用的浏览器内核构建，或改为服务端核心方案后再开放平台入口。
 
 ## P1 实施顺序
 

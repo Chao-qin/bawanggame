@@ -1,0 +1,11 @@
+{
+  "games": [
+    {
+      "file": "input-save-demo.nes",
+      "name": "输入与存档测试",
+      "system": "nes",
+      "core": "fceumm",
+      "description": "V2 的 libretro 合同测试卡带：方向键/A 改变计数，计数写入电池存档。"
+    }
+  ]
+}
