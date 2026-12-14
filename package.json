@@ -15,6 +15,7 @@
     "verify:flash-local-save": "node apps/web/verify-flash-local-save.mjs",
     "verify:dropdowns": "node apps/web/verify-dropdowns.mjs",
     "verify:gamepad": "node apps/web/verify-gamepad.mjs",
+    "verify:keypad-passthrough": "node apps/web/verify-keypad-passthrough.mjs",
     "typecheck": "pnpm --filter @xiaochao/server typecheck",
     "pack": "./pack-site.sh",
     "j2me:build": "pnpm --filter @xiaochao/j2me-kernel build",

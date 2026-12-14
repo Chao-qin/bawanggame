@@ -43,6 +43,8 @@ export function installSelectionGuard(doc = document) {
   doc.addEventListener('pointerdown', rememberPointer, true)
   doc.addEventListener('touchstart', rememberPointer, { capture: true, passive: true })
   doc.addEventListener('selectstart', blockUnlessAllowed, true)
+  // A text or image drag is another way to start a selection in some kernels; it follows the same CSS intent.
+  doc.addEventListener('dragstart', blockUnlessAllowed, true)
   doc.addEventListener('contextmenu', blockContextMenu, true)
   doc.addEventListener('selectionchange', clearStraySelection)
 

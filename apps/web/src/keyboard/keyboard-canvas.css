@@ -1,0 +1,25 @@
+/* KeyboardCanvas.jsx draws its keys on a canvas; the transparent box around them is not part of any key. The hit
+   layer (an SVG of the keys' own shapes) is the only pointer target, so everywhere else a touch goes through to the
+   game under a floating keypad. Keep the host itself out of hit testing: a captured pointer still reaches it. */
+.keyboardCanvas {
+  position: relative;
+}
+.keyboardCanvas[data-hit="true"] {
+  pointer-events: none;
+}
+.keyboardCanvas > .konvajs-content {
+  pointer-events: none;
+}
+.keyboardHit {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  touch-action: none;
+}
+.keyboardHit :is(rect, circle, path) {
+  pointer-events: all;
+}
