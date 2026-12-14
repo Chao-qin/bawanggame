@@ -278,7 +278,7 @@ export function DownloadTray() {
   const installable = ready.filter((job) => canInstall(job))
   const current = active.find((job) => job.status === DOWNLOAD_STATUS.downloading) || active[0] || attention[0] || ready[0]
   const percent = overallPercent(visible)
-  const jobIds = visible.map((job) => job.id).join('|')
+  const jobIds = JSON.stringify(visible.map((job) => job.id))
 
   const bump = () => setNudge((value) => value + 1)
   const flash = (text, failed = false) => {
@@ -322,7 +322,7 @@ export function DownloadTray() {
     if (open) closeRef.current?.focus({ preventScroll: true })
   }, [open])
 
-  // A tap outside the ball or the center closes it; Escape does the same without reaching the game.
+  // Escape closes the center; the backdrop below closes it on a tap without passing that tap to the game.
   useEffect(() => {
     if (!open) return undefined
     const onKey = (event) => {
@@ -331,17 +331,8 @@ export function DownloadTray() {
       setOpen(false)
       bump()
     }
-    const onDown = (event) => {
-      if (panelRef.current?.contains(event.target) || ballRef.current?.contains(event.target)) return
-      setOpen(false)
-      bump()
-    }
     window.addEventListener('keydown', onKey)
-    document.addEventListener('pointerdown', onDown, true)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.removeEventListener('pointerdown', onDown, true)
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
   const top = useMemo(() => {
@@ -460,6 +451,8 @@ export function DownloadTray() {
         <span>{stateOf(current).label}{percent !== null ? ` · ${percent}%` : ''}</span>
       </span>}
     </div>
+    {open && <div className="downloadCenterBackdrop" aria-hidden="true"
+      onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); setOpen(false); bump() }} />}
     {open && <section ref={panelRef} className="downloadCenter" role="dialog" aria-modal="false" aria-label="下载中心">
       <span className="downloadCenterGrip" aria-hidden="true" />
       <header className="downloadCenterHead">
@@ -475,7 +468,7 @@ export function DownloadTray() {
       {notice && <p className="downloadCenterNotice" data-failed={notice.failed || undefined} role="status">{notice.text}</p>}
       {!queue.persistent && <p className="downloadCenterNote">当前浏览器无法保存下载进度，刷新后需要重新下载。</p>}
       {installable.length > 0 && <p className="downloadCenterNote">已下载完的游戏还没有写入本机库。点「入库」即可，不必重新下载。</p>}
-      {attention.some((job) => !job.live) && <p className="downloadCenterNote">中断的任务保留了已下载部分，点「继续」会从断点续传。</p>}
+      {attention.some((job) => !job.live) && <p className="downloadCenterNote">暂停或中断的任务保留了已下载部分，点「继续」会从断点续传。</p>}
       <div className="downloadCenterList">
         {groups.map((group) => <section key={group.id} className="downloadGroup" data-group={group.id}>
           <h2 className="downloadGroupTitle">{group.title}<span>{group.jobs.length}</span></h2>

@@ -1607,3 +1607,15 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 
 /* The center is its own surface; the ball tucking behind it left a bright sliver at the panel's edge. */
 .downloadBallDock.open { visibility: hidden; pointer-events: none; }
+
+.downloadCenterBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 709;
+  background: rgb(0 0 0 / 0.18);
+  animation: downloadBackdropIn var(--ui-motion-fast) var(--ui-ease-standard);
+}
+@keyframes downloadBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

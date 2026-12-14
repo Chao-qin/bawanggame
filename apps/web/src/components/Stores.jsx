@@ -155,6 +155,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
         if (!installed.artwork && game.coverUrl) {
           await fillArtwork(installed.id, await fetchArtwork(game.coverUrl))
         }
+        if (onlineMode() !== 'host') await downloads().ack(jobId).catch(() => {})
         onLocalChange()
         setMessage({ text: duplicateMessage(game.name) })
         return
@@ -252,6 +253,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
 
   async function download(game) {
     const id = String(game.id)
+    const jobId = `store:j2me:${id}`
     setBusy(id)
     setMessage(null)
     try {
@@ -262,11 +264,11 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
         if (game.iconUrl && records.some((record) => record.sourceId === id && !record.sourceArtwork)) {
           if (await window.LocalJars.fillArtwork(id, await fetchArtwork(game.iconUrl))) onLocalChange()
         }
+        if (onlineMode() === 'server') await downloads().ack(jobId).catch(() => {})
         setMessage({ text: duplicateMessage(game.name) })
         return
       }
       const path = '/__52java/download?id=' + encodeURIComponent(id)
-      const jobId = `store:j2me:${id}`
       const queued = onlineMode() === 'server'
       const installer = { type: 'j2me', id, name: game.name, iconUrl: game.iconUrl }
       const blob = queued
@@ -286,7 +288,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
     } catch (error) {
       if (error.code === 'cancelled') return
       if (error.code === 'already_installed' && onlineMode() === 'server') {
-        await downloads().ack(`store:j2me:${id}`).catch(() => {})
+        await downloads().ack(jobId).catch(() => {})
       }
       const upstreamCode = error.upstream === undefined ? undefined : String(error.upstream).split(/\s/)[0]
       const upstreamMessage = DOWNLOAD_ERRORS[upstreamCode]
