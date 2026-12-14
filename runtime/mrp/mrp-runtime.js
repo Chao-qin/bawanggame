@@ -391,7 +391,7 @@
    * 游戏本体、平台库和字库），保存在独立的 IndexedDB 中；读档在下一次启动、游戏开始运行之前写回。除此之外，
    * 游戏写文件后会自动保存到「自动备份」槽，下次打开同一游戏先恢复它，所以不建槽也不会丢进度。 */
   var SAVE_DB = 'xiaochao.mrp-saves';
-  var SAVE_KEEP = 1;
+  var SAVE_KEEP = 3;
   var SAVE_MAX_BYTES = 32 * 1024 * 1024;
   var saveGame = 'mrp:' + (mrpFile || f || 'default');
   var pendingKey = 'mrp.saves.pending.' + saveGame;
@@ -589,6 +589,63 @@
     });
   }
 
+  var SAVE_EXPORT_FORMAT = 'xiaochao-mrp-saves';
+
+  function saveBytesToBase64(bytes) {
+    var view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), binary = '';
+    for (var i = 0; i < view.length; i += 32768) binary += String.fromCharCode.apply(null, view.subarray(i, i + 32768));
+    return btoa(binary);
+  }
+
+  function saveBase64ToBytes(text) {
+    var binary = atob(String(text || '')), bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  // A portable single-slot export. The package wrapper adds cross-runtime metadata; this keeps the MRP files intact.
+  function saveExport(key) {
+    return saveRun('readonly', function (store) { return store.get(key); }).then(function (slot) {
+      if (!slot || !slot.files) throw new Error('存档不存在');
+      return {
+        format: SAVE_EXPORT_FORMAT, version: 1, game: slot.game, name: slot.name, at: slot.at, auto: !!slot.auto,
+        files: slot.files.map(function (file) { return { path: file.path, data: saveBytesToBase64(file.data) }; })
+      };
+    });
+  }
+
+  function saveImport(payload) {
+    if (!payload || payload.format !== SAVE_EXPORT_FORMAT || !Array.isArray(payload.files)) {
+      return Promise.reject(new Error('不是冒泡存档'));
+    }
+    if (payload.game !== saveGame) return Promise.reject(new Error('这是另一个游戏的存档'));
+    var files = payload.files.map(function (file) {
+      return { path: String(file.path || ''), data: saveBase64ToBytes(file.data) };
+    }).filter(function (file) { return file.path && file.data.length; });
+    if (!files.length) return Promise.reject(new Error('存档没有数据'));
+    var size = files.reduce(function (total, file) { return total + file.data.length; }, 0);
+    if (size > SAVE_MAX_BYTES) return Promise.reject(new Error('游戏数据超过 32 MB，无法导入'));
+    return saveName(String(payload.name || '').trim() || '导入存档').then(function (chosen) {
+      var slot = {
+        key: saveGame + '\n' + chosen, game: saveGame, name: chosen, auto: false, at: Date.now(), size: size, files: files
+      };
+      return saveRun('readwrite', function (store) { return store.put(slot); }).then(function () { return chosen; });
+    });
+  }
+
+  function saveCopy(key, name) {
+    return saveRun('readonly', function (store) { return store.get(key); }).then(function (slot) {
+      if (!slot || !slot.files) throw new Error('存档不存在');
+      return saveName(String(name || '').trim() || slot.name + ' 副本').then(function (chosen) {
+        var copy = {
+          key: saveGame + '\n' + chosen, game: saveGame, name: chosen, auto: false, at: Date.now(),
+          size: slot.size, files: slot.files.map(function (file) { return { path: file.path, data: file.data }; })
+        };
+        return saveRun('readwrite', function (store) { return store.put(copy); }).then(function () { return chosen; });
+      });
+    });
+  }
+
   function saveHook() {
     if (hooks || !FS) return;
     hooks = true;
@@ -628,6 +685,10 @@
       return Promise.resolve();
     },
     pending: function () { try { return localStorage.getItem(pendingKey); } catch (e) { return null; } },
+    exportSlot: saveExport,
+    importSlot: saveImport,
+    copy: saveCopy,
+    size: function (slot) { return slot && slot.files ? slot.files.reduce(function (total, file) { return total + (file.data ? file.data.length : 0); }, 0) : 0; },
     flush: saveFlush
   };
   window.MrpSaves = MrpSaves;
