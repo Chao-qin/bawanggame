@@ -342,23 +342,14 @@ export function DownloadTray() {
     if (max <= min) return Math.max(8, height / 2)
     let y = Math.min(max, Math.max(min, position.ratio * height))
     if (screen) {
-      // A forced 90° turn rotates #root, so getBoundingClientRect() reports physical coordinates while `top` is in
-      // the turned layout. Map the screen rect back before comparing. Fullscreen is different: #root itself is not
-      // rotated there (only the player is), so its coordinates are already layout coordinates.
-      const fullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement)
-      const turned = !fullscreen && document.documentElement?.dataset?.forcedRotation === 'cw'
-      const box = turned ? {
-        left: screen.top,
-        right: screen.top + screen.height,
-        top: height - screen.left - screen.width,
-        bottom: height - screen.left,
-      } : screen
+      // orientation.js already returns getBoundingClientRect() in the turned layout's coordinates for nodes inside
+      // #root, so this rect and `top` share one coordinate system on both normal and forced-rotation pages.
       const half = docked ? 22 : 28
       const ballX = position.side === 'right' ? viewport.width - half : half
-      const overlapsX = ballX + half > box.left && ballX - half < box.right
-      if (overlapsX && y + half > box.top && y - half < box.bottom) {
-        const above = box.top - half - 12
-        const below = box.bottom + half + 12
+      const overlapsX = ballX + half > screen.left && ballX - half < screen.right
+      if (overlapsX && y + half > screen.top && y - half < screen.bottom) {
+        const above = screen.top - half - 12
+        const below = screen.bottom + half + 12
         if (above >= min) y = above
         else if (below <= max) y = below
       }
@@ -376,15 +367,9 @@ export function DownloadTray() {
     if (!state || state.id !== event.pointerId) return
     if (!state.moved && Math.hypot(event.clientX - state.x, event.clientY - state.y) < 6) return
     state.moved = true
-    // Pointer coordinates are physical. On a forced 90° turn the layout's x is the physical y and its y is the
-    // physical width minus x. Fullscreen keeps #root unrotated.
-    const fullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement)
-    const turned = !fullscreen && document.documentElement?.dataset?.forcedRotation === 'cw'
+    // orientation.js already remaps pointer clientX/clientY into the turned layout for elements inside #root.
     const height = viewport.height || 844
-    const next = turned ? {
-      side: event.clientY < viewport.width / 2 ? 'left' : 'right',
-      ratio: Math.min(0.92, Math.max(0.08, (height - event.clientX) / height)),
-    } : {
+    const next = {
       side: event.clientX < viewport.width / 2 ? 'left' : 'right',
       ratio: Math.min(0.92, Math.max(0.08, event.clientY / height)),
     }
