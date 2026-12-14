@@ -1,5 +1,11 @@
 # @xiaochao/web
 
+## 1.6.0
+
+### Minor Changes
+
+- 3ae4ab6: feat: 游戏链接一键直达、缺游戏自动下载、App 下载引导与桌面快捷方式
+
 ## 1.5.0
 
 ### Minor Changes
