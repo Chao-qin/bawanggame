@@ -1,7 +1,7 @@
 /* Browser checks for the floating download ball, its recovery states and the boot overlay geometry.
  *
- * The recovery checks read games/jar/*.jar. These JARs are gitignored: copy them into games/jar before running this
- * script (the store itself also needs them for the local JAR server).
+ * The recovery checks use games/jar/*.jar when present; a clean checkout gets a generated minimal JAR with the same
+ * structure, so the script does not depend on the gitignored store fixtures.
  *
  * Needs a dev server (VERIFY_BASE_URL=http://127.0.0.1:5173/) whose /style, /config and /java proxy to the server. The
  * script serves its own Range-capable files (including real JARs from games/jar) so a download can be paused, the page
@@ -30,15 +30,78 @@ const files = new Map()
 const addFile = (path, bytes, options = {}) => files.set(path, { bytes, etag: `"verify-${path.replace(/\W/g, '')}-v1"`, ...options })
 addFile('/big.bin', payload, { chunk: 16 * 1024, delay: 30 })
 addFile('/slow.bin', payload, { chunk: 4 * 1024, delay: 80 })
-function readJar(name) {
-  const path = jarPath(name)
-  if (!fs.existsSync(path)) {
-    throw new Error(`verify:downloads needs games/jar/${name}; copy the local JARs into games/jar (they are gitignored).`)
+function crc32(bytes) {
+  let crc = 0xffffffff
+  for (const byte of bytes) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
   }
-  return new Uint8Array(fs.readFileSync(path))
+  return (crc ^ 0xffffffff) >>> 0
 }
-addFile('/game-a.jar', readJar('仙剑奇侠传完美版.jar'), { chunk: 16 * 1024, delay: 16 })
-addFile('/game-b.jar', readJar('都市摩天楼.jar'), { chunk: 4 * 1024, delay: 90 })
+
+/** A valid stored-only JAR with a MIDlet manifest and padding, for a checkout without the gitignored game JARs. */
+function makeJar(midletName, padding = 256 * 1024) {
+  const encoder = new TextEncoder()
+  const manifest = encoder.encode(`Manifest-Version: 1.0\r\nMIDlet-Name: ${midletName}\r\nMIDlet-Vendor: Verify\r\nMIDlet-Version: 1.0\r\nMIDlet-1: ${midletName}, , VerifyMidlet\r\n\r\n`)
+  const entries = [{ name: encoder.encode('META-INF/MANIFEST.MF'), data: manifest }, { name: encoder.encode('padding.bin'), data: new Uint8Array(padding) }]
+  const locals = []
+  const centrals = []
+  let offset = 0
+  for (const entry of entries) {
+    const crc = crc32(entry.data)
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0, 6)
+    local.writeUInt16LE(0, 8)
+    local.writeUInt16LE(0, 10)
+    local.writeUInt16LE(0, 12)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(entry.data.length, 18)
+    local.writeUInt32LE(entry.data.length, 22)
+    local.writeUInt16LE(entry.name.length, 26)
+    local.writeUInt16LE(0, 28)
+    locals.push(local, entry.name, entry.data)
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0, 8)
+    central.writeUInt16LE(0, 10)
+    central.writeUInt16LE(0, 12)
+    central.writeUInt16LE(0, 14)
+    central.writeUInt32LE(crc, 16)
+    central.writeUInt32LE(entry.data.length, 20)
+    central.writeUInt32LE(entry.data.length, 24)
+    central.writeUInt16LE(entry.name.length, 28)
+    central.writeUInt16LE(0, 30)
+    central.writeUInt16LE(0, 32)
+    central.writeUInt16LE(0, 34)
+    central.writeUInt16LE(0, 36)
+    central.writeUInt32LE(0, 38)
+    central.writeUInt32LE(offset, 42)
+    centrals.push(central, entry.name)
+    offset += 30 + entry.name.length + entry.data.length
+  }
+  const centralSize = centrals.reduce((size, part) => size + part.length, 0)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(0, 4)
+  end.writeUInt16LE(0, 6)
+  end.writeUInt16LE(entries.length, 8)
+  end.writeUInt16LE(entries.length, 10)
+  end.writeUInt32LE(centralSize, 12)
+  end.writeUInt32LE(offset, 16)
+  end.writeUInt16LE(0, 20)
+  return new Uint8Array(Buffer.concat([...locals, ...centrals, end]))
+}
+
+function readJar(name, midletName) {
+  const path = jarPath(name)
+  return fs.existsSync(path) ? new Uint8Array(fs.readFileSync(path)) : makeJar(midletName)
+}
+addFile('/game-a.jar', readJar('仙剑奇侠传完美版.jar', 'Verify Game A'), { chunk: 16 * 1024, delay: 16 })
+addFile('/game-b.jar', readJar('都市摩天楼.jar', 'Verify Game B'), { chunk: 4 * 1024, delay: 90 })
 addFile('/sample.swf', new Uint8Array(fs.readFileSync(fileURLToPath(new URL('../../games/flash/sample-game.swf', import.meta.url)))), { chunk: 16 * 1024, delay: 8 })
 
 const requests = []
