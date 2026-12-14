@@ -9,7 +9,7 @@ import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
 import { filterGames } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
-import { backupFileName, exportGames, importGames, saveText } from '../local-backup.js'
+import { importGames } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
 import { explain } from '../readable.js'
@@ -248,23 +248,6 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const searching = query.trim()
   const paging = usePaging(games, searching, kind)
 
-  async function backupLocalGames() {
-    if (busy || !localGames.length) return
-    setBusy(true)
-    setNotice(null)
-    try {
-      const text = await exportGames(kind)
-      const saved = await saveText(text, backupFileName(kind))
-      const where = saved.uri ? '，请到刚才选择的位置查看' : saved.shared ? '，已交给系统分享，请确认保存完成' : saved.path ? `到 ${saved.path}` : ''
-      setNotice({ text: `已导出 ${localGames.length} 款本机游戏${where}。重装应用或清除站点数据后，可用「添加」导入这个备份文件。` })
-    } catch (error) {
-      if (error?.message === '已取消保存') setNotice({ text: '已取消保存' })
-      else setNotice({ text: `备份失败：${explain(error, '本机存储不可用', 'backup')}`, failed: true })
-    } finally {
-      setBusy(false)
-    }
-  }
-
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
     e.target.value = ''
@@ -312,11 +295,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
 
   return (
     <section className="library">
-      <ListHeading title={TAB_NAMES[kind]}
-        count={loading ? '加载中' : failed.length && !all.length ? '加载失败' : `${searching ? `找到 ${games.length} 款 · ` : ''}共 ${all.length} 款`}>
-        <Button size="small" fill="outline" disabled={loading} onClick={refresh}>刷新</Button>
-        {installable && <Button size="small" fill="outline" disabled={loading || busy || !localGames.length || selectMode || removing} onClick={backupLocalGames}>备份</Button>}
-      </ListHeading>
+      <ListHeading title={TAB_NAMES[kind]} />
       <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
         <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
         {installable && (

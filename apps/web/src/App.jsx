@@ -16,14 +16,16 @@ import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
 import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
+import { DownloadAppButton } from './components/DownloadAppButton.jsx'
 import { AppDownloadGuide } from './components/AppDownloadGuide.jsx'
 import { DirectPlayGate } from './components/DirectPlayGate.jsx'
 import { DownloadTray } from './DownloadTray.jsx'
 import { ensureDirectGame, messageOf } from './direct-play.js'
 import { buildPlayRoute, sourceFromQuery } from './share-links.js'
-import { UpdateNotices, useUpdateNotices } from './components/UpdateNotices.jsx'
+import { NoticeCenter, UpdateNotices, useUpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
+import { ThemeMenu } from './components/ThemeMenu.jsx'
 import { Library, SHELL_ACTIONS_ID } from './components/Library.jsx'
 import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
@@ -898,18 +900,29 @@ export default function App() {
   const subPageLoading = (title) => <SubPage title={title} onBack={closeSubPage}><StatusBanner tone="loading">加载中</StatusBanner></SubPage>
   // Refresh again when leaving the admin page, where notices may have just been published.
   const notices = useUpdateNotices(!adminPage)
+  const [noticeCenterOpen, setNoticeCenterOpen] = useState(false)
+  const showNoticeCenter = Boolean(lobbyTab && noticeCenterOpen)
+  useEffect(() => { if (!lobbyTab) setNoticeCenterOpen(false) }, [lobbyTab])
 
   return <>
     <div className="appShell" hidden={!lobbyTab}>
       <header className="header">
         <div className="headerBar">
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
+          <div className="headerActions" role="group" aria-label="快捷操作">
+            <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="操作：按键方案、屏幕键盘与实体手柄">
+              <KeyboardIcon />
+            </Button>
+            <DownloadAppButton />
+            <ThemeMenu active={Boolean(lobbyTab)} />
+            <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
+          </div>
         </div>
         <PrimaryNavigation items={TABS} activeId={tab} onSelect={switchTab} />
       </header>
       <main ref={mainRef} className="main" tabIndex={-1} onScroll={keepScroll}>
           <DesktopSiteNotice />
-          {!adminPage && <UpdateNotices notices={notices} popups={Boolean(lobbyTab)} />}
+          {!adminPage && <UpdateNotices notices={notices} popups={Boolean(lobbyTab) && !showNoticeCenter} />}
           {TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {
             const page = { active: id === lobbyTab, localVersion, onLocalChange, refresher }
             return <RefreshablePane key={id} hidden={id !== tab} onRefresh={() => refresher.current[id]?.() ?? true}>
