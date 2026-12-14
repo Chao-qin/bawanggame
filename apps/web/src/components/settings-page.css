@@ -73,3 +73,18 @@
   flex-wrap: wrap;
   gap: 5px;
 }
+
+.netplayField {
+  display: grid;
+  gap: 3px;
+}
+.netplayField input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+}

@@ -322,6 +322,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         <a href="#/me">我的</a>
         <a href="#/notices">公告</a>
         <a href="#/downloads">下载</a>
+        <a href="#/netplay">联机</a>
       </nav>
       <a className="saveCenterEntry" href="#/saves">
         <span className="saveCenterEntryIcon" aria-hidden="true"><FolderOutline /></span>
