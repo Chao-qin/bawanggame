@@ -2,7 +2,8 @@ import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
-import { acceptAnswer, acceptCandidate, canShareFlash, captureRuffleStream, createHostPeer } from './flash-share.js'
+import { acceptAnswer, acceptCandidate, canShareFlash, captureRuffleStream, createHostPeer, loadFlashIceServers } from './flash-share.js'
+import { waitForAudioTrack } from './flash-audio.js'
 import './flash-share.css'
 
 const savedName = () => {
@@ -11,7 +12,7 @@ const savedName = () => {
 
 /** Host side of Flash shared control: a small in-game panel that opens a room, approves guests and streams the
  *  Ruffle canvas over one peer connection per guest. Guest keys arrive on a DataChannel and are replayed as keyboard. */
-export function FlashSharePanel({ game, playerElement }) {
+export function FlashSharePanel({ game, playerElement, audioStream }) {
   const [status, setStatus] = useState('idle')
   const [room, setRoom] = useState('')
   const [peers, setPeers] = useState([])
@@ -56,7 +57,8 @@ export function FlashSharePanel({ game, playerElement }) {
   }
   useEffect(() => () => { socket.current?.close(); closePeers() }, [])
 
-  const start = () => {
+  const start = async () => {
+    await loadFlashIceServers()
     if (!canShareFlash(playerElement)) { setError('游戏画面还没有准备好，稍后再试'); return }
     setError('')
     setStatus('connecting')
@@ -98,8 +100,10 @@ export function FlashSharePanel({ game, playerElement }) {
     setRequests((list) => list.filter((item) => item.id !== request.id))
     try {
       stream.current ||= await captureRuffleStream(playerElement)
+      await waitForAudioTrack(audioStream)
       const link = await createHostPeer({
         stream: stream.current,
+        audioStream,
         guestId: request.id,
         send: signal,
         onKey: inject,
