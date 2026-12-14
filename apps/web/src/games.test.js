@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { bundledFlashForStoreCode, bundledFlashWithoutCopies, FLASH_GAMES, matchesBundledFlash } from './flash-games.js'
+
+const gold = FLASH_GAMES.find((game) => game.file === 'gold-miner.swf')
+const storeCopy = { sourceUrl: 'https://example.test/__flash/download/1GYM-20M5-TTD3' }
+
+test('the bundled Gold Miner carries its store code and hash', () => {
+  assert.ok(gold)
+  assert.equal(gold.storeCode, '1GYM-20M5-TTD3')
+  assert.equal(gold.sha256, '0c3d410285d69a36022f652b0c28e5c5f6d56b6112d6c77500c9b09387122eeb')
+  assert.equal(bundledFlashForStoreCode('1GYM-20M5-TTD3'), gold)
+  assert.equal(bundledFlashForStoreCode('unknown'), undefined)
+})
+
+test('a local store copy replaces the bundled card and is recognized as the same game', () => {
+  assert.equal(matchesBundledFlash(gold, storeCopy), true)
+  assert.equal(matchesBundledFlash(gold, { sourceUrl: 'https://example.test/__flash/download/other' }), false)
+  assert.equal(matchesBundledFlash(FLASH_GAMES.find((game) => game.file === 'fruit-madness.swf'), storeCopy), false)
+  const visible = bundledFlashWithoutCopies([storeCopy])
+  assert.equal(visible.includes(gold), false)
+  assert.equal(visible.length, FLASH_GAMES.length - 1)
+  assert.deepEqual(bundledFlashWithoutCopies([]), FLASH_GAMES)
+})

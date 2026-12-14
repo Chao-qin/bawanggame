@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Segmented } from 'antd-mobile'
 import { fetchRecent } from '../cloud.js'
-import { fetchServerGames, FLASH_GAMES } from '../games.js'
+import { fetchServerGames } from '../games.js'
+import { FLASH_GAMES, matchesBundledFlash } from '../flash-games.js'
 import { before } from '../names.js'
 import { list as listLocalFlash } from '../localFlash.js'
 import { PickerSelect } from '../components/PickerSelect.jsx'
@@ -46,7 +47,7 @@ function useOwnGames(runtime) {
     const sources = [
       fetchRecent(100).then((recent) => recent.filter((game) => game.kind === runtime && game.file)),
       runtime === 'j2me' ? Promise.resolve(window.LocalJars?.list?.()).then((jars) => (jars || []).map((jar) => ({ file: jar.file, name: jar.name, local: true }))) : [],
-      runtime === 'flash' ? listLocalFlash().then(({ records }) => records.map((record) => ({ file: record.id, name: record.name, local: true }))) : [],
+      runtime === 'flash' ? listLocalFlash().then(({ records }) => records.map((record) => ({ file: record.id, name: record.name, local: true, sourceUrl: record.sourceUrl }))) : [],
       runtime === 'flash' ? FLASH_GAMES : fetchServerGames(runtime),
     ]
     // Each as it arrives: a list that hangs or fails does not hold back the others.
@@ -55,7 +56,11 @@ function useOwnGames(runtime) {
     sources.forEach((source, index) => Promise.resolve(source).then((list) => {
       if (!alive) return
       lists[index] = list
-      setGames([...new Map(lists.flat().map((game) => [schemeGame(game), { id: schemeGame(game), name: game.name || game.file }])).values()])
+      // A store copy of a bundled game replaces the 内置 entry here too, so the same game is not offered twice.
+      const combined = lists.flatMap((items, position) => (runtime === 'flash' && position === 3
+        ? items.filter((game) => !(lists[2] || []).some((local) => matchesBundledFlash(game, local)))
+        : items))
+      setGames([...new Map(combined.map((game) => [schemeGame(game), { id: schemeGame(game), name: game.name || game.file }])).values()])
     }).catch(() => {}))
     return () => { alive = false }
   }, [runtime])

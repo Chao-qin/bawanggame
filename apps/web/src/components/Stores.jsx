@@ -1,6 +1,7 @@
 import { Button, Input, TextArea } from 'antd-mobile'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchArtwork, validArtwork } from '../artwork.js'
+import { bundledFlashForStoreCode } from '../flash-games.js'
 import { readBlob, withIdleWatch } from '../idle.js'
 import { duplicateMessage, hasLocalJars, localJarName, useLocalFlash, useOnlineCatalog } from '../lobby-data.js'
 import { addFromUrl, fillArtwork, list as listLocalFlash } from '../localFlash.js'
@@ -145,10 +146,14 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
   const [message, setMessage] = useState(null)
   const [linking, setLinking] = useState(false)
   const addedKeys = useMemo(() => new Set(local.games.map((game) => game.dedupeKey)), [local.games])
-  const isAdded = (game) => addedKeys.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
+  const isAdded = (game) => Boolean(bundledFlashForStoreCode(game.code)) || addedKeys.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
   useEffect(() => { if (!active) setLinking(false) }, [active])
 
   async function download(game) {
+    if (bundledFlashForStoreCode(game.code)) {
+      setMessage({ text: `「${game.name}」已内置，无需下载。` })
+      return
+    }
     setBusy(game.code)
     setMessage(null)
     const jobId = `store:flash:${game.code}`
@@ -205,7 +210,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
       actions={<Button size="small" fill="outline" onClick={() => setLinking(true)}>直链添加</Button>}>
       {(game) => <StoreGameEntry key={game.code}
         cover={{ src: game.coverUrl, fallback: game.name }} title={game.name} metadata="Flash 小游戏"
-        action={{ onClick: () => download(game), disabled: busy !== '' || local.loading, label: addLabel(busy === game.code, isAdded(game), jobs.find((job) => job.id === `store:flash:${game.code}`)) }} />}
+        action={{ onClick: () => download(game), disabled: busy !== '' || local.loading || Boolean(bundledFlashForStoreCode(game.code)), label: bundledFlashForStoreCode(game.code) ? '已内置' : addLabel(busy === game.code, isAdded(game), jobs.find((job) => job.id === `store:flash:${game.code}`)) }} />}
     </StorePage>
     <DirectLinkSheet visible={linking && active} onClose={() => setLinking(false)} onFailed={(text) => setMessage({ text, failed: true })} onAdded={(name) => {
       setLinking(false)
