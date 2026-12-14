@@ -1,6 +1,6 @@
 import { Button } from 'antd-mobile'
 import { CloseOutline, DownlandOutline } from 'antd-mobile-icons'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { pickGuideReason } from '../app-guide.js'
 import { isEmbeddedHost } from '../online.js'
 import { APK_DOWNLOAD_URL } from '../updates.js'
@@ -17,9 +17,12 @@ export function AppDownloadGuide({ variant = null }) {
   const [reason] = useState(() => pickGuideReason())
   const [visible, setVisible] = useState(false)
   const [closed, setClosed] = useState(false)
+  // Once the lobby card has been seen in this open, a game does not need the compact reminder on top of its controls.
+  const seenInLobby = useRef(false)
   const embedded = isEmbeddedHost()
   const standalone = isStandalone()
   const full = variant === 'lobby'
+  if (visible && full) seenInLobby.current = true
 
   useEffect(() => {
     if (!variant || closed || embedded || standalone || visible) return undefined
@@ -35,7 +38,7 @@ export function AppDownloadGuide({ variant = null }) {
     return () => clearTimeout(timer)
   }, [visible, closed, full])
 
-  if (!variant || !visible || closed || embedded || standalone) return null
+  if (!variant || !visible || closed || embedded || standalone || (!full && seenInLobby.current)) return null
 
   const download = () => {
     setClosed(true)

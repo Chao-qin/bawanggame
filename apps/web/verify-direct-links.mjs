@@ -239,6 +239,29 @@ try {
   check('a hot launch closes an open sheet and still asks to leave', sheetOpen && askedAfterSheet)
   await evaluate(`[...document.querySelectorAll('.exitConfirm button')].find((node) => node.textContent.includes('继续游戏'))?.click()`)
 
+  // A fresh open straight into a game: the compact guide appears there, and it must stay out of the keypad.
+  await send('Page.navigate', { url: `${BASE_URL}#/play/flash/sample-game.swf?tab=flash&name=Star%20Catcher&src=bundled` })
+  await sleep(400)
+  await send('Page.reload', { ignoreCache: true })
+  await sleep(1_000)
+  const gamePill = await waitFor("!!document.querySelector('.appGuidePill')", 10_000)
+  // The reported collision was the Flash portrait gamepad's x action key near the bottom of a 390x844 viewport.
+  // A pill at the top cannot cover it; its buttons are the only interactive part.
+  const compactSafe = gamePill && await evaluate(`(() => {
+    const pill = document.querySelector('.appGuidePill')
+    const rect = pill.getBoundingClientRect()
+    const point = { x: 250, y: innerHeight - 61 }
+    const hit = document.elementFromPoint(point.x, point.y)
+    return {
+      pointer: getComputedStyle(pill).pointerEvents,
+      top: Math.round(rect.top),
+      bottom: Math.round(rect.bottom),
+      keyGuideHit: Boolean(hit?.closest('.appGuide')),
+      buttons: [...pill.querySelectorAll('button')].map((button) => getComputedStyle(button).pointerEvents),
+    }
+  })()`)
+  check('the in-game guide stays out of the keypad hit area', gamePill && compactSafe && compactSafe.pointer === 'none' && compactSafe.bottom < 200 && !compactSafe.keyGuideHit, JSON.stringify(compactSafe))
+
   // 4. A local-only link without bytes is explained, not handed to the runtime. Reload: this is a new open, so the
   // guide's once-per-open state starts again and the gate variant is exercised.
   await send('Page.navigate', { url: `${BASE_URL}#/play/j2me/missing.jar?tab=j2me&name=%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%B8%B8%E6%88%8F&local=1` })
