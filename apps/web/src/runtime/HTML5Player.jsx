@@ -5,7 +5,7 @@ import './html5-player.css'
 const storage = () => { try { return window.localStorage } catch { return null } }
 
 /** An HTML5 game in a sandboxed frame. It has scripts but no same-origin access, so this app owns the save and only
- *  answers the bridge messages it understands (public/html5/bridge.js). */
+ *  answers the bridge messages it understands (/html5/bridge.js). */
 export function HTML5Player({ game, onExit }) {
   const frame = useRef(null)
   const [status, setStatus] = useState('loading')
