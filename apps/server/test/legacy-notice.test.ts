@@ -1,10 +1,12 @@
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { request as httpRequest } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AppModule } from '../src/app.module.js'
+import { requestUrl } from '../src/common/http-response.js'
 import { configuredOrigin } from '../src/common/site-origin.js'
-import { isLegacyHost, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../src/legacy/legacy-notice.js'
+import { isLegacyHost, isMigrationTarget, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../src/legacy/legacy-notice.js'
 
 describe('legacy host list', () => {
   it('ignores ports, case, blanks and duplicates', () => {
@@ -12,6 +14,8 @@ describe('legacy host list', () => {
     expect([...hosts]).toEqual(['old.example', '[::1]'])
     expect(isLegacyHost('OLD.example', hosts)).toBe(true)
     expect(isLegacyHost('old.example:1234', hosts)).toBe(true)
+    // nginx 1.22 (the Docker image) strips a non-numeric port from $host before matching, so Node must too.
+    expect(isLegacyHost('old.example:abc', hosts)).toBe(true)
     expect(isLegacyHost('new.example', hosts)).toBe(false)
     expect(isLegacyHost(undefined, hosts)).toBe(false)
   })
@@ -19,9 +23,10 @@ describe('legacy host list', () => {
   // start.sh generates the nginx map from this list and drops an entry it cannot render as a bare host; matching such
   // an entry here would make Docker and a bare Node run disagree about the same configuration.
   it('drops what nginx cannot render instead of matching it', () => {
-    const hosts = legacyHosts({ LEGACY_HOSTS: 'my_host.example,bad host,ok.example.' } as NodeJS.ProcessEnv)
+    const hosts = legacyHosts({ LEGACY_HOSTS: 'my_host.example,bad host,[hello],[fe80::1%eth0],ok.example.' } as NodeJS.ProcessEnv)
     expect([...hosts]).toEqual(['ok.example'])
     expect(isLegacyHost('my_host.example', hosts)).toBe(false)
+    expect(isLegacyHost('[hello]', hosts)).toBe(false)
   })
 
   it('accepts values with Windows line endings', () => {
@@ -54,6 +59,23 @@ describe('public origin', () => {
     } as NodeJS.ProcessEnv)).toBe('https://service.onrender.com')
     expect(configuredOrigin({ RENDER_EXTERNAL_URL: 'not a url' } as NodeJS.ProcessEnv)).toBeNull()
     expect(configuredOrigin({} as NodeJS.ProcessEnv)).toBeNull()
+  })
+})
+
+describe('migration target', () => {
+  it('detects a target that is the same host as the retired domain', () => {
+    expect(isMigrationTarget('old.example:8443', 'https://old.example')).toBe(true)
+    expect(isMigrationTarget('OLD.example.', 'https://old.example/')).toBe(true)
+    expect(isMigrationTarget('new.example', 'https://old.example')).toBe(false)
+    expect(isMigrationTarget(undefined, 'https://old.example')).toBe(false)
+  })
+})
+
+describe('request url', () => {
+  it('does not throw on a Host nginx let through', () => {
+    const url = requestUrl({ url: '/?a=1', headers: { host: 'old.example:abc' } } as unknown as IncomingMessage)
+    expect(url.pathname).toBe('/')
+    expect(url.searchParams.get('a')).toBe('1')
   })
 })
 
@@ -137,6 +159,12 @@ describe('legacy host responses', () => {
     expect(response.body).toContain('window.location.hash')
   })
 
+  it('answers a malformed port with the notice instead of a 500', async () => {
+    const response = await call('/', 'old.example:abc')
+    expect(response.status).toBe(200)
+    expect(response.body).toContain('本站已迁移到新域名')
+  })
+
   it('answers HEAD without a body', async () => {
     const response = await call('/', 'old.example', 'HEAD')
     expect(response.status).toBe(200)
@@ -175,6 +203,17 @@ describe('legacy host responses', () => {
     const missing = await call('/no-such-page', 'old.example')
     expect(missing.status).toBe(404)
     expect(missing.body).not.toContain('本站已迁移到新域名')
+  })
+
+  it('serves the app when SITE_URL points back at the retired host', async () => {
+    process.env.SITE_URL = 'https://old.example'
+    try {
+      const response = await call('/', 'old.example')
+      expect(response.status).toBe(200)
+      expect(response.body).not.toContain('本站已迁移到新域名')
+    } finally {
+      process.env.SITE_URL = 'https://new.example'
+    }
   })
 
   it('serves the app when no public origin is configured', async () => {

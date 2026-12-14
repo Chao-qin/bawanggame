@@ -6,7 +6,7 @@ import { createGzip } from 'node:zlib'
 import { requestUrl } from '../common/http-response.js'
 import { J2ME_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
 import { configuredOrigin } from '../common/site-origin.js'
-import { isLegacyHost, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
+import { isLegacyHost, isMigrationTarget, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -105,6 +105,8 @@ export class AssetsService {
     if (!isLegacyHost(req.headers.host, legacyHosts())) return false
     const origin = configuredOrigin()
     if (!origin) return false
+    // A canonical host listed in LEGACY_HOSTS by mistake would redirect to the page it is already on, forever.
+    if (isMigrationTarget(req.headers.host, origin)) return false
     const body = migrationNoticeHtml({ target: origin, seconds: redirectSeconds() })
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',

@@ -23,8 +23,8 @@ PR 和 `main` 的推送由 `CI` workflow 检查：版本字段、Web 构建、�
 | 类型 | 名称 | 说明 |
 |---|---|---|
 | Secret | `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` | 发版签名；缺任何一项发版都会失败 |
-| Variable | `ANALYTICS_URL` | APK 和同次构建的静态站包的上报地址，填完整 HTTPS 接口地址（例如 `https://<域名>/collect`）；不填时默认 `https://frp-net.com:59352/collect`，填 `off` 关闭上报 |
-| Variable | `NOTICES_URL` | APK 和同次构建的静态站包读取新版本与公告的地址，填完整 HTTPS 接口地址（例如 `https://<域名>/api/notices`）；不填时默认 `https://frp-net.com:59352/api/notices`，填 `off` 关闭 |
+| Variable | `ANALYTICS_URL` | APK 和同次构建的静态站包的上报地址，填完整 HTTPS 接口地址（例如 `https://<域名>/collect`）；不填时默认 `https://bawanggame.asia/collect`，填 `off` 关闭上报 |
+| Variable | `NOTICES_URL` | APK 和同次构建的静态站包读取新版本与公告的地址，填完整 HTTPS 接口地址（例如 `https://<域名>/api/notices`）；不填时默认 `https://bawanggame.asia/api/notices`，填 `off` 关闭 |
 
 服务端运行时的环境变量（飞书、日志目录、公告后台等）见 `.env.example`、`docs/reporting.md` 和下文「版本检测与公告」，与打包无关。
 

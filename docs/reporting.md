@@ -1,6 +1,6 @@
 # 日志与飞书上报
 
-Web 默认向所在环境的 `/collect` 上报；`VITE_ANALYTICS_URL` 为完整地址时向该地址上报，为 `off` 时关闭，为空等同未设置。APK 需配置完整 HTTPS 接口地址，发版流程未设置时默认 `https://frp-net.com:59352/collect`。使用事件、前端错误和 Nest/HTTP 错误统一打印为 JSON 控制台日志，并保存到本地待同步队列。
+Web 默认向所在环境的 `/collect` 上报；`VITE_ANALYTICS_URL` 为完整地址时向该地址上报，为 `off` 时关闭，为空等同未设置。APK 需配置完整 HTTPS 接口地址，发版流程未设置时默认 `https://bawanggame.asia/collect`。使用事件、前端错误和 Nest/HTTP 错误统一打印为 JSON 控制台日志，并保存到本地待同步队列。
 
 每个环境使用独立电子表格，内部为「使用统计」「前端报错」「后端日志」三个工作表，均有 19 列；另有可选的「会话」工作表（16 列），每次使用和每一局各占一行并原地更新，用于判断用户何时离开，见 [会话 ack 设计](superpowers/specs/2026-11-27-usage-session-ack-design.md)。字段顺序为：事件 ID、接收时间、环境、来源、级别、事件类型、设备 ID、平台、会话 ID、游玩 ID、游戏类型、游戏文件、游戏名称、前台毫秒数、错误类别、消息、堆栈、上下文、客户端时间。
 
