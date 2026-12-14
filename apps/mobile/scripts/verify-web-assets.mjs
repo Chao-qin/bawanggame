@@ -47,6 +47,11 @@ const requiredFiles = [
   'flash-icons/fruit-madness.svg',
   'flash-icons/gold-miner.svg',
   'flash-icons/star-catcher.svg',
+  'libretro-runner.html',
+  'emulatorjs/data/loader.js',
+  'emulatorjs/data/cores/fceumm-wasm.data',
+  'libretro-games/manifest.json',
+  'libretro-games/input-save-demo.nes',
 ]
 
 const missing = requiredFiles.filter((entry) => !fs.existsSync(path.join(webRoot, entry)))
