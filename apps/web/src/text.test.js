@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Text } from './components/Text.js'
 
+const css = readFileSync(new URL('./mobile-ui.css', import.meta.url), 'utf8')
 const html = (props, children = '文字') => renderToStaticMarkup(createElement(Text, props, children))
 
 test('defaults to a span with the body token and default tone', () => {
@@ -43,15 +45,21 @@ test('truncate and multi-line clamp are separate paths', () => {
 })
 
 test('normalises lines and lets an explicit count win over truncate', () => {
-  assert.match(html({ lines: '2' }), /uiText--lines/)
-  assert.match(html({ lines: '2' }), /-webkit-line-clamp:2(;|")/)
+  assert.match(html({ lines: '2', title: '两行' }), /uiText--lines/)
+  assert.match(html({ lines: '2', title: '两行' }), /-webkit-line-clamp:2(;|")/)
   assert.doesNotMatch(html({ lines: -1 }), /uiText--lines/)
   assert.doesNotMatch(html({ lines: 0 }), /uiText--lines/)
   assert.doesNotMatch(html({ lines: 'two' }), /uiText--lines/)
 
-  const both = html({ truncate: true, lines: 3 })
+  const both = html({ truncate: true, lines: 3, title: '三行' })
   assert.match(both, /uiText--lines/)
   assert.doesNotMatch(both, /uiText--truncate/)
+})
+
+test('truncate blockifies the default span so ellipsis can apply', () => {
+  assert.match(html({ truncate: true, title: '完整文字' }), /uiText--truncate/)
+  assert.match(css, /\.uiText--truncate \{[^}]*display: block;/)
+  assert.match(css, /\.uiText--lines \{[^}]*display: -webkit-box;/)
 })
 
 test('passes through rest props and merges className without dropping defaults', () => {

@@ -1,6 +1,7 @@
 import { ActionSheet, Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
+import { usePopupOpen } from '../popup-open.js'
 import { resolveTheme, THEMES, useGlass, useTheme } from '../theme.js'
 import { Text } from './Text.js'
 import { useActionSheetKeys } from './use-action-sheet-keys.js'
@@ -12,12 +13,13 @@ function ThemeIcon() {
   </svg>
 }
 
-/** 「主题」 in the header: an antd-mobile action sheet, with the current palette marked. */
+/** 「主题与材质」 in the header: an antd-mobile action sheet, with the current palette and the material toggle. */
 export function ThemeMenu({ active }) {
   const [choice, setTheme] = useTheme()
   const [glass, setGlass] = useGlass()
   const resolved = resolveTheme(choice)
   const [open, setOpen] = useState(false)
+  usePopupOpen(open)
   const button = useRef(null)
   const close = () => {
     setOpen(false)
@@ -34,7 +36,7 @@ export function ThemeMenu({ active }) {
   })
   useEffect(() => { if (!active) setOpen(false) }, [active])
   return <>
-    <Button ref={button} className="headerAction" fill="none" aria-haspopup="dialog" aria-expanded={open} aria-label="主题" onClick={() => setOpen(true)}>
+    <Button ref={button} className="headerAction" fill="none" aria-haspopup="dialog" aria-expanded={open} aria-label="主题与材质" onClick={() => setOpen(true)}>
       <ThemeIcon />
     </Button>
     <ActionSheet

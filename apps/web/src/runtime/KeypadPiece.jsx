@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { ActionSheet } from 'antd-mobile'
 import { clampScale, effectiveOpacity, SCALE_RANGE } from './keypad-prefs.js'
 import { useNativeBack } from '../native-back.js'
+import { usePopupOpen } from '../popup-open.js'
 import { clampMove, HANDLE, handlePlace, ownPlace, scaledBox } from './keypad-place.js'
 import { observeResize } from './observe-resize.js'
 import { useActionSheetKeys } from '../components/use-action-sheet-keys.js'
@@ -15,6 +16,7 @@ const without = (object, key) => Object.fromEntries(Object.entries(object || {})
 
 function KeypadMenu({ anchor, prefs, family, update, onClose, scale, onScale, onReset }) {
   useNativeBack(true, onClose, { escape: true })
+  usePopupOpen(true)
   useActionSheetKeys({
     open: true,
     popupClass: 'keypadActionSheet',

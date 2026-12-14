@@ -1,6 +1,7 @@
 import { Popup } from 'antd-mobile'
 import { useEffect, useRef } from 'react'
 import { useNativeBack } from '../native-back.js'
+import { usePopupOpen } from '../popup-open.js'
 
 const FOCUSABLE = 'button, input, select, textarea, [tabindex="0"]'
 const reachable = (node) => !node.disabled && node.offsetParent !== null && !(node.type === 'radio' && !node.checked)
@@ -39,6 +40,7 @@ export function keepTab(event, box) {
 export function Sheet({ open, label, className = '', onClose, getContainer, children }) {
   const sheet = useRef(null)
   useNativeBack(open, onClose, { escape: true })
+  usePopupOpen(open)
   useEffect(() => {
     if (!open) return undefined
     const opener = document.activeElement

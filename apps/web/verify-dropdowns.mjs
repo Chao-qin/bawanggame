@@ -189,7 +189,7 @@ try {
 
   // Theme menu: an antd-mobile action sheet with every theme, driven by real keys.
   const triggerFocused = await evaluate(`(() => {
-    const trigger = document.querySelector('.headerActions [aria-label="主题"]')
+    const trigger = document.querySelector('.headerActions [aria-label="主题与材质"]')
     trigger?.focus()
     return document.activeElement === trigger
   })()`)
@@ -200,7 +200,7 @@ try {
     visible: !!document.querySelector('.adm-popup.themeActionSheet')?.getClientRects().length,
     options: [...document.querySelectorAll('.themeActionOption')].map((el) => el.textContent.trim()),
   })`)
-  check('DROP-4 theme menu is an antd-mobile ActionSheet with all themes', themeSheet.visible && themeSheet.options.length === 4, themeSheet)
+  check('DROP-4 theme menu is an antd-mobile ActionSheet with all themes', themeSheet.visible && themeSheet.options.length === 5, themeSheet)
   const themeKeys = await evaluate(`(() => {
     const sheet = document.querySelector('.adm-popup.themeActionSheet .adm-action-sheet')
     const items = [...sheet.querySelectorAll('.adm-action-sheet-button-item')]
@@ -213,13 +213,14 @@ try {
       checkedCount: checked.length,
       checkedText: checked[0]?.textContent?.trim(),
       actionRoles: items.slice(0, 4).map((el) => el.getAttribute('role')),
+      glassRole: items[4]?.getAttribute('role'),
       cancelRole: items.at(-1)?.getAttribute('role'),
       tabIndexes: items.map((el) => el.tabIndex),
     }
   })()`)
   check('DROP-4K theme sheet is an accessible keyboard menu focused on the current theme',
-    themeKeys.role === 'dialog' && themeKeys.label === '主题' && themeKeys.focusInSheet && themeKeys.checkedCount === 1 &&
-    themeKeys.focusedText === themeKeys.checkedText && themeKeys.actionRoles.every((role) => role === 'menuitemradio') &&
+    themeKeys.role === 'dialog' && themeKeys.label === '主题与材质' && themeKeys.focusInSheet && themeKeys.checkedCount === 2 &&
+    themeKeys.focusedText === themeKeys.checkedText && themeKeys.actionRoles.slice(0, 4).every((role) => role === 'menuitemradio') && themeKeys.glassRole === 'menuitemcheckbox' &&
     themeKeys.cancelRole === 'menuitem' && themeKeys.tabIndexes.every((index) => index === 0), themeKeys)
   await shot('theme-sheet')
   await pressKey('ArrowDown')
@@ -229,11 +230,11 @@ try {
   await waitFor(`!document.querySelector('.adm-popup.themeActionSheet')`, 'the theme sheet to close', 50)
   const theme = await evaluate(`({ applied: document.documentElement.dataset.appTheme, stored: localStorage.getItem('xiaochao.theme.v1'), focus: document.activeElement?.getAttribute('aria-label') })`)
   check('DROP-5 keyboard choosing a theme applies it, closes the sheet and returns focus',
-    theme.stored === 'dark' && theme.applied === 'dark' && theme.focus === '主题', { focusedAfterArrow: themeFocusedAfterArrow, theme })
+    theme.stored === 'dark' && theme.applied === 'dark' && theme.focus === '主题与材质', { focusedAfterArrow: themeFocusedAfterArrow, theme })
 
   // At a desktop width the visible sheet body is the 420px centred one the design asks for (not the 0×0 wrapper).
   await viewport(1365, 768, false)
-  await evaluate(`document.querySelector('.headerActions [aria-label="主题"]').click(); true`)
+  await evaluate(`document.querySelector('.headerActions [aria-label="主题与材质"]').click(); true`)
   await waitFor(`document.querySelector('.adm-popup.themeActionSheet .adm-popup-body')`, 'the theme sheet at desktop width', 60)
   await sleep(500)
   const wideSheet = await evaluate(`(() => {
@@ -250,7 +251,7 @@ try {
   await pressKey('Tab')
   await waitFor(`!document.querySelector('.adm-popup.themeActionSheet')`, 'the theme sheet to close on Tab', 50)
   const tabClosed = await evaluate(`document.activeElement?.getAttribute('aria-label')`)
-  check('DROP-5T Tab closes the theme sheet and returns focus to the trigger', tabClosed === '主题', { focus: tabClosed })
+  check('DROP-5T Tab closes the theme sheet and returns focus to the trigger', tabClosed === '主题与材质', { focus: tabClosed })
   await viewport(TOUCH.width, TOUCH.height, true)
   await sleep(500)
 

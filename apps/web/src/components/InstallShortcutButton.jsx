@@ -3,6 +3,7 @@ import { Button, Popup } from 'antd-mobile'
 import { useEffect, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
 import { isEmbeddedHost } from '../online.js'
+import { usePopupOpen } from '../popup-open.js'
 
 function isStandalone() {
   return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
@@ -41,6 +42,7 @@ export function InstallShortcutButton({ active }) {
   }
 
   useNativeBack(messageVisible, () => setMessageVisible(false), { escape: true })
+  usePopupOpen(messageVisible)
   useEffect(() => { if (!active) setMessageVisible(false) }, [active])
   // The packaged app already has its icon: a browser install shortcut is a web affordance, not an app one.
   if (standalone || isEmbeddedHost()) return null

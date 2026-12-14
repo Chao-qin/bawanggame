@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Popup } from 'antd-mobile'
 import { ActionBarContext } from '../components/ActionBar.jsx'
 import { useNativeBack } from '../native-back.js'
+import { usePopupOpen } from '../popup-open.js'
 import './runtime-sheet.css'
 
 /**
@@ -15,6 +16,7 @@ export function RuntimeSheet({ visible, onClose, title, getContainer, children, 
   const panel = useRef(null)
   const [actionsHost, setActionsHost] = useState(null)
   useNativeBack(visible, onClose, { escape: true })
+  usePopupOpen(visible)
   useEffect(() => {
     if (visible && !panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true })
   }, [visible])

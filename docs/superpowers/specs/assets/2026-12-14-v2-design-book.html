@@ -732,6 +732,7 @@
       <a href="#directions">方向</a>
       <a href="#screens">B+ 页面</a>
       <a href="#r1-pages">R1 页面</a>
+      <a href="#kept-pages">收口页</a>
       <a href="#runtime">运行时</a>
       <a href="#features">新功能</a>
       <a href="#system">设计系统</a>
@@ -757,8 +758,8 @@
         <p>把二十年的老游戏，装进一台现代掌机。统一存档、现代媒体库、可选玩家账号、可扩展运行时——不是五个平台页拼起来的大厅，而是一套能被长期维护的产品系统。</p>
         <div class="meta">
           <div><b>2026.12</b> · Design direction</div>
-          <div>Baseline <b>v1.6.0</b></div>
-          <div><b>111</b> UI units · <b>97.3%</b> covered · <b>10</b> new features</div>
+          <div>Baseline <b>v1.7.1</b></div>
+          <div><b>126</b> UI units · <b>100%</b> covered · <b>10</b> new features</div>
           <div>Direction <b>B+</b> · Modern media library</div>
         </div>
       </div>
@@ -1402,8 +1403,8 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
           <h3>覆盖率</h3>
           <div class="type-row"><span class="t">V2 范围总单元</span><code>126</code></div>
           <div class="type-row"><span class="t">有明确处理</span><code>126 / 126</code></div>
-          <div class="type-row"><span class="t">新版设计覆盖</span><code>123 / 126 · 97.6%</code></div>
-          <p style="font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0">R1 13 张补充页面稿已并入 `#r1-pages`；3 个保留项：local-revival 画面、键盘测试工具页、桌面站提示。</p>
+          <div class="type-row"><span class="t">新版设计覆盖</span><code>126 / 126 · 100%</code></div>
+          <p style="font-size:10.5px;line-height:1.7;color:#6f6a5f;margin:12px 0 0">R1 13 张补充页面稿在 `#r1-pages`；local-revival、键盘测试、桌面站提示 3 个保留项在 `#kept-pages` 收口。</p>
         </div>
         <div class="ds-card">
           <h3>无障碍</h3>
@@ -1426,7 +1427,7 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
     <div class="wrap">
       <div class="sec-head">
         <div><div class="no">05.1 / R1 PAGES</div><h2>补齐 13 个 R1 页面稿</h2></div>
-        <p>覆盖清单从 109/125 补到 123/126。每张都是可实现的页面/状态稿，不是概念卡；实现时按模板替换为真实组件。</p>
+        <p>覆盖清单从 109/125 补到 126/126（13 张 R1 稿 + 3 张保留项收口稿）。每张都是可实现的页面/状态稿；实现时按模板替换为真实组件。</p>
       </div>
       <div class="r1-grid">
         <article class="r1-card"><div class="r1-id">R1-A17</div><h3>全局导航壳</h3>
@@ -1483,6 +1484,29 @@ Stats  { gamesPlayed, playtimeMs, saves, streakDays }</pre>
         </article>
       </div>
       <p class="r1-note" style="margin-top:18px">R1-A17/B15/B16/C19/C20/E19/E20/E21/E22/F13/F14/G25/G26 共 13 个；加毛玻璃默认稿与 Text 基类，R1 15 个单元全部有页面稿。实现前仍需按真实组件替换静态示意。</p>
+    </div>
+  </section>
+  <section class="sec light reveal" id="kept-pages">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="no">05.1b / KEPT PAGES</div><h2>收口 3 个保留项</h2></div>
+        <p>这 3 个单元不再只写“保留”：给出 V2 外壳、工具页和浏览器提示稿，设计覆盖到 126/126。</p>
+      </div>
+      <div class="r1-grid">
+        <article class="r1-card"><div class="r1-id">R1-C07</div><h3>local-revival 外壳</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>大宋豪侠 · 本地复活</b><span style="margin-left:auto">返回大厅</span></div><div class="r1-body"><div class="r1-row"><b>LOCAL-COMPAT · MAP 1</b><span style="margin-left:auto">小侠 · Lv.1</span></div><div style="display:grid;grid-template-columns:1.3fr .7fr;gap:6px;height:150px"><div style="border-radius:8px;background:linear-gradient(135deg,#24433d,#172033);display:grid;place-items:center;color:#dff5ee;font-size:24px">⚔</div><div style="border-radius:8px;background:#172033;padding:8px;display:grid;gap:4px;font-size:8px;color:#cbd5e1"><span>坐标 3,2</span><span>生命 100/100</span><span>金币 0</span><span style="color:#93c5fd">方向键移动</span></div></div><span class="r1-state">内部实现保留 · 仅替换外壳</span></div></div>
+          <p class="r1-note">地图/角色/网络逻辑不动；PageBar、颜色、间距、提示走 V2。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-D09</div><h3>键盘测试工具页</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>键盘交互测试</b><span style="margin-left:auto">42 键</span></div><div class="r1-body"><div class="r1-row"><span class="r1-state">实体键盘</span><span class="r1-state">游戏控制器</span><span class="r1-state">直板手机</span></div><div class="r1-row"><b>Full size</b><span style="margin-left:auto">方向键 + 功能键</span></div><div style="height:120px;border-radius:8px;background:rgba(20,20,20,.06);display:grid;place-items:center;color:#6f6a5f;font-size:9px">KeyboardCanvas</div><div class="r1-row"><b>当前按下</b><span style="margin-left:auto">无</span></div><span class="r1-state">等待输入</span></div></div>
+          <p class="r1-note">开发者入口保留；8 视口可滚动，不做玩家主流程。</p>
+        </article>
+        <article class="r1-card"><div class="r1-id">R1-F02</div><h3>桌面站提示</h3>
+          <div class="r1-phone"><div class="r1-bar"><i></i><b>小潮霸王</b></div><div class="r1-body"><div class="r1-row" style="background:#e8f3ff;border:1px solid #9bc6f5;color:#1d4f91"><b>浏览器开启了「桌面版网站」</b><span style="margin-left:auto">×</span></div><div class="r1-row">页面按电脑布局显示</div><div class="r1-row">浏览器菜单（⋮）取消勾选后恢复</div><span class="r1-state">仅浏览器宿主显示</span></div></div>
+          <p class="r1-note">打包宿主与独立应用继续隐藏；关闭状态只记本次会话。</p>
+        </article>
+      </div>
+      <p class="r1-note" style="margin-top:18px">加上这 3 张，126/126 个 UI 单元都有一版可实现的 V2 稿；保留内部实现的页面只替换外壳，不改游戏/工具逻辑。</p>
     </div>
   </section>
   <section class="sec reveal" id="runtime">

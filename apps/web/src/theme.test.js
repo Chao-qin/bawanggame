@@ -131,8 +131,9 @@ test('the boot script in index.html picks the same glass choice as the module', 
 })
 
 test('glass tints app chrome without filtering the header box that hosts fixed sheets', () => {
-  assert.match(css, /\[data-glass\] :is\(\.header, \.headerBar\)::before/)
-  assert.match(css, /\[data-glass="on"\] :is\(\.header, \.headerBar\)::before,\s*\n\s*\[data-glass="on"\] \.adm-popup :is\(\.optionSheet, \.runtimeSheet\)/)
+  assert.match(css, /\[data-glass\] \.header::before,\s*\n\s*\[data-glass\] \.headerBar::before \{/)
+  assert.match(css, /\[data-glass\] \.headerBar::before \{ content: none; \}/)
+  assert.match(css, /\[data-glass="on"\] \.header::before,\s*\n\s*\[data-glass="on"\] \.adm-popup :is\(\.optionSheet, \.runtimeSheet\)/)
   assert.doesNotMatch(css, /\[data-glass="on"\] \.header\s*\{[^}]*backdrop-filter/)
   assert.doesNotMatch(css, /\[data-glass="on"\] \.runtimeSheetPanel\s*\{[^}]*backdrop-filter/)
   assert.match(css, /\[data-glass\] \.adm-popup :is\(\.optionSheet, \.runtimeSheet\)/)
@@ -143,7 +144,17 @@ test('glass tints app chrome without filtering the header box that hosts fixed s
   assert.doesNotMatch(css, /\[data-glass="on"\][^{]*\.playerCanvas/)
   assert.match(css, /--ui-glass-tint: rgb\(255 252 245 \/ 0\.72\)/)
   assert.match(css, /--ui-glass-scrim:/)
+  assert.match(css, /box-shadow: var\(--ui-glass-shadow\)/)
+  assert.match(css, /background: var\(--ui-glass-scrim\)/)
+  assert.match(css, /body\[data-popup-open="true"\] \.tabs/)
   assert.match(css, /prefers-reduced-transparency: reduce/)
+})
+
+test('the phone media query swaps the glass pseudo from .header to .headerBar', () => {
+  const phone = css.slice(css.indexOf('@media (max-width: 767px), (pointer: coarse) and (max-height: 599px)', css.indexOf('V2 glass material')))
+  assert.match(phone, /\[data-glass\] \.header::before \{ content: none; \}/)
+  assert.match(phone, /\[data-glass\] \.headerBar::before \{ content: ""; \}/)
+  assert.match(phone, /\[data-glass="on"\] \.headerBar::before,\s*\n\s*\[data-glass="on"\] \.tabs/)
 })
 
 test('the boot script in index.html picks the same theme and browser colour as the module', () => {
