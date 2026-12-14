@@ -343,10 +343,19 @@ export function DownloadTray() {
         return
       }
       if (event.key !== 'Tab') return
-      const buttons = [...(panelRef.current?.querySelectorAll('button:not([disabled])') || [])]
+      const panel = panelRef.current
+      if (!panel) return
+      const buttons = [...panel.querySelectorAll('button:not([disabled])')]
       if (!buttons.length) return
       const first = buttons[0]
       const last = buttons[buttons.length - 1]
+      // A row action can remove its own button while focused; bring focus back into the open dialog instead of
+      // letting Tab walk the header behind the backdrop.
+      if (!panel.contains(document.activeElement)) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first).focus()
+        return
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()
         last.focus()
