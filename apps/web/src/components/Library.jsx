@@ -318,7 +318,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       {selectMode && active && createPortal(<div className="selectBar" aria-label="已选游戏操作">
         <span role="status">已选 {selectedGames.length} 个</span>
         <Button color="danger" size="small" disabled={busy || removing || !selectedGames.length}
-          onClick={() => removeGames(selectedGames, `卸载所选 ${selectedGames.length} 款游戏？这会删除本机副本${kind === 'j2me' ? '及其存档' : ''}。`)}>
+          onClick={() => removeGames(selectedGames, `卸载所选 ${selectedGames.length} 款游戏？这会删除本机副本${kind === 'j2me' || kind === 'flash' ? '及其存档' : ''}。`)}>
           {removing ? '卸载中…' : '批量卸载'}
         </Button>
         <Button size="small" disabled={removing} onClick={exitSelection}>取消</Button>
@@ -327,7 +327,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         game={menuGame}
         onStart={handlePlay}
         onSelect={selectGame}
-        onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : `卸载「${game.name}」？这会删除本机副本。`)}
+        onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : game.kind === 'flash' ? `卸载「${game.name}」及其存档？` : `卸载「${game.name}」？这会删除本机副本。`)}
         onClose={() => setMenuGame(null)}
       />
     </section>

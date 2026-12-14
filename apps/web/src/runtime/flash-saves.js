@@ -57,8 +57,43 @@ function run(mode, operation) {
 
 const hostOf = (location) => String(location?.hostname || '').trim()
 
-/** A local SWF is loaded from a blob: URL, whose Ruffle keys do not start with the page host; its record id is in the
- *  key's path instead. A catalog SWF's key carries its file name. Both spellings, encoded and decoded, count. */
+/** The virtual SWF name a downloaded game plays as. Ruffle keys its own SharedObjects by the movie URL; a blob: URL
+ *  carries a fresh random id on every launch, so the game would look for its saves in a new, empty area each time.
+ *  `load_data` derives the movie URL from the page and this name instead, which is stable for the record. */
+export function localFlashName(id) {
+  const cleaned = String(id ?? '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+|[._-]+$/g, '').slice(0, 80)
+  return `local-flash-${cleaned || 'game'}.swf`
+}
+
+/** The path segment Ruffle uses in a game's save keys: the SWF file name for a catalog game, the virtual name for a
+ *  downloaded one (see `localFlashName`). */
+export function flashSaveScope(game) {
+  const file = String(game?.file ?? '')
+  return game?.local ? localFlashName(file) : file
+}
+
+/** A downloaded game plays from data, so its save keys start with the page host like a catalog game's. The old
+ *  blob: movie URL wrote keys shaped `/http://host:port/<random uuid>/<name>`; every one of those ids is gone, so the
+ *  keys are unreachable and only take up this origin's localStorage quota. Drops them when a downloaded game starts. */
+export function clearBlobSaveArea(storage = globalThis.localStorage, location = globalThis.location) {
+  const origin = String(location?.origin || '')
+  if (!origin || !storage) return 0
+  const prefix = `/${origin}/`
+  const uuidPath = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\//i
+  let removed = 0
+  try {
+    for (const key of Object.keys(storage)) {
+      if (key.startsWith(prefix) && uuidPath.test(key.slice(prefix.length))) {
+        storage.removeItem(key)
+        removed += 1
+      }
+    }
+  } catch {}
+  return removed
+}
+
+/** A game's Ruffle save keys carry its SWF path segment: the catalog file name or a downloaded game's virtual name.
+ *  Both the encoded and the decoded spelling count. */
 function scopesOf(scope) {
   const raw = String(scope || '')
   const values = new Set([raw])
@@ -156,6 +191,14 @@ export async function restoreFlashSaves(key, { storage = globalThis.localStorage
 
 export async function removeFlashSaves(key) {
   return run('readwrite', (store) => store.delete(key))
+}
+
+/** The local record is leaving this device: drop the game's own Ruffle save area and its emulator slots too. */
+export async function removeGameFlashSaves(game, { storage = globalThis.localStorage, location = globalThis.location } = {}) {
+  const cleared = writeSaveArea(storage, location, {}, flashSaveScope(game))
+  const slots = await listFlashSaves(`flash:${game.file}`)
+  await Promise.all(slots.map((slot) => removeFlashSaves(slot.key)))
+  return cleared
 }
 
 export function flashSaveStamp(at) {

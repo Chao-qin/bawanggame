@@ -12,6 +12,7 @@
     "verify:app-contract": "node apps/web/verify-app-contract.mjs",
     "verify:runtime-sheets": "node apps/web/verify-runtime-sheets.mjs",
     "verify:runtime-saves": "node apps/web/verify-runtime-saves.mjs",
+    "verify:flash-local-save": "node apps/web/verify-flash-local-save.mjs",
     "verify:dropdowns": "node apps/web/verify-dropdowns.mjs",
     "verify:gamepad": "node apps/web/verify-gamepad.mjs",
     "typecheck": "pnpm --filter @xiaochao/server typecheck",
