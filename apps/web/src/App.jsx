@@ -52,6 +52,7 @@ const AdminPage = lazy(() => import('./admin/AdminPage.jsx').then((module) => ({
 const SaveCenterPage = lazy(() => import('./components/SaveCenterPage.jsx').then((module) => ({ default: module.SaveCenterPage })))
 const SettingsPage = lazy(() => import('./components/SettingsPage.jsx').then((module) => ({ default: module.SettingsPage })))
 const ProfilePage = lazy(() => import('./components/ProfilePage.jsx').then((module) => ({ default: module.ProfilePage })))
+const DevicePage = lazy(() => import('./components/DevicePage.jsx').then((module) => ({ default: module.DevicePage })))
 const NoticesPage = lazy(() => import('./components/NoticesPage.jsx').then((module) => ({ default: module.NoticesPage })))
 const DownloadsPage = lazy(() => import('./components/DownloadsPage.jsx').then((module) => ({ default: module.DownloadsPage })))
 const NetplayPage = lazy(() => import('./components/NetplayPage.jsx').then((module) => ({ default: module.NetplayPage })))
@@ -605,6 +606,8 @@ export default function App() {
       ? 'settings'
     : location.pathname === '/me'
       ? 'me'
+    : location.pathname === '/device'
+      ? 'device'
     : location.pathname === '/notices'
       ? 'notices'
     : location.pathname === '/downloads'
@@ -651,6 +654,8 @@ export default function App() {
               ? { type: 'settings' }
               : routeType === 'me'
                 ? { type: 'me' }
+                : routeType === 'device'
+                  ? { type: 'device' }
                 : routeType === 'notices'
                   ? { type: 'notices' }
                   : routeType === 'downloads'
@@ -669,6 +674,7 @@ export default function App() {
   const savesPage = route.type === 'saves'
   const settingsPage = route.type === 'settings'
   const profilePage = route.type === 'me'
+  const devicePage = route.type === 'device'
   const noticesPage = route.type === 'notices'
   const downloadsPage = route.type === 'downloads'
   const netplayPage = route.type === 'netplay'
@@ -1003,7 +1009,8 @@ export default function App() {
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
     {savesPage && <SubPage title={savesDeep?.slot || '存档中心'} onBack={closeSaves}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage deep={savesDeep} /></Suspense></SubPage>}
     {settingsPage && <SubPage title="设置" onBack={closeSubPage}><Suspense fallback={subPageLoading('设置')}><SettingsPage onOpenSaves={() => navigate('/saves')} onOpenProfile={() => navigate('/me')} /></Suspense></SubPage>}
-    {profilePage && <SubPage title="我的" onBack={closeSubPage}><Suspense fallback={subPageLoading('我的')}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} /></Suspense></SubPage>}
+    {profilePage && <SubPage title="我的" onBack={closeSubPage}><Suspense fallback={subPageLoading('我的')}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} /></Suspense></SubPage>}
+    {devicePage && <SubPage title="设备详情" onBack={closeSubPage}><Suspense fallback={subPageLoading('设备详情')}><DevicePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenProfile={() => navigate('/me')} /></Suspense></SubPage>}
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={subPageLoading('公告')}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={subPageLoading('下载中心')}><DownloadsPage /></Suspense></SubPage>}
     {netplayPage && <SubPage title="联机大厅" onBack={closeSubPage}><Suspense fallback={subPageLoading('联机大厅')}><NetplayPage /></Suspense></SubPage>}

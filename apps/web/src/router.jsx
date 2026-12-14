@@ -55,6 +55,7 @@ export function createApplicationRouter(runtimeFrame) {
           { path: 'saves/:platform/:gameKey/:slot?' },
           { path: 'settings' },
           { path: 'me' },
+          { path: 'device' },
           { path: 'notices' },
           { path: 'downloads' },
           { path: 'netplay' },
