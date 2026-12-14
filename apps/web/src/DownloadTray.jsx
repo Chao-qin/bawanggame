@@ -263,8 +263,6 @@ export function DownloadTray() {
   const viewport = useViewport()
   const screen = useGameScreenRect()
   const speeds = useSpeed(jobs)
-  const panelRef = useRef(null)
-  const ballRef = useRef(null)
   const closeRef = useRef(null)
   const drag = useRef(null)
   const suppressClick = useRef(false)
@@ -440,7 +438,7 @@ export function DownloadTray() {
   return <>
     <div className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}`}
       style={{ top: `${top}px` }} data-count={visible.length}>
-      <button ref={ballRef} type="button" className="downloadBall" aria-label={`下载中心，${summary}`}
+      <button type="button" className="downloadBall" aria-label={`下载中心，${summary}`}
         aria-expanded={open} onClick={onBallClick}
         onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}>
         <span className="downloadBallRing" style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg` }} aria-hidden="true" />
@@ -458,7 +456,7 @@ export function DownloadTray() {
     {open && <div className="downloadCenterBackdrop" aria-hidden="true"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={() => { setOpen(false); bump() }} />}
-    {open && <section ref={panelRef} className="downloadCenter" role="dialog" aria-modal="false" aria-label="下载中心">
+    {open && <section className="downloadCenter" role="dialog" aria-modal="false" aria-label="下载中心">
       <span className="downloadCenterGrip" aria-hidden="true" />
       <header className="downloadCenterHead">
         <div className="downloadCenterTitle">
