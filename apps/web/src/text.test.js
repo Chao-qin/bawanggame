@@ -24,16 +24,34 @@ test('maps tone, weight, alignment and numeric without page-level styles', () =>
   assert.match(markup, /uiText--numeric/)
 })
 
+test('accepts the documented string weight as well as a number', () => {
+  assert.match(html({ weight: '500' }), /uiText--w500/)
+  assert.match(html({ weight: 500 }), /uiText--w500/)
+  assert.doesNotMatch(html({ weight: 'heavy' }), /uiText--w/)
+})
+
 test('truncate and multi-line clamp are separate paths', () => {
-  const one = html({ truncate: true })
+  const one = html({ truncate: true, title: '完整文字' })
   assert.match(one, /uiText--truncate/)
   assert.doesNotMatch(one, /uiText--lines/)
 
-  const two = renderToStaticMarkup(createElement(Text, { lines: 2 }, '一段很长的文字'))
+  const two = renderToStaticMarkup(createElement(Text, { lines: 2, title: '完整文字' }, '一段很长的文字'))
   assert.match(two, /uiText--lines/)
-  assert.match(two, /-webkit-line-clamp:2/)
-  assert.match(two, /line-clamp:2/)
+  assert.match(two, /-webkit-line-clamp:2(;|")/)
+  assert.match(two, /line-clamp:2(;|")/)
   assert.doesNotMatch(two, /uiText--truncate/)
+})
+
+test('normalises lines and lets an explicit count win over truncate', () => {
+  assert.match(html({ lines: '2' }), /uiText--lines/)
+  assert.match(html({ lines: '2' }), /-webkit-line-clamp:2(;|")/)
+  assert.doesNotMatch(html({ lines: -1 }), /uiText--lines/)
+  assert.doesNotMatch(html({ lines: 0 }), /uiText--lines/)
+  assert.doesNotMatch(html({ lines: 'two' }), /uiText--lines/)
+
+  const both = html({ truncate: true, lines: 3 })
+  assert.match(both, /uiText--lines/)
+  assert.doesNotMatch(both, /uiText--truncate/)
 })
 
 test('passes through rest props and merges className without dropping defaults', () => {

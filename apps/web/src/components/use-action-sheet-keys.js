@@ -75,7 +75,7 @@ export function useActionSheetKeys({ open, popupClass, label, actions = KEYPAD_A
         const index = [...sheet.querySelectorAll('.adm-action-sheet-button-list .adm-action-sheet-button-item')].indexOf(item)
         const action = latest.current.actions[index] || KEYPAD_ACTIONS[0]
         item.setAttribute('role', action.role || 'menuitem')
-        if (action.role === 'menuitemradio') item.setAttribute('aria-checked', String(Boolean(action.checked)))
+        if (action.role === 'menuitemradio' || action.role === 'menuitemcheckbox') item.setAttribute('aria-checked', String(Boolean(action.checked)))
       })
       sheet.addEventListener('keydown', onKeyDown)
       // The selected theme (or first command) takes the focus, unless something already has it in the sheet.

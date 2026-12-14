@@ -15,10 +15,10 @@
       (function () {
         var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d' }
         var theme, glass
-        try { theme = window.parent.__XIAOCHAO_THEME__ } catch (_) {}
-        try { glass = window.parent.__XIAOCHAO_GLASS__ } catch (_) {}
-        try { theme = theme || window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
-        try { glass = glass || window.localStorage.getItem('xiaochao.glass.v1') } catch (_) {}
+        try { theme = window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
+        try { glass = window.localStorage.getItem('xiaochao.glass.v1') } catch (_) {}
+        try { theme = theme || window.parent.__XIAOCHAO_THEME__ } catch (_) {}
+        try { glass = glass || window.parent.__XIAOCHAO_GLASS__ } catch (_) {}
         if (!Object.prototype.hasOwnProperty.call(colors, theme)) {
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         }

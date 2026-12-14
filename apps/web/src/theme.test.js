@@ -92,6 +92,31 @@ test('glass is on by default and can be turned off without changing the theme', 
   assert.equal(shown(win), 'light')
 })
 
+test('a stored glass choice beats a parent-provided flag', () => {
+  const parent = fakeWindow()
+  parent.__XIAOCHAO_GLASS__ = 'on'
+  const win = fakeWindow({ parent })
+  installTheme(win)
+  assert.equal(readGlass(win), true)
+  writeGlass(false, win)
+  assert.equal(readGlass(win), false)
+  assert.equal(win.document.documentElement.dataset.glass, 'off')
+})
+
+test('glass changes reach another document through the storage event', () => {
+  const stored = {}
+  const app = fakeWindow({ stored })
+  const tab = fakeWindow({ stored })
+  installTheme(app)
+  installTheme(tab)
+  writeGlass(false, app)
+  tab.dispatchEvent(storageEvent(GLASS_KEY))
+  assert.equal(tab.document.documentElement.dataset.glass, 'off')
+  writeGlass(true, app)
+  tab.dispatchEvent(storageEvent(GLASS_KEY))
+  assert.equal(tab.document.documentElement.dataset.glass, 'on')
+})
+
 test('the boot script in index.html picks the same glass choice as the module', () => {
   const boot = html.match(/<script>([\s\S]*?)<\/script>/)[1]
   for (const stored of [{}, { [GLASS_KEY]: 'off' }, { [GLASS_KEY]: 'on' }]) {
@@ -105,12 +130,20 @@ test('the boot script in index.html picks the same glass choice as the module', 
   }
 })
 
-test('glass material is scoped to app chrome and has a no-blur fallback', () => {
-  assert.match(css, /\[data-glass="on"\] \.header/)
-  assert.match(css, /\[data-glass="on"\] \.tabs/)
+test('glass tints app chrome without filtering the header box that hosts fixed sheets', () => {
+  assert.match(css, /\[data-glass\] :is\(\.header, \.headerBar\)::before/)
+  assert.match(css, /\[data-glass="on"\] :is\(\.header, \.headerBar\)::before,\s*\n\s*\[data-glass="on"\] \.adm-popup :is\(\.optionSheet, \.runtimeSheet\)/)
+  assert.doesNotMatch(css, /\[data-glass="on"\] \.header\s*\{[^}]*backdrop-filter/)
+  assert.doesNotMatch(css, /\[data-glass="on"\] \.runtimeSheetPanel\s*\{[^}]*backdrop-filter/)
+  assert.match(css, /\[data-glass\] \.adm-popup :is\(\.optionSheet, \.runtimeSheet\)/)
   assert.match(css, /@supports \(\(backdrop-filter: blur\(1px\)\)/)
+  assert.match(css, /\[data-glass\] \.downloadBall::after/)
+  assert.doesNotMatch(css, /\[data-glass="on"\] \.downloadBall\s*\{[^}]*backdrop-filter/)
   assert.doesNotMatch(css, /\[data-glass="on"\][^{]*\.playerStage/)
   assert.doesNotMatch(css, /\[data-glass="on"\][^{]*\.playerCanvas/)
+  assert.match(css, /--ui-glass-tint: rgb\(255 252 245 \/ 0\.72\)/)
+  assert.match(css, /--ui-glass-scrim:/)
+  assert.match(css, /prefers-reduced-transparency: reduce/)
 })
 
 test('the boot script in index.html picks the same theme and browser colour as the module', () => {

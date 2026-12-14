@@ -1,7 +1,7 @@
 import { ActionSheet, Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
-import { THEMES, useGlass, useTheme } from '../theme.js'
+import { resolveTheme, THEMES, useGlass, useTheme } from '../theme.js'
 import { Text } from './Text.js'
 import { useActionSheetKeys } from './use-action-sheet-keys.js'
 
@@ -16,6 +16,7 @@ function ThemeIcon() {
 export function ThemeMenu({ active }) {
   const [choice, setTheme] = useTheme()
   const [glass, setGlass] = useGlass()
+  const resolved = resolveTheme(choice)
   const [open, setOpen] = useState(false)
   const button = useRef(null)
   const close = () => {
@@ -26,7 +27,7 @@ export function ThemeMenu({ active }) {
   useActionSheetKeys({
     open,
     popupClass: 'themeActionSheet',
-    label: '主题',
+    label: '主题与材质',
     actions: [...THEMES.map(({ id }) => ({ role: 'menuitemradio', checked: choice === id })), { role: 'menuitemcheckbox', checked: glass }],
     initialIndex: Math.max(0, THEMES.findIndex(({ id }) => id === choice)),
     onClose: close,
@@ -53,7 +54,7 @@ export function ThemeMenu({ active }) {
         {
           key: 'glass',
           text: <span className="themeActionOption">
-            <span className="themeSwatch" aria-hidden="true"><i data-app-theme={choice === 'retro' ? 'retro' : choice === 'light' ? 'light' : 'dark'} /></span>
+            <span className="themeSwatch" aria-hidden="true"><i data-app-theme={resolved} /></span>
             <Text as="span" size="body" weight={700}>毛玻璃材质</Text>
             {glass && <span className="themeActionCheck" aria-hidden="true">✓</span>}
           </span>,

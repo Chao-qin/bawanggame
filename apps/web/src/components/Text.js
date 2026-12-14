@@ -4,6 +4,7 @@ const SIZES = new Set(['display', 'title', 'heading', 'body', 'meta', 'label', '
 const TONES = new Set(['default', 'muted', 'accent', 'danger', 'success', 'warning', 'inverse'])
 const WEIGHTS = new Set([400, 500, 600, 700, 800])
 const ALIGNS = new Set(['start', 'center', 'end'])
+const DEV = typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production'
 
 /**
  * The one text primitive. It renders a span by default and keeps every typographic choice in
@@ -29,18 +30,29 @@ export function Text({
   ...rest
 }) {
   const classes = ['uiText', `uiText--${SIZES.has(size) ? size : 'body'}`, `uiText--tone-${TONES.has(tone) ? tone : 'default'}`]
-  if (WEIGHTS.has(weight)) classes.push(`uiText--w${weight}`)
+  // The spec writes weight="500"; accept both the string and the number instead of silently losing the class.
+  const numericWeight = Number(weight)
+  if (WEIGHTS.has(numericWeight)) classes.push(`uiText--w${numericWeight}`)
   if (ALIGNS.has(align)) classes.push(`uiText--align-${align}`)
-  if (truncate && !lines) classes.push('uiText--truncate')
-  if (lines) classes.push('uiText--lines')
+
+  // lines wins over truncate when both are given: an explicit line count is the more specific request.
+  const clampLines = Number.isInteger(Number(lines)) && Number(lines) > 0 ? Number(lines) : 0
+  if (clampLines) classes.push('uiText--lines')
+  else if (truncate) classes.push('uiText--truncate')
+
   if (numeric) classes.push('uiText--numeric')
   if (nowrap) classes.push('uiText--nowrap')
   if (selectable) classes.push('uiText--selectable')
   if (className) classes.push(className)
 
-  const clamp = Number.isInteger(lines) && lines > 0
-    ? { ...style, WebkitLineClamp: lines, lineClamp: lines }
+  const clamped = clampLines
+    ? { ...style, WebkitLineClamp: clampLines, lineClamp: clampLines }
     : style
 
-  return createElement(Tag, { ...rest, className: classes.join(' '), style: clamp }, children)
+  // Truncation hides the rest of the string from sight; keep the full value available to assistive tech.
+  if (DEV && (truncate || clampLines) && !rest.title && !rest['aria-label'] && !rest['aria-labelledby']) {
+    console.warn('[Text] truncate/lines hides text: pass title or aria-label with the full value.')
+  }
+
+  return createElement(Tag, { ...rest, className: classes.join(' '), style: clamped }, children)
 }
