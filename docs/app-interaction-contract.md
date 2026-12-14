@@ -19,7 +19,7 @@ is identifiable by ID, owned by a module, and either covered by a check or expli
 
 | ID | Rule | Owner | Check |
 |---|---|---|---|
-| STATE-1 | Each lobby tab remembers its own scroll position. The position is read when a navigation starts (tab switch, game start, header shortcut), not only from scroll events, then restored when the tab returns. | `App.jsx` | browser: reset to 0 → set 800 and switch in one task → switch back = 800 |
+| STATE-1 | Each lobby tab remembers its own scroll position. The position is read when a navigation starts (tab switch, game start), not only from scroll events, then restored when the tab returns. | `App.jsx` | browser: reset to 0 → set 800 and switch in one task → switch back = 800 |
 | STATE-2 | Tapping the tab already on screen returns it to the top. | `App.jsx` | browser: scroll 600 → tap active tab = 0 |
 | STATE-3 | A data refresh (pull-to-refresh or the 刷新 button) preserves the list position. Only a list identity change (search, filter, page, sort) resets the list to its top. A shorter result may be clamped by the browser; it is never forced to 0. | `RefreshablePane.jsx`, `ListView.jsx` | browser: scroll 800 → refresh → position not reset |
 | STATE-4 | A subpage that is covered keeps its state and scroll position. A `scrollKey` change (another tab/family/filter under the same subpage) starts the new content at its top. | `SubPage.jsx` | browser/manual |
@@ -31,7 +31,7 @@ is identifiable by ID, owned by a module, and either covered by a check or expli
 | ID | Rule | Owner | Check |
 |---|---|---|---|
 | TOUCH-1 | `:hover` is only for a pointer that can hover: every hover rule is inside `@media (hover: hover) and (pointer: fine)`. No sticky hover after a tap. | CSS | static: `app-contract.test.js` |
-| TOUCH-2 | Every tappable row, card, tab and key shows a pressed state while the finger is down, under `@media (hover: none)`. Removing the tap highlight must not leave taps with no feedback. | CSS | browser: forced `:active` changes a tab and card on touch, and not on fine pointer |
+| TOUCH-2 | Every tappable row, card, tab and key shows a pressed state while the finger is down, under `@media (hover: none)`. Removing the tap highlight must not leave taps with no feedback. | CSS | browser: forced `:active` changes a tab and card on touch; fine pointer uses hover on cards |
 | TOUCH-3 | The root blocks text selection, long-press menus, double-tap/pinch zoom, overscroll stretch, tap highlight and automatic text sizing. Editable controls keep selection and paste. | `mobile-ui.css`, `selection-guard.js` | static/manual |
 | TOUCH-4 | Touch targets are at least 44px high where the layout allows. Keyboard focus stays visible through `:focus-visible`; pressing never depends on hover. | CSS/components | manual/viewport matrix |
 
@@ -39,7 +39,7 @@ is identifiable by ID, owned by a module, and either covered by a check or expli
 
 | ID | Rule | Owner | Check |
 |---|---|---|---|
-| ENTRY-1 | The packaged host renders no install shortcut, no desktop-site notice and no browser-menu instruction. | `InstallShortcutButton.jsx`, `DesktopSiteNotice.jsx` | browser: `?host=rn` header has no 桌面 action; no notice even under an emulated desktop-mode phone that shows it in the browser host |
+| ENTRY-1 | The packaged host renders no app-download guide, no desktop-site notice and no browser-menu instruction. | `AppDownloadGuide.jsx`, `DesktopSiteNotice.jsx` | browser: after the guide's 2.4s lobby timer, `?host=rn` still has no `.appGuide`; no notice even under an emulated desktop-mode phone that shows it in the browser host |
 | ENTRY-2 | Player-facing copy names the device/app in the packaged host. 浏览器 appears only when the browser is the actual subject. Storage, download and permission errors follow this rule. | components/runtime copy | manual/code review |
 | ENTRY-3 | External links leave the app for the system browser. The app's own routes stay inside the WebView; verified App Links for `bawanggame.asia` and `xiaochao://` shortcuts are app routes, not external pages. | `apps/mobile/App.tsx`, `MainActivity.kt` | manual/device |
 | ENTRY-4 | The browser host keeps its PWA affordances: the app download guide appears and offers 下载 App; the header itself carries no shortcut group. | same as ENTRY-1 | browser: the guide button is present and `.headerActions` is absent |

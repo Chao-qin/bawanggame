@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { applyTheme, installTheme, readTheme, THEME_KEY, THEMES, writeTheme } from './theme.js'
+import { applyTheme, installTheme, readTheme, THEME_KEY, THEMES } from './theme.js'
 
 const css = readFileSync(new URL('./mobile-ui.css', import.meta.url), 'utf8')
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
@@ -27,7 +27,7 @@ function fakeWindow({ stored = {}, light = false, throws = false, parent } = {})
     dispatchEvent: target.dispatchEvent.bind(target),
     get localStorage() {
       if (throws) throw new Error('denied')
-      return { getItem: (key) => stored[key] ?? null, setItem: (key, value) => { stored[key] = value } }
+      return { getItem: (key) => stored[key] ?? null, setItem: (key, value) => { stored[key] = value }, removeItem: (key) => { delete stored[key] } }
     },
   }
   win.parent = parent || win
@@ -50,37 +50,28 @@ test('an unknown or missing choice follows the system, also when it changes', ()
   assert.equal(shown(win), 'dark')
 })
 
-test('a saved choice wins over the system and reaches other documents through the storage event', () => {
-  const stored = {}
-  const app = fakeWindow({ stored, light: true })
-  const tab = fakeWindow({ stored, light: true })
-  installTheme(app)
-  installTheme(tab)
-  writeTheme('retro', app)
-  assert.equal(shown(app), 'retro')
-  assert.equal(app.meta.content, palette('retro').background)
-  tab.dispatchEvent(storageEvent('unrelated'))
-  assert.equal(shown(tab), 'light')
-  tab.dispatchEvent(storageEvent(THEME_KEY))
-  assert.equal(shown(tab), 'retro')
+test('a choice saved by the removed theme menu is cleared and the system wins', () => {
+  const win = fakeWindow({ stored: { [THEME_KEY]: 'retro' }, light: true })
+  installTheme(win)
+  assert.equal(readTheme(win), 'system')
+  assert.equal(shown(win), 'light')
+  assert.equal(THEME_KEY in win.stored, false)
 })
 
-test('without storage the choice still applies, and the runtime frame takes it from its parent', () => {
+test('without storage the system still applies, and it follows later changes', () => {
   const app = fakeWindow({ throws: true })
   installTheme(app)
   assert.equal(shown(app), 'dark')
-  writeTheme('light', app)
+  app.media.matches = true
+  app.media.dispatchEvent(new Event('change'))
   assert.equal(shown(app), 'light')
-  const frame = fakeWindow({ throws: true, parent: app })
-  installTheme(frame)
-  assert.equal(shown(frame), 'light')
 })
 
 test('the boot script in index.html picks the same theme and browser colour as the module', () => {
   const boot = html.match(/<script>([\s\S]*?)<\/script>/)[1]
   for (const choice of [...THEMES.map(({ id }) => id), 'constructor', undefined]) {
     for (const light of [false, true]) {
-      for (const options of [{ stored: choice ? { [THEME_KEY]: choice } : {} }, { throws: true, parent: { __XIAOCHAO_THEME__: choice } }]) {
+      for (const options of [{ stored: choice ? { [THEME_KEY]: choice } : {} }, { throws: true }]) {
         const expected = fakeWindow({ light, ...options })
         const actual = fakeWindow({ light, ...options })
         applyTheme(expected)

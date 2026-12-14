@@ -204,6 +204,9 @@ try {
 
   // ENTRY-1: the packaged host shows no browser affordance.
   await load('#/library/j2me', { query: '?host=rn' })
+  // The guide appears 2.4s after the lobby mounts: wait past that timer, or the packaged-host absence check passes
+  // before the browser would even have had a chance to (wrongly) show it.
+  await sleep(2600)
   const packaged = await evaluate(`({
     guide: !!document.querySelector('.appGuide'),
     desktop: document.body.innerText.includes('桌面版网站'),
@@ -221,6 +224,7 @@ try {
   })`)
   check('ENTRY-1 browser host shows the desktop-site notice on a desktop-mode phone', desktopNotice.notice && desktopNotice.desktopSite, desktopNotice)
   await load('#/library/j2me', { ...desktopSite, query: '?host=rn' })
+  await sleep(2600)
   const packagedDesktopMode = await evaluate(`({
     notice: document.body.innerText.includes('桌面版网站'),
     guide: !!document.querySelector('.appGuide'),
