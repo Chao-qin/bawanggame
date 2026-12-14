@@ -1,5 +1,15 @@
 # Flash Games
 
+## Gold Miner (黄金矿工)
+
+`gold-miner.swf` is the classic Gold Miner game, downloaded from this project's
+Flash store mirror (`https://flash.homes/flash/1GYM-20M5-TTD3`, code
+`1GYM-20M5-TTD3`). Size 298,548 bytes, SHA-256
+`0c3d410285d69a36022f652b0c28e5c5f6d56b6112d6c77500c9b09387122eeb`, Flash 5.
+The store notice is in `gold-miner/NOTICE.md` and is copied next to the staged
+file as `gold-miner-NOTICE.md`; replace it if a specific redistribution license
+is required.
+
 ## Fruit Madness
 
 `fruit-madness/FruitMadness.swf` is Vladimir Belyaev's complete ActionScript 3

@@ -46,6 +46,10 @@ if [[ ! -f "$DEST/flash/fruit-madness.swf" || ! -f "$DEST/flash/fruit-madness-LI
   echo "缺少 Fruit Madness 游戏或许可证，请先运行 pnpm build" >&2
   exit 1
 fi
+if [[ ! -f "$DEST/flash/gold-miner.swf" || ! -f "$DEST/flash/gold-miner-NOTICE.md" ]]; then
+  echo "缺少黄金矿工游戏或来源说明，请先运行 pnpm build" >&2
+  exit 1
+fi
 cp "$ROOT/games/flash/sample-game.swf" "$DEST/flash/sample-game.swf"
 
 # JAR 游戏通过 /jar/* 提供

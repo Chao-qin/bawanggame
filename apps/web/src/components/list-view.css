@@ -66,11 +66,14 @@
 .listState-error .listStateIcon { color: var(--ui-danger); }
 .listStateIcon .brandMark { width: 40px; height: 40px; opacity: 0.45; }
 
+/* The placeholder must be exactly as tall as the real card it stands in for: a 2px difference per row made the
+   list jump when the data arrived. Library cards are min-height 84 with a responsive .gameArtwork; the smaller
+   .miniCard belongs to the horizontal history rows, not this grid. */
 .skeletonCard {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 86px;
+  min-height: 84px;
   padding: 10px 12px;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-lg);
@@ -79,11 +82,13 @@
 }
 .skeletonCard > span { display: grid; flex: 1; gap: 10px; }
 .skeletonCard i { display: block; border-radius: 4px; background: var(--ui-raised); }
-.skeletonCard > i { flex: none; width: 60px; height: 60px; border-radius: var(--ui-radius-sm); }
+.skeletonCard > .skeletonArtwork { flex: none; border-radius: var(--ui-radius-sm); background: var(--ui-raised); }
 .skeletonCard span i { width: 70%; height: 13px; }
 .skeletonCard span i + i { width: 45%; height: 10px; }
 .skeletonCard:nth-child(3n + 2) { animation-delay: var(--ui-motion-fast); }
 .skeletonCard:nth-child(3n) { animation-delay: calc(var(--ui-motion-fast) * 2); }
+/* Store cards are a min-height-84 body inside their own 1px border: 86px at every width. */
+.storeGrid .skeletonCard { min-height: 86px; }
 @keyframes skeleton-pulse { 50% { opacity: 0.7; } }
 
 .pagination {

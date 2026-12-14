@@ -29,12 +29,18 @@ const games = [
     source: 'games/flash/fruit-madness/FruitMadness.swf',
     destination: 'fruit-madness.swf',
   },
+  {
+    source: 'games/flash/gold-miner.swf',
+    destination: 'gold-miner.swf',
+  },
 ]
 
 const gameLicense = path.join(repoRoot, 'games/flash/fruit-madness/LICENSE')
 if (!fs.existsSync(gameLicense)) throw new Error('Missing MIT license for Fruit Madness: games/flash/fruit-madness/LICENSE')
 const sampleGameLicense = path.join(repoRoot, 'games/flash/LICENSE')
 if (!fs.existsSync(sampleGameLicense)) throw new Error('Missing MIT license for Star Catcher: games/flash/LICENSE')
+const goldMinerNotice = path.join(repoRoot, 'games/flash/gold-miner/NOTICE.md')
+if (!fs.existsSync(goldMinerNotice)) throw new Error('Missing source notice for Gold Miner: games/flash/gold-miner/NOTICE.md')
 
 for (const game of games) {
   const source = path.join(repoRoot, game.source)
@@ -59,4 +65,8 @@ fs.copyFileSync(
 fs.copyFileSync(
   sampleGameLicense,
   path.join(flashDest, 'sample-game-LICENSE'),
+)
+fs.copyFileSync(
+  goldMinerNotice,
+  path.join(flashDest, 'gold-miner-NOTICE.md'),
 )

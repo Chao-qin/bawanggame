@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { copyText } from '../clipboard.js'
 import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
+import { bundledFlashWithoutCopies } from '../flash-games.js'
 import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
-import { FLASH_GAMES } from '../games.js'
 import { filterGames } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
@@ -241,7 +241,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
 
   const all = useMemo(
-    () => (kind === 'flash' ? FLASH_GAMES.concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games),
+    () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games),
     [kind, server.games, javaGames, localFlash.games],
   )
   const games = useMemo(() => filterGames(all, query), [all, query])

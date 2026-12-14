@@ -1,9 +1,11 @@
 import { Button, Input, TextArea } from 'antd-mobile'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchArtwork, validArtwork } from '../artwork.js'
+import { bundledFlashForStoreCode } from '../flash-games.js'
 import { readBlob, withIdleWatch } from '../idle.js'
 import { duplicateMessage, hasLocalJars, localJarName, useLocalFlash, useOnlineCatalog } from '../lobby-data.js'
 import { addFromUrl, fillArtwork, list as listLocalFlash } from '../localFlash.js'
+import { flashStoreCode } from '../share-links.js'
 import { installJar } from '../game-install.js'
 import { downloads } from '../downloads.js'
 import { percentOf } from '../DownloadTray.jsx'
@@ -74,7 +76,7 @@ const HOST_DOWNLOAD_MS = 130_000
 const addLabel = (busy, added, job) => (busy ? (job?.total ? `下载中 ${percentOf(job)}%` : '下载中…') : added ? '已加入' : '加入库')
 
 /** 「直链添加」: a web game from an address the player has. */
-function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
+function DirectLinkSheet({ visible, onClose, onAdded, onFailed, onBuiltIn }) {
   const [fields, setFields] = useState({ name: '', url: '', description: '', artwork: null })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -93,6 +95,13 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed }) {
     setError('')
     if (!name) return setError('请填写游戏名称')
     if (!fields.url.trim()) return setError('请填写文件地址')
+    // A store address for a game that already ships with the page must not create a second, local copy of it.
+    const bundled = bundledFlashForStoreCode(flashStoreCode(fields.url.trim()))
+    if (bundled) {
+      setFields({ name: '', url: '', description: '', artwork: null })
+      onBuiltIn(bundled.name)
+      return
+    }
     setBusy(true)
     const jobId = `store:swf:${fields.url.trim()}`
     try {
@@ -145,10 +154,14 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
   const [message, setMessage] = useState(null)
   const [linking, setLinking] = useState(false)
   const addedKeys = useMemo(() => new Set(local.games.map((game) => game.dedupeKey)), [local.games])
-  const isAdded = (game) => addedKeys.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
+  const isAdded = (game) => Boolean(bundledFlashForStoreCode(game.code)) || addedKeys.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
   useEffect(() => { if (!active) setLinking(false) }, [active])
 
   async function download(game) {
+    if (bundledFlashForStoreCode(game.code)) {
+      setMessage({ text: `「${game.name}」已内置，无需下载。` })
+      return
+    }
     setBusy(game.code)
     setMessage(null)
     const jobId = `store:flash:${game.code}`
@@ -205,9 +218,12 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
       actions={<Button size="small" fill="outline" onClick={() => setLinking(true)}>直链添加</Button>}>
       {(game) => <StoreGameEntry key={game.code}
         cover={{ src: game.coverUrl, fallback: game.name }} title={game.name} metadata="Flash 小游戏"
-        action={{ onClick: () => download(game), disabled: busy !== '' || local.loading, label: addLabel(busy === game.code, isAdded(game), jobs.find((job) => job.id === `store:flash:${game.code}`)) }} />}
+        action={{ onClick: () => download(game), disabled: busy !== '' || local.loading || Boolean(bundledFlashForStoreCode(game.code)), label: bundledFlashForStoreCode(game.code) ? '已内置' : addLabel(busy === game.code, isAdded(game), jobs.find((job) => job.id === `store:flash:${game.code}`)) }} />}
     </StorePage>
-    <DirectLinkSheet visible={linking && active} onClose={() => setLinking(false)} onFailed={(text) => setMessage({ text, failed: true })} onAdded={(name) => {
+    <DirectLinkSheet visible={linking && active} onClose={() => setLinking(false)} onFailed={(text) => setMessage({ text, failed: true })} onBuiltIn={(name) => {
+      setLinking(false)
+      setMessage({ text: `「${name}」已内置，无需添加，${before('直接去', TAB_NAMES.flash)}页启动。` })
+    }} onAdded={(name) => {
       setLinking(false)
       setMessage({ text: `已加入「${name}」，${before('可以在', TAB_NAMES.flash)}页启动。` })
       onLocalChange()

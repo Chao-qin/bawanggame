@@ -260,6 +260,7 @@ export function useLocalFlash(enabled, version) {
             source: record.source,
             sourceUrl: record.sourceUrl,
             dedupeKey: record.dedupeKey,
+            sha256: record.sha256,
           })),
         })
         settle(true)
