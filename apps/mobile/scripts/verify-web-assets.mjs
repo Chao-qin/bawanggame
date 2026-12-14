@@ -40,6 +40,8 @@ const requiredFiles = [
   'ruffle/fonts/LICENSE',
   'flash/fruit-madness.swf',
   'flash/fruit-madness-LICENSE',
+  'flash/gold-miner.swf',
+  'flash/gold-miner-NOTICE.md',
   'flash/sample-game.swf',
   'flash/sample-game-LICENSE',
 ]

@@ -41,7 +41,8 @@ function ListState({ kind, title, hint, action }) {
 
 function ListSkeleton({ grid }) {
   return <div className={grid} role="status" aria-label="正在加载">
-    {Array.from({ length: 12 }, (_, index) => <div key={index} className="skeletonCard" aria-hidden="true"><i /><span><i /><i /></span></div>)}
+    {/* The artwork slot reuses .gameArtwork so its responsive size matches the real card at every breakpoint. */}
+    {Array.from({ length: 12 }, (_, index) => <div key={index} className="skeletonCard" aria-hidden="true"><i className="gameArtwork skeletonArtwork" /><span><i /><i /></span></div>)}
   </div>
 }
 
