@@ -1819,9 +1819,14 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   transform: translateX(-50%);
   animation: appGuideIn var(--ui-motion-slow) var(--ui-ease-standard) both;
 }
+/* Phones put the tab bar at the bottom; the card must sit above it, not on top of the tabs. */
+@media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
+  .appGuideCard { bottom: calc(84px + var(--safe-area-bottom, 0px)); }
+}
 .appGuidePill {
   left: calc(10px + var(--safe-area-left, 0px));
   bottom: calc(10px + var(--safe-area-bottom, 0px));
+  pointer-events: none;
   width: min(360px, calc(100vw - 20px));
   padding: 7px 7px 7px 10px;
   border: 1px solid var(--ui-border);
@@ -1848,6 +1853,7 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 .appGuideCard .appGuideCopy strong { white-space: normal; }
 .appGuideCopy p { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
 .appGuideActions { display: flex; flex: none; align-items: center; gap: 1px; }
+.appGuidePill .appGuideActions { pointer-events: auto; }
 .appGuideActions .adm-button { min-width: 44px; min-height: 44px; padding-inline: 12px; font-size: 13px; }
 .appGuideClose { width: 44px; height: 44px; padding: 0; color: var(--ui-muted); font-size: 16px; }
 @keyframes appGuideIn { from { opacity: 0; transform: translateX(-50%) translateY(14px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }

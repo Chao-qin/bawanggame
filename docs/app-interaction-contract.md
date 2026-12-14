@@ -43,7 +43,7 @@ is identifiable by ID, owned by a module, and either covered by a check or expli
 | ENTRY-2 | Player-facing copy names the device/app in the packaged host. 浏览器 appears only when the browser is the actual subject. Storage, download and permission errors follow this rule. | components/runtime copy | manual/code review |
 | ENTRY-3 | External links leave the app for the system browser. The app's own routes stay inside the WebView; verified App Links for `bawanggame.asia` and `xiaochao://` shortcuts are app routes, not external pages. | `apps/mobile/App.tsx`, `MainActivity.kt` | manual/device |
 | ENTRY-4 | The browser host keeps PWA affordances: the install shortcut and desktop-site notice still work there. | same as ENTRY-1 | browser: normal host still has 桌面 |
-| ENTRY-5 | A home-screen shortcut or App Link enters the app directly into its game. A game link that is already running is not re-navigated; leaving a different running game first goes through the exit confirmation and save flush. | `App.jsx`, `XiaochaoLaunch.kt`, `Library.jsx` | browser: launch event on a running game shows the exit confirmation; device: shortcut cold/hot start |
+| ENTRY-5 | A home-screen shortcut or App Link enters the app directly into its game. A game link that is already running is not re-navigated; leaving a different running game first closes any open sheet and goes through the exit confirmation/save flush, and replaces the old play entry so Back does not relaunch it. | `App.jsx`, `XiaochaoLaunch.kt`, `Library.jsx` | browser: launch event on a running game shows the exit confirmation; device: shortcut cold/hot start |
 
 ### Motion
 

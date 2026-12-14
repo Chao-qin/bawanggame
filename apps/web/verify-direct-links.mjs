@@ -195,6 +195,8 @@ try {
   const guide = await waitFor("!!document.querySelector('.appGuideCard .appGuideCopy strong')", 8_000)
   const reason = guide ? await evaluate("document.querySelector('.appGuideCard .appGuideCopy strong').textContent") : ''
   check('app download guide appears in the lobby', guide && reason.length > 0, reason)
+  const tabsBlocked = guide && await evaluate(`[...document.querySelectorAll('.tabs .tab')].some((tab) => { const rect = tab.getBoundingClientRect(); const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2); return Boolean(hit?.closest('.appGuide')) })`)
+  check('the lobby guide leaves the tab bar reachable', guide && !tabsBlocked)
   await evaluate("document.querySelector('.appGuideCard .appGuideClose')?.click()")
   check('app download guide closes', await waitFor("!document.querySelector('.appGuideCard')", 2_000))
   await send('Page.reload', { ignoreCache: true })
@@ -228,6 +230,15 @@ try {
   check('a hot launch asks before leaving the running game', askedToLeave && exitText.includes('退出当前游戏'), exitText)
   await evaluate(`[...document.querySelectorAll('.exitConfirm button')].find((node) => node.textContent.includes('继续游戏'))?.click()`)
 
+  // The same launch while a settings sheet is open: the sheet is a back layer, so it closes first and the exit
+  // question must still appear instead of the launch being swallowed.
+  await evaluate(`document.querySelector('.runtimeToolbar button[aria-label="设置"]')?.click()`)
+  const sheetOpen = await waitFor("!!document.querySelector('.runtimeSheetPanel') || !!document.querySelector('.adm-popup')", 3_000)
+  await evaluate(`window.dispatchEvent(new CustomEvent('xiaochao:launch', { detail: { route: '/play/flash/fruit-madness.swf?tab=flash&name=Fruit%20Madness&src=bundled', at: Date.now() } }))`)
+  const askedAfterSheet = await waitFor("!!document.querySelector('.exitConfirm')", 5_000)
+  check('a hot launch closes an open sheet and still asks to leave', sheetOpen && askedAfterSheet)
+  await evaluate(`[...document.querySelectorAll('.exitConfirm button')].find((node) => node.textContent.includes('继续游戏'))?.click()`)
+
   // 4. A local-only link without bytes is explained, not handed to the runtime. Reload: this is a new open, so the
   // guide's once-per-open state starts again and the gate variant is exercised.
   await send('Page.navigate', { url: `${BASE_URL}#/play/j2me/missing.jar?tab=j2me&name=%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%B8%B8%E6%88%8F&local=1` })
@@ -238,7 +249,9 @@ try {
   const text = explained ? await evaluate("document.querySelector('.directGateError').textContent") : ''
   check('a link without a source shows an explanation', explained && text.includes('没有安装'), text)
   // The guide must still reach a page that opens straight into the gate (it is the compact variant there).
-  check('the app guide also appears over the direct-play gate', await waitFor("!!document.querySelector('.appGuidePill')", 9_000))
+  const gateGuide = await waitFor("!!document.querySelector('.appGuidePill')", 9_000)
+  const pillEvents = gateGuide ? await evaluate("getComputedStyle(document.querySelector('.appGuidePill')).pointerEvents") : ''
+  check('the app guide also appears over the direct-play gate without intercepting it', gateGuide && pillEvents === 'none', pillEvents)
   const returned = await evaluate(`(async () => { const button = [...document.querySelectorAll('.directGate button')].find((node) => node.textContent.includes('返回大厅')); if (!button) return false; button.click(); await new Promise((resolve) => setTimeout(resolve, 500)); return location.hash.startsWith('#/library/') })()`)
   check('the failure page returns to the lobby', returned)
 

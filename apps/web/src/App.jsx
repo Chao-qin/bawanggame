@@ -764,13 +764,19 @@ export default function App() {
       if (route.type === 'play' && route.game.kind === parsed.kind && route.game.file === parsed.file) {
         // Already on this game. A failed gate can retry; a failed runtime can be reloaded. Otherwise nothing changes.
         if (directOpen?.status === 'error') retryDirectPlay()
-        else if (document.querySelector('.runtimeFailure')) window.location.reload()
+        else {
+          const frame = document.querySelector('iframe.runtimeFrame')
+          let frameFailure = false
+          try { frameFailure = Boolean(frame?.contentDocument?.querySelector('.runtimeFailure')) } catch (_) {}
+          if (frameFailure) frame?.contentWindow?.location.reload()
+          else if (document.querySelector('.runtimeFailure')) window.location.reload()
+        }
         acknowledge()
         return
       }
-      acknowledge()
       if (directBlocking) {
         // No player is mounted yet: switch direct targets without asking to leave a game that never started.
+        acknowledge()
         directRun.current += 1
         directEntryPath.current = ''
         exitingRef.current = true
@@ -778,7 +784,23 @@ export default function App() {
         setDirectOpen(null)
         return
       }
-      navigate(target)
+      // A sheet/question is a back layer: close it first, then retry. Navigating while it is open would have its
+      // native-back handler cancel the target navigation and lose the launch.
+      let attempts = 0
+      const go = () => {
+        const closeLayer = window.__XIAOCHAO_NATIVE_BACK_OVERRIDE__
+        if (typeof closeLayer === 'function' && attempts < 4) {
+          attempts += 1
+          closeLayer()
+          setTimeout(go, 200)
+          return
+        }
+        acknowledge()
+        // Replacing a running game avoids leaving that game beneath the new one in history, where a later Back
+        // would relaunch a game the player already left.
+        navigate(target, route.type === 'play' ? { replace: true } : undefined)
+      }
+      go()
     }
     window.addEventListener('xiaochao:launch', launch)
     return () => window.removeEventListener('xiaochao:launch', launch)

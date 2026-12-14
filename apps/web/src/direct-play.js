@@ -64,18 +64,19 @@ async function findLocalJar(id, name = '', blob = null) {
   const bySource = list.find((record) => String(record.sourceId) === String(id))
   if (bySource) return bySource
   if (name) {
+    // Only an import has no source id. A store game with the same display name but another id is a different entry.
     const file = localJarName(name, id)
-    const byFile = list.find((record) => record.file === file)
+    const byFile = list.find((record) => record.file === file && record.sourceId == null)
     if (byFile) return byFile
   }
   if (blob) {
     const sha256 = await sha256Hex(blob)
     if (sha256) {
       const bySha = list.find((record) => record.sha256 === sha256)
-      if (bySha) return bySha
+      return bySha || null
     }
-    // Storage without Web Crypto: a unique manifest name is still enough to recover the installed copy.
-    const named = name ? list.filter((record) => record.name === name) : []
+    // Storage without Web Crypto: a unique manifest name of an import is still enough to recover the installed copy.
+    const named = name ? list.filter((record) => record.name === name && record.sourceId == null) : []
     if (named.length === 1) return named[0]
   }
   return null

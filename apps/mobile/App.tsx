@@ -61,6 +61,12 @@ function AppContent() {
     webViewRef.current?.injectJavaScript(script)
   }, [])
 
+  // The cold route stays available until the page has actually loaded, so a failed first load retries with the game.
+  const finishLaunch = useCallback(() => {
+    launchRouteRef.current = ''
+    if (launchRequestRef.current && originLaunchAt.current === launchRequestRef.current.at) setLaunchRequest(null)
+  }, [])
+
   const start = useCallback(async () => {
     setError('')
     setOrigin(null)
@@ -73,7 +79,6 @@ function AppContent() {
       setOrigin(`${nextOrigin}/?host=rn&launch=${Date.now().toString(36)}${launch ? '#' + launch : ''}`)
       // The cold-start route is in the URL: remember it as applied, and never replay it on a later retry/reload.
       originLaunchAt.current = launchRequestRef.current?.at ?? null
-      launchRouteRef.current = ''
     } catch (startError) {
       setError(startError instanceof Error ? startError.message : String(startError))
     }
@@ -272,11 +277,11 @@ function AppContent() {
     const subscription = DeviceEventEmitter.addListener('xiaochaoGeckoBrowserEvent', (event: { viewTag: number; type: string; payload?: { data?: string; success?: boolean; message?: string } }) => {
       if (event.viewTag !== findNodeHandle(webViewRef.current)) return
       if (event.type === 'message' && typeof event.payload?.data === 'string') handleMessageData(event.payload.data)
-      if (event.type === 'load' && event.payload?.success) { syncInsets(); setAttempt(0) }
+      if (event.type === 'load' && event.payload?.success) { syncInsets(); setAttempt(0); finishLaunch() }
       if (event.type === 'error') handleWebError({} as WebViewErrorEvent)
     })
     return () => subscription.remove()
-  }, [handleMessageData, handleWebError, origin, syncInsets])
+  }, [finishLaunch, handleMessageData, handleWebError, origin, syncInsets])
 
   const handleNavigation = (_state: WebViewNavigation) => {
     // The bundled page is the only allowed origin; game links stay in the WebView.
@@ -324,7 +329,7 @@ function AppContent() {
               onError={handleWebError}
               onNavigationStateChange={handleNavigation}
               onShouldStartLoadWithRequest={handleShouldStartLoad}
-              onLoadEnd={() => { syncInsets(); setAttempt(0) }}
+              onLoadEnd={() => { syncInsets(); setAttempt(0); finishLaunch() }}
             />
           ) : error ? (
             <View style={styles.center}>

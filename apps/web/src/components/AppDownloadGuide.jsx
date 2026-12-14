@@ -28,6 +28,13 @@ export function AppDownloadGuide({ variant = null }) {
     return () => clearTimeout(timer)
   }, [variant, closed, embedded, standalone, visible, full])
 
+  // Outside the lobby the invitation is a passing reminder, not a layer that stays over the game.
+  useEffect(() => {
+    if (!visible || closed || full) return undefined
+    const timer = setTimeout(() => setClosed(true), 12_000)
+    return () => clearTimeout(timer)
+  }, [visible, closed, full])
+
   if (!variant || !visible || closed || embedded || standalone) return null
 
   const download = () => {
