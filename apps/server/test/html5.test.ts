@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../src/app.module.js'
 
 describe('HTML5 catalogue and sandbox assets', () => {
@@ -17,9 +17,11 @@ describe('HTML5 catalogue and sandbox assets', () => {
   afterEach(async () => {
     await app?.close()
     app = undefined
+    vi.unstubAllEnvs()
   })
 
   it('lists the bundled demo with its manifest and serves it under /html5-games', async () => {
+    vi.stubEnv('SITE_URL', 'https://games.example')
     const base = await startApp()
     const list = await (await fetch(`${base}/__html5`)).json()
     expect(list).toContainEqual(expect.objectContaining({
@@ -35,6 +37,8 @@ describe('HTML5 catalogue and sandbox assets', () => {
     expect(csp).toContain("default-src 'none'")
     expect(csp).toContain('/html5-games/')
     expect(csp).toContain('/html5/bridge.js')
+    expect(csp).toContain('https://games.example/html5-games/')
+    expect(csp).not.toContain('127.0.0.1')
     expect(page.headers.get('x-content-type-options')).toBe('nosniff')
     expect(page.headers.get('referrer-policy')).toBe('no-referrer')
     const bridge = await fetch(`${base}/html5/bridge.js`)
@@ -43,6 +47,13 @@ describe('HTML5 catalogue and sandbox assets', () => {
     expect(bridge.headers.get('content-security-policy')).toContain("default-src 'none'")
     const icon = await fetch(`${base}/html5-games/demo/icon.svg`)
     expect(icon.status).toBe(200)
+  })
+
+  it('does not reflect the Host header into the fallback CSP', async () => {
+    const base = await startApp()
+    const page = await fetch(`${base}/html5-games/demo/index.html`)
+    expect(page.headers.get('content-security-policy')).toBeNull()
+    expect(page.headers.get('x-content-type-options')).toBe('nosniff')
   })
 
   it('does not serve files outside the HTML5 catalogue', async () => {

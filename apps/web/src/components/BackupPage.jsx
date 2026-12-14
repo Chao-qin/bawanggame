@@ -2,6 +2,7 @@ import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { applySaveImport, planSaveImport } from '../save-catalog.js'
 import { createSavePackage, parseSavePackage, savePackageFileName } from '../save-package.js'
+import { createdSlots, rollbackImportSnapshot } from '../save-import.js'
 import { latestImportSnapshot, removeImportSnapshot, saveImportSnapshot } from '../save-snapshots.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { saveText } from '../local-backup.js'
@@ -84,7 +85,7 @@ export function BackupPage({ onOpenSaves }) {
         catalog: catalog.current,
         beforeApply: async (plan) => {
           const local = plan.apply.map((item) => item.local).filter(Boolean)
-          if (local.length) setSnapshot(await saveImportSnapshot(await buildPackage(local)))
+          setSnapshot(await saveImportSnapshot(local.length ? await buildPackage(local) : null, { created: createdSlots(plan) }))
         },
       })
       setReport(result)
@@ -100,8 +101,7 @@ export function BackupPage({ onOpenSaves }) {
     if (!snapshot) return
     setBusy('rollback')
     try {
-      const parsed = await parseSavePackage(JSON.stringify(snapshot.package))
-      await applySaveImport(planSaveImport(parsed, [], { newerWins: false }), { catalog: catalog.current, replaceAll: true })
+      await rollbackImportSnapshot(snapshot, catalog.current)
       await removeImportSnapshot(snapshot.id)
       setSnapshot(null)
       setNotice('已回滚到导入前快照')

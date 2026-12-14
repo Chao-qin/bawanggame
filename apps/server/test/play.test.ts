@@ -227,11 +227,11 @@ describe('J2ME /__bt lobby failures', () => {
     expect(await host.message()).toMatchObject({ t: 'hi' })
 
     const duplicate = socket(started.base, '/__bt?mode=create&room=audit-room&pass=1234&name=Again')
-    expect(await duplicate.message()).toEqual({ t: 'err', msg: 'exists' })
+    expect(await duplicate.message()).toEqual({ t: 'err', msg: 'taken' })
     await once(duplicate.client, 'close')
 
     const wrong = socket(started.base, '/__bt?mode=join&room=audit-room&pass=9999&name=Wrong')
-    expect(await wrong.message()).toEqual({ t: 'err', msg: 'pass' })
+    expect(await wrong.message()).toEqual({ t: 'err', msg: 'badpass' })
     await once(wrong.client, 'close')
   })
 

@@ -20,7 +20,9 @@ export function roomCode(random = Math.random) {
 
 const NETPLAY_ERRORS = {
   notfound: '房间不存在，或密码不对',
+  badpass: '密码不对，请重新输入',
   pass: '密码不对，请重新输入',
+  taken: '这个房间名已被占用，换一个再试',
   exists: '这个房间名已被占用，换一个再试',
   full: '房间已满（最多 8 人）',
 }

@@ -121,7 +121,6 @@ const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'ja
 export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit }) {
   const hostRef = useRef(null)
   const audioCapture = useRef(null)
-  if (!audioCapture.current && typeof window !== 'undefined') audioCapture.current = installFlashAudioCapture(window)
   const keypadInput = useRef(null)
   if (!keypadInput.current) keypadInput.current = createControllerInputBridge()
   const runtimeHost = useRuntimeHost({ runtime: 'flash', game, containerRef: hostRef, input: keypadInput.current, autoDisplay: false })
@@ -165,6 +164,9 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
   }, [playerElement, movie, keypadPrefs.fit, screenPlace, runtimeHost])
 
   useEffect(() => {
+    // Install before Ruffle builds its audio graph, and pair it with this effect's cleanup. Installing during render
+    // loses the hook on an in-place remount: the new render sees the old singleton, then the old cleanup uninstalls it.
+    audioCapture.current = installFlashAudioCapture(window)
     let alive = true
     let player = null
     let cleaned = false

@@ -64,6 +64,11 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
     setStatus('connecting')
     const ws = new WebSocket(flashPlayUrl({ mode: 'create', name: savedName() || 'Host' }))
     socket.current = ws
+    // Data-plane play does not cross this socket. A minute ping keeps the room alive for long sessions; the server
+    // refreshes its 30-minute TTL on any authenticated message.
+    const keepAlive = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'keepalive' }))
+    }, 60 * 1000)
     ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', pass: '', gameId: game.file }))
     ws.onmessage = async (event) => {
       const message = readPlayMessage(event.data)
@@ -92,7 +97,10 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
       if (message.type === 'error') { setError(message.message); setStatus('error'); ws.close() }
     }
     ws.onerror = () => { setError('共享控制服务连接失败'); setStatus('error') }
-    ws.onclose = () => { if (socket.current === ws) { socket.current = null; setStatus((value) => (value === 'error' ? value : 'idle')) } }
+    ws.onclose = () => {
+      clearInterval(keepAlive)
+      if (socket.current === ws) { socket.current = null; setStatus((value) => (value === 'error' ? value : 'idle')) }
+    }
   }
 
   const approve = async (request) => {

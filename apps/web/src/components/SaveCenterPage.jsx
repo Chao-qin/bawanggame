@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { applySaveImport, planSaveImport } from '../save-catalog.js'
 import { createSavePackage, parseSavePackage, savePackageFileName } from '../save-package.js'
+import { createdSlots, rollbackImportSnapshot } from '../save-import.js'
 import { latestImportSnapshot, removeImportSnapshot, saveImportSnapshot } from '../save-snapshots.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { saveText } from '../local-backup.js'
@@ -132,8 +133,7 @@ export function SaveCenterPage({ deep = null }) {
         // New slots have no pre-import state to restore, so rollback removes them by identity; existing slots are
         // restored from this package. Both parts are saved even when one of them is empty.
         const pkg = localSlots.length ? await buildPackage(localSlots) : null
-        const created = plan.apply.filter((item) => !item.local).map(({ slot }) => ({ platform: slot.platform, gameKey: slot.gameKey, slot: slot.slot }))
-        const record = await saveImportSnapshot(pkg, { created })
+        const record = await saveImportSnapshot(pkg, { created: createdSlots(plan) })
         setSnapshot(record)
       },
     })
@@ -146,18 +146,7 @@ export function SaveCenterPage({ deep = null }) {
 
   const rollback = () => run('rollback', async () => {
     if (!snapshot) return
-    if (snapshot.package) {
-      const parsed = await parseSavePackage(JSON.stringify(snapshot.package))
-      const plan = planSaveImport(parsed, [], { newerWins: false })
-      await applySaveImport(plan, { catalog: catalog.current, replaceAll: true })
-    }
-    if (snapshot.created?.length) {
-      const live = await catalog.current.list()
-      for (const item of snapshot.created) {
-        const row = live.find((entry) => entry.platform === item.platform && entry.gameKey === item.gameKey && entry.slot === item.slot)
-        if (row) await catalog.current.remove({ platform: row.platform, id: row.id })
-      }
-    }
+    await rollbackImportSnapshot(snapshot, catalog.current)
     await removeImportSnapshot(snapshot.id)
     setSnapshot(null)
     setNotice('已回滚到导入前快照')
