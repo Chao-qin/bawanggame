@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { copyShareLink, createShortLink, shareApiUrl } from './short-links.js'
+import { clearShortLinks, copyShareLink, createShortLink, shareApiUrl, shortLinkFor, warmShortLink } from './short-links.js'
+
+const route = '/play/j2me/a.jar?src=jar'
+const longUrl = 'https://bawanggame.asia/#/play/j2me/a.jar?src=jar'
+const shortUrl = 'https://www.bawanggame.asia/s/7KD2QM9'
 
 test('chooses the same-origin API for the web and the public site for the app page', () => {
   assert.equal(shareApiUrl('', { protocol: 'https:', hostname: 'bawanggame.asia' }), '/api/share-links')
@@ -14,22 +18,21 @@ test('chooses the same-origin API for the web and the public site for the app pa
 
 test('returns the short URL the server minted', async () => {
   let request
-  const url = await createShortLink('/play/j2me/a.jar?src=jar', {
+  const url = await createShortLink(route, {
     api: '/api/share-links',
     fetchImpl: async (target, init) => {
       request = { target, init }
-      return new Response(JSON.stringify({ url: 'https://bawanggame.asia/s/7KD2QM9' }), { status: 200 })
+      return new Response(JSON.stringify({ url: shortUrl }), { status: 200 })
     },
   })
-  assert.equal(url, 'https://bawanggame.asia/s/7KD2QM9')
+  assert.equal(url, shortUrl)
   assert.equal(request.target, '/api/share-links')
   assert.equal(request.init.method, 'POST')
   assert.equal(request.init.credentials, 'omit')
-  assert.deepEqual(JSON.parse(request.init.body), { route: '/play/j2me/a.jar?src=jar' })
+  assert.deepEqual(JSON.parse(request.init.body), { route })
 })
 
 test('fails closed to the long link instead of throwing', async () => {
-  const route = '/play/j2me/a.jar?src=jar'
   assert.equal(await createShortLink(route, { api: '', fetchImpl: async () => new Response('') }), '')
   assert.equal(await createShortLink(route, { api: '/api/share-links', fetchImpl: async () => new Response('{}', { status: 500 }) }), '')
   assert.equal(await createShortLink(route, { api: '/api/share-links', fetchImpl: async () => new Response('not json', { status: 200 }) }), '')
@@ -38,72 +41,153 @@ test('fails closed to the long link instead of throwing', async () => {
   assert.equal(await createShortLink('', { api: '/api/share-links', fetchImpl: async () => new Response('') }), '')
 })
 
-test('copies the long link first and upgrades it to the short link', async () => {
-  const copied = []
-  const result = await copyShareLink('/play/j2me/a.jar?src=jar', {
-    longUrl: 'https://bawanggame.asia/#/play/j2me/a.jar?src=jar',
-    copy: async (value) => { copied.push(value) },
-    create: async () => 'https://www.bawanggame.asia/s/7KD2QM9',
-  })
-  assert.deepEqual(copied, ['https://bawanggame.asia/#/play/j2me/a.jar?src=jar', 'https://www.bawanggame.asia/s/7KD2QM9'])
-  assert.deepEqual(result, { link: 'https://www.bawanggame.asia/s/7KD2QM9', short: true })
+test('prepares one link per route and reuses it for the next tap', async () => {
+  clearShortLinks()
+  let calls = 0
+  const options = {
+    api: '/api/share-links',
+    fetchImpl: async () => {
+      calls += 1
+      return new Response(JSON.stringify({ url: shortUrl }), { status: 200 })
+    },
+  }
+  const [first, second] = await Promise.all([warmShortLink(route, options), warmShortLink(route, options)])
+  assert.equal(first, shortUrl)
+  assert.equal(second, shortUrl)
+  assert.equal(calls, 1)
+  assert.equal(await warmShortLink(route, options), shortUrl)
+  assert.equal(calls, 1)
+  assert.equal(shortLinkFor(route, options), shortUrl)
+  assert.equal(calls, 1)
 })
 
-test('keeps the long link when the short link is unavailable or cannot be copied', async () => {
-  const longUrl = 'https://bawanggame.asia/#/play/j2me/a.jar?src=jar'
-  const base = { longUrl, create: async () => '' }
-  let copied = []
-  let result = await copyShareLink('/play/j2me/a.jar?src=jar', { ...base, copy: async (value) => { copied.push(value) } })
+test('forgets a failed request so the next share can try again', async () => {
+  clearShortLinks()
+  let calls = 0
+  const options = {
+    api: '/api/share-links',
+    fetchImpl: async () => {
+      calls += 1
+      return calls === 1
+        ? new Response('{}', { status: 503 })
+        : new Response(JSON.stringify({ url: shortUrl }), { status: 200 })
+    },
+  }
+  assert.equal(await warmShortLink(route, options), '')
+  assert.equal(await warmShortLink(route, options), shortUrl)
+  assert.equal(calls, 2)
+})
+
+test('copies a prepared short link as the only clipboard write', async () => {
+  const copied = []
+  const result = await copyShareLink(route, {
+    longUrl,
+    short: shortUrl,
+    copy: async (value) => { copied.push(value) },
+    copyDeferred: async () => { throw new Error('should not defer a prepared link') },
+  })
+  assert.deepEqual(copied, [shortUrl])
+  assert.deepEqual(result, { link: shortUrl, short: true })
+})
+
+test('keeps one tap while the short link is still loading', async () => {
+  const copied = []
+  let deferred
+  const result = await copyShareLink(route, {
+    longUrl,
+    short: Promise.resolve(shortUrl),
+    copy: async (value) => { copied.push(value) },
+    copyDeferred: async (text, fallback) => {
+      deferred = { text, fallback }
+      return text
+    },
+  })
+  assert.deepEqual(copied, [])
+  assert.equal(await deferred.text, shortUrl)
+  assert.equal(deferred.fallback, longUrl)
+  assert.deepEqual(result, { link: shortUrl, short: true })
+})
+
+test('reports the long link when the deferred write settles on it', async () => {
+  const copied = []
+  const result = await copyShareLink(route, {
+    longUrl,
+    short: Promise.resolve(''),
+    copy: async (value) => { copied.push(value) },
+    copyDeferred: async (text) => text,
+  })
+  assert.deepEqual(copied, [])
+  assert.deepEqual(result, { link: longUrl, short: false })
+})
+
+test('copies the long link now when deferred clipboard writes are unavailable', async () => {
+  const copied = []
+  const result = await copyShareLink(route, {
+    longUrl,
+    short: Promise.resolve(shortUrl),
+    copy: async (value) => { copied.push(value) },
+    copyDeferred: async () => null,
+  })
   assert.deepEqual(copied, [longUrl])
   assert.deepEqual(result, { link: longUrl, short: false })
+})
+
+test('falls back to the long link when a clipboard write is refused', async () => {
+  let copied = []
+  let result = await copyShareLink(route, {
+    longUrl,
+    short: shortUrl,
+    copy: async (value) => { copied.push(value); if (value === shortUrl) throw new Error('denied') },
+  })
+  assert.deepEqual(copied, [shortUrl, longUrl])
+  assert.deepEqual(result, { link: longUrl, short: false })
 
   copied = []
-  result = await copyShareLink('/play/j2me/a.jar?src=jar', {
+  result = await copyShareLink(route, {
     longUrl,
-    create: async () => 'https://www.bawanggame.asia/s/7KD2QM9',
-    copy: async (value) => { copied.push(value); if (value.endsWith('/7KD2QM9')) throw new Error('denied') },
+    short: Promise.resolve(shortUrl),
+    copy: async (value) => { copied.push(value) },
+    copyDeferred: async () => { throw new Error('denied') },
   })
-  assert.deepEqual(copied, [longUrl, 'https://www.bawanggame.asia/s/7KD2QM9'])
+  assert.deepEqual(copied, [longUrl])
   assert.deepEqual(result, { link: longUrl, short: false })
 })
 
-test('a later share wins and stops the earlier one before it changes the clipboard again', async () => {
-  let current = true
+test('a later share wins and stops the earlier one before it writes the clipboard', async () => {
+  let current = false
   let copied = []
-  let createCalls = 0
-  const pending = copyShareLink('/play/j2me/a.jar?src=jar', {
-    longUrl: 'https://bawanggame.asia/#/play/j2me/a.jar?src=jar',
+  const staleBeforeStart = await copyShareLink(route, {
+    longUrl,
+    short: shortUrl,
     copy: async (value) => { copied.push(value) },
-    create: async () => { createCalls += 1; current = false; return 'https://www.bawanggame.asia/s/OLD' },
     current: () => current,
   })
-  assert.deepEqual(await pending, { stale: true })
-  assert.deepEqual(copied, ['https://bawanggame.asia/#/play/j2me/a.jar?src=jar'])
-  assert.equal(createCalls, 1)
+  assert.deepEqual(staleBeforeStart, { stale: true })
+  assert.deepEqual(copied, [])
 
-  current = false
-  copied = []
-  const staleBeforeCreate = await copyShareLink('/play/j2me/a.jar?src=jar', {
-    longUrl: 'https://bawanggame.asia/#/play/j2me/a.jar?src=jar',
+  current = true
+  const deferred = await copyShareLink(route, {
+    longUrl,
+    short: Promise.resolve(shortUrl),
     copy: async (value) => { copied.push(value) },
-    create: async () => { createCalls += 1; return 'https://www.bawanggame.asia/s/LATE' },
+    copyDeferred: async (text) => { current = false; return text },
     current: () => current,
   })
-  assert.deepEqual(staleBeforeCreate, { stale: true })
-  assert.equal(createCalls, 1)
+  assert.deepEqual(deferred, { stale: true })
+  assert.deepEqual(copied, [])
 })
 
 test('a failed first copy is reported instead of pretending a link was copied', async () => {
-  await assert.rejects(() => copyShareLink('/play/j2me/a.jar?src=jar', {
-    longUrl: 'https://bawanggame.asia/#/play/j2me/a.jar?src=jar',
+  await assert.rejects(() => copyShareLink(route, {
+    longUrl,
+    short: '',
     copy: async () => { throw new Error('denied') },
-    create: async () => 'https://www.bawanggame.asia/s/7KD2QM9',
   }), /denied/)
 })
 
 test('stops waiting for a late server', async () => {
   const started = Date.now()
-  const url = await createShortLink('/play/j2me/a.jar?src=jar', {
+  const url = await createShortLink(route, {
     api: '/api/share-links',
     timeout: 20,
     fetchImpl: (target, init) => new Promise((resolve, reject) => {
