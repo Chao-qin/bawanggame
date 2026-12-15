@@ -768,3 +768,21 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .noticeFilters { display: flex; gap: 6px; }
 .noticeFilters button { min-height: 44px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-muted); font-size: 12px; font-weight: 700; }
 .noticeFilters button.on { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
+
+
+/* Store cards keep the CTA compact instead of a full-width bar under every cover. */
+.storeGrid .storeCard .downloadButton {
+  align-self: flex-start;
+  display: inline-flex;
+  width: auto;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 999px;
+}
+.storeGrid .storeInfo { gap: 2px; }
+.storePage .sectionHeading .count {
+  padding: 2px 9px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-raised);
+}

@@ -19,7 +19,7 @@ import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
 import { focusPage, Sheet } from './Sheet.jsx'
 import { useConfirm } from './use-confirm.js'
-import { GameArtwork, LibraryGameEntry, placeLabel, RecentGameEntry } from './GameEntry.jsx'
+import { GameArtwork, LibraryGameEntry, placeLabel } from './GameEntry.jsx'
 import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
 import { Text } from './Text.js'
 import { ContinuePlaying } from './ContinuePlaying.jsx'
@@ -33,20 +33,6 @@ const INSTALL_ACCEPT = { j2me: '.jar,.json,application/json', flash: '.swf,.json
 const STORE_OF = { j2me: 'store', flash: 'flash-store' }
 /** Where a page puts actions that stay below the list (App.jsx). */
 export const SHELL_ACTIONS_ID = 'app-shell-actions'
-
-function GameRow({ title, items, onOpen }) {
-  if (!items || items.length === 0) return null
-  return (
-    <section className="row">
-      <h2 className="rowTitle">{title}</h2>
-      <div className="rowScroll">
-        {items.map((it) => (
-          <RecentGameEntry key={gameKey(it)} game={it} onOpen={onOpen} />
-        ))}
-      </div>
-    </section>
-  )
-}
 
 function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDetail, shareable, shortcut, onClose }) {
   return <Sheet open={Boolean(game)} label="游戏选项" className="gameMenu" onClose={onClose}>
@@ -363,8 +349,6 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         )}
       </div>
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
-      {!selectMode && kind !== 'flash' && <GameRow title="热门" items={historyGames(popular)} onOpen={openGame} />}
-      {!selectMode && kind !== 'flash' && <GameRow title="最近" items={historyGames(recent)} onOpen={openGame} />}
       <ListView loading={loading} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
         items={paging.items} total={all.length} pager={paging.pager}
         empty={searching

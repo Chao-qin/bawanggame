@@ -5,6 +5,7 @@ import { DOWNLOAD_STATUS } from '../downloads.js'
 import { canInstall, installDownloaded } from '../download-install.js'
 import { readable } from '../readable.js'
 import { useDownloads } from '../use-downloads.js'
+import { BrandMark } from '../brand/Brand.jsx'
 import { StateView } from './StateView.js'
 import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
@@ -39,7 +40,7 @@ export function DownloadsPage() {
       setBusy('')
     }
   }
-  if (!visible.length) return <StateView state="empty" title="没有下载任务" description="从商城或游戏库开始下载后，任务会出现在这里。" />
+  if (!visible.length) return <StateView state="empty" icon={<BrandMark />} title="没有下载任务" description="从商城或游戏库开始下载后，任务会出现在这里。" />
   return <div className="settingsPage">
     {notice && <Text className="saveCenterError" tone="danger" role="alert">{notice}</Text>}
     <SurfaceCard padding="none">
