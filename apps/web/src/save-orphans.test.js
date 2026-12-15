@@ -9,14 +9,15 @@ test('save and installed keys meet for Java and Flash', () => {
   assert.equal(installedKeyFor('flash', 'one'), 'flash:one')
 })
 
-test('only local platforms can report a missing game', () => {
+test('only the Java library can report a missing game; Flash server saves are never orphaned', () => {
   const installed = new Set(['j2me:a_jar', 'flash:one'])
   assert.equal(gameMissing('j2me', 'a_jar', installed), false)
   assert.equal(gameMissing('j2me', 'gone', installed), true)
-  assert.equal(gameMissing('flash', 'flash:gone', installed), true)
+  assert.equal(gameMissing('flash', 'flash:gone', installed), null)
   assert.equal(gameMissing('html5', 'anything', installed), null)
   assert.equal(gameMissing('j2me', 'a_jar', null), null)
   assert.equal(groupMissing({ platform: 'flash', gameKey: 'flash:one' }, installed), false)
+  assert.equal(groupMissing({ platform: 'flash', gameKey: 'flash:gone' }, installed), false)
 })
 
 test('the installed set comes from the local game lists and survives a failed source', async () => {

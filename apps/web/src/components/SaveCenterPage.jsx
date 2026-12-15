@@ -10,6 +10,7 @@ import { latestImportSnapshot, removeImportSnapshot, saveImportSnapshot } from '
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { gameMissing, groupMissing, installedGameKeys } from '../save-orphans.js'
 import { saveText } from '../local-backup.js'
+import { countSaveMeta, exportSaveMeta, getSaveMeta, importSaveMeta, setSaveMeta } from '../save-meta.js'
 import { Text } from './Text.js'
 import { StateView } from './StateView.js'
 import './save-center.css'
@@ -86,7 +87,7 @@ export function SaveCenterPage({ deep = null }) {
   const buildPackage = async (slots) => {
     const packageSlots = []
     for (const slot of slots) packageSlots.push(await catalog.current.exportSlot({ platform: slot.platform, gameKey: slot.gameKey, id: slot.id }))
-    return createSavePackage({ slots: packageSlots, settings: readAppSettings(), app: 'xiaochao', at: Date.now() })
+    return createSavePackage({ slots: packageSlots, profile: { saveMeta: exportSaveMeta() }, settings: readAppSettings(), app: 'xiaochao', at: Date.now() })
   }
 
   const exportSlots = async (slots, name) => {
@@ -120,8 +121,9 @@ export function SaveCenterPage({ deep = null }) {
       const pkg = await parseSavePackage(await picked.text())
       const local = await catalog.current.list()
       const plan = planSaveImport(pkg, local)
-      setPreview({ pkg, plan })
-      setNotice(`读取到 ${pkg.slots.length} 个存档槽，准备导入 ${plan.apply.length} 个`)
+      const marks = countSaveMeta(pkg.profile?.saveMeta)
+      setPreview({ pkg, plan, marks })
+      setNotice(`读取到 ${pkg.slots.length} 个存档槽，准备导入 ${plan.apply.length} 个${marks ? `，可合并 ${marks} 个星标/标签` : ''}`)
     } catch (err) {
       setError(err?.message || '无法读取存档包')
     } finally {
@@ -132,7 +134,7 @@ export function SaveCenterPage({ deep = null }) {
   const confirmImport = () => run('import', async () => {
     if (!preview) return
     const pkg = preview.pkg
-    const result = await applySaveImport(preview.plan, {
+    const result = preview.plan.apply.length ? await applySaveImport(preview.plan, {
       catalog: catalog.current,
       beforeApply: async (plan) => {
         const localSlots = plan.apply.map((item) => item.local).filter(Boolean)
@@ -142,13 +144,14 @@ export function SaveCenterPage({ deep = null }) {
         const record = await saveImportSnapshot(pkg, { created: createdSlots(plan) })
         setSnapshot(record)
       },
-    })
+    }) : { applied: [], failed: [] }
     const settingsApplied = applyAppSettings(pkg.settings)
+    const marks = importSaveMeta(pkg.profile?.saveMeta)
     setReport(result)
     setPreview(null)
     setNotice((result.failed.length
       ? `导入完成：成功 ${result.applied.length}，失败 ${result.failed.length}`
-      : `已导入 ${result.applied.length} 个存档槽`) + (settingsApplied ? '，主题与按键设置已应用' : ''))
+      : result.applied.length ? `已导入 ${result.applied.length} 个存档槽` : '存档槽都已是最新') + (marks ? `，合并 ${marks} 个星标/标签` : '') + (settingsApplied ? '，主题与按键设置已应用' : ''))
   })
 
   const rollback = () => run('rollback', async () => {
@@ -167,12 +170,31 @@ export function SaveCenterPage({ deep = null }) {
   })
 
   const restore = (row) => run(`restore:${row.id}`, async () => {
+    // A read is destructive: keep the slot's current payload as a rollback point first.
+    const payload = await catalog.current.exportSlot({ platform: row.platform, gameKey: row.gameKey, id: row.id })
+    const pkg = await createSavePackage({ slots: [payload], profile: { saveMeta: exportSaveMeta() }, settings: readAppSettings(), app: 'xiaochao', at: Date.now() })
+    const record = await saveImportSnapshot(pkg)
+    setSnapshot(record)
     await catalog.current.restore({ platform: row.platform, id: row.id })
-    setNotice(`「${row.slot}」将在下次启动游戏时恢复`)
+    setNotice(`「${row.slot}」将在下次启动游戏时恢复；已保存读档前快照`)
   })
 
+  const canCopy = (row) => row.capabilities?.includes('copy') || (row.capabilities?.includes('export') && row.capabilities?.includes('import'))
+
   const copy = (row) => run(`copy:${row.id}`, async () => {
-    const name = await catalog.current.copy({ platform: row.platform, id: row.id })
+    const meta = getSaveMeta(row)
+    let name = ''
+    if (row.capabilities?.includes('copy')) {
+      const created = await catalog.current.copy({ platform: row.platform, id: row.id })
+      name = created?.name || created?.slot || (typeof created === 'string' ? created : '副本')
+    } else {
+      if (!row.capabilities?.includes('export') || !row.capabilities?.includes('import')) throw new Error('这个运行时不能复制存档')
+      const payload = await catalog.current.exportSlot({ platform: row.platform, gameKey: row.gameKey, id: row.id })
+      const created = await catalog.current.importSlot({ platform: row.platform, gameKey: row.gameKey, payload, name: `${row.slot} 副本`, replace: false })
+      name = created?.name || created?.slot || (typeof created === 'string' ? created : `${row.slot} 副本`)
+    }
+    // A branch keeps the milestone it was copied from; deleting either side does not touch the other.
+    if (meta.starred || meta.tag) setSaveMeta({ platform: row.platform, gameKey: row.gameKey, slot: name }, meta)
     setNotice(`已复制为「${name}」`)
   })
 
@@ -223,16 +245,16 @@ export function SaveCenterPage({ deep = null }) {
     {notice && <Text className="saveCenterNotice" role="status" tone="accent">{notice}</Text>}
 
     {snapshot && <section className="saveCenterPreview saveCenterSnapshot">
-      <Text as="h3" size="heading">导入前快照</Text>
+      <Text as="h3" size="heading">操作前快照</Text>
       <Text size="meta" tone="muted">
-        {flashSaveStamp(snapshot.at)} 的导入前状态。上次导入如果中断或结果不对，可以回滚；保留则删除这份快照。
+        {flashSaveStamp(snapshot.at)} 的导入或读档前状态。操作如果中断或结果不对，可以回滚；保留则删除这份快照。
       </Text>
       <div className="saveCenterPreviewActions">
         <Button color="danger" fill="outline" disabled={Boolean(busy)} loading={busy === 'rollback'} onClick={rollback}>
           <Text as="span" weight={700}>回滚</Text>
         </Button>
         <Button fill="outline" disabled={Boolean(busy)} loading={busy === 'dismiss-snapshot'} onClick={dismissSnapshot}>
-          <Text as="span">保留本次导入</Text>
+          <Text as="span">保留本次结果</Text>
         </Button>
       </div>
     </section>}
@@ -240,14 +262,15 @@ export function SaveCenterPage({ deep = null }) {
     {preview && <section className="saveCenterPreview">
       <Text as="h3" size="heading">导入预览</Text>
       <Text size="meta" tone="muted">共 {preview.plan.report.total} 槽 · 导入 {preview.plan.report.apply}（覆盖 {preview.plan.report.overwrite}） · 跳过 {preview.plan.report.skip}（较新 {preview.plan.report.newer} / 其他游戏 {preview.plan.report.crossGame}）</Text>
+      {preview.marks > 0 && <Text size="meta" tone="muted">存档包带 {preview.marks} 个星标/标签，标签只合并不覆盖较新的本机标记。</Text>}
       {preview.plan.apply.length > 0 && <div className="saveCenterPreviewList">
         {preview.plan.apply.slice(0, 8).map(({ slot }) => <Text key={`${slot.platform}:${slot.gameKey}:${slot.slot}`} size="meta">
           {PLATFORM_LABEL[slot.platform] || slot.platform} · {slot.gameName} · {slot.slot} · {flashSaveStamp(slot.at)}
         </Text>)}
       </div>}
       <div className="saveCenterPreviewActions">
-        <Button color="primary" disabled={Boolean(busy) || !preview.plan.apply.length} loading={busy === 'import'} onClick={confirmImport}>
-          <Text as="span" weight={700}>确认导入</Text>
+        <Button color="primary" disabled={Boolean(busy) || (!preview.plan.apply.length && !preview.marks)} loading={busy === 'import'} onClick={confirmImport}>
+          <Text as="span" weight={700}>{preview.plan.apply.length ? '确认导入' : '合并标签'}</Text>
         </Button>
         <Button fill="outline" disabled={Boolean(busy)} onClick={() => setPreview(null)}>
           <Text as="span">取消</Text>
@@ -285,14 +308,14 @@ export function SaveCenterPage({ deep = null }) {
         <div className="saveCenterInfo">
           <Text as="a" href={`#/saves/${row.platform}/${encodeURIComponent(row.gameKey)}/${encodeURIComponent(row.slot)}`} size="body" weight={700}>{row.slot}</Text>
           <Text size="meta" tone="muted">
-            {flashSaveStamp(row.at)}{row.kind === 'auto' ? ' · 自动备份' : ''} · {bytesText(row.bytes)} · {row.fileCount} 个文件
+            {(() => { const meta = getSaveMeta(row); return `${meta.starred ? '★ ' : ''}${meta.tag ? `${meta.tag} · ` : ''}` })()}{flashSaveStamp(row.at)}{row.kind === 'auto' ? ' · 自动备份' : ''} · {bytesText(row.bytes)} · {row.fileCount} 个文件
           </Text>
         </div>
         <div className="saveCenterActions">
           {row.capabilities?.includes('restore') && <Button size="small" disabled={Boolean(busy)} loading={busy === `restore:${row.id}`} onClick={() => restore(row)}>
             <Text as="span" size="meta">恢复</Text>
           </Button>}
-          {row.capabilities?.includes('copy') && <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => copy(row)}>
+          {canCopy(row) && <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => copy(row)}>
             <Text as="span" size="meta">复制</Text>
           </Button>}
           <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => exportOne(row)}>
