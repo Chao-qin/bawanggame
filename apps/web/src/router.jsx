@@ -52,6 +52,7 @@ export function createApplicationRouter(runtimeFrame) {
           { path: 'home' },
           { path: 'search' },
           { path: 'stats' },
+          { path: 'profile' },
           { path: 'discover' },
           { path: 'library/:tab?' },
           { path: 'play/:kind/*' },

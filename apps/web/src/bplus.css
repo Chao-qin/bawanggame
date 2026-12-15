@@ -804,3 +804,34 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .statsTopRow > b { color: var(--ui-accent); font-size: 13px; }
 .statsEmpty { display: block; padding: 16px 14px; }
 .bplusSectionHead { padding: 14px 14px 4px; }
+
+/* Local profile: the avatar colour is the only personalisation, so it carries the same six tones as covers. */
+.bplusAvatar.tone-coral { background: linear-gradient(145deg, #d9552f, #451b14); }
+.bplusAvatar.tone-violet { background: linear-gradient(145deg, #7d49c7, #241338); }
+.bplusAvatar.tone-lime { background: linear-gradient(145deg, #719d38, #1c2a12); }
+.bplusAvatar.tone-rose { background: linear-gradient(145deg, #c84478, #361020); }
+.bplusAvatar.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.bplusProfileEdit { flex: 0 0 auto; }
+.profileEditPreview { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.profileEditPreview > span:last-child { display: grid; gap: 2px; }
+.profileEditPreview small { color: var(--ui-muted); font-size: 11px; }
+.profileEditField { position: relative; display: grid; gap: 6px; }
+.profileEditField > span { color: var(--ui-muted); font-size: 12px; }
+.profileEditField input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 58px 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+}
+.profileEditField input:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.profileEditField small { position: absolute; right: 12px; bottom: 14px; color: var(--ui-muted); font-size: 11px; }
+.profileEditActions { display: flex; justify-content: flex-end; gap: 8px; }
+.bplusHomeProfile { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.bplusHomeProfile .bplusAvatar { width: 40px; height: 40px; font-size: 17px; }
+
+.bplusHomeHeadActions { display: flex; align-items: center; gap: 6px; }
+.bplusProfileActions { margin-top: 10px; }

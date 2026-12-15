@@ -8,6 +8,7 @@ import { FLASH_GAMES } from '../flash-games.js'
 import { resolveGameForSave } from '../continue-playing.js'
 import { prefersReducedMotion } from '../motion.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
+import { readProfile } from '../profile.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { Text } from './Text.js'
 import '../bplus.css'
@@ -166,8 +167,9 @@ function BPlusHeroCarousel({ slides, onPlay }) {
 }
 
 /** B+ home: continue hero, daily pick, recommended cover shelf and the newest saves. */
-export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
+export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile }) {
   const games = useBPlusGames()
+  const profile = readProfile()
   const [rows, setRows] = useState(null)
   useEffect(() => {
     let alive = true
@@ -215,7 +217,12 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
         <Text size="label" tone="accent">首页</Text>
         <Text as="h1" size="display">今天玩点什么？</Text>
       </div>
-      <button type="button" className="bplusRoundAction" onClick={onOpenLibrary} aria-label="打开游戏库">＋</button>
+      <div className="bplusHomeHeadActions">
+        <button type="button" className="bplusHomeProfile" onClick={onOpenProfile} aria-label={`打开${profile.name}的资料`}>
+          <span className={`bplusAvatar tone-${profile.avatar}`} aria-hidden="true">{initialOf(profile.name)}</span>
+        </button>
+        <button type="button" className="bplusRoundAction" onClick={onOpenLibrary} aria-label="打开游戏库">＋</button>
+      </div>
     </div>
 
     {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : slides.length
