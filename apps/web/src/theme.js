@@ -11,6 +11,8 @@ export const THEMES = [
   { id: 'dark', label: '夜潮' },
   { id: 'light', label: '晴滩' },
   { id: 'retro', label: '复古掌机' },
+  { id: 'amoled', label: '纯黑 AMOLED' },
+  { id: 'contrast', label: '高对比' },
 ]
 const LIGHT_QUERY = '(prefers-color-scheme: light)'
 
@@ -42,7 +44,8 @@ export function resolveTheme(choice, win = window) {
 export function applyTheme(win = window) {
   const root = win.document.documentElement
   root.dataset.appTheme = resolveTheme(readTheme(win), win)
-  root.dataset.glass = readGlass(win) ? 'on' : 'off'
+  // High contrast is deliberately opaque: glass over busy art is the thing it exists to remove.
+  root.dataset.glass = readTheme(win) === 'contrast' ? 'off' : (readGlass(win) ? 'on' : 'off')
   const color = win.getComputedStyle(root).getPropertyValue('--ui-background').trim()
   if (color) win.document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
 }

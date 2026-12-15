@@ -326,8 +326,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
 
   return (
     <section className="library">
-      <ListHeading title={TAB_NAMES[kind]} />
-      {!kind.endsWith('-store') && kind !== 'store' && <div className="bplusStats">
+            {!kind.endsWith('-store') && kind !== 'store' && <div className="bplusStats">
         <div><b>{all.length}</b><span>游戏</span></div>
         <div><b>{new Set(all.map((game) => game.kind)).size || '—'}</b><span>平台</span></div>
         <div><b>{saveCount ?? '—'}</b><span>存档</span></div>
@@ -364,8 +363,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         )}
       </div>
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
-      {!selectMode && kind !== 'flash' && <GameRow title="🔥 大家都在玩" items={historyGames(popular)} onOpen={openGame} />}
-      {!selectMode && kind !== 'flash' && <GameRow title="🕘 最近在玩" items={historyGames(recent)} onOpen={openGame} />}
+      {!selectMode && kind !== 'flash' && <GameRow title="热门" items={historyGames(popular)} onOpen={openGame} />}
+      {!selectMode && kind !== 'flash' && <GameRow title="最近" items={historyGames(recent)} onOpen={openGame} />}
       <ListView loading={loading} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
         items={paging.items} total={all.length} pager={paging.pager}
         empty={searching
@@ -403,6 +402,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
           if (game.vendor) params.set('vendor', game.vendor)
           if (game.desc) params.set('desc', game.desc)
           if (game.size) params.set('size', String(game.size))
+          if (game.iconUrl) params.set('icon', game.iconUrl)
           if (game.local) params.set('local', '1')
           window.location.hash = `#/game/${encodeURIComponent(game.kind)}/${encodeURIComponent(game.file)}?${params}`
         }}

@@ -249,7 +249,7 @@ export function BackupPage({ onOpenSaves }) {
   return <div className="settingsPage">
     <SurfaceCard padding="md">
       <Text size="label" tone="accent">本机备份</Text>
-      <Text as="h2" size="title">备份与恢复</Text>
+      <Text as="h2" size="title">本机备份包</Text>
       <Text size="meta" tone="muted">一个文件包含所有运行时的存档槽；导入前会显示将要覆盖的槽位，并保留回滚快照。</Text>
       <Text size="meta" tone="muted">{rows === null ? '正在统计…' : `${rows.length} 个槽位 · ${(total / 1024 / 1024).toFixed(1)} MB${lastBackup ? ` · 上次备份 ${flashSaveStamp(lastBackup)}` : ''}`}</Text>
       <div className="settingsChips">

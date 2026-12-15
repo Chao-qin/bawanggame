@@ -33,15 +33,9 @@ export function SettingsPage({ onOpenSaves, onOpenProfile, onOpenBackup }) {
         {THEMES.map(({ id, label }) => <Chip key={id} selected={theme === id} onClick={() => setTheme(id)}>{label}</Chip>)}
       </div>
       <div className="settingsChips" role="group" aria-label="材质">
-        <Chip selected={glass} onClick={() => setGlass(!glass)}>毛玻璃材质</Chip>
-        <Chip selected={!glass} onClick={() => setGlass(false)}>纯色表面</Chip>
+        <Chip selected={glass && theme !== 'contrast'} onClick={() => { if (theme !== 'contrast') setGlass(!glass) }}>毛玻璃材质</Chip>
+        <Chip selected={!glass || theme === 'contrast'} onClick={() => { if (theme !== 'contrast') setGlass(false) }}>纯色表面</Chip>
       </div>
-    </SurfaceCard>
-
-    <SurfaceCard padding="none">
-      <ListRow title="布局方案" subtitle="B+ 现代媒体库：4 个主导航、封面卡与玻璃底栏，随当前版本自动应用" meta="自动" />
-      <ListRow title="密度" subtitle="舒适，按屏幕宽度自动选择" meta="自动" />
-      <ListRow title="动效" subtitle="标准，遵循系统减少动态效果" meta="跟随系统 · 自动" />
     </SurfaceCard>
 
     <SurfaceCard padding="md">
@@ -57,9 +51,9 @@ export function SettingsPage({ onOpenSaves, onOpenProfile, onOpenBackup }) {
     </SurfaceCard>
 
     <SurfaceCard padding="none">
-      <ListRow title="存档中心" subtitle="查看、导出、导入三套存档" actions={<Button size="small" fill="outline" onClick={onOpenSaves}>打开</Button>} />
-      <ListRow title="备份与恢复" subtitle="本机备份包、导入预览与云备份状态" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />
-      <ListRow title="我的 / 设备" subtitle="本机玩家、存储和设备信息" actions={<Button size="small" fill="outline" onClick={onOpenProfile}>打开</Button>} />
+      <ListRow title="存档中心" subtitle="查看、导出、导入三套存档" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开存档中心" onClick={onOpenSaves}>›</Button>} />
+      <ListRow title="备份与恢复" subtitle="本机备份包、导入预览与云备份状态" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开备份与恢复" onClick={onOpenBackup}>›</Button>} />
+      <ListRow title="我的 / 设备" subtitle="本机玩家、存储和设备信息" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开我的与设备" onClick={onOpenProfile}>›</Button>} />
       <ListRow title="本机存储" subtitle={storage ? `已用 ${bytesText(storage.usage)} / 可用 ${bytesText(storage.quota)}` : '读取中…'} meta="存档随站点数据清除" />
     </SurfaceCard>
   </div>

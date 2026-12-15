@@ -71,6 +71,52 @@
   --ui-stage-tide: #7fb5a6;
   --ui-stage-text: #4c4a3c;
 }
+/* 纯黑 AMOLED */
+[data-app-theme="amoled"] {
+  color-scheme: dark;
+  --ui-background: #000000;
+  --ui-surface: #090909;
+  --ui-raised: #141414;
+  --ui-border: #2a2a2a;
+  --ui-text: #f7f7f7;
+  --ui-muted: #b9b9b9;
+  --ui-accent: #2fe0c2;
+  --ui-accent-ink: #04221d;
+  --ui-accent-soft: #0d2b28;
+  --ui-danger: #ff8f86;
+  --ui-warning: #f4c76b;
+  --ui-success: #6be3a2;
+  --ui-focus: #9ff5e3;
+  --ui-overlay: rgb(0 0 0 / 0.72);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 0.7);
+  --ui-stage: #000000;
+  --ui-stage-glow: #103b3a;
+  --ui-stage-tide: #1b6d69;
+  --ui-stage-text: #c9d3d2;
+}
+/* 高对比：纯黑底与黄强调，强制关闭玻璃 */
+[data-app-theme="contrast"] {
+  color-scheme: dark;
+  --ui-background: #000000;
+  --ui-surface: #0b0b0b;
+  --ui-raised: #161616;
+  --ui-border: #ffffff;
+  --ui-text: #ffffff;
+  --ui-muted: #e8e8e8;
+  --ui-accent: #ffe600;
+  --ui-accent-ink: #000000;
+  --ui-accent-soft: #2b2600;
+  --ui-danger: #ff6b6b;
+  --ui-warning: #ffe600;
+  --ui-success: #5cff9d;
+  --ui-focus: #ffffff;
+  --ui-overlay: rgb(0 0 0 / 0.8);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 0.8);
+  --ui-stage: #000000;
+  --ui-stage-glow: #3a3500;
+  --ui-stage-tide: #6b6300;
+  --ui-stage-text: #ffffff;
+}
 /* 复古掌机 */
 [data-app-theme="retro"] {
   color-scheme: dark;
@@ -2046,8 +2092,7 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   --ui-glass-shadow: 0 18px 40px rgb(62 48 20 / 0.16);
   --ui-glass-scrim: rgb(255 252 245 / 0.94);
 }
-[data-app-theme="dark"],
-[data-app-theme="retro"] {
+[data-app-theme="dark"] {
   --ui-glass-tint: rgb(19 28 46 / 0.68);
   --ui-glass-tint-strong: rgb(19 28 46 / 0.84);
   --ui-glass-border: rgb(255 255 255 / 0.16);
@@ -2055,6 +2100,28 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   --ui-glass-highlight: linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 40%);
   --ui-glass-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
   --ui-glass-scrim: rgb(19 28 46 / 0.92);
+}
+[data-app-theme="retro"] {
+  --ui-glass-tint: rgb(38 26 18 / 0.74);
+  --ui-glass-tint-strong: rgb(38 26 18 / 0.88);
+  --ui-glass-border: rgb(255 233 199 / 0.18);
+  --ui-glass-shadow: 0 18px 40px rgb(0 0 0 / 0.5);
+  --ui-glass-scrim: rgb(38 26 18 / 0.94);
+}
+[data-app-theme="amoled"] {
+  --ui-glass-tint: rgb(0 0 0 / 0.76);
+  --ui-glass-tint-strong: rgb(0 0 0 / 0.9);
+  --ui-glass-border: rgb(255 255 255 / 0.14);
+  --ui-glass-shadow: 0 18px 40px rgb(0 0 0 / 0.7);
+  --ui-glass-scrim: rgb(0 0 0 / 0.95);
+}
+/* High contrast is opaque by definition: black chrome, white edge, no cream glass. */
+[data-app-theme="contrast"] {
+  --ui-glass-tint: #000000;
+  --ui-glass-tint-strong: #000000;
+  --ui-glass-border: #ffffff;
+  --ui-glass-shadow: 0 18px 40px rgb(0 0 0 / 0.8);
+  --ui-glass-scrim: #000000;
 }
 [data-glass] .header,
 [data-glass] .headerBar {

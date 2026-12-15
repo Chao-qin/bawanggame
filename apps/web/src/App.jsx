@@ -648,7 +648,7 @@ export default function App() {
   const gameStoreCode = gameSource?.storeCode || ''
   // Same object for the same game across renders (see RuntimeFramePage).
   const game = useMemo(() => (routeType === 'play' && GAME_KINDS.has(gameKind) && gameFile
-    ? { kind: gameKind, file: gameFile, name: gameName, vendor: '', desc: '', size: 0, iconUrl: null, local: gameLocal, src: gameSrc, sourceId: gameSourceId, sourceUrl: gameSourceUrl, storeCode: gameStoreCode }
+    ? { kind: gameKind, file: gameFile, name: gameName, vendor: '', desc: '', size: 0, iconUrl: String(query.get('icon') || '') || null, local: gameLocal, src: gameSrc, sourceId: gameSourceId, sourceUrl: gameSourceUrl, storeCode: gameStoreCode }
     : null), [routeType, gameKind, gameFile, gameName, gameLocal, gameSrc, gameSourceId, gameSourceUrl, gameStoreCode])
   const route = routeType === 'play' && game
     ? routeForGame(game, query.get('tab') || tab)
@@ -663,7 +663,7 @@ export default function App() {
             : routeType === 'search'
               ? { type: 'search' }
               : routeType === 'game-detail' && GAME_KINDS.has(params.kind) && gameFile
-                ? { type: 'game-detail', game: { kind: params.kind, file: gameFile, name: gameName, vendor: String(query.get('vendor') || ''), desc: String(query.get('desc') || ''), size: Number(query.get('size')) || 0, iconUrl: null, local: gameLocal } }
+                ? { type: 'game-detail', game: { kind: params.kind, file: gameFile, name: gameName, vendor: String(query.get('vendor') || ''), desc: String(query.get('desc') || ''), size: Number(query.get('size')) || 0, iconUrl: String(query.get('icon') || '') || null, local: gameLocal } }
               : routeType === 'home'
               ? { type: 'home' }
               : routeType === 'discover'
@@ -998,9 +998,14 @@ export default function App() {
   const closeSubPage = useCallback(() => {
     if (closing.current) return
     closing.current = true
-    if (window.history.state?.idx > 0) navigate(-1)
-    else navigate(routePath(route.scheme ? { type: 'keyboard' } : routeForLibrary(tab)), { replace: true })
-  }, [navigate, route.scheme, tab])
+    if (window.history.state?.idx > 0) { navigate(-1); return }
+    // A cold deep link has no stack: synthesize the page it belongs above instead of the remembered store tab.
+    const parent = route.type === 'search' || route.type === 'game-detail' ? '/home'
+      : route.type === 'saves' ? '/me'
+      : ['settings', 'device', 'backup', 'notices', 'downloads', 'keyboard', 'admin'].includes(route.type) ? '/me'
+      : routePath(route.scheme ? { type: 'keyboard' } : routeForLibrary(tab))
+    navigate(parent, { replace: true })
+  }, [navigate, route.scheme, route.type, tab])
   const openScheme = useCallback((id) => navigate(routePath({ type: 'keyboard', scheme: id })), [navigate])
   const closeSaves = useCallback(() => {
     if (!savesDeep?.gameKey) { closeSubPage(); return }
@@ -1035,7 +1040,7 @@ export default function App() {
           {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} /></Suspense>}
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
-            {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{label}</button>)}
+            {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机', 'flash-store': 'Flash 商城', store: 'Java 商城' })[id] || label}</button>)}
           </nav>}
           {!adminPage && <UpdateNotices notices={notices} popups={Boolean(shellPage) && !showNoticeCenter} />}
           {lobbyTab && TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {

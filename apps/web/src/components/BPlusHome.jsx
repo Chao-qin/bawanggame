@@ -155,6 +155,10 @@ function BPlusHeroCarousel({ slides, onPlay }) {
         <span className="bplusPlay" aria-hidden="true">▶</span>
       </button>)}
     </div>
+    {count > 1 && <>
+      <button type="button" className="bplusCarouselArrow prev" aria-label="上一张推荐" onClick={() => move(-1)}>‹</button>
+      <button type="button" className="bplusCarouselArrow next" aria-label="下一张推荐" onClick={() => move(1)}>›</button>
+    </>}
     {count > 1 && <div className="bplusCarouselDots">{slides.map((slide, dot) => <button key={slide.key} type="button" className={dot === index ? 'on' : ''} aria-label={`第 ${dot + 1} 张推荐`} aria-current={dot === index ? 'true' : undefined} onClick={() => setIndex(dot)} />)}</div>}
   </section>
 }
