@@ -12,6 +12,7 @@ import { readProfile } from '../profile.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { Text } from './Text.js'
 import { InstallGuideCard } from './InstallGuideCard.jsx'
+import { WeeklyChallengeCard } from './WeeklyChallengeCard.jsx'
 import '../bplus.css'
 
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 'HTML5', libretro: '经典主机', 'local-revival': 'MRP' }
@@ -237,6 +238,8 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile })
       <span><b>今日一局 · {daily.name}</b><small>{PLATFORM_LABEL[daily.kind] || daily.kind} · 玩一局再走</small></span>
       <span aria-hidden="true">›</span>
     </button>}
+
+    <WeeklyChallengeCard />
 
     <section className="bplusSection">
       <header><h2>为你推荐</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>

@@ -877,3 +877,16 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   resize: vertical;
 }
 .bplusNoteInput:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+
+/* Weekly challenge: a small progress card, not a second hero; completion only changes the accent. */
+.bplusWeekly { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-surface); }
+.bplusWeeklyTop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.bplusWeeklyMain { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.bplusWeeklyIcon { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 12px; background: var(--ui-raised); color: var(--ui-accent); font: 800 15px/1 var(--ui-display-font, system-ui); }
+.bplusWeekly.isDone .bplusWeeklyIcon { background: var(--ui-accent); color: var(--ui-accent-ink); }
+.bplusWeeklyText { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.bplusWeeklyText b { font-size: 13px; }
+.bplusWeeklyText small { color: var(--ui-muted); font-size: 11px; }
+.bplusWeeklyTrack { display: block; height: 6px; margin-top: 3px; overflow: hidden; border-radius: 999px; background: var(--ui-raised); }
+.bplusWeeklyTrack i { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); }
+.bplusWeeklyCount { flex: 0 0 auto; color: var(--ui-accent); font-size: 12px; font-variant-numeric: tabular-nums; }
