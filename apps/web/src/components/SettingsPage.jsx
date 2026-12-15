@@ -1,5 +1,6 @@
 import { Button } from 'antd-mobile'
 import { useEffect, useState } from 'react'
+import { DENSITIES, MOTIONS, readDensity, readMotion, writeDensity, writeMotion } from '../preferences.js'
 import { useKeypadPrefs } from '../runtime/RuntimeKeypad.jsx'
 import { THEMES, useGlass, useTheme } from '../theme.js'
 import { Chip } from './Chip.js'
@@ -22,6 +23,8 @@ export function SettingsPage({ onOpenSaves, onOpenProfile, onOpenBackup }) {
   const [glass, setGlass] = useGlass()
   const [keypad, setKeypad] = useKeypadPrefs('phone')
   const [storage, setStorage] = useState(null)
+  const [density, setDensity] = useState(readDensity)
+  const [motion, setMotion] = useState(readMotion)
   useEffect(() => {
     navigator.storage?.estimate?.().then(setStorage).catch(() => {})
   }, [])
@@ -35,6 +38,17 @@ export function SettingsPage({ onOpenSaves, onOpenProfile, onOpenBackup }) {
       <div className="settingsChips" role="group" aria-label="材质">
         <Chip selected={glass && theme !== 'contrast'} onClick={() => { if (theme !== 'contrast') setGlass(!glass) }}>毛玻璃材质</Chip>
         <Chip selected={!glass || theme === 'contrast'} onClick={() => { if (theme !== 'contrast') setGlass(false) }}>纯色表面</Chip>
+      </div>
+    </SurfaceCard>
+
+    <SurfaceCard padding="md">
+      <Text as="h2" size="heading">布局与动效</Text>
+      <Text size="meta" tone="muted">密度影响列表间距；动效可选择跟随系统的减少动态效果。</Text>
+      <div className="settingsChips" role="group" aria-label="密度">
+        {DENSITIES.map(({ id, label }) => <Chip key={id} selected={density === id} onClick={() => setDensity(writeDensity(id))}>{label}</Chip>)}
+      </div>
+      <div className="settingsChips" role="group" aria-label="动效">
+        {MOTIONS.map(({ id, label }) => <Chip key={id} selected={motion === id} onClick={() => setMotion(writeMotion(id))}>{label}</Chip>)}
       </div>
     </SurfaceCard>
 

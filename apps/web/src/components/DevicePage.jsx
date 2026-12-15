@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile'
-import { cloudBackupAvailable } from '../cloud-backup.js'
+import { cloudBackupAvailable, readStoredSyncCode } from '../cloud-backup.js'
 import { useEffect, useState } from 'react'
 import { describeDevice, deviceSnapshot } from '../device-info.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
@@ -16,6 +16,7 @@ export function DevicePage({ onOpenSaves, onOpenSettings, onOpenProfile, onOpenB
   const [rows, setRows] = useState(() => describeDevice(deviceSnapshot()))
   const [counts, setCounts] = useState(null)
   const [error, setError] = useState('')
+  const syncCode = readStoredSyncCode()
   useEffect(() => {
     let alive = true
     const base = deviceSnapshot()
@@ -42,10 +43,16 @@ export function DevicePage({ onOpenSaves, onOpenSettings, onOpenProfile, onOpenB
     </SurfaceCard>
 
     <SurfaceCard padding="none">
+      <ListRow title="同步码" subtitle={syncCode ? '已保存，可在新设备输入取回云备份' : '还没有生成同步码'} meta={syncCode ? '已保存' : '未生成'}
+        actions={cloudBackupAvailable() ? <Button size="small" fill="outline" onClick={onOpenBackup}>{syncCode ? '管理' : '生成'}</Button> : null} />
+      <ListRow title="云备份" subtitle="最近 3 份，90 天有效；换设备用同步码恢复" meta={syncCode ? '已连接' : '未连接'}
+        actions={cloudBackupAvailable() ? <Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button> : null} />
+    </SurfaceCard>
+
+    <SurfaceCard padding="none">
       <ListRow title="本机存档" meta={counts === null ? '读取中…' : `${Object.values(counts).reduce((a, b) => a + b, 0)} 槽`}
         subtitle={counts === null ? '读取中…' : Object.entries(counts).map(([platform, count]) => `${PLATFORM_LABEL[platform] || platform} ${count}`).join(' · ') || '还没有存档'}
         actions={<Button size="small" fill="outline" onClick={onOpenSaves}>打开</Button>} />
-      {cloudBackupAvailable() && <ListRow title="云备份" subtitle="同步码备份，换设备可恢复" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />}
       <ListRow title="设置" subtitle="主题、材质、默认键盘" actions={<Button size="small" fill="outline" onClick={onOpenSettings}>打开</Button>} />
       <ListRow title="我的" subtitle="本机玩家与存档概览" actions={<Button size="small" fill="outline" onClick={onOpenProfile}>打开</Button>} />
     </SurfaceCard>

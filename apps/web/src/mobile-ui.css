@@ -23,6 +23,15 @@
   --ui-action-padding: 8px;
   --ui-menu-width: 560px;
 }
+/* A denser list for players who want more on screen; controls keep their 44px hit box. */
+:root[data-density="compact"] {
+  --ui-space-1: 3px;
+  --ui-space-2: 6px;
+  --ui-space-3: 9px;
+  --ui-space-4: 12px;
+  --ui-section-gap: 16px;
+  --ui-header-row: 52px;
+}
 /* The palettes (theme.js, brand/README.md). Every text colour meets AA on every ground it is used on (theme.test.js). */
 /* 夜潮 */
 :root,

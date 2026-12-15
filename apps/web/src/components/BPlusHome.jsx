@@ -128,7 +128,7 @@ function BPlusHeroCarousel({ slides, onPlay }) {
   }, [count, index])
   useEffect(() => {
     if (count < 2 || paused) return undefined
-    if (prefersReducedMotion(globalThis)) return undefined
+    if (prefersReducedMotion(globalThis) || globalThis.document?.documentElement?.dataset.motion === 'reduce') return undefined
     const timer = setTimeout(() => setIndex((current) => (current + 1) % count), 6000)
     return () => clearTimeout(timer)
   }, [count, index, paused])
