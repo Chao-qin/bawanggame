@@ -493,6 +493,12 @@
     });
   }
 
+  function autoSlotName() {
+    var d = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return autoName + ' ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' +
+      two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds());
+  }
+
   function saveAuto() {
     if (savingAuto) return autoRun;
     if (!dirty || !FS) return Promise.resolve();
@@ -500,7 +506,7 @@
     dirty = false;
     var slot;
     try {
-      slot = saveSnapshot(autoName, true);
+      slot = saveSnapshot(autoSlotName(), true);
     } catch (e) {
       savingAuto = false;
       dirty = true;

@@ -1,5 +1,6 @@
 import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
+import { applyAppSettings, readAppSettings } from '../app-settings.js'
 import { applySaveImport, planSaveImport } from '../save-catalog.js'
 import { createSavePackage, parseSavePackage, savePackageFileName } from '../save-package.js'
 import { createdSlots, rollbackImportSnapshot } from '../save-import.js'
@@ -56,7 +57,7 @@ export function BackupPage({ onOpenSaves }) {
   const buildPackage = async (slots) => {
     const packed = []
     for (const slot of slots) packed.push(await catalog.current.exportSlot({ platform: slot.platform, gameKey: slot.gameKey, id: slot.id }))
-    return createSavePackage({ slots: packed, app: 'xiaochao', at: Date.now() })
+    return createSavePackage({ slots: packed, settings: readAppSettings(), app: 'xiaochao', at: Date.now() })
   }
 
   async function refreshCloud() {
@@ -202,6 +203,7 @@ export function BackupPage({ onOpenSaves }) {
 
   const confirmImport = async () => {
     if (!preview) return
+    const pkg = preview.pkg
     setBusy('import')
     setError('')
     try {
@@ -213,9 +215,10 @@ export function BackupPage({ onOpenSaves }) {
           setSnapshot(await saveImportSnapshot(local.length ? await buildPackage(local) : null, { created: createdSlots(plan) }))
         },
       })
+      const settingsApplied = applyAppSettings(pkg.settings)
       setReport(result)
       setPreview(null)
-      setNotice(result.failed.length ? `导入完成：成功 ${result.applied.length}，失败 ${result.failed.length}` : `已导入 ${result.applied.length} 个存档槽`)
+      setNotice((result.failed.length ? `导入完成：成功 ${result.applied.length}，失败 ${result.failed.length}` : `已导入 ${result.applied.length} 个存档槽`) + (settingsApplied ? '，主题与按键设置已应用' : ''))
       await refresh()
     } catch (why) {
       setError(why?.message || '导入失败')
