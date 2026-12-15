@@ -5,6 +5,7 @@ import { cloudBackupAvailable } from '../cloud-backup.js'
 import { isEmbeddedHost } from '../online.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { APK_DOWNLOAD_URL } from '../updates.js'
+import { initialOf, readProfile } from '../profile.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
 import { SurfaceCard } from './SurfaceCard.js'
@@ -16,10 +17,11 @@ const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches 
 const canDownloadApp = () => !(globalThis.matchMedia?.('(display-mode: standalone)').matches || globalThis.navigator?.standalone === true) && !isEmbeddedHost()
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */
-export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats }) {
+export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats, onEditProfile }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
+  const profile = readProfile()
   useEffect(() => {
     let alive = true
     createSaveLibraryCatalog().list().then((list) => { if (alive) setRows(list) }).catch((why) => { if (alive) { setRows([]); setError(why?.message || '无法读取存档') } })
@@ -33,9 +35,12 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
     <div className="bplusPageHead"><div><Text size="label" tone="accent">玩家</Text><Text as="h1" size="display">我的</Text></div></div>
     <SurfaceCard className="bplusProfileCard" padding="md">
       <div className="bplusProfileTop">
-        <span className="bplusAvatar" aria-hidden="true">游</span>
-        <span className="bplusProfileName"><Text as="strong" size="title">游客玩家</Text><Text size="meta" tone="muted">本机 · 无需登录</Text></span>
+        <span className={`bplusAvatar tone-${profile.avatar}`} aria-hidden="true">{initialOf(profile.name)}</span>
+        <span className="bplusProfileName"><Text as="strong" size="title">{profile.name}</Text><Text size="meta" tone="muted">本机 · 无需登录</Text></span>
         <span className="bplusSyncBadge">{cloudBackupAvailable() ? '同步码可用' : '仅本机'}</span>
+      </div>
+      <div className="settingsChips bplusProfileActions">
+        <Button size="small" fill="outline" onClick={onEditProfile}>编辑资料</Button>
       </div>
       <div className="bplusProfileStats">
         <div><b>{rows === null ? '—' : rows.length}</b><span>存档</span></div>
