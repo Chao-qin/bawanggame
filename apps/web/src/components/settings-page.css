@@ -127,3 +127,10 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+.privacyList { margin: 8px 0 0; padding-left: 18px; color: var(--ui-muted); font-size: 12px; line-height: 1.7; }
+.privacyList li + li { margin-top: 4px; }
+.aboutMeta { display: grid; gap: 6px; margin: 10px 0 0; }
+.aboutMeta div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.aboutMeta dt { color: var(--ui-muted); }
+.aboutMeta dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
