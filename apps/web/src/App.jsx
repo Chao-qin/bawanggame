@@ -406,7 +406,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     <SchemeContext.Provider value={schemes}>
     <div
       ref={playerRef}
-      className={`player${toolbarCollapsed ? ' runtimePlayerToolbarCollapsed' : ''}`}
+      className={`player bplusPlayer${toolbarCollapsed ? ' runtimePlayerToolbarCollapsed' : ''}`}
       data-runtime-orientation={runtimeOrientation}
     >
       <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制"
