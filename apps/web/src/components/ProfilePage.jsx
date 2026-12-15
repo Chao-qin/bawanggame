@@ -12,7 +12,7 @@ const platformLabel = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTM
 const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches ? '本机手机浏览器' : '本机桌面浏览器')
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */
-export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup }) {
+export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
@@ -42,6 +42,8 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
     <SurfaceCard padding="none">
       <ListRow title="存档" meta={rows === null ? '读取中…' : `${rows.length} 槽`} subtitle={latest ? `最近：${latest.gameName} · ${latest.slot} · ${flashSaveStamp(latest.at)}` : '还没有存档'} actions={<Button size="small" fill="outline" onClick={onOpenSaves}>打开</Button>} />
       <ListRow title="本机存档分布" subtitle={rows === null ? '读取中…' : Object.entries(counts).map(([platform, count]) => `${platformLabel[platform] || platform} ${count}`).join(' · ') || '—'} />
+      <ListRow title="下载中心" subtitle="安装与下载任务" actions={<Button size="small" fill="outline" onClick={onOpenDownloads}>打开</Button>} />
+      <ListRow title="按键与手柄" subtitle="屏幕键盘、键位方案与实体手柄" actions={<Button size="small" fill="outline" onClick={onOpenKeyboard}>打开</Button>} />
       <ListRow title="设置" subtitle="主题、材质、默认键盘" actions={<Button size="small" fill="outline" onClick={onOpenSettings}>打开</Button>} />
     </SurfaceCard>
 
@@ -49,6 +51,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
       <ListRow title="此设备" subtitle={deviceLabel()} meta="本机" actions={<Button size="small" fill="outline" onClick={onOpenDevice}>详情</Button>} />
       <ListRow title="存储" subtitle={storage ? `已用 ${Math.round(storage.usage / 1024 / 1024)} MB / 可用 ${Math.round(storage.quota / 1024 / 1024)} MB` : '读取中…'} meta="本机" />
       <ListRow title="云备份" subtitle="用同步码在设备之间取回存档" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />
+      <ListRow title="公告" subtitle="维护与版本通知" actions={<Button size="small" fill="outline" onClick={onOpenNotices}>打开</Button>} />
     </SurfaceCard>
 
     {error && <StateView state="error" title="读取失败" description={error} />}
