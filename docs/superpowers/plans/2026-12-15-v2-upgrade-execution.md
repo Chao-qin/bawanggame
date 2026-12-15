@@ -102,6 +102,17 @@
 - 测试：`pnpm test` 服务端 146、Web 547 全通过。
 - 仍缺：真实 Android 设备、iOS、真实 coturn 中继、真机性能；桌面无 WebGL2 的 headless libretro 仍会因 SwiftShader `GLctx` 失败（环境相关，Android 正常）。
 
+### Review R3 修复（2026-12-15）
+
+- 公告中心在首页/发现/我的可用（`shellPage` 判定，离开壳页关闭）；云备份无同步码时的创建/连接错误可见。
+- 存档中心恢复 J2ME 槽按运行时期望写入 JSON 字符串，修复“提示成功但下次启动不生效”；新增编码回归测试。
+- 存档中心 / 游戏详情向上返回改为 `replace` 或 `history.back()`，不再反复压栈导致返回死循环。
+- Flash 恢复在无法推导 scope 时拒绝执行；导入时校验槽位与游戏匹配；MRP/IPA 导入过滤 `..` 路径。
+- Compose 增加 `cloud-backups` 命名卷，容器重建不再清空云备份。
+- 首页未导入本机游戏时显示正确来源；合并本机目录时复用封面 URL 并在卸载后移除。
+- 已完成 rebase 到 `origin/main`（含 #157/#158/#159），冲突在任务 worktree 内解决。
+- 验证：web 568、server 161 通过；typecheck/build 通过；`verify:app-contract` 18/18；Docker 构建成功且 400 KB 上传 201；APK 重新签名安装。
+
 ### Review R2 修复（2026-12-15）
 
 - nginx 为 `/__sync` 单独放开 17 MiB body 与 60s body timeout；全局 256k 不再拦云备份上传。
