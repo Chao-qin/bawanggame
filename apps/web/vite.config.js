@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs'
 
 // The APK's new-version popup (src/updates.js) compares this with the newest published release from /api/notices.
 const appVersion = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version
+// The 关于 page shows when this build was made; it is not a version and never compared.
+const buildTime = new Date().toISOString()
 
 const apiTarget = `http://127.0.0.1:${process.env.PORT || 8080}`
 
@@ -55,7 +57,7 @@ const proxyTargets = [
 export default defineConfig({
   root: '.',
   base: '/',
-  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion) },
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion), __BUILD_TIME__: JSON.stringify(buildTime) },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
