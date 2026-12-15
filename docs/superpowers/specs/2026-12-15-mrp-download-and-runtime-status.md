@@ -23,7 +23,7 @@
 - 只有同源、且没有 `Content-Encoding` 的响应，才使用 `Content-Length` 作为文件大小和完整性校验；CORS 响应（`response.type === 'cors'`）不再信任这个值。
 - MRP 的目录项本来就带 `size`。`resolveMrpSource()` 返回 `{ url, size }`，`MrpPlayer` 把它作为 `total` 传给下载队列；目录大小替代压缩长度，成为跨域下载的真实总量。
 - `start()` 收到调用方的 `total` 时，会修正历史失败任务里由压缩长度写下的错误总量；已经完整保存在 IndexedDB 的历史任务因此可以直接完成，不必重新下载。
-- 跨域地址不再发送 `Range`：若存在部分字节，删除后从头开始，避免 CORS 预检失败导致每次重试都失败。
+- 跨域部分下载先尝试 `Range`/`If-Range`：支持 CORS+Range 的镜像继续续传；预检失败（`TypeError`）或 206 的 `Content-Range` 不可见时才回退一次完整 GET，回退成功下发后才丢弃已存分块，避免离线重试丢掉可续传数据。
 - 下载失败仍保留可重试状态；错误文案改为玩家可读的「下载没有完成，请检查网络后重试」，原始字节数写入日志/错误 cause。
 
 ### 3.2 运行时状态
@@ -36,7 +36,7 @@
 
 ## 4. 验收
 
-- 单测：跨域 gzip 响应不被误判；调用方 total 修正历史失败任务；同源短响应仍报不完整；跨域不发送 Range；`resolveMrpSource` 返回目录大小。
+- 单测：跨域 gzip 响应不被误判；调用方 total 修正历史失败任务；同源短响应仍报不完整；跨域先尝试 Range、预检失败或隐藏 Content-Range 时回退完整 GET 且保留分块；`resolveMrpSource` 返回目录大小。
 - 浏览器：雷电1944、龙狼传、婚礼花饰大揭秘均能下载并进入游戏；失败卡片在 390×844 视口居中、无下载球/装 App 遮挡；启动卡片显示品牌、文案和进度。
 - 回归：`pnpm test:web`、`pnpm build`、`pnpm typecheck`、`verify:app-contract`、`verify:direct-links`。
 - 未验证：真实 Android/iOS WebView、真机下载；APK 构建需要 maopao vendor checkout。
