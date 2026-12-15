@@ -13,7 +13,7 @@
     <!-- 首次绘制前定下主题，避免先闪出另一种配色；规则和颜色与 src/theme.js、mobile-ui.css 的 --ui-background 一致（theme.test.js 校验）。 -->
     <script>
       (function () {
-        var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d' }
+        var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d', amoled: '#000000', contrast: '#000000' }
         var theme, glass
         try { theme = window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
         try { glass = window.localStorage.getItem('xiaochao.glass.v1') } catch (_) {}
@@ -22,7 +22,8 @@
         if (!Object.prototype.hasOwnProperty.call(colors, theme)) {
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         }
-        if (glass !== 'on' && glass !== 'off') glass = 'on'
+        if (theme === 'contrast') glass = 'off'
+        else if (glass !== 'on' && glass !== 'off') glass = 'on'
         document.documentElement.dataset.appTheme = theme
         document.documentElement.dataset.glass = glass
         document.querySelector('meta[name="theme-color"]').setAttribute('content', colors[theme])

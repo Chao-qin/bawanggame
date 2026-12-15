@@ -25,6 +25,7 @@ const sizeText = (bytes) => {
 export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
   useNativeBack(true, onBack, { escape: true })
   const [rows, setRows] = useState(null)
+  const [tab, setTab] = useState('intro')
   const platform = SAVE_PLATFORM[game.kind] || game.kind
   const gameKey = game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.kind === 'flash' ? `flash:${game.file}` : game.file
   useEffect(() => {
@@ -39,15 +40,20 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
       <span />
     </header>
     <div className={`bplusDetailHero tone-${toneOf(game)}`}>
+      <span className="bplusDetailArt" aria-hidden="true">{game.iconUrl ? <img src={game.iconUrl} alt="" /> : <b>{Array.from(String(game.name || '游'))[0]}</b>}</span>
       <Text size="label" tone="accent">{PLATFORM_LABEL[game.kind] || game.kind}</Text>
       <h2>{game.name}</h2>
-      <Text size="meta" tone="muted">{[game.vendor, sizeText(game.size), game.local ? '本机' : '在线'].filter(Boolean).join(' · ')}</Text>
+      <Text size="meta" tone="muted">{[game.vendor, game.size ? sizeText(game.size) : '', game.local ? '本机' : '在线'].filter(Boolean).join(' · ')}</Text>
       <div className="bplusDetailActions">
-        <Button color="primary" onClick={() => onPlay?.(game)}>继续游戏</Button>
+        <Button color="primary" onClick={() => onPlay?.(game)}>{rows?.length ? '继续游戏' : '开始游戏'}</Button>
         <Button fill="outline" onClick={onOpenSaves}>存档中心</Button>
       </div>
     </div>
-    <section className="bplusDetailSection">
+    <div className="bplusDetailTabs" role="tablist" aria-label="详情分栏">
+      {[['intro', '简介'], ['saves', `存档${rows?.length ? ` (${rows.length})` : ''}`], ['ops', '操作']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'isActive' : ''} onClick={() => setTab(id)}>{label}</button>)}
+    </div>
+
+    {tab === 'intro' && <section className="bplusDetailSection">
       <h3>简介</h3>
       <Text tone="muted">{game.desc || '经典老游戏，打开就能玩。'}</Text>
       <dl className="bplusDetailMeta">
@@ -55,13 +61,23 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
         <div><dt>大小</dt><dd>{sizeText(game.size)}</dd></div>
         <div><dt>来源</dt><dd>{game.local ? '本机' : '在线目录'}</dd></div>
       </dl>
-    </section>
-    <section className="bplusDetailSection">
+    </section>}
+
+    {tab === 'saves' && <section className="bplusDetailSection">
       <header className="bplusDetailSectionHead"><h3>存档</h3><button type="button" onClick={onOpenSaves}>全部 ›</button></header>
       {rows === null ? <Text size="meta" tone="muted">读取中…</Text> : rows.length ? rows.map((row) => <div className="bplusSaveRow" key={`${row.platform}:${row.id}`}>
         <span className={`bplusRecentArt tone-${toneOf(game)}`} aria-hidden="true">存</span>
         <span><b>{row.slot}</b><small>{flashSaveStamp(row.at)} · {row.kind === 'auto' ? '自动' : '手动'}</small></span>
       </div>) : <Text size="meta" tone="muted">还没有这个游戏的存档。</Text>}
-    </section>
+    </section>}
+
+    {tab === 'ops' && <section className="bplusDetailSection">
+      <h3>操作</h3>
+      <dl className="bplusDetailMeta">
+        <div><dt>运行方式</dt><dd>点开即玩</dd></div>
+        <div><dt>输入</dt><dd>屏幕键盘 / 实体手柄</dd></div>
+        <div><dt>存档</dt><dd>本机存档中心</dd></div>
+      </dl>
+    </section>}
   </div>
 }

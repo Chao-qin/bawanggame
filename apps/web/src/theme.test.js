@@ -5,7 +5,7 @@ import { applyTheme, installTheme, readGlass, readTheme, GLASS_KEY, THEME_KEY, T
 
 const css = readFileSync(new URL('./mobile-ui.css', import.meta.url), 'utf8')
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
-const PALETTES = ['dark', 'light', 'retro']
+const PALETTES = ['dark', 'light', 'retro', 'amoled', 'contrast']
 
 function palette(id) {
   const block = css.match(new RegExp(`\\[data-app-theme="${id}"\\] \\{([^}]*)\\}`))[1]
