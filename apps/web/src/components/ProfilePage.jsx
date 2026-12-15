@@ -34,7 +34,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
       <div className="bplusProfileTop">
         <span className="bplusAvatar" aria-hidden="true">游</span>
         <span className="bplusProfileName"><Text as="strong" size="title">游客玩家</Text><Text size="meta" tone="muted">本机 · 无需登录</Text></span>
-        <span className="bplusSyncBadge">同步码可用</span>
+        <span className="bplusSyncBadge">{cloudBackupAvailable() ? '同步码可用' : '仅本机'}</span>
       </div>
       <div className="bplusProfileStats">
         <div><b>{rows === null ? '—' : rows.length}</b><span>存档</span></div>
