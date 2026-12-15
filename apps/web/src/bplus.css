@@ -786,3 +786,11 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   border-radius: 999px;
   background: var(--ui-raised);
 }
+
+/* On desktop the left arrow sits in the text margin, so the slide copy starts after it. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .bplusCarousel .bplusHeroChip,
+  .bplusCarousel .bplusHeroMeta,
+  .bplusCarousel .bplusHeroTitle,
+  .bplusCarousel .bplusHeroSub { margin-left: 56px; }
+}
