@@ -16,7 +16,7 @@ const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches 
 const canDownloadApp = () => !(globalThis.matchMedia?.('(display-mode: standalone)').matches || globalThis.navigator?.standalone === true) && !isEmbeddedHost()
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */
-export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom }) {
+export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
@@ -56,6 +56,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
       <ListRow title="本机存档分布" subtitle={rows === null ? '读取中…' : Object.entries(counts).map(([platform, count]) => `${platformLabel[platform] || platform} ${count}`).join(' · ') || '—'} />
       <ListRow title="下载中心" subtitle="安装与下载任务" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开下载中心" onClick={onOpenDownloads}>›</Button>} />
       <ListRow title="按键与手柄" subtitle="屏幕键盘、键位方案与实体手柄" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开按键与手柄" onClick={onOpenKeyboard}>›</Button>} />
+      <ListRow title="游戏统计" subtitle="打开次数、平台分布与存档" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开游戏统计" onClick={onOpenStats}>›</Button>} />
       <ListRow title="设置" subtitle="主题、材质、默认键盘" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开设置" onClick={onOpenSettings}>›</Button>} />
     </SurfaceCard>
 

@@ -789,3 +789,18 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusCarousel .bplusHeroTitle,
   .bplusCarousel .bplusHeroSub { margin-left: 56px; }
 }
+
+/* Personal stats: bars are opens, never an estimated duration. */
+.bplusStatsPage { display: grid; gap: 12px; }
+.statsBarRow { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; }
+.statsBarRow b { text-align: right; font-variant-numeric: tabular-nums; }
+.statsBarTrack { height: 8px; overflow: hidden; border-radius: 999px; background: var(--ui-raised); }
+.statsBarTrack i { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); }
+.statsTopRow { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--ui-border); }
+.statsTopRow:first-of-type { border-top: 0; }
+.statsTopRow > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.statsTopRow b, .statsTopRow small { display: block; }
+.statsTopRow small { color: var(--ui-muted); font-size: 10px; }
+.statsTopRow > b { color: var(--ui-accent); font-size: 13px; }
+.statsEmpty { display: block; padding: 16px 14px; }
+.bplusSectionHead { padding: 14px 14px 4px; }
