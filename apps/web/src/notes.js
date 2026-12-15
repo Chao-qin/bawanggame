@@ -38,6 +38,11 @@ export function removeNote(game, storage = globalThis.localStorage) {
   writeAll(storage, all)
 }
 
+/** Every note with its key and saved time, for weekly challenges and reports. */
+export function listNotes(storage = globalThis.localStorage) {
+  return Object.entries(readAll(storage)).map(([key, value]) => ({ key, text: String(value?.text || ''), at: Number(value?.at) || 0 }))
+}
+
 export function noteCount(storage = globalThis.localStorage) {
   return Object.keys(readAll(storage)).length
 }
