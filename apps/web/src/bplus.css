@@ -501,3 +501,25 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   }
   .bplusNavItem { min-height: 42px; }
 }
+
+/* B+ game detail (library -> 详情). */
+.bplusGameDetail { width: min(760px, 100%); margin: 0 auto; padding-bottom: 24px; }
+.bplusGameDetailBar { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin-bottom: 12px; text-align: center; font-weight: 800; }
+.bplusGameDetailBar button { border: 0; background: none; color: var(--ui-text); font-size: 30px; line-height: 1; }
+.bplusDetailHero .bplusDetailActions { display: flex; gap: 8px; margin-top: 16px; }
+.bplusDetailHero .bplusDetailActions .adm-button { min-height: 40px; }
+.bplusDetailHero .uiText--tone-muted { color: rgb(230 255 249 / .7); }
+.bplusDetailSection { margin-top: 18px; padding: 16px; border: 1px solid var(--ui-border); border-radius: 20px; background: var(--ui-surface); }
+.bplusDetailSection h3 { margin: 0 0 8px; font-size: 15px; }
+.bplusDetailSectionHead { display: flex; align-items: baseline; justify-content: space-between; }
+.bplusDetailSectionHead button { border: 0; background: none; color: var(--ui-muted); font-size: 12px; }
+.bplusDetailMeta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+.bplusDetailMeta dt { color: var(--ui-muted); font-size: 10px; }
+.bplusDetailMeta dd { margin: 3px 0 0; font-size: 13px; font-weight: 700; }
+.bplusSaveRow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ui-border); }
+.bplusSaveRow:first-of-type { border-top: 0; }
+.bplusSaveRow b, .bplusSaveRow small { display: block; }
+.bplusSaveRow b { font-size: 13px; }
+.bplusSaveRow small { margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
+.bplusDetailHero .bplusDetailActions .adm-button { border: 0; background: #f8fffb; color: #092d2b; font-weight: 800; }
+.bplusDetailHero .bplusDetailActions .adm-button:last-child { background: rgb(255 255 255 / .14); color: #f4fffc; }

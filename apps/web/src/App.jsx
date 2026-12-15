@@ -20,9 +20,9 @@ import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { BPlusDiscover, BPlusHome } from './components/BPlusHome.jsx'
 import { BPlusSearch } from './components/BPlusSearch.jsx'
+import { BPlusGameDetail } from './components/BPlusGameDetail.jsx'
 import { BPlusNav } from './components/BPlusNav.jsx'
 import { DownloadAppButton } from './components/DownloadAppButton.jsx'
-import { AppDownloadGuide } from './components/AppDownloadGuide.jsx'
 import { DirectPlayGate } from './components/DirectPlayGate.jsx'
 import { DownloadTray } from './DownloadTray.jsx'
 import { ensureDirectGame, messageOf } from './direct-play.js'
@@ -616,6 +616,8 @@ export default function App() {
       ? 'discover'
     : /^\/saves(\/|$)/.test(location.pathname)
     ? 'saves'
+    : /^\/game\//.test(location.pathname)
+      ? 'game-detail'
     : /^\/games\//.test(location.pathname)
       ? 'games'
     : location.pathname === '/backup'
@@ -670,6 +672,8 @@ export default function App() {
             ? { type: 'saves' }
             : routeType === 'search'
               ? { type: 'search' }
+              : routeType === 'game-detail' && GAME_KINDS.has(params.kind) && gameFile
+                ? { type: 'game-detail', game: { kind: params.kind, file: gameFile, name: gameName, vendor: String(query.get('vendor') || ''), desc: String(query.get('desc') || ''), size: Number(query.get('size')) || 0, iconUrl: null, local: gameLocal } }
               : routeType === 'home'
               ? { type: 'home' }
               : routeType === 'discover'
@@ -741,6 +745,7 @@ export default function App() {
   const homePage = route.type === 'home'
   const discoverPage = route.type === 'discover'
   const searchPage = route.type === 'search'
+  const gameDetailPage = route.type === 'game-detail'
   const shellPage = Boolean(lobbyTab) || homePage || discoverPage || profilePage
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
@@ -1073,7 +1078,7 @@ export default function App() {
     {/* A framed runtime carries its own ball inside the frame, where it can stay in the letterbox around the game
         picture. The lobby's ball would sit on top of the frame as a second ball over the emulator. */}
     {!directGate && !(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
-    {!shellPage && !searchPage && <AppDownloadGuide variant="play" />}
     {searchPage && <BPlusSearch onPlay={startGame} onBack={closeSubPage} />}
+    {gameDetailPage && <BPlusGameDetail game={route.game} onPlay={startGame} onBack={closeSubPage} onOpenSaves={() => navigate('/saves')} />}
   </>
 }

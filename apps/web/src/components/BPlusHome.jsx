@@ -17,22 +17,27 @@ const toneOf = (game) => {
 const initialOf = (game) => Array.from(String(game?.name || '游'))[0] || '游'
 
 export function useBPlusGames() {
-  const [games, setGames] = useState(null)
+  // The bundled Flash games are local and must render immediately. A slow remote catalogue (the MRP hall is large)
+  // is merged in as it arrives instead of holding the whole home page behind it.
+  const [games, setGames] = useState(() => FLASH_GAMES.slice())
   useEffect(() => {
     let alive = true
-    const sources = ['j2me', 'maopao', 'html5', 'libretro'].map((kind) => fetchServerGames(kind).catch(() => []))
-    Promise.all(sources).then((lists) => {
-      if (!alive) return
-      const seen = new Set()
-      const all = [...FLASH_GAMES, ...lists.flat()]
-        .filter((game) => {
+    const seen = new Set(FLASH_GAMES.map((game) => `${game.kind}:${game.file}`))
+    const all = [...FLASH_GAMES]
+    const publish = () => { if (alive) setGames(all.slice()) }
+    for (const kind of ['j2me', 'maopao', 'html5', 'libretro']) {
+      fetchServerGames(kind).then((list) => {
+        let changed = false
+        for (const game of list) {
           const key = `${game.kind}:${game.file}`
-          if (!game?.file || seen.has(key)) return false
+          if (!game?.file || seen.has(key)) continue
           seen.add(key)
-          return true
-        })
-      setGames(all)
-    })
+          all.push(game)
+          changed = true
+        }
+        if (changed) publish()
+      }).catch(() => {})
+    }
     return () => { alive = false }
   }, [])
   return games
