@@ -57,6 +57,7 @@ export function createApplicationRouter(runtimeFrame) {
           { path: 'achievements' },
           { path: 'annual' },
           { path: 'collections' },
+          { path: 'tide' },
           { path: 'collections/:id' },
           { path: 'about' },
           { path: 'privacy' },

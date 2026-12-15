@@ -18,7 +18,7 @@ const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches 
 const canDownloadApp = () => !(globalThis.matchMedia?.('(display-mode: standalone)').matches || globalThis.navigator?.standalone === true) && !isEmbeddedHost()
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */
-export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats, onEditProfile, onOpenAbout, onOpenPrivacy, onOpenFavorites, onOpenAchievements, onOpenAnnual, onOpenCollections }) {
+export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats, onEditProfile, onOpenAbout, onOpenPrivacy, onOpenFavorites, onOpenAchievements, onOpenAnnual, onOpenCollections, onOpenTide }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
@@ -62,6 +62,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
       <ListRow title="本机存档分布" subtitle={rows === null ? '读取中…' : Object.entries(counts).map(([platform, count]) => `${platformLabel[platform] || platform} ${count}`).join(' · ') || '—'} />
       <ListRow title="下载中心" subtitle="安装与下载任务" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开下载中心" onClick={onOpenDownloads}>›</Button>} />
       <ListRow title="按键与手柄" subtitle="屏幕键盘、键位方案与实体手柄" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开按键与手柄" onClick={onOpenKeyboard}>›</Button>} />
+      <ListRow title="潮汐值与贴纸" subtitle="游玩获得的装饰积分" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开潮汐值" onClick={onOpenTide}>›</Button>} />
       <ListRow title="成就" subtitle={`已解锁 ${unlockedCount()} / ${ACHIEVEMENTS.length}`} actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开成就" onClick={onOpenAchievements}>›</Button>} />
       <ListRow title="收藏与想玩" subtitle="本机保存的游戏书签" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开收藏" onClick={onOpenFavorites}>›</Button>} />
       <ListRow title="合集" subtitle="把游戏分组，例如周末必玩" actions={<Button size="small" fill="none" className="bplusRowChevron" aria-label="打开合集" onClick={onOpenCollections}>›</Button>} />
