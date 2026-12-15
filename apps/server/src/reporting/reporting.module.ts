@@ -34,8 +34,7 @@ export class AppLogger implements LoggerService {
   fatal(message: unknown, ...parameters: unknown[]) { this.emit('fatal', message, parameters) }
 }
 
-export function readBody(req: IncomingMessage): Promise<unknown> {
-  const limit = 128 * 1024
+export function readBody(req: IncomingMessage, { limit = 128 * 1024, timeout = 5000 } = {}): Promise<unknown> {
   if (Number(req.headers['content-length']) > limit) return Promise.reject(new HttpException('Payload too large', 413))
   return new Promise((resolveBody, reject) => {
     const chunks: Buffer[] = []
@@ -64,7 +63,7 @@ export function readBody(req: IncomingMessage): Promise<unknown> {
     const end = () => finish()
     const failure = () => finish(new HttpException('Request failed', 400))
     const aborted = () => finish(new HttpException('Request aborted', 400))
-    const timer = setTimeout(() => finish(new HttpException('Request timed out', 408)), 5000)
+    const timer = setTimeout(() => finish(new HttpException('Request timed out', 408)), timeout)
     req.on('data', data).once('end', end).once('error', failure).once('aborted', aborted)
   })
 }

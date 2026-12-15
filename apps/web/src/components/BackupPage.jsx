@@ -7,6 +7,11 @@ import { latestImportSnapshot, removeImportSnapshot, saveImportSnapshot } from '
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { saveText } from '../local-backup.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
+import { copyText } from '../clipboard.js'
+import {
+  createCloudAccount, deleteCloudAccount, deleteCloudBackup, downloadCloudBackup, formatSyncCode,
+  forgetStoredSyncCode, listCloudBackups, normalizeSyncCode, readStoredSyncCode, storeSyncCode, uploadCloudBackup,
+} from '../cloud-backup.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
 import { SurfaceCard } from './SurfaceCard.js'
@@ -29,15 +34,132 @@ export function BackupPage({ onOpenSaves }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [lastBackup, setLastBackup] = useState(readBackupStamp)
+  const [syncCode, setSyncCode] = useState(() => readStoredSyncCode())
+  const [cloud, setCloud] = useState(null)
+  const [cloudBusy, setCloudBusy] = useState('')
+  const [cloudError, setCloudError] = useState('')
+  const [cloudNotice, setCloudNotice] = useState('')
+  const [codeInput, setCodeInput] = useState('')
+  const [cloudArmed, setCloudArmed] = useState('')
+  const cloudRun = useRef(0)
   const file = useRef(null)
 
   const refresh = () => catalog.current.list().then(setRows).catch((why) => { setRows([]); setError(why?.message || '无法读取存档') })
   useEffect(() => { refresh(); latestImportSnapshot().then(setSnapshot).catch(() => {}) }, [])
+  useEffect(() => {
+    cloudRun.current += 1
+    if (!syncCode) { setCloud(null); return }
+    setCloud(null)
+    refreshCloud()
+  }, [syncCode])
 
   const buildPackage = async (slots) => {
     const packed = []
     for (const slot of slots) packed.push(await catalog.current.exportSlot({ platform: slot.platform, gameKey: slot.gameKey, id: slot.id }))
     return createSavePackage({ slots: packed, app: 'xiaochao', at: Date.now() })
+  }
+
+  async function refreshCloud() {
+    if (!syncCode) return
+    const run = ++cloudRun.current
+    try {
+      const backups = await listCloudBackups(syncCode)
+      if (run === cloudRun.current) { setCloud(backups); setCloudError('') }
+    } catch (why) {
+      if (run === cloudRun.current) { setCloud([]); setCloudError(why?.message || '无法读取云备份') }
+    }
+  }
+
+  const createCloud = async () => {
+    setCloudBusy('create')
+    setCloudError('')
+    try {
+      const account = await createCloudAccount()
+      storeSyncCode(account.code)
+      setSyncCode(account.code)
+      setCloud([])
+      setCloudNotice('同步码已生成。请把它保存在安全的地方；它也是恢复云备份的唯一钥匙。')
+    } catch (why) { setCloudError(why?.message || '无法生成同步码') } finally { setCloudBusy('') }
+  }
+
+  const connectCloud = async () => {
+    const normalized = normalizeSyncCode(codeInput)
+    if (!normalized) { setCloudError('同步码格式不正确，请检查后重试'); return }
+    setCloudBusy('connect')
+    setCloudError('')
+    try {
+      const backups = await listCloudBackups(normalized)
+      storeSyncCode(normalized)
+      setSyncCode(normalized)
+      setCloud(backups)
+      setCodeInput('')
+      setCloudNotice(backups.length ? `已连接，云端有 ${backups.length} 份备份` : '已连接，云端还没有备份')
+    } catch (why) { setCloudError(why?.message || '无法连接同步码') } finally { setCloudBusy('') }
+  }
+
+  const copyCloudCode = async () => {
+    try {
+      await copyText(formatSyncCode(syncCode))
+      setCloudNotice('同步码已复制')
+    } catch (why) { setCloudError(why?.message || '复制失败') }
+  }
+
+  const uploadCloud = async () => {
+    if (!rows?.length) { setCloudError('还没有可上传的存档'); return }
+    setCloudBusy('upload')
+    setCloudError('')
+    try {
+      const pkg = await buildPackage(rows)
+      await uploadCloudBackup(syncCode, pkg)
+      await refreshCloud()
+      setCloudNotice('已上传当前存档；云端保留最近 3 份')
+    } catch (why) { setCloudError(why?.message || '上传失败') } finally { setCloudBusy('') }
+  }
+
+  const restoreCloud = async (backup) => {
+    setCloudBusy(`restore:${backup.id}`)
+    setCloudError('')
+    try {
+      const pkg = await downloadCloudBackup(syncCode, backup.id)
+      const parsed = await parseSavePackage(JSON.stringify(pkg))
+      const local = await catalog.current.list()
+      setPreview({ pkg: parsed, plan: planSaveImport(parsed, local) })
+      setCloudNotice('已下载云备份，确认导入前仍会显示覆盖预览')
+    } catch (why) { setCloudError(why?.message || '下载云备份失败') } finally { setCloudBusy('') }
+  }
+
+  const removeCloud = async (backup) => {
+    if (cloudArmed !== backup.id) { setCloudArmed(backup.id); setCloudNotice('再次点击「删除」确认'); return }
+    setCloudArmed('')
+    setCloudBusy(`remove:${backup.id}`)
+    try {
+      await deleteCloudBackup(syncCode, backup.id)
+      await refreshCloud()
+      setCloudNotice('云备份已删除')
+    } catch (why) { setCloudError(why?.message || '删除云备份失败') } finally { setCloudBusy('') }
+  }
+
+  const disconnectCloud = () => {
+    cloudRun.current += 1
+    forgetStoredSyncCode()
+    setSyncCode('')
+    setCloud(null)
+    setCloudArmed('')
+    setCloudNotice('已断开同步码；云端备份会在 90 天后自动清理')
+  }
+
+  const deleteCloud = async () => {
+    if (cloudArmed !== 'account') { setCloudArmed('account'); setCloudNotice('再次点击确认删除云端全部备份'); return }
+    setCloudArmed('')
+    setCloudBusy('delete')
+    try {
+      await deleteCloudAccount(syncCode)
+      cloudRun.current += 1
+      forgetStoredSyncCode()
+      setSyncCode('')
+      setCloud(null)
+      setCloudNotice('云端备份已删除，本机不再保存同步码')
+    } catch (why) { setCloudError(why?.message || '删除云端失败') } finally { setCloudBusy('') }
   }
 
   const exportAll = async () => {
@@ -135,9 +257,40 @@ export function BackupPage({ onOpenSaves }) {
 
     <SurfaceCard padding="md">
       <Text size="label" tone="accent">云备份</Text>
-      <Text as="h2" size="heading">账号云备份</Text>
-      <Text size="meta" tone="muted">V2.1 范围：需要账号与服务器，当前版本只提供本机备份包。这里不伪造上传状态。</Text>
-      <ListRow title="状态" subtitle="未接入账号与云存储" meta="V2.1" />
+      <Text as="h2" size="heading">同步码云备份</Text>
+      <Text size="meta" tone="muted">生成一个同步码，在另一台设备输入即可取回备份。同步码就是唯一钥匙，请妥善保存；云端保留最近 3 份，90 天后自动清理。</Text>
+      {!syncCode ? <>
+        <Text size="meta" tone="muted">不需要邮箱或密码。新设备输入旧同步码即可连接已有备份。</Text>
+        <div className="settingsChips">
+          <Button color="primary" loading={cloudBusy === 'create'} disabled={Boolean(cloudBusy)} onClick={createCloud}>生成同步码</Button>
+        </div>
+        <label className="cloudCodeField">
+          <Text size="meta" tone="muted">已有同步码</Text>
+          <input className="cloudCodeInput" value={codeInput} onChange={(event) => setCodeInput(event.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" spellCheck={false} />
+        </label>
+        <div className="settingsChips">
+          <Button fill="outline" loading={cloudBusy === 'connect'} disabled={Boolean(cloudBusy) || !codeInput.trim()} onClick={connectCloud}>连接</Button>
+        </div>
+      </> : <>
+        <Text size="meta" tone="muted">当前同步码</Text>
+        <Text as="code" className="cloudCode">{formatSyncCode(syncCode)}</Text>
+        <div className="settingsChips">
+          <Button fill="outline" onClick={copyCloudCode}>复制同步码</Button>
+          <Button color="primary" loading={cloudBusy === 'upload'} disabled={Boolean(cloudBusy) || !rows?.length} onClick={uploadCloud}>上传当前存档</Button>
+          <Button fill="outline" disabled={Boolean(cloudBusy)} onClick={disconnectCloud}>断开</Button>
+        </div>
+        {cloud === null ? <Text size="meta" tone="muted">正在读取云端备份…</Text> : cloud.length === 0 ? <Text size="meta" tone="muted">云端还没有备份</Text> : cloud.map((backup) => <ListRow key={backup.id} title={backup.name}
+          subtitle={`${flashSaveStamp(backup.at)} · ${Math.max(1, Math.round(backup.bytes / 1024))} KB · ${backup.slots} 个槽位`} meta="云端"
+          actions={<span className="downloadPageActions">
+            <Button size="mini" fill="outline" loading={cloudBusy === `restore:${backup.id}`} disabled={Boolean(cloudBusy)} onClick={() => restoreCloud(backup)}>恢复</Button>
+            <Button size="mini" fill="outline" color="danger" loading={cloudBusy === `remove:${backup.id}`} disabled={Boolean(cloudBusy)} onClick={() => removeCloud(backup)}>{cloudArmed === backup.id ? '确认删除' : '删除'}</Button>
+          </span>} />)}
+        <div className="settingsChips">
+          <Button size="mini" fill="outline" color="danger" loading={cloudBusy === 'delete'} disabled={Boolean(cloudBusy)} onClick={deleteCloud}>{cloudArmed === 'account' ? '确认删除云端全部' : '删除云端并断开'}</Button>
+        </div>
+      </>}
+      {cloudError && <Text className="saveCenterError" role="alert" tone="danger">{cloudError}</Text>}
+      {cloudNotice && <Text className="saveCenterNotice" role="status" tone="accent">{cloudNotice}</Text>}
     </SurfaceCard>
 
     {snapshot && <SurfaceCard padding="none">

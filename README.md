@@ -101,6 +101,10 @@ The React Native app continues to package its local site through `pnpm mobile:pr
 | `TURN_SECRET` | shared TURN secret (`use-auth-secret` in coturn); `/__ice` signs short-lived WebRTC credentials with it |
 | `TURN_TTL_SECONDS` | lifetime of the signed TURN credential (60-86400, default 600) |
 | `ICE_SERVERS` | full WebRTC ICE JSON list, overrides `TURN_URL` when set |
+| `SYNC_DIR` | cloud-backup directory (default `.data/cloud-backups`); mount a persistent volume in production |
+| `SYNC_MAX_BACKUPS` | backups kept per sync code (default 3) |
+| `SYNC_MAX_BYTES` | maximum package size (default 16 MiB) |
+| `SYNC_TTL_DAYS` | cloud-backup lifetime in days (default 90) |
 | `52JAVA_BASE_URL` | 52java origin used by the in-app store (default `https://java.52emu.cn`) |
 | `52JAVA_MAX_BYTES` | Maximum accepted game archive size (default 64 MiB) |
 | `TURN_IP` | external IP for the built-in coturn if auto-detection is wrong |
