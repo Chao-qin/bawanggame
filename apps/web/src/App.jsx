@@ -747,6 +747,11 @@ export default function App() {
   const shellPage = Boolean(lobbyTab) || homePage || discoverPage || profilePage
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
+  // 游戏库 returns to the last shelf, never to a store tab left open behind it.
+  const lastShelfTab = useRef('j2me')
+  useEffect(() => {
+    if (lobbyTab && lobbyTab !== 'flash-store' && lobbyTab !== 'store') lastShelfTab.current = lobbyTab
+  }, [lobbyTab])
   const scrolls = useRef({})
   // Home, discover and me share the same scroll container with the library tabs, so each shell page keeps its own place.
   const scrollKey = lobbyTab || (homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : null)
@@ -1032,11 +1037,11 @@ export default function App() {
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
           {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
-          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} /></Suspense>}
+          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} /></Suspense>}
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{label}</button>)}
           </nav>}
-          {!adminPage && <UpdateNotices notices={notices} popups={Boolean(lobbyTab) && !showNoticeCenter} />}
+          {!adminPage && <UpdateNotices notices={notices} popups={Boolean(shellPage) && !showNoticeCenter} />}
           {lobbyTab && TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {
             const page = { active: id === lobbyTab, localVersion, onLocalChange, refresher }
             return <RefreshablePane key={id} hidden={id !== tab} onRefresh={() => refresher.current[id]?.() ?? true}>
@@ -1047,10 +1052,10 @@ export default function App() {
       </main>
       {shellPage && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : 'library'}
         onSelect={(id) => {
-          if (id === 'home') navigate('/home')
-          else if (id === 'discover') navigate('/discover')
-          else if (id === 'library') navigate('/library/' + tab)
-          else navigate('/me')
+          if (id === 'home') navigate('/home', { replace: true })
+          else if (id === 'discover') navigate('/discover', { replace: true })
+          else if (id === 'library') navigate('/library/' + lastShelfTab.current, { replace: true })
+          else navigate('/me', { replace: true })
         }} />}
       <div id={SHELL_ACTIONS_ID} className="appShellActions" />
     </div>

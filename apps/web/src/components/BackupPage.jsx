@@ -61,12 +61,13 @@ export function BackupPage({ onOpenSaves }) {
 
   async function refreshCloud() {
     if (!syncCode) return
+    setCloudError('')
     const run = ++cloudRun.current
     try {
       const backups = await listCloudBackups(syncCode)
       if (run === cloudRun.current) { setCloud(backups); setCloudError('') }
     } catch (why) {
-      if (run === cloudRun.current) { setCloud([]); setCloudError(why?.message || '无法读取云备份') }
+      if (run === cloudRun.current) { setCloud(null); setCloudError(why?.message || '无法读取云备份') }
     }
   }
 
@@ -144,6 +145,7 @@ export function BackupPage({ onOpenSaves }) {
     forgetStoredSyncCode()
     setSyncCode('')
     setCloud(null)
+    setCloudError('')
     setCloudArmed('')
     setCloudNotice('已断开同步码；云端备份会在 90 天后自动清理')
   }
@@ -279,7 +281,13 @@ export function BackupPage({ onOpenSaves }) {
           <Button color="primary" loading={cloudBusy === 'upload'} disabled={Boolean(cloudBusy) || !rows?.length} onClick={uploadCloud}>上传当前存档</Button>
           <Button fill="outline" disabled={Boolean(cloudBusy)} onClick={disconnectCloud}>断开</Button>
         </div>
-        {cloud === null ? <Text size="meta" tone="muted">正在读取云端备份…</Text> : cloud.length === 0 ? <Text size="meta" tone="muted">云端还没有备份</Text> : cloud.map((backup) => <ListRow key={backup.id} title={backup.name}
+        {cloud === null ? (cloudError ? <div className="cloudLoadError" role="alert">
+          <Text size="meta" tone="danger">{cloudError}</Text>
+          <div className="settingsChips">
+            <Button size="mini" fill="outline" disabled={Boolean(cloudBusy)} onClick={refreshCloud}>重试</Button>
+            <Button size="mini" fill="outline" color="danger" onClick={disconnectCloud}>清除同步码</Button>
+          </div>
+        </div> : <Text size="meta" tone="muted">正在读取云端备份…</Text>) : cloud.length === 0 ? <Text size="meta" tone="muted">云端还没有备份</Text> : cloud.map((backup) => <ListRow key={backup.id} title={backup.name}
           subtitle={`${flashSaveStamp(backup.at)} · ${Math.max(1, Math.round(backup.bytes / 1024))} KB · ${backup.slots} 个槽位`} meta="云端"
           actions={<span className="downloadPageActions">
             <Button size="mini" fill="outline" loading={cloudBusy === `restore:${backup.id}`} disabled={Boolean(cloudBusy)} onClick={() => restoreCloud(backup)}>恢复</Button>
@@ -289,7 +297,7 @@ export function BackupPage({ onOpenSaves }) {
           <Button size="mini" fill="outline" color="danger" loading={cloudBusy === 'delete'} disabled={Boolean(cloudBusy)} onClick={deleteCloud}>{cloudArmed === 'account' ? '确认删除云端全部' : '删除云端并断开'}</Button>
         </div>
       </>}
-      {cloudError && <Text className="saveCenterError" role="alert" tone="danger">{cloudError}</Text>}
+      {cloudError && cloud !== null && <Text className="saveCenterError" role="alert" tone="danger">{cloudError}</Text>}
       {cloudNotice && <Text className="saveCenterNotice" role="status" tone="accent">{cloudNotice}</Text>}
     </SurfaceCard>}
 

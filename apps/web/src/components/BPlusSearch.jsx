@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { SearchOutline } from 'antd-mobile-icons'
+import { useNativeBack } from '../native-back.js'
 import { BPlusCover, useBPlusGames } from './BPlusHome.jsx'
 import { Text } from './Text.js'
 import '../bplus.css'
@@ -15,6 +16,7 @@ const readRecent = () => {
 /** B+ global search: one field across every platform, recent terms, cover results. */
 export function BPlusSearch({ onPlay, onBack }) {
   const games = useBPlusGames()
+  useNativeBack(true, onBack, { escape: true })
   const [query, setQuery] = useState('')
   const [recent, setRecent] = useState(readRecent)
   const results = useMemo(() => {
@@ -33,7 +35,7 @@ export function BPlusSearch({ onPlay, onBack }) {
   return <div className="bplusSearchPage">
     <header className="bplusSearchBar">
       <button type="button" className="bplusSearchBack" onClick={onBack} aria-label="返回">‹</button>
-      <label className="bplusSearchField"><SearchOutline aria-hidden="true" /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && results[0]) { remember(query); play(results[0]) } }} placeholder="搜索游戏名或厂商" /></label>
+      <label className="bplusSearchField"><SearchOutline aria-hidden="true" /><input autoFocus aria-label="搜索游戏名或厂商" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && results[0]) { remember(query); play(results[0]) } }} placeholder="搜索游戏名或厂商" />{query && <button type="button" className="bplusSearchClear" onClick={() => setQuery('')} aria-label="清空搜索">×</button>}</label>
       <button type="button" className="bplusSearchCancel" onClick={onBack}>取消</button>
     </header>
     {!query.trim() && recent.length > 0 && <section className="bplusRecentSearches">

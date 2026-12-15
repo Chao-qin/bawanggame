@@ -16,7 +16,7 @@ const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches 
 const canDownloadApp = () => !(globalThis.matchMedia?.('(display-mode: standalone)').matches || globalThis.navigator?.standalone === true) && !isEmbeddedHost()
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */
-export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices }) {
+export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
@@ -49,6 +49,11 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
       <ListRow title="下载中心" subtitle="安装与下载任务" actions={<Button size="small" fill="outline" onClick={onOpenDownloads}>打开</Button>} />
       <ListRow title="按键与手柄" subtitle="屏幕键盘、键位方案与实体手柄" actions={<Button size="small" fill="outline" onClick={onOpenKeyboard}>打开</Button>} />
       <ListRow title="设置" subtitle="主题、材质、默认键盘" actions={<Button size="small" fill="outline" onClick={onOpenSettings}>打开</Button>} />
+    </SurfaceCard>
+
+    <SurfaceCard padding="none">
+      <ListRow title="联机大厅" subtitle="和好友一起玩 Java / Flash 游戏" actions={<Button size="small" fill="outline" onClick={onOpenNetplay}>打开</Button>} />
+      <ListRow title="Flash 共享" subtitle="共享控制同一个 Flash 游戏" actions={<Button size="small" fill="outline" onClick={onOpenFlashRoom}>打开</Button>} />
     </SurfaceCard>
 
     <SurfaceCard padding="none">

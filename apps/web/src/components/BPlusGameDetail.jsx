@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from 'antd-mobile'
 import { j2meStorageId } from '../continue-playing.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
+import { useNativeBack } from '../native-back.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { Text } from './Text.js'
 import '../bplus.css'
@@ -22,6 +23,7 @@ const sizeText = (bytes) => {
 
 /** B+ game detail: full-bleed hero, one primary action, save slots below. */
 export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
+  useNativeBack(true, onBack, { escape: true })
   const [rows, setRows] = useState(null)
   const platform = SAVE_PLATFORM[game.kind] || game.kind
   const gameKey = game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.kind === 'flash' ? `flash:${game.file}` : game.file

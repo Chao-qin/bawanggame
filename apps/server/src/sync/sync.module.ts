@@ -90,7 +90,7 @@ class SyncController {
     return this.guarded(res, async () => {
       const code = codeOf(req)
       if (!code) return json(res, 401, { error: 'invalid_code', message: '同步码不存在或已失效' })
-      const body = await readBody(req, { limit: MAX_PACKAGE_BYTES + BODY_OVERHEAD, timeout: 30_000 }) as Record<string, unknown>
+      const body = await readBody(req, { limit: MAX_PACKAGE_BYTES + BODY_OVERHEAD, timeout: 60_000 }) as Record<string, unknown>
       if (!body || typeof body !== 'object' || !body.package || typeof body.package !== 'object') {
         return json(res, 400, { error: 'invalid_package', message: '备份包格式不正确' })
       }

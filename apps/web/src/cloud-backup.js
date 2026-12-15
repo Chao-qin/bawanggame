@@ -56,7 +56,7 @@ function errorText(status, code, serverMessage = '') {
 async function request(path, { code = '', method = 'GET', body, fetchImpl = (...args) => fetch(...args) } = {}) {
   // A stalled upload must not leave every cloud button disabled forever: 45 s is longer than a 16 MB upload needs.
   const controller = typeof AbortController === 'function' ? new AbortController() : null
-  const timer = controller ? setTimeout(() => controller.abort(), 45_000) : null
+  const timer = controller ? setTimeout(() => controller.abort(), 60_000) : null
   let response
   let data = null
   try {
