@@ -16,5 +16,6 @@ export function resolveGameForSave(row, games = []) {
     return games.find((game) => game.file === file) || null
   }
   if (row.platform === 'html5') return games.find((game) => game.file === key) || null
+  if (row.platform === 'libretro') return games.find((game) => game.kind === 'libretro' && game.file === key) || null
   return null
 }
