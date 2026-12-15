@@ -33,3 +33,9 @@ test('the lobby card stacks its copy above a full-width download button', () => 
   // The base .appGuide only positions the guide now; the pill still needs its own one-line flex row.
   assert.equal(declaration(block(read('./mobile-ui.css'), '.appGuidePill'), 'display'), 'flex')
 })
+
+test('the app invitation and download ball stay off the boot and failure screens', () => {
+  const css = read('./mobile-ui.css')
+  assert.match(css, /body\.runtimeStarting \.appGuide,\s*body\.runtimeFailed \.appGuide,\s*body\.runtimeFrameStarting \.appGuide,\s*body\.runtimeFrameFailed \.appGuide \{ display: none; \}/)
+  assert.match(css, /body\.runtimeStarting \.downloadBallDock,\s*body\.runtimeFailed \.downloadBallDock,\s*body\.runtimeFrameStarting \.downloadBallDock,\s*body\.runtimeFrameFailed \.downloadBallDock \{ display: none; \}/)
+})

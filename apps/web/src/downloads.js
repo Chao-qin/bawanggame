@@ -203,6 +203,16 @@ export function parseContentRange(value) {
   }
 }
 
+/** A cross-origin mirror may not allow the Range header through its CORS preflight (GitHub Pages answers 405). */
+function crossOrigin(url) {
+  try {
+    const origin = globalThis.location?.origin
+    return Boolean(origin && new URL(url, origin).origin !== origin)
+  } catch {
+    return false
+  }
+}
+
 const copy = (job) => ({ ...job })
 
 /** Survives a reload (so the next document recognizes its own interrupted job) but not another tab. */
@@ -300,6 +310,10 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         if (degrade(error)) job.loaded = 0
         else job.loaded = Number(job.loaded) || 0
       }
+      // A job saved by the earlier compressed-length bug keeps its old error text and a total smaller than the bytes
+      // that are actually stored. Repair the display; the next start also passes the catalog's real total.
+      if (job.error?.startsWith('下载内容不完整')) job.error = '下载没有完成，请检查网络后重试'
+      if (job.total && job.loaded > job.total && crossOrigin(job.url)) job.total = job.loaded
       if (job.status === DOWNLOAD_STATUS.downloading || job.status === DOWNLOAD_STATUS.queued) {
         // Another tab (or the runtime iframe) may still be writing this job; leave it alone. A job from this
         // session's previous document is ours, and an old job with no heartbeat is dead.
@@ -469,12 +483,49 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         }
         await discardChunks(job)
       }
-      const headers = {}
-      if (job.loaded > 0) {
-        headers.Range = `bytes=${job.loaded}-`
-        if (job.etag) headers['If-Range'] = job.etag
+      let useRange = job.loaded > 0
+      let retriedWithoutRange = false
+      let response
+      let responseRange = null
+      for (;;) {
+        const headers = {}
+        if (useRange) {
+          headers.Range = `bytes=${job.loaded}-`
+          if (job.etag) headers['If-Range'] = job.etag
+        }
+        try {
+          response = await fetchImpl(job.url, { headers, signal: controller.signal, credentials: 'omit' })
+        } catch (error) {
+          // A CORS preflight may reject Range even though a plain GET is allowed (GitHub Pages does). Retry the
+          // already-downloaded job once from zero instead of failing every attempt.
+          if (!useRange || retriedWithoutRange || !(error instanceof TypeError)) throw error
+          // Keep the stored chunks until the plain GET actually answers: an offline failure must not throw away a
+          // resumable partial file. The 200 branch below discards them once the server sends a full body.
+          restarted = true
+          retriedWithoutRange = true
+          useRange = false
+          Object.assign(job, { restarted: true, error: '该来源不支持断点续传，已重新开始' })
+          continue
+        }
+        if (useRange && response.status === 206) {
+          responseRange = parseContentRange(response.headers.get('content-range'))
+          if (!responseRange || responseRange.start !== job.loaded) {
+            // A CORS server may support Range but hide Content-Range. Retrying without Range is the only safe way to
+            // continue; a same-origin mismatch is a real server problem and still fails below.
+            if (retriedWithoutRange) {
+              await discardChunks(job)
+              throw downloadError('range_mismatch', '服务器返回的下载区间不一致，请重试')
+            }
+            restarted = true
+            retriedWithoutRange = true
+            useRange = false
+            Object.assign(job, { restarted: true, error: '该来源不支持断点续传，已重新开始' })
+            continue
+          }
+          if (responseRange.total) job.total = responseRange.total
+        }
+        break
       }
-      const response = await fetchImpl(job.url, { headers, signal: controller.signal, credentials: 'omit' })
       if (response.status === 416 && job.loaded > 0) {
         const notSatisfied = /^bytes\s+\*\/(\d+)$/i.exec(response.headers.get('content-range') || '')
         if (notSatisfied) job.total = Number(notSatisfied[1])
@@ -509,14 +560,20 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         throw error
       }
       if (response.status === 206) {
-        const range = parseContentRange(response.headers.get('content-range'))
+        const range = responseRange
         if (!range || range.start !== job.loaded) {
           await discardChunks(job)
           throw downloadError('range_mismatch', '服务器返回的下载区间不一致，请重试')
         }
         if (range.total) job.total = range.total
-      } else if (!response.headers.get('content-encoding')) {
-        const length = Number(response.headers.get('content-length') || 0)
+      } else {
+        // Content-Length is only the file's size when the body is not encoded and the response is same-origin. A
+        // cross-origin CORS response hides Content-Encoding (GitHub Pages gzips the MRP mirror), so its Content-Length
+        // is the compressed size while fetch delivers the decoded bytes. A caller-provided total or the final blob
+        // size is the only trustworthy check there.
+        const encoded = response.headers.get('content-encoding')
+        const trustedLength = response.type !== 'cors' && !encoded
+        const length = trustedLength ? Number(response.headers.get('content-length') || 0) : 0
         if (length) job.total = length
       }
       const etag = response.headers.get('etag')
@@ -524,8 +581,8 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       job.restarted = restarted || undefined
       setJob(job, { total: job.total })
 
-      // fetch decompresses a gzip body; content-length then describes other bytes than the reader delivers.
-      const expectedBytes = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length') || 0)
+      const trustedLength = response.type !== 'cors' && !response.headers.get('content-encoding')
+      const expectedBytes = trustedLength ? Number(response.headers.get('content-length') || 0) : 0
       let receivedBytes = 0
       let offset = job.loaded
       if (!response.body) {
@@ -552,11 +609,11 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       }
 
       if (expectedBytes && receivedBytes !== expectedBytes) {
-        throw downloadError('incomplete', `下载内容不完整（${receivedBytes}/${expectedBytes}）`)
+        throw downloadError('incomplete', '下载没有完成，请检查网络后重试', new Error(`下载内容不完整（${receivedBytes}/${expectedBytes}）`))
       }
       const blob = storage ? await storage.blob(job.id) : new Blob([])
       if (job.total && blob.size !== job.total) {
-        throw downloadError('incomplete', `下载内容不完整（${blob.size}/${job.total}）`)
+        throw downloadError('incomplete', '下载没有完成，请检查网络后重试', new Error(`下载内容不完整（${blob.size}/${job.total}）`))
       }
       await finish(job, blob, restarted, entry, heartbeat)
     } catch (cause) {
@@ -636,6 +693,9 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         // A later start may know where the finished file belongs (the store knows the game id and icon). Persisting
         // it here is what lets the download center install the file without making the player search again.
         if (installer) job.installer = installer
+        // A caller that knows the real size (the MRP catalog does) corrects a job saved by an earlier attempt whose
+        // Content-Length came from a compressed cross-origin response.
+        if (total) job.total = total
         job.url = url || job.url
         job.label = label || job.label
         job.kind = kind || job.kind
