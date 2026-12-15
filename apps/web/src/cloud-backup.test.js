@@ -16,10 +16,12 @@ function respond(status, body) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
-test('sync codes accept dashes and refuse ambiguous characters', () => {
+test('sync codes accept dashes and fold ambiguous characters', () => {
   assert.equal(normalizeSyncCode('abcd-2345-efgh-6789-jkmn-2345'), CODE)
   assert.equal(formatSyncCode(CODE), 'ABCD-2345-EFGH-6789-JKMN-2345')
-  assert.equal(normalizeSyncCode('ABCD-2345-EFGH-6789-JKMN-234O'), '')
+  assert.equal(normalizeSyncCode('ABCD-2345-EFGH-6789-JKMN-234O'), 'ABCD2345EFGH6789JKMN2340')
+  assert.equal(normalizeSyncCode('ABCD-2345-EFGH-6789-JKMN-234I'), 'ABCD2345EFGH6789JKMN2341')
+  assert.equal(normalizeSyncCode('ABCD-2345-EFGH-6789-JKMN-234L'), 'ABCD2345EFGH6789JKMN2341')
   assert.equal(normalizeSyncCode('short'), '')
 })
 

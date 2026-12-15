@@ -152,6 +152,7 @@ const syncDirectory = () => resolve(process.env.SYNC_DIR || '.data/cloud-backups
     useFactory: () => new SyncStore(syncDirectory(), {
       maxBackups: Number(process.env.SYNC_MAX_BACKUPS) || 3,
       maxBytes: Number(process.env.SYNC_MAX_BYTES) || MAX_PACKAGE_BYTES,
+      maxAccountBytes: Number(process.env.SYNC_ACCOUNT_BYTES) || undefined,
       ttlMs: (Number(process.env.SYNC_TTL_DAYS) || 90) * 24 * 60 * 60 * 1000,
     }),
   }],

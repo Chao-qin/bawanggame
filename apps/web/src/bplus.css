@@ -32,6 +32,7 @@
   font: 700 12px/1 var(--ui-display-font, system-ui);
   white-space: nowrap;
 }
+.bplusPlatforms button:active { border-color: var(--ui-accent); background: var(--ui-raised); }
 .bplusPlatforms button.isActive {
   border-color: transparent;
   background: var(--ui-text);
@@ -258,15 +259,15 @@
 .bplusSkeletonRow { height: 160px; border-radius: 20px; background: linear-gradient(90deg, var(--ui-raised), var(--ui-surface), var(--ui-raised)); background-size: 200% 100%; animation: bplusShimmer var(--ui-motion-loop) var(--ui-ease-constant) infinite; }
 @keyframes bplusShimmer { to { background-position: -200% 0; } }
 
-/* The B+ library is a cover grid, not a list of rows. */
-.library .gameGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+/* The B+ library is a cover grid, not a list of rows. Phones use two up; wider screens fill the row. */
+.library .gameGrid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
 .library .card {
   flex-direction: column;
   align-items: stretch;
   gap: 0;
   min-height: 0;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 0;
   background: transparent;
 }
@@ -447,10 +448,10 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusDetailHero .uiText--label { color: #2fe0c2; }
 
 /* B+ store shelves: the same cover grid language as the library. */
-.storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.storeGrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
 .storeGrid .storeCard.adm-card {
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -496,6 +497,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusSearchGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; margin-top: 10px; }
 .bplusSearchGrid .bplusCover { width: 100%; flex: none; }
 .bplusSearchEmpty { display: grid; gap: 4px; place-items: center; padding: 60px 16px; color: var(--ui-muted); text-align: center; }
+@media (max-width: 767px) {
+  .library .gameGrid, .storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 420px) { .bplusSearchGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Short landscape: the floating bar would cover the hero, so the bar takes its own row. */
@@ -585,3 +589,13 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusRecentSearches { display: grid; gap: 6px; margin: 0 0 14px; }
 .bplusRecentSearches > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .bplusRecentSearches button { padding: 6px 12px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text); font-size: 12px; }
+
+
+/* Pointer devices get a hover edge; touch relies on the press state. */
+@media (hover: hover) and (pointer: fine) {
+  .library .card:hover,
+  .storeGrid .storeCard:hover {
+    border-color: var(--ui-accent);
+    background: var(--ui-raised);
+  }
+}

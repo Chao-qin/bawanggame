@@ -100,7 +100,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
       <span className="bplusHeroPlatform">{PLATFORM_LABEL[hero.game.kind] || hero.game.kind}</span>
       <span className="bplusHeroMeta">{hero.row ? `${flashSaveStamp(hero.row.at)} · ${hero.row.slot}` : '从游戏库挑一款经典'}</span>
       <strong className="bplusHeroTitle">{hero.game.name}</strong>
-      <span className="bplusHeroSub">{hero.row ? '自动备份已开启' : '即点即玩，无需安装'}</span>
+      <span className="bplusHeroSub">{hero.row ? (['j2me', 'maopao'].includes(hero.row.platform) ? '自动备份已开启' : '存档保存在本机') : '即点即玩，无需安装'}</span>
       <span className="bplusPlay" aria-hidden="true">▶</span>
       <span className="bplusHeroProgress" aria-hidden="true" />
     </button> : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}

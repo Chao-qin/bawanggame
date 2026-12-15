@@ -168,7 +168,7 @@ try {
 
   await send('Page.reload')
   await sleep(1200)
-  await waitFor(`document.querySelector('.tabActive')?.textContent.includes('Flash 商城')`, 'Web game store did not survive reload')
+  await waitFor(`document.querySelector('.bplusPlatforms button.isActive')?.textContent.includes('Flash 商城')`, 'Web game store did not survive reload')
 
   console.log('Opening local player')
   await navigate(`#/play/flash/${encodeURIComponent(id)}?tab=flash&name=Fruit%20Local&local=1`)
@@ -248,7 +248,7 @@ try {
   await click('.optionBody button', '选择')
 
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
-  check(await evaluate(`document.querySelector('.selectBar').getBoundingClientRect().bottom <= document.querySelector('.tabs').getBoundingClientRect().top`), 'Selection bar overlaps phone navigation')
+  check(await evaluate(`document.querySelector('.selectBar').getBoundingClientRect().bottom <= document.querySelector('.bplusPlatforms').getBoundingClientRect().top`), 'Selection bar overlaps phone navigation')
   await click(`${PANE} .card`, 'Smoke Import')
   await click('.selectBar button', '批量卸载')
   await confirmDialog()

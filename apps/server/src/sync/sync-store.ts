@@ -68,6 +68,7 @@ function validBackup(value: unknown): value is SyncBackup {
 export interface SyncStoreOptions {
   maxBackups?: number
   maxBytes?: number
+  maxAccountBytes?: number
   ttlMs?: number
   now?: () => number
 }
@@ -79,6 +80,7 @@ export interface SyncStoreOptions {
 export class SyncStore {
   private readonly maxBackups: number
   private readonly maxBytes: number
+  private readonly maxAccountBytes: number
   private readonly ttlMs: number
   private readonly now: () => number
   private readonly tails = new Map<string, Promise<unknown>>()
@@ -86,6 +88,8 @@ export class SyncStore {
   constructor(private readonly directory: string, options: SyncStoreOptions = {}) {
     this.maxBackups = Math.max(1, Math.floor(options.maxBackups ?? 3))
     this.maxBytes = Math.max(1024, Math.floor(options.maxBytes ?? 16 * 1024 * 1024))
+    // A package limit alone lets one burst write maxBackups × maxBytes; cap the account's whole footprint too.
+    this.maxAccountBytes = Math.max(this.maxBytes, Math.floor(options.maxAccountBytes ?? this.maxBackups * this.maxBytes))
     this.ttlMs = Math.max(60_000, Math.floor(options.ttlMs ?? 90 * 24 * 60 * 60 * 1000))
     this.now = options.now ?? Date.now
     void this.sweep().catch(() => {})
@@ -102,7 +106,8 @@ export class SyncStore {
       throw error
     }
     const cutoff = this.now() - this.ttlMs
-    await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async (entry) => {
+    // Share the account's serial chain with uploads/listings, so a sweep cannot persist a stale index mid-put.
+    await Promise.all(entries.filter((entry) => entry.isDirectory()).map((entry) => this.serial(entry.name, async () => {
       const directory = join(this.directory, entry.name)
       let text: string
       try { text = await readFile(join(directory, META), 'utf8') } catch { return }
@@ -123,7 +128,7 @@ export class SyncStore {
         meta.updatedAt = this.now()
         await this.persist(directory, meta)
       }
-    }))
+    })))
   }
 
   private accountDirectory(code: string) {
@@ -190,11 +195,11 @@ export class SyncStore {
   }
 
   list(code: string): Promise<SyncBackup[]> {
-    return this.serial(code, async () => (await this.load(code)).meta.backups.slice().sort((a, b) => b.createdAt - a.createdAt))
+    return this.serial(syncAccountKey(code), async () => (await this.load(code)).meta.backups.slice().sort((a, b) => b.createdAt - a.createdAt))
   }
 
   put(code: string, { name, slots, packageText }: { name: string; slots: number; packageText: string }): Promise<SyncBackup> {
-    return this.serial(code, async () => {
+    return this.serial(syncAccountKey(code), async () => {
       const bytes = Buffer.byteLength(packageText)
       if (bytes > this.maxBytes) {
         const limit = this.maxBytes >= 1024 * 1024 ? `${Math.floor(this.maxBytes / 1024 / 1024)} MB` : `${Math.floor(this.maxBytes / 1024)} KB`
@@ -205,11 +210,16 @@ export class SyncStore {
       const backup: SyncBackup = {
         id: randomBytes(9).toString('hex'), name, at, bytes, slots, createdAt: at,
       }
+      // Decide the retained set before writing, so a refused upload leaves no orphan file behind.
+      const kept = [...meta.backups, backup].sort((a, b) => b.createdAt - a.createdAt).slice(0, this.maxBackups)
+      const totalBytes = kept.reduce((sum, item) => sum + item.bytes, 0)
+      if (totalBytes > this.maxAccountBytes) {
+        throw new SyncStoreError(409, 'account_full', '云备份空间不足，请先删除旧备份')
+      }
       await writeAtomic(directory, `backup-${backup.id}.json`, packageText)
-      meta.backups.push(backup)
-      meta.backups.sort((a, b) => b.createdAt - a.createdAt)
-      const removed = meta.backups.splice(this.maxBackups)
+      const removed = meta.backups.filter((item) => !kept.some((next) => next.id === item.id))
       await Promise.all(removed.map((item) => rm(join(directory, `backup-${item.id}.json`), { force: true })))
+      meta.backups = kept
       meta.updatedAt = at
       await this.persist(directory, meta)
       return { ...backup }
@@ -217,7 +227,7 @@ export class SyncStore {
   }
 
   get(code: string, id: string): Promise<{ backup: SyncBackup; packageText: string }> {
-    return this.serial(code, async () => {
+    return this.serial(syncAccountKey(code), async () => {
       const { directory, meta } = await this.load(code)
       const backup = meta.backups.find((item) => item.id === id)
       if (!backup) throw new SyncStoreError(404, 'backup_not_found', '云备份不存在或已过期')
@@ -230,7 +240,7 @@ export class SyncStore {
   }
 
   remove(code: string, id: string): Promise<SyncBackup> {
-    return this.serial(code, async () => {
+    return this.serial(syncAccountKey(code), async () => {
       const { directory, meta } = await this.load(code)
       const backup = meta.backups.find((item) => item.id === id)
       if (!backup) throw new SyncStoreError(404, 'backup_not_found', '云备份不存在或已过期')
@@ -243,7 +253,7 @@ export class SyncStore {
   }
 
   removeAccount(code: string): Promise<void> {
-    return this.serial(code, async () => {
+    return this.serial(syncAccountKey(code), async () => {
       const directory = this.accountDirectory(code)
       try {
         await readFile(join(directory, META), 'utf8')
