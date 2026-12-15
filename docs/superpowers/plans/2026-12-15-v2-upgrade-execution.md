@@ -102,6 +102,17 @@
 - 测试：`pnpm test` 服务端 146、Web 547 全通过。
 - 仍缺：真实 Android 设备、iOS、真实 coturn 中继、真机性能；桌面无 WebGL2 的 headless libretro 仍会因 SwiftShader `GLctx` 失败（环境相关，Android 正常）。
 
+### 收尾补齐（2026-12-15）
+
+- 备份包开始携带可移植设置（主题、材质、键位方案、画面模式、震动、上次平台），导入后立即应用主题并提示。
+- `SyncStore` 增加全站总字节上限 `SYNC_TOTAL_BYTES`（默认 2 GiB），超过返回 507 `storage_full`；客户端映射可读文案。
+- MRP 自动备份改为带时间戳的槽位，真正轮换保留 3 份。
+- `compose.yaml` 增加 `cloud-backups` 卷；README 补充总配额变量。
+- WebKit（Playwright iPhone 13）逐路由冒烟：home/discover/search/library/saves/me/settings/backup/game-detail 无 JS 异常、无横向溢出；WebKit 内创建同步码并上传成功。
+- 修复 SubPage 在路由切换时 `ref.current` 为空导致的 WebKit 异常。
+- Docker 内实测 16 MiB 备份上传 201。
+- 验证：web 570、server 162 通过；typecheck/build 通过；`verify:app-contract` 18/18。
+
 ### Review R3 修复（2026-12-15）
 
 - 公告中心在首页/发现/我的可用（`shellPage` 判定，离开壳页关闭）；云备份无同步码时的创建/连接错误可见。
