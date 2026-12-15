@@ -46,6 +46,7 @@ export function forgetStoredSyncCode(storage = globalThis.localStorage) {
 
 function errorText(status, code, serverMessage = '') {
   if (code === 'account_full') return serverMessage || '云备份空间不足，请先删除旧备份'
+  if (code === 'storage_full') return serverMessage || '云备份服务器空间不足，请稍后再试'
   if (status === 401) return '同步码不存在或已失效'
   if (status === 404) return '云备份不存在或已过期'
   if (status === 413 || code === 'package_too_large') return serverMessage || '备份包超过大小上限，无法上传'

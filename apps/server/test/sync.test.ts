@@ -143,6 +143,14 @@ describe('SyncStore retention and expiry', () => {
     expect(await store.list(code)).toHaveLength(1)
   })
 
+  it('refuses new packages when the shared disk budget is exhausted', async () => {
+    const store = new SyncStore(directory, { maxBackups: 3, maxBytes: 1024, maxAccountBytes: 2048, maxTotalBytes: 1500, now: () => now })
+    const first = await store.create()
+    const second = await store.create()
+    await store.put(first.code, { name: 'one', slots: 1, packageText: 'x'.repeat(800) })
+    await expect(store.put(second.code, { name: 'two', slots: 1, packageText: 'x'.repeat(800) })).rejects.toMatchObject({ status: 507, code: 'storage_full' })
+  })
+
   it('rotates old packages instead of refusing when the account cap allows it', async () => {
     const store = new SyncStore(directory, { maxBackups: 3, maxBytes: 1024, maxAccountBytes: 3000, now: () => now })
     const { code } = await store.create()

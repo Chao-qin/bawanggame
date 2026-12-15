@@ -2,6 +2,7 @@ import { Button } from 'antd-mobile'
 import { FolderOutline } from 'antd-mobile-icons'
 import { useEffect, useRef, useState } from 'react'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
+import { applyAppSettings, readAppSettings } from '../app-settings.js'
 import { applySaveImport, planSaveImport } from '../save-catalog.js'
 import { createSavePackage, parseSavePackage, savePackageFileName } from '../save-package.js'
 import { createdSlots, rollbackImportSnapshot } from '../save-import.js'
@@ -82,7 +83,7 @@ export function SaveCenterPage({ deep = null }) {
   const buildPackage = async (slots) => {
     const packageSlots = []
     for (const slot of slots) packageSlots.push(await catalog.current.exportSlot({ platform: slot.platform, gameKey: slot.gameKey, id: slot.id }))
-    return createSavePackage({ slots: packageSlots, app: 'xiaochao', at: Date.now() })
+    return createSavePackage({ slots: packageSlots, settings: readAppSettings(), app: 'xiaochao', at: Date.now() })
   }
 
   const exportSlots = async (slots, name) => {
@@ -127,6 +128,7 @@ export function SaveCenterPage({ deep = null }) {
 
   const confirmImport = () => run('import', async () => {
     if (!preview) return
+    const pkg = preview.pkg
     const result = await applySaveImport(preview.plan, {
       catalog: catalog.current,
       beforeApply: async (plan) => {
@@ -138,11 +140,12 @@ export function SaveCenterPage({ deep = null }) {
         setSnapshot(record)
       },
     })
+    const settingsApplied = applyAppSettings(pkg.settings)
     setReport(result)
     setPreview(null)
-    setNotice(result.failed.length
+    setNotice((result.failed.length
       ? `导入完成：成功 ${result.applied.length}，失败 ${result.failed.length}`
-      : `已导入 ${result.applied.length} 个存档槽`)
+      : `已导入 ${result.applied.length} 个存档槽`) + (settingsApplied ? '，主题与按键设置已应用' : ''))
   })
 
   const rollback = () => run('rollback', async () => {

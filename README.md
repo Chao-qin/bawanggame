@@ -105,6 +105,7 @@ The React Native app continues to package its local site through `pnpm mobile:pr
 | `SYNC_MAX_BACKUPS` | backups kept per sync code (default 3) |
 | `SYNC_MAX_BYTES` | maximum package size (default 16 MiB; nginx raises its body limit to 17 MiB on `/__sync`) |
 | `SYNC_ACCOUNT_BYTES` | total bytes kept per sync code (default `SYNC_MAX_BACKUPS × SYNC_MAX_BYTES`) |
+| `SYNC_TOTAL_BYTES` | total bytes across all sync codes (default 2 GiB; guards the shared data disk) |
 | `SYNC_TTL_DAYS` | cloud-backup lifetime in days (default 90) |
 | `52JAVA_BASE_URL` | 52java origin used by the in-app store (default `https://java.52emu.cn`) |
 | `52JAVA_MAX_BYTES` | Maximum accepted game archive size (default 64 MiB) |

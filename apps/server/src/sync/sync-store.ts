@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeAtomic } from '../reporting/report-store.js'
 
@@ -69,6 +69,7 @@ export interface SyncStoreOptions {
   maxBackups?: number
   maxBytes?: number
   maxAccountBytes?: number
+  maxTotalBytes?: number
   ttlMs?: number
   now?: () => number
 }
@@ -81,6 +82,7 @@ export class SyncStore {
   private readonly maxBackups: number
   private readonly maxBytes: number
   private readonly maxAccountBytes: number
+  private readonly maxTotalBytes: number
   private readonly ttlMs: number
   private readonly now: () => number
   private readonly tails = new Map<string, Promise<unknown>>()
@@ -90,6 +92,7 @@ export class SyncStore {
     this.maxBytes = Math.max(1024, Math.floor(options.maxBytes ?? 16 * 1024 * 1024))
     // A package limit alone lets one burst write maxBackups × maxBytes; cap the account's whole footprint too.
     this.maxAccountBytes = Math.max(this.maxBytes, Math.floor(options.maxAccountBytes ?? this.maxBackups * this.maxBytes))
+    this.maxTotalBytes = Math.max(0, Math.floor(options.maxTotalBytes ?? 2 * 1024 * 1024 * 1024))
     this.ttlMs = Math.max(60_000, Math.floor(options.ttlMs ?? 90 * 24 * 60 * 60 * 1000))
     this.now = options.now ?? Date.now
     void this.sweep().catch(() => {})
@@ -147,6 +150,22 @@ export class SyncStore {
 
   private async persist(directory: string, meta: SyncAccount) {
     await writeAtomic(directory, META, `${JSON.stringify(meta)}\n`)
+  }
+
+  /** Bytes held by every stored package; the server's disk is shared with reporting and notices. */
+  private async totalBytes() {
+    let entries
+    try { entries = await readdir(this.directory, { withFileTypes: true }) } catch { return 0 }
+    let total = 0
+    await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async (entry) => {
+      const directory = join(this.directory, entry.name)
+      let files
+      try { files = await readdir(directory) } catch { return }
+      await Promise.all(files.filter((file) => file.startsWith('backup-')).map(async (file) => {
+        try { total += (await stat(join(directory, file))).size } catch {}
+      }))
+    }))
+    return total
   }
 
   private async load(code: string) {
@@ -209,6 +228,9 @@ export class SyncStore {
       const at = this.now()
       const backup: SyncBackup = {
         id: randomBytes(9).toString('hex'), name, at, bytes, slots, createdAt: at,
+      }
+      if (this.maxTotalBytes && (await this.totalBytes()) + bytes > this.maxTotalBytes) {
+        throw new SyncStoreError(507, 'storage_full', '云备份服务器空间不足，请稍后再试')
       }
       // Decide the retained set before writing, so a refused upload leaves no orphan file behind.
       const kept = [...meta.backups, backup].sort((a, b) => b.createdAt - a.createdAt).slice(0, this.maxBackups)
