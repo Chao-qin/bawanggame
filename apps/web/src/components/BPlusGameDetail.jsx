@@ -3,6 +3,7 @@ import { Button, Toast } from 'antd-mobile'
 import { j2meStorageId } from '../continue-playing.js'
 import { isFavorite, toggleFavorite } from '../favorites.js'
 import { NOTE_MAX, readNote, writeNote } from '../notes.js'
+import { addGameToCollection, listCollections } from '../collections.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { useNativeBack } from '../native-back.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
@@ -95,6 +96,13 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
     </section>}
 
     {tab === 'ops' && <section className="bplusDetailSection">
+      <h3>加入合集</h3>
+      {listCollections().length ? <div className="settingsChips">
+        {listCollections().map((collection) => <Button key={collection.id} size="small" fill="outline" onClick={() => {
+          const result = addGameToCollection(collection.id, game)
+          Toast.show({ content: result.ok ? `已加入「${collection.name}」` : result.error })
+        }}>{collection.name}</Button>)}
+      </div> : <Text size="meta" tone="muted">还没有合集。到「我的 → 合集」创建后，这里就能加入。</Text>}
       <h3>操作</h3>
       <dl className="bplusDetailMeta">
         <div><dt>运行方式</dt><dd>点开即玩</dd></div>

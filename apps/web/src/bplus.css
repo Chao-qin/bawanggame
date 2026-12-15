@@ -890,3 +890,4 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusWeeklyTrack { display: block; height: 6px; margin-top: 3px; overflow: hidden; border-radius: 999px; background: var(--ui-raised); }
 .bplusWeeklyTrack i { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); }
 .bplusWeeklyCount { flex: 0 0 auto; color: var(--ui-accent); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bplusWeeklyActions { display: flex; justify-content: flex-end; margin-top: 8px; }

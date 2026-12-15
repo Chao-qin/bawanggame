@@ -1,10 +1,11 @@
-import { Toast } from 'antd-mobile'
+import { Button, Toast } from 'antd-mobile'
 import { useEffect, useState } from 'react'
 import { fetchRecent } from '../cloud.js'
 import { listFavorites } from '../favorites.js'
 import { listNotes } from '../notes.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { evaluateWeekly, recordWeeklyDone, weekEnd, weekStats } from '../weekly-challenge.js'
+import { buildWeeklyCard, saveShareCard } from '../share-card.js'
 import { Text } from './Text.js'
 
 const remainingText = (now = Date.now()) => {
@@ -53,5 +54,11 @@ export function WeeklyChallengeCard() {
       </span>
       <b className="bplusWeeklyCount">{Math.min(challenge.value, challenge.goal)}/{challenge.goal}</b>
     </div>
+    {done && <div className="bplusWeeklyActions">
+      <Button size="mini" fill="outline" onClick={async () => {
+        const ok = await saveShareCard(buildWeeklyCard(challenge), `xiaochao-${challenge.key}.png`)
+        Toast.show({ content: ok ? '本周卡已保存为图片' : '无法生成分享卡' })
+      }}>保存本周卡</Button>
+    </div>}
   </section>
 }

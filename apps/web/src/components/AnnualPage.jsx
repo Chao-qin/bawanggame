@@ -1,8 +1,10 @@
+import { Button, Toast } from 'antd-mobile'
 import { useEffect, useMemo, useState } from 'react'
 import { buildAnnualReport, ANNUAL_LIMITS } from '../annual.js'
 import { fetchRecent } from '../cloud.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
+import { buildAnnualCard, saveShareCard } from '../share-card.js'
 import { Chip } from './Chip.js'
 import { StateView } from './StateView.js'
 import { SurfaceCard } from './SurfaceCard.js'
@@ -16,6 +18,7 @@ export function AnnualPage() {
   const [plays, setPlays] = useState(null)
   const [rows, setRows] = useState(null)
   const [year, setYear] = useState(() => new Date().getFullYear())
+  const [sharing, setSharing] = useState(false)
   useEffect(() => {
     let alive = true
     fetchRecent(Infinity).then((list) => { if (alive) setPlays(list || []) }).catch(() => { if (alive) setPlays([]) })
@@ -39,6 +42,14 @@ export function AnnualPage() {
         <div><b>{report.opens}</b><span>打开次数</span></div>
         <div><b>{report.unique}</b><span>玩过的游戏</span></div>
         <div><b>{report.saves}</b><span>存档槽</span></div>
+      </div>
+      <div className="settingsChips">
+        <Button size="small" color="primary" loading={sharing} onClick={async () => {
+          setSharing(true)
+          const ok = await saveShareCard(buildAnnualCard(report), `xiaochao-${year}.png`)
+          setSharing(false)
+          Toast.show({ content: ok ? '分享卡已保存为图片' : '无法生成分享卡，请检查浏览器下载权限' })
+        }}>保存分享卡</Button>
       </div>
     </SurfaceCard>
 

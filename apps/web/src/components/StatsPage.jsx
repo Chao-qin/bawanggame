@@ -1,5 +1,7 @@
+import { Button, Toast } from 'antd-mobile'
 import { useEffect, useMemo, useState } from 'react'
 import { fetchRecent } from '../cloud.js'
+import { buildStatsCard, saveShareCard } from '../share-card.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
@@ -13,6 +15,7 @@ const PLATFORM_ORDER = ['j2me', 'maopao', 'flash', 'html5', 'libretro']
 export function StatsPage() {
   const [plays, setPlays] = useState(null)
   const [rows, setRows] = useState(null)
+  const [sharing, setSharing] = useState(false)
   useEffect(() => {
     let alive = true
     fetchRecent(Infinity).then((list) => { if (alive) setPlays(list || []) }).catch(() => { if (alive) setPlays([]) })
@@ -45,6 +48,14 @@ export function StatsPage() {
         <div><b>{saves.length}</b><span>存档</span></div>
       </div>
       <Text size="meta" tone="muted">只统计这台设备上的打开次数与存档，不上传；不估算游玩时长。</Text>
+      <div className="settingsChips">
+        <Button size="small" color="primary" loading={sharing} onClick={async () => {
+          setSharing(true)
+          const ok = await saveShareCard(buildStatsCard({ ...summary, saves: saves.length }), 'xiaochao-stats.png')
+          setSharing(false)
+          Toast.show({ content: ok ? '分享卡已保存为图片' : '无法生成分享卡，请检查浏览器下载权限' })
+        }}>保存分享卡</Button>
+      </div>
     </SurfaceCard>
 
     <SurfaceCard padding="md">
