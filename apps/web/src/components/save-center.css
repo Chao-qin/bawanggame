@@ -16,7 +16,7 @@
   gap: 8px;
 }
 .saveCenterToolbar .adm-button {
-  min-height: 40px;
+  min-height: 44px !important;
 }
 .saveCenterFile {
   display: none;
@@ -98,7 +98,7 @@
   gap: 6px;
 }
 .saveCenterActions .adm-button {
-  min-height: 32px;
+  min-height: 44px !important;
 }
 @media (max-width: 420px) {
   .saveCenterRow {
@@ -173,6 +173,12 @@
   color: inherit;
   text-decoration: none;
 }
+.saveCenterGameHead a,
+.saveCenterInfo a:first-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .saveCenterGameHead a:active,
 .saveCenterInfo a:active {
   color: var(--ui-accent);
@@ -196,3 +202,4 @@
 /* A slot whose game file is gone stays usable: the warning is a marker, not a dead end. */
 .saveCenterGame.isOrphan { border-style: dashed; }
 .saveCenterGame.isOrphan .saveCenterGameHead { border-bottom-style: dashed; }
+.saveCenterGameHead .adm-button { min-height: 44px; }
