@@ -22,3 +22,21 @@ export async function copyText(text) {
   if (!copied) throw new Error('复制失败，请手动选择链接')
   return true
 }
+
+/** Whether the browser can put a promise on the clipboard, keeping one tap's activation while that promise resolves. */
+export function canCopyDeferred() {
+  return typeof navigator !== 'undefined'
+    && typeof navigator.clipboard?.write === 'function'
+    && typeof globalThis.ClipboardItem === 'function'
+}
+
+/**
+ * The single clipboard write of a tap, whose text may still be loading. Returns the text that was written, or null
+ * when this browser cannot write deferred content (the caller then copies its fallback synchronously).
+ */
+export async function copyTextDeferred(text, fallback) {
+  if (!canCopyDeferred()) return null
+  const value = Promise.resolve(text).then((resolved) => String(resolved || fallback || ''))
+  await navigator.clipboard.write([new globalThis.ClipboardItem({ 'text/plain': value })])
+  return await value
+}

@@ -2,13 +2,13 @@ import { Button } from 'antd-mobile'
 import { CloseOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { copyText } from '../clipboard.js'
+import { copyText, copyTextDeferred } from '../clipboard.js'
 import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
 import { bundledFlashWithoutCopies } from '../flash-games.js'
 import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
 import { filterGames } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
-import { copyShareLink } from '../short-links.js'
+import { copyShareLink, warmShortLink } from '../short-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
 import { importGames } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
@@ -171,6 +171,10 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         const identity = original && window.LocalJars?.identity?.(original)
         game = javaGames.find((entry) => entry.identity === identity) || game
       }
+      // Prepare the short link while the menu is open. Copying is then one clipboard write inside the tap, which is
+      // what iOS and WebViews require; asking after the tap only lets them keep the long link.
+      const share = shareRoute(game, kind)
+      if (share) void warmShortLink(share)
       setMenuGame(game)
       return
     }
@@ -224,6 +228,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       const result = await copyShareLink(route, {
         longUrl: absolutePlayUrl(route),
         copy: copyText,
+        copyDeferred: copyTextDeferred,
         current: () => run === shareRun.current,
       })
       if (result.stale) return

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { bundledFlashForStoreCode, bundledFlashWithoutCopies, FLASH_GAMES, localCopyOfBundled, matchesBundledFlash } from './flash-games.js'
 
@@ -13,6 +14,20 @@ test('the bundled Gold Miner carries its store code and hash', () => {
   assert.equal(bundledFlashForStoreCode('1gym-20m5-ttd3'), gold)
   assert.equal(bundledFlashForStoreCode(''), undefined)
   assert.equal(bundledFlashForStoreCode('unknown'), undefined)
+})
+
+test('every bundled Flash game ships a local icon', () => {
+  const icons = new Set()
+  for (const game of FLASH_GAMES) {
+    assert.match(game.iconUrl, /^\/flash-icons\/[a-z0-9-]+\.svg$/)
+    icons.add(game.iconUrl)
+    const icon = readFileSync(new URL(`../public${game.iconUrl}`, import.meta.url), 'utf8')
+    assert.match(icon, /^<svg\b/)
+    assert.match(icon, /width="512"/)
+    assert.match(icon, /height="512"/)
+    assert.match(icon, /viewBox="0 0 512 512"/)
+  }
+  assert.equal(icons.size, FLASH_GAMES.length)
 })
 
 test('a local store copy replaces the bundled card and is recognized as the same game', () => {

@@ -44,6 +44,9 @@ const requiredFiles = [
   'flash/gold-miner-NOTICE.md',
   'flash/sample-game.swf',
   'flash/sample-game-LICENSE',
+  'flash-icons/fruit-madness.svg',
+  'flash-icons/gold-miner.svg',
+  'flash-icons/star-catcher.svg',
 ]
 
 const missing = requiredFiles.filter((entry) => !fs.existsSync(path.join(webRoot, entry)))

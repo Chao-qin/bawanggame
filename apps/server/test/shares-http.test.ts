@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../src/app.module.js'
-import { shareAddress } from '../src/shares/shares.module.js'
+import { PER_WINDOW, shareAddress } from '../src/shares/shares.module.js'
 
 const route = '/play/j2me/%E4%BB%99%E5%89%91.jar?tab=j2me&name=%E4%BB%99%E5%89%91&src=store&id=12'
 
@@ -150,11 +150,23 @@ describe('short share links HTTP', () => {
   })
 
   it('throttles one client instead of letting it fill the store', async () => {
-    for (let index = 0; index < 20; index += 1) {
+    for (let index = 0; index < PER_WINDOW; index += 1) {
       expect((await post({ route: `/play/j2me/${index}.jar?src=jar` })).status).toBe(200)
     }
     const limited = await post({ route: '/play/j2me/limited.jar?src=jar' })
     expect(limited.status).toBe(429)
     expect(await limited.json()).toEqual({ error: 'too_many_requests' })
+  })
+
+  it('answers a known route without spending the write budget', async () => {
+    const first = await (await post({ route })).json() as { code: string }
+    for (let index = 0; index < PER_WINDOW - 1; index += 1) {
+      expect((await post({ route: `/play/j2me/budget-${index}.jar?src=jar` })).status).toBe(200)
+    }
+    const again = await post({ route })
+    expect(again.status).toBe(200)
+    expect((await again.json() as { code: string }).code).toBe(first.code)
+    const limited = await post({ route: '/play/j2me/limited-after-budget.jar?src=jar' })
+    expect(limited.status).toBe(429)
   })
 })

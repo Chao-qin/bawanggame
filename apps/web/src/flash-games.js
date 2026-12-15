@@ -3,9 +3,9 @@
 import { flashStoreCode } from './share-links.js'
 
 export const FLASH_GAMES = [
-  { kind: 'flash', file: 'gold-miner.swf', name: '黄金矿工', vendor: 'flash.homes · 经典 Flash', desc: '放下钩子抓取金块、钻石和宝物', size: 298548, iconUrl: null, local: false, catalogId: 'gold-miner', storeCode: '1GYM-20M5-TTD3', sha256: '0c3d410285d69a36022f652b0c28e5c5f6d56b6112d6c77500c9b09387122eeb' },
-  { kind: 'flash', file: 'fruit-madness.swf', name: 'Fruit Madness', vendor: 'Vladimir Belyaev · MIT', desc: '躲避水果并收集松饼', size: 2236139, iconUrl: null, local: false, catalogId: 'fruit-madness' },
-  { kind: 'flash', file: 'sample-game.swf', name: 'Star Catcher', vendor: '内置输入测试', desc: '点击星星得分', size: 1767, iconUrl: null, local: false, catalogId: 'sample-game' },
+  { kind: 'flash', file: 'gold-miner.swf', name: '黄金矿工', vendor: 'flash.homes · 经典 Flash', desc: '放下钩子抓取金块、钻石和宝物', size: 298548, iconUrl: '/flash-icons/gold-miner.svg', local: false, catalogId: 'gold-miner', storeCode: '1GYM-20M5-TTD3', sha256: '0c3d410285d69a36022f652b0c28e5c5f6d56b6112d6c77500c9b09387122eeb' },
+  { kind: 'flash', file: 'fruit-madness.swf', name: 'Fruit Madness', vendor: 'Vladimir Belyaev · MIT', desc: '躲避水果并收集松饼', size: 2236139, iconUrl: '/flash-icons/fruit-madness.svg', local: false, catalogId: 'fruit-madness' },
+  { kind: 'flash', file: 'sample-game.swf', name: 'Star Catcher', vendor: '内置输入测试', desc: '点击星星得分', size: 1767, iconUrl: '/flash-icons/star-catcher.svg', local: false, catalogId: 'sample-game' },
 ]
 
 /** A bundled Flash game the Flash store also serves, by the store's catalog code. Codes compare without case. */

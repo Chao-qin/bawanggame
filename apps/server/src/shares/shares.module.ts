@@ -9,7 +9,9 @@ import { ShareLinkStore } from './share-store.js'
 
 const sharesDirectory = () => resolve(process.env.SHARE_DIR || '.data/share-links')
 const WINDOW_MS = 60_000
-const PER_WINDOW = 20
+// Opening a game menu prepares a link for a game the player may share, so this budget covers browsing a few pages, not
+// just taps on 「复制链接」. A request for a route that already has a code is answered before this check and is free.
+export const PER_WINDOW = 60
 
 /** A small in-memory throttle. Short links are public and persistent, so an open write endpoint needs a ceiling. */
 export class ShareLimit {
@@ -129,7 +131,6 @@ class ShareLinksController {
     if (!originAllowed(req, origin)) { send(req, res, 403, { error: 'origin_not_allowed' }); return }
     const type = String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()
     if (type !== 'application/json') { send(req, res, 415, { error: 'json_required' }, origin); return }
-    if (!this.limit.allow(shareAddress(req))) { send(req, res, 429, { error: 'too_many_requests' }, origin); return }
 
     let input: unknown
     try {
@@ -148,6 +149,14 @@ class ShareLinksController {
       return
     }
     try {
+      // A route that is already known is answered before the throttle: opening a menu to play (or reloading the same
+      // menu) must not spend the budget meant for creating new links.
+      const existing = await this.store.find(route)
+      if (existing) {
+        send(req, res, 200, { ...existing, url: `${shortOrigin(req)}/s/${existing.code}` }, origin)
+        return
+      }
+      if (!this.limit.allow(shareAddress(req))) { send(req, res, 429, { error: 'too_many_requests' }, origin); return }
       const link = await this.store.create(route)
       send(req, res, 200, { ...link, url: `${shortOrigin(req)}/s/${link.code}` }, origin)
     } catch (error) {
