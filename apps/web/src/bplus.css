@@ -169,9 +169,9 @@
 .bplusDaily > :last-child { margin-left: auto; font-size: 22px; color: #9c7a2f; }
 
 .bplusSection { margin-top: 24px; }
-.bplusSection > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.bplusSection > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .bplusSection h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
-.bplusSection > header button { border: 0; background: none; color: var(--ui-muted); font-size: 12px; }
+.bplusSection > header button { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; color: var(--ui-muted); font-size: 12px; }
 .bplusShelf {
   display: flex;
   gap: 12px;
@@ -489,10 +489,10 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   -webkit-overflow-scrolling: touch;
 }
 .bplusSearchBar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
-.bplusSearchBack, .bplusSearchCancel { border: 0; background: none; color: var(--ui-text); font-size: 14px; }
+.bplusSearchBack, .bplusSearchCancel { min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; color: var(--ui-text); font-size: 14px; }
 .bplusSearchBack { display: grid; place-items: center; width: 44px; height: 44px; font-size: 30px; line-height: 1; }
-.bplusSearchClear { flex: 0 0 auto; width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--ui-raised); color: var(--ui-muted); font-size: 16px; line-height: 1; }
-.bplusSearchField { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); }
+.bplusSearchClear { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--ui-raised); color: var(--ui-muted); font-size: 16px; line-height: 1; }
+.bplusSearchField { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); }
 .bplusSearchField input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ui-text); font-size: 15px; outline: none; }
 .bplusSearchGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; margin-top: 10px; }
 .bplusSearchGrid .bplusCover { width: 100%; flex: none; }
@@ -531,7 +531,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusGameDetailBar { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin-bottom: 12px; text-align: center; font-weight: 800; }
 .bplusGameDetailBar button { border: 0; background: none; color: var(--ui-text); font-size: 30px; line-height: 1; }
 .bplusDetailHero .bplusDetailActions { display: flex; gap: 8px; margin-top: 16px; }
-.bplusDetailHero .bplusDetailActions .adm-button { min-height: 40px; }
+.bplusDetailHero .bplusDetailActions .adm-button { min-height: 44px; }
 .bplusDetailHero .uiText--tone-muted { color: rgb(230 255 249 / .7); }
 .bplusDetailSection { margin-top: 18px; padding: 16px; border: 1px solid var(--ui-border); border-radius: 20px; background: var(--ui-surface); }
 .bplusDetailSection h3 { margin: 0 0 8px; font-size: 15px; }
@@ -588,7 +588,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 @media (max-width: 420px) { .bplusNewGrid { gap: 12px 8px; } }
 .bplusRecentSearches { display: grid; gap: 6px; margin: 0 0 14px; }
 .bplusRecentSearches > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.bplusRecentSearches button { padding: 6px 12px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text); font-size: 12px; }
+.bplusRecentSearches button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text); font-size: 12px; }
 
 
 /* Pointer devices get a hover edge; touch relies on the press state. */
@@ -861,7 +861,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 .bplusInstallText { display: grid; flex: 1 1 160px; gap: 2px; min-width: 0; }
 .bplusInstallActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.bplusInstallClose { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ui-muted); font: inherit; font-size: 11px; }
+.bplusInstallClose { min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ui-muted); font: inherit; font-size: 11px; }
 
 .bplusFavoriteEmpty { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ui-raised); color: var(--ui-accent); font-size: 24px; }
 

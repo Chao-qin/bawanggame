@@ -106,6 +106,7 @@
 }
 .cloudCodeInput {
   width: 100%;
+  min-height: 44px;
   box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid var(--ui-line, #d8d2c4);
@@ -156,17 +157,23 @@
 .achievementBody small { color: var(--ui-muted); font-size: 11px; }
 .achievementTrack { display: block; height: 6px; margin-top: 3px; overflow: hidden; border-radius: 999px; background: var(--ui-raised); }
 .achievementTrack i { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); }
-.achievementState { flex: 0 0 auto; max-width: 74px; color: var(--ui-muted); font-size: 10px; text-align: right; }
+.achievementState { flex: 0 0 auto; max-width: 96px; white-space: nowrap; color: var(--ui-muted); font-size: 10px; text-align: right; }
 .achievementRow.isUnlocked .achievementState { color: var(--ui-accent); }
 
 /* Annual report: one dark cover card, then the same bars and rows as 统计 so the numbers read the same way. */
-.annualHero h2 { margin: 4px 0 2px; font-size: 44px; line-height: 1; letter-spacing: -.04em; }
+.annualHero { border-color: transparent; background: radial-gradient(120% 140% at 100% 0%, #0c5d5d 0%, transparent 58%), linear-gradient(135deg, #063238, #041b23 72%); color: #f4fffc; }
+.annualHero .uiText { color: #f4fffc; }
+.annualHero .uiText--tone-accent { color: #8ff5e0; }
+.annualHero .uiText--tone-muted { color: rgb(234 255 249 / .68); }
+.annualHero .annualStats { border-top-color: rgb(255 255 255 / .16); }
+.annualHero .annualStats span { color: rgb(234 255 249 / .62); }
+.annualHero h2 { margin: 4px 0 2px; font-size: 52px; line-height: 1; letter-spacing: -.04em; }
 .annualStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
 .annualStats b { display: block; font-size: 22px; line-height: 1.1; letter-spacing: -.03em; }
 .annualStats span { color: var(--ui-muted); font-size: 10px; }
 
 /* 潮汐值: decoration with an open formula; no purchase or lottery anywhere. */
-.tideHero { overflow: hidden; }
+.tideHero { overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--ui-accent) 10%, var(--ui-surface)), var(--ui-surface) 62%); }
 .tideScore { display: flex; align-items: baseline; gap: 6px; margin: 6px 0 2px; }
 .tideScore b { font-size: 56px; line-height: 1; letter-spacing: -.04em; color: var(--ui-accent); }
 .tideScore span { color: var(--ui-muted); font-size: 13px; }
