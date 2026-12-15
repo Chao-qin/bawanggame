@@ -159,7 +159,7 @@ export function SaveCenterPage({ deep = null }) {
     await rollbackImportSnapshot(snapshot, catalog.current)
     await removeImportSnapshot(snapshot.id)
     setSnapshot(null)
-    setNotice('已回滚到导入前快照')
+    setNotice('已回滚到操作前快照')
   })
 
   const dismissSnapshot = () => run('dismiss-snapshot', async () => {
