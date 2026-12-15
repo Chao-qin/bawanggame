@@ -1,9 +1,11 @@
 import { Button, Toast } from 'antd-mobile'
 import { useEffect, useMemo, useState } from 'react'
-import { evaluateAchievements, readUnlocks, recordUnlocks } from '../achievements.js'
+import { achievementValueText, evaluateAchievements, readUnlocks, recordUnlocks } from '../achievements.js'
 import { fetchRecent } from '../cloud.js'
 import { listFavorites } from '../favorites.js'
-import { noteCount } from '../notes.js'
+import { dailyStreak } from '../daily.js'
+import { netplayRoomCount } from '../netplay-local.js'
+import { nightPlaytime, platformPlaytime, totalPlaytime } from '../playtime.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { StateView } from './StateView.js'
@@ -12,6 +14,7 @@ import { Text } from './Text.js'
 import './settings-page.css'
 
 const PLATFORM_OF = (kind) => (kind === 'local-revival' ? 'maopao' : kind)
+const PLATFORMS = ['j2me', 'maopao', 'flash', 'html5', 'libretro']
 const percent = (value, goal) => Math.min(100, Math.round((value / Math.max(1, goal)) * 100))
 
 /** L1 成就: a fixed list checked against this device's real opens, saves, platforms, favourites and notes. */
@@ -31,8 +34,13 @@ export function AchievementsPage({ onOpenStats }) {
     opens: (plays || []).reduce((sum, item) => sum + (Number(item.count) || 1), 0),
     saves: (rows || []).length,
     platforms: new Set((plays || []).map((item) => PLATFORM_OF(item.kind))).size,
+    platforms10: PLATFORMS.filter((kind) => platformPlaytime(kind) + (kind === 'maopao' ? platformPlaytime('local-revival') : 0) >= 10 * 60 * 1000).length,
+    playMs: totalPlaytime(),
+    nightMs: nightPlaytime(),
     favorites: listFavorites().length,
-    notes: noteCount(),
+    netplayRooms: netplayRoomCount(),
+    dailyStreak: dailyStreak(),
+    finishedGames: 0,
   }), [plays, rows])
   const evaluated = useMemo(() => evaluateAchievements(stats), [stats])
   useEffect(() => {
@@ -49,7 +57,7 @@ export function AchievementsPage({ onOpenStats }) {
     <SurfaceCard padding="md">
       <Text size="label" tone="accent">成就</Text>
       <Text as="h2" size="title">本机成就墙</Text>
-      <Text size="meta" tone="muted">已解锁 {done} / {evaluated.length}。只根据这台设备上真实发生的打开、存档、收藏与笔记判定。</Text>
+      <Text size="meta" tone="muted">已解锁 {done} / {evaluated.length}。只根据这台设备上真实发生的打开、时长、存档、收藏、联机与每日完成判定。</Text>
       <div className="settingsChips">
         <Button size="small" fill="outline" onClick={onOpenStats}>查看游戏统计</Button>
       </div>
@@ -67,7 +75,7 @@ export function AchievementsPage({ onOpenStats }) {
               <i style={{ width: `${percent(item.value, item.goal)}%` }} />
             </span>
           </span>
-          <span className="achievementState">{at ? flashSaveStamp(at) : `${Math.min(item.value, item.goal)}/${item.goal}`}</span>
+          <span className="achievementState">{at ? flashSaveStamp(at) : achievementValueText(item)}</span>
         </div>
       })}
     </SurfaceCard>

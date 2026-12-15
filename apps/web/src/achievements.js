@@ -1,16 +1,17 @@
-// Achievements from real local behaviour only: opens, games, saves, platforms, favourites and notes. No hidden rule.
+// Achievements from real local behaviour only. The first nine follow the V2 blueprint: play, time, saves, platforms,
+// late nights, favourites, one room, a seven-day streak and an adapter-reported finish.
 export const ACHIEVEMENTS_KEY = 'xiaochao.achievements.v1'
 
 export const ACHIEVEMENTS = [
-  { id: 'first-play', title: '第一局', desc: '打开第一款游戏', metric: 'unique', goal: 1 },
-  { id: 'five-games', title: '五款入门', desc: '玩过 5 款不同的游戏', metric: 'unique', goal: 5 },
-  { id: 'twenty-games', title: '老玩家', desc: '玩过 20 款不同的游戏', metric: 'unique', goal: 20 },
-  { id: 'ten-opens', title: '再来一局', desc: '累计打开游戏 10 次', metric: 'opens', goal: 10 },
-  { id: 'first-save', title: '留下进度', desc: '拥有第一个存档', metric: 'saves', goal: 1 },
-  { id: 'five-saves', title: '存档习惯', desc: '拥有 5 个存档槽', metric: 'saves', goal: 5 },
-  { id: 'three-platforms', title: '跨平台', desc: '玩过 3 个平台的游戏', metric: 'platforms', goal: 3 },
-  { id: 'collector', title: '收藏家', desc: '收藏 3 款想玩的游戏', metric: 'favorites', goal: 3 },
-  { id: 'note-taker', title: '记事本', desc: '给一款游戏写了笔记', metric: 'notes', goal: 1 },
+  { id: 'first-play', title: '初次启程', desc: '第一次启动任意游戏', metric: 'unique', goal: 1, format: 'count' },
+  { id: 'ten-hours', title: '十小时', desc: '累计游玩 10 小时', metric: 'playMs', goal: 10 * 60 * 60 * 1000, format: 'time' },
+  { id: 'save-24', title: '存档收藏家', desc: '保存 24 个存档', metric: 'saves', goal: 24, format: 'count' },
+  { id: 'four-platforms', title: '平台探险家', desc: '在 4 个平台各玩 10 分钟', metric: 'platforms10', goal: 4, format: 'count' },
+  { id: 'night-owl', title: '夜猫子', desc: '凌晨 0–5 点游玩 30 分钟', metric: 'nightMs', goal: 30 * 60 * 1000, format: 'time' },
+  { id: 'collector-10', title: '收藏家', desc: '收藏 10 款游戏', metric: 'favorites', goal: 10, format: 'count' },
+  { id: 'netplay-one', title: '一起玩', desc: '成功进入一次联机房间', metric: 'netplayRooms', goal: 1, format: 'count' },
+  { id: 'streak-7', title: '连续 7 天', desc: '连续 7 天完成每日一局', metric: 'dailyStreak', goal: 7, format: 'count' },
+  { id: 'finisher', title: '通关者', desc: '由游戏适配器上报通关（尚未接入）', metric: 'finishedGames', goal: 1, format: 'count' },
 ]
 
 export function readUnlocks(storage = globalThis.localStorage) {
@@ -26,6 +27,16 @@ export function evaluateAchievements(stats = {}) {
     const value = Math.max(0, Number(stats[item.metric]) || 0)
     return { ...item, value, reached: value >= item.goal }
   })
+}
+
+/** A readable progress value: time in minutes/hours, everything else as count/goal. */
+export function achievementValueText(item) {
+  const value = Math.max(0, Number(item?.value) || 0)
+  if (item?.format === 'time') {
+    const minutes = Math.round(value / 60000)
+    return minutes >= 60 ? `${(minutes / 60).toFixed(1)} 小时` : `${minutes} 分钟`
+  }
+  return `${Math.min(value, item?.goal || 0)}/${item?.goal || 0}`
 }
 
 /** Stores first-reached dates and returns only the ones this call unlocked, for a one-time notice. */

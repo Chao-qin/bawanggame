@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addPlaytime, playtimeFor, startPlayClock } from './playtime.js'
+import { addHourSegment, addPlaytime, nightPlaytime, platformPlaytime, playtimeFor, startPlayClock, totalPlaytime } from './playtime.js'
 
 function memory(initial = {}) {
   const values = new Map(Object.entries(initial))
@@ -51,4 +51,22 @@ test('playtime accumulates per game and rejects nonsense', () => {
   addPlaytime('b', -5, new Date(), storage)
   assert.equal(playtimeFor('a', new Date(), storage), 3000)
   assert.equal(playtimeFor('b', new Date(), storage), 0)
+})
+test('totals and per-platform sums use the stored days', () => {
+  const storage = memory()
+  const day = new Date(2026, 11, 15, 12, 0, 0)
+  addPlaytime('j2me:server:a.jar', 1000, day, storage)
+  addPlaytime('flash:local:b.swf', 2000, day, storage)
+  addPlaytime('j2me:local:c.jar', 3000, new Date(2026, 11, 16, 12, 0, 0), storage)
+  assert.equal(totalPlaytime(storage), 6000)
+  assert.equal(platformPlaytime('j2me', storage), 4000)
+  assert.equal(platformPlaytime('flash', storage), 2000)
+})
+
+test('hour segments split at the boundary and the night window only counts 0–5', () => {
+  const storage = memory()
+  addHourSegment(new Date(2026, 11, 15, 23, 50, 0).getTime(), new Date(2026, 11, 16, 0, 20, 0).getTime(), storage)
+  assert.equal(nightPlaytime(storage), 20 * 60 * 1000)
+  addHourSegment(new Date(2026, 11, 15, 4, 40, 0).getTime(), new Date(2026, 11, 15, 5, 10, 0).getTime(), storage)
+  assert.equal(nightPlaytime(storage), 40 * 60 * 1000)
 })

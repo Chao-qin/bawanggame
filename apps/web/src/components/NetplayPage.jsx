@@ -2,6 +2,7 @@ import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { copyText } from '../clipboard.js'
 import { NETPLAY_MODES, NETPLAY_NETS, netplayUrl, readNetplayMessage, roomCode } from '../netplay.js'
+import { markNetplayRoom } from '../netplay-local.js'
 import { Chip } from './Chip.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
@@ -51,7 +52,7 @@ export function NetplayPage() {
     ws.onmessage = (event) => {
       const message = readNetplayMessage(event.data)
       if (!message) return
-      if (message.type === 'ready') { setAddr(message.addr); setStatus('ready'); setNotice('已进入房间大厅'); return }
+      if (message.type === 'ready') { setAddr(message.addr); setStatus('ready'); setNotice('已进入房间大厅'); markNetplayRoom(); return }
       if (message.type === 'peers') { setPeers({ count: message.count, list: message.list }); return }
       if (message.type === 'error') { setError(message.message); setStatus('error'); ws.close(); return }
     }
