@@ -333,3 +333,145 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusHero { min-height: 210px; border-radius: 22px; }
   .bplusHeroTitle { font-size: 30px; }
 }
+
+/* Library stats strip: counts are real (games, platforms, saves), not invented playtime. */
+.bplusStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 14px;
+}
+.bplusStats > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+}
+.bplusStats b { font-size: 19px; line-height: 1.1; letter-spacing: -.03em; }
+.bplusStats span { color: var(--ui-muted); font-size: 10px; }
+
+/* B+ profile hero. */
+.bplusProfileCard { overflow: hidden; }
+.bplusProfileTop { display: flex; align-items: center; gap: 12px; }
+.bplusAvatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: #eafff9;
+  font: 800 24px/1 var(--ui-display-font, system-ui);
+}
+.bplusProfileName { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.bplusSyncBadge { padding: 5px 9px; border-radius: 999px; background: #d9f7ee; color: #0b6f64; font-size: 10px; font-weight: 700; }
+.bplusProfileStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-border);
+}
+.bplusProfileStats > div { display: grid; gap: 2px; }
+.bplusProfileStats b { font-size: 18px; letter-spacing: -.03em; }
+.bplusProfileStats span { color: var(--ui-muted); font-size: 10px; }
+
+/* B+ save centre: storage ring, filter tabs and cover-like groups. */
+.saveCenter { width: min(760px, 100%); margin: 0 auto; }
+.saveIntroHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.saveStorageCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0a3039, #071f2b);
+  color: #f4fffc;
+}
+.saveStorageRing {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: conic-gradient(#2fe0c2 var(--save-pct), rgb(255 255 255 / .16) 0);
+}
+.saveStorageRing::before { content: ""; grid-area: 1/1; width: 48px; height: 48px; border-radius: 50%; background: #092b33; }
+.saveStorageRing b { grid-area: 1/1; z-index: 1; font-size: 12px; }
+.saveStorageText { display: grid; gap: 2px; min-width: 0; }
+.saveStorageText b { font-size: 13px; }
+.saveStorageText span { color: rgb(230 255 249 / .8); font-size: 11px; }
+.saveStorageText small { color: rgb(230 255 249 / .55); font-size: 10px; }
+.saveTabs { display: flex; gap: 6px; margin-top: 12px; }
+.saveTabs button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.saveTabs button.isActive { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
+.saveCenterGame { border-radius: 20px; }
+.saveCenterGameHead { padding: 12px 14px 8px; }
+.saveCenterGame .listRow { border-radius: 14px; }
+
+/* B+ game detail hero. */
+.bplusDetailHero {
+  position: relative;
+  overflow: hidden;
+  padding: 20px;
+  border-radius: 24px;
+  background: radial-gradient(120% 140% at 100% 0%, #167b73 0%, transparent 55%), linear-gradient(135deg, #0a3039, #061722);
+  color: #f4fffc;
+}
+.bplusDetailHero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / .12) 1px, transparent 1px);
+  background-size: 13px 13px;
+  opacity: .5;
+}
+.bplusDetailHero > * { position: relative; z-index: 1; }
+.bplusDetailHero h2 { margin: 10px 0 4px; font: 800 clamp(30px, 8vw, 44px)/1.05 var(--ui-display-font, system-ui); letter-spacing: -.04em; }
+.bplusDetailHero .uiText--label { color: #2fe0c2; }
+
+/* B+ store shelves: the same cover grid language as the library. */
+.storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.storeGrid .storeCard.adm-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.storeGrid .storeCardBody { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.storeGrid .storeCard .gameArtwork,
+.storeGrid .storeCard .flashCover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: rgb(255 255 255 / .75);
+  font-size: 42px;
+}
+.storeGrid .storeCard:nth-child(6n+2) .gameArtwork { background: linear-gradient(145deg, #d9552f, #451b14); }
+.storeGrid .storeCard:nth-child(6n+3) .gameArtwork { background: linear-gradient(145deg, #7d49c7, #241338); }
+.storeGrid .storeCard:nth-child(6n+4) .gameArtwork { background: linear-gradient(145deg, #719d38, #1c2a12); }
+.storeGrid .storeCard:nth-child(6n+5) .gameArtwork { background: linear-gradient(145deg, #c84478, #361020); }
+.storeGrid .storeCard:nth-child(6n) .gameArtwork { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.storeGrid .storeInfo { padding: 8px 2px 0; }
+.storeGrid .storeInfoTitle { font-size: 13px; }
+.storeGrid .storeInfoMeta { font-size: 10px; }
+.storeGrid .storeCard .downloadButton { justify-self: start; margin-top: 6px; min-height: 32px; font-size: 11px; }

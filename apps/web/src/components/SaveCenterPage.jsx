@@ -42,6 +42,7 @@ export function SaveCenterPage({ deep = null }) {
   const [preview, setPreview] = useState(null)
   const [snapshot, setSnapshot] = useState(null)
   const [report, setReport] = useState(null)
+  const [filter, setFilter] = useState('all')
   const [armed, setArmed] = useState('')
   const alarm = useRef(true)
   const file = useRef(null)
@@ -179,6 +180,7 @@ export function SaveCenterPage({ deep = null }) {
   }
 
   const shownRows = (rows || []).filter((row) => {
+    if (filter !== 'all' && row.kind !== filter) return false
     if (!deep?.platform) return true
     if (row.platform !== deep.platform) return false
     if (deep.gameKey && row.gameKey !== deep.gameKey) return false
@@ -188,11 +190,14 @@ export function SaveCenterPage({ deep = null }) {
   const groups = groupRows(shownRows)
   return <div className="saveCenter">
     <section className="saveCenterIntro">
-      <Text as="h2" size="title">本机存档</Text>
-      <Text tone="muted">各运行时共用一个列表。导出包会保留每个槽位里的多个文件；导入前会先比较时间，旧包不会覆盖更新的进度。</Text>
-      {capacity && <Text size="meta" tone="muted">
-        已用 {bytesText(capacity.usage)} / 可用 {bytesText(capacity.quota)} · 存档随站点数据清除，换机前请先导出
-      </Text>}
+      {capacity && <div className="saveStorageCard">
+        <div className="saveStorageRing" style={{ '--save-pct': `${Math.min(100, Math.max(1, Math.round((capacity.usage / Math.max(1, capacity.quota)) * 100)))}%` }}><b>{Math.min(100, Math.max(1, Math.round((capacity.usage / Math.max(1, capacity.quota)) * 100)))}%</b></div>
+        <div className="saveStorageText"><b>本机存档空间</b><span>{bytesText(capacity.usage)} / {bytesText(capacity.quota)}</span><small>{rows?.length ?? 0} 个槽 · 存档随站点数据清除</small></div>
+      </div>}
+      <Text tone="muted">导出包会保留每个槽位里的多个文件；导入前会先比较时间，旧包不会覆盖更新的进度。</Text>
+      <div className="saveTabs" role="tablist" aria-label="存档筛选">
+        {[['all', '全部'], ['auto', '自动'], ['manual', '手动']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'isActive' : ''} onClick={() => setFilter(id)}>{label}</button>)}
+      </div>
     </section>
 
     <div className="saveCenterToolbar">

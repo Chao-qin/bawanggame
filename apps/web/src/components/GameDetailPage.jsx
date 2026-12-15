@@ -32,15 +32,15 @@ export function GameDetailPage({ platform, gameKey, onOpenSaves }) {
   const newest = rows?.[0]
   const bytes = (rows || []).reduce((total, row) => total + (Number(row.bytes) || 0), 0)
   if (!valid) return <div className="settingsPage"><StateView state="error" title="游戏链接不完整" description="这个地址没有平台和游戏标识，请从存档中心重新进入。" /></div>
-  return <div className="settingsPage">
-    <SurfaceCard padding="md">
+  return <div className="settingsPage bplusDetail">
+    <div className="bplusDetailHero">
       <Text size="label" tone="accent">{PLATFORM_LABEL[platform] || platform}</Text>
-      <Text as="h2" size="title">{name}</Text>
+      <h2>{name}</h2>
       <Text size="meta" tone="muted">{rows === null ? '读取中…' : `${rows.length} 个存档槽 · ${bytesText(bytes)}${newest ? ` · 最近 ${flashSaveStamp(newest.at)}` : ''}`}</Text>
       <div className="settingsChips">
         <Button size="small" color="primary" onClick={onOpenSaves}>打开存档中心</Button>
       </div>
-    </SurfaceCard>
+    </div>
 
     {error && <StateView state="error" title="读取失败" description={error} />}
     {rows !== null && rows.length === 0 && <StateView state="empty" title="还没有这个游戏的存档" description="在游戏里保存一次进度，槽位就会出现在这里。" />}
