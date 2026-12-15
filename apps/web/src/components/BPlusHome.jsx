@@ -151,6 +151,7 @@ function BPlusHeroCarousel({ slides, onPlay }) {
         <span className="bplusHeroMeta">{slide.meta}</span>
         <strong className="bplusHeroTitle">{slide.game.name}</strong>
         <span className="bplusHeroSub">{slide.sub}</span>
+        <span className="bplusHeroArt" aria-hidden="true">{slide.game.iconUrl ? <img src={slide.game.iconUrl} alt="" /> : <b>{initialOf(slide.game)}</b>}</span>
         <span className="bplusPlay" aria-hidden="true">▶</span>
       </button>)}
     </div>
