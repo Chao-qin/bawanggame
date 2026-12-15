@@ -11,6 +11,7 @@ import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { readProfile } from '../profile.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { Text } from './Text.js'
+import { InstallGuideCard } from './InstallGuideCard.jsx'
 import '../bplus.css'
 
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 'HTML5', libretro: '经典主机', 'local-revival': 'MRP' }
@@ -228,6 +229,8 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile })
     {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : slides.length
       ? <BPlusHeroCarousel slides={slides} onPlay={onPlay} />
       : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}
+
+    <InstallGuideCard />
 
     {daily && <button type="button" className="bplusDaily" onClick={() => onPlay?.(daily)}>
       <span className="bplusDailyIcon" aria-hidden="true">日</span>
