@@ -835,3 +835,30 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 
 .bplusHomeHeadActions { display: flex; align-items: center; gap: 6px; }
 .bplusProfileActions { margin-top: 10px; }
+
+/* Install card: an offer, not an interstitial — it sits in the page and never covers the navigation. */
+.bplusInstallCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+}
+.bplusInstallArt {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: #eafff9;
+  font: 800 16px/1 var(--ui-display-font, system-ui);
+}
+.bplusInstallText { display: grid; flex: 1 1 160px; gap: 2px; min-width: 0; }
+.bplusInstallActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bplusInstallClose { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ui-muted); font: inherit; font-size: 11px; }
