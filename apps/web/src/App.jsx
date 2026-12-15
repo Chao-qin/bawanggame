@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile'
-import { ArrowsAltOutline, LeftOutline, SetOutline, ShrinkOutline } from 'antd-mobile-icons'
+import { ArrowsAltOutline, LeftOutline, SearchOutline, SetOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
@@ -19,6 +19,7 @@ import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
 import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { BPlusDiscover, BPlusHome } from './components/BPlusHome.jsx'
+import { BPlusSearch } from './components/BPlusSearch.jsx'
 import { BPlusNav } from './components/BPlusNav.jsx'
 import { DownloadAppButton } from './components/DownloadAppButton.jsx'
 import { AppDownloadGuide } from './components/AppDownloadGuide.jsx'
@@ -90,6 +91,7 @@ function routeForGame(game, tab) {
 
 function routePath(route) {
   if (route.type === 'home') return '/home'
+  if (route.type === 'search') return '/search'
   if (route.type === 'discover') return '/discover'
   if (route.type === 'keyboard-test') return '/test/keyboard'
   if (route.type === 'keyboard') return route.scheme ? '/keyboard/scheme/' + encodeURIComponent(route.scheme) : '/keyboard'
@@ -606,7 +608,9 @@ export default function App() {
   const params = useParams()
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
-  const routeType = location.pathname === '/home'
+  const routeType = location.pathname === '/search'
+    ? 'search'
+    : location.pathname === '/home'
     ? 'home'
     : location.pathname === '/discover'
       ? 'discover'
@@ -664,7 +668,9 @@ export default function App() {
           ? { type: 'admin' }
           : routeType === 'saves'
             ? { type: 'saves' }
-            : routeType === 'home'
+            : routeType === 'search'
+              ? { type: 'search' }
+              : routeType === 'home'
               ? { type: 'home' }
               : routeType === 'discover'
                 ? { type: 'discover' }
@@ -734,6 +740,7 @@ export default function App() {
   const lobbyTab = route.type === 'library' ? tab : null
   const homePage = route.type === 'home'
   const discoverPage = route.type === 'discover'
+  const searchPage = route.type === 'search'
   const shellPage = Boolean(lobbyTab) || homePage || discoverPage || profilePage
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
@@ -1009,6 +1016,9 @@ export default function App() {
         <div className="headerBar">
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
           <div className="headerActions" role="group" aria-label="快捷操作">
+            <Button className="headerAction" fill="none" onClick={() => navigate('/search')} aria-label="搜索游戏">
+              <SearchOutline />
+            </Button>
             <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="操作：按键方案、屏幕键盘与实体手柄">
               <KeyboardIcon />
             </Button>
@@ -1063,6 +1073,7 @@ export default function App() {
     {/* A framed runtime carries its own ball inside the frame, where it can stay in the letterbox around the game
         picture. The lobby's ball would sit on top of the frame as a second ball over the emulator. */}
     {!directGate && !(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
-    {!shellPage && <AppDownloadGuide variant="play" />}
+    {!shellPage && !searchPage && <AppDownloadGuide variant="play" />}
+    {searchPage && <BPlusSearch onPlay={startGame} onBack={closeSubPage} />}
   </>
 }

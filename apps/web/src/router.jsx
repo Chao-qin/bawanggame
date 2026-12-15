@@ -50,6 +50,7 @@ export function createApplicationRouter(runtimeFrame) {
         errorElement: <RouteFailure />,
         children: [
           { path: 'home' },
+          { path: 'search' },
           { path: 'discover' },
           { path: 'library/:tab?' },
           { path: 'play/:kind/*' },
