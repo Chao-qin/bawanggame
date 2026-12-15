@@ -24,11 +24,19 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
   }, [])
   const counts = (rows || []).reduce((total, row) => ({ ...total, [row.platform]: (total[row.platform] || 0) + 1 }), {})
   const latest = rows?.[0]
-  return <div className="settingsPage">
-    <SurfaceCard padding="md">
-      <Text size="label" tone="accent">本机玩家</Text>
-      <Text as="h2" size="title">游客</Text>
-      <Text size="meta" tone="muted">用同步码跨设备备份存档；不需要邮箱账号，收藏和设置仍只在这台设备上。</Text>
+  const used = storage ? Math.max(1, Math.round(storage.usage / 1024 / 1024)) : null
+  return <div className="settingsPage bplusProfile">
+    <SurfaceCard className="bplusProfileCard" padding="md">
+      <div className="bplusProfileTop">
+        <span className="bplusAvatar" aria-hidden="true">游</span>
+        <span className="bplusProfileName"><Text as="strong" size="title">游客玩家</Text><Text size="meta" tone="muted">本机 · 无需登录</Text></span>
+        <span className="bplusSyncBadge">同步码可用</span>
+      </div>
+      <div className="bplusProfileStats">
+        <div><b>{rows === null ? '—' : rows.length}</b><span>存档</span></div>
+        <div><b>{rows === null ? '—' : Object.keys(counts).length}</b><span>平台</span></div>
+        <div><b>{used === null ? '—' : `${used} MB`}</b><span>本机已用</span></div>
+      </div>
     </SurfaceCard>
 
     <SurfaceCard padding="none">

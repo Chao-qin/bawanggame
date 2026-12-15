@@ -23,8 +23,10 @@ import { GameArtwork, LibraryGameEntry, placeLabel, RecentGameEntry } from './Ga
 import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
 import { Text } from './Text.js'
 import { ContinuePlaying } from './ContinuePlaying.jsx'
+import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 
 const HISTORY_ROW_SIZE = 12
+const SAVE_PLATFORM = { j2me: 'j2me', maopao: 'mrp', flash: 'flash', html5: 'html5', libretro: 'libretro' }
 // The libraries games can be added to, from which files and from which store.
 const INSTALL_FILES = { j2me: '.jar', flash: '.swf' }
 const INSTALL_ACCEPT = { j2me: '.jar,.json,application/json', flash: '.swf,.json,application/x-shockwave-flash,application/json' }
@@ -81,8 +83,16 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const [picked, setPicked] = useState(() => new Set())
   const [removing, setRemoving] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [saveCount, setSaveCount] = useState(null)
   const confirm = useConfirm(active)
   const loading = server.loading || local.loading || localFlash.loading
+  const savePlatform = SAVE_PLATFORM[kind]
+  useEffect(() => {
+    let alive = true
+    if (!savePlatform) { setSaveCount(null); return undefined }
+    createSaveLibraryCatalog().list({ platform: savePlatform }).then((list) => { if (alive) setSaveCount(list.length) }).catch(() => { if (alive) setSaveCount(null) })
+    return () => { alive = false }
+  }, [savePlatform, localVersion])
   const failed = [server, local, localFlash].filter((source) => source.error)
   const settled = useRef(false)
   const shareRun = useRef(0)
@@ -316,6 +326,11 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   return (
     <section className="library">
       <ListHeading title={TAB_NAMES[kind]} />
+      {!kind.endsWith('-store') && kind !== 'store' && <div className="bplusStats">
+        <div><b>{all.length}</b><span>游戏</span></div>
+        <div><b>{new Set(all.map((game) => game.kind)).size || '—'}</b><span>平台</span></div>
+        <div><b>{saveCount ?? '—'}</b><span>存档</span></div>
+      </div>}
       <ContinuePlaying kind={kind} games={all} onPlay={handlePlay} onOpenSaves={() => { window.location.hash = '#/saves' }} />
       <nav className="libraryQuickLinks" aria-label="更多">
         <a href="#/settings">设置</a>
