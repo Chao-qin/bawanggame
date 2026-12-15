@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeAtomic } from '../reporting/report-store.js'
 
@@ -40,7 +40,9 @@ export function createSyncCode(bytes: (length: number) => Buffer = randomBytes) 
 }
 
 export function normalizeSyncCode(value: unknown) {
+  // Crockford folds the letters its alphabet omits, so a code copied as O/I/L can still be typed back in.
   const compact = String(value ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '')
+    .replace(/O/g, '0').replace(/[IL]/g, '1')
   return CODE.test(compact) ? compact : null
 }
 
@@ -86,6 +88,42 @@ export class SyncStore {
     this.maxBytes = Math.max(1024, Math.floor(options.maxBytes ?? 16 * 1024 * 1024))
     this.ttlMs = Math.max(60_000, Math.floor(options.ttlMs ?? 90 * 24 * 60 * 60 * 1000))
     this.now = options.now ?? Date.now
+    void this.sweep().catch(() => {})
+    // Accounts are only read when someone uses their code, so abandoned ones need their own periodic sweep.
+    const timer = setInterval(() => { void this.sweep().catch(() => {}) }, 60 * 60 * 1000)
+    timer.unref?.()
+  }
+
+  /** Drops expired packages and removes accounts whose last activity is past the TTL. */
+  async sweep(): Promise<void> {
+    let entries
+    try { entries = await readdir(this.directory, { withFileTypes: true }) } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+      throw error
+    }
+    const cutoff = this.now() - this.ttlMs
+    await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async (entry) => {
+      const directory = join(this.directory, entry.name)
+      let text: string
+      try { text = await readFile(join(directory, META), 'utf8') } catch { return }
+      let value: unknown
+      try { value = JSON.parse(text) } catch { return }
+      if (!isObject(value) || !Array.isArray(value.backups)) return
+      const meta = value as unknown as SyncAccount
+      const expired = meta.backups.filter((backup) => validBackup(backup) && backup.createdAt < cutoff)
+      const kept = meta.backups.filter((backup) => !expired.includes(backup))
+      if (expired.length) await Promise.all(expired.map((backup) => rm(join(directory, `backup-${backup.id}.json`), { force: true })))
+      const lastActivity = Math.max(meta.updatedAt || 0, meta.createdAt || 0, ...kept.map((backup) => backup.createdAt))
+      if (!kept.length && lastActivity < cutoff) {
+        await rm(directory, { recursive: true, force: true })
+        return
+      }
+      if (expired.length) {
+        meta.backups = kept
+        meta.updatedAt = this.now()
+        await this.persist(directory, meta)
+      }
+    }))
   }
 
   private accountDirectory(code: string) {
@@ -95,7 +133,10 @@ export class SyncStore {
   private serial<T>(key: string, operation: () => Promise<T>): Promise<T> {
     const previous = this.tails.get(key) || Promise.resolve()
     const next = previous.then(operation)
-    this.tails.set(key, next.catch(() => {}))
+    const tail = next.catch(() => {})
+    this.tails.set(key, tail)
+    // A settled chain has no one waiting on it: drop it instead of keeping one promise per code forever.
+    void tail.then(() => { if (this.tails.get(key) === tail) this.tails.delete(key) })
     return next
   }
 

@@ -1,11 +1,11 @@
 import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../src/app.module.js'
-import { SyncStore, SyncStoreError } from '../src/sync/sync-store.js'
+import { normalizeSyncCode, SyncStore, SyncStoreError } from '../src/sync/sync-store.js'
 
 const packageOf = (count = 1) => ({
   format: 'xiaochao-save-package', formatVersion: 2, app: 'xiaochao', profile: {}, settings: {},
@@ -85,6 +85,27 @@ describe('cloud backup HTTP API', () => {
     expect((await call('/__sync', { method: 'POST' })).status).toBe(201)
   })
 
+  it('blocks the sixth account creation from one address', async () => {
+    for (let index = 0; index < 5; index += 1) expect((await call('/__sync', { method: 'POST' })).status).toBe(201)
+    expect((await call('/__sync', { method: 'POST' })).status).toBe(429)
+  })
+
+  it('shares one delete budget across different backup ids', async () => {
+    const created = await call('/__sync', { method: 'POST' })
+    for (let index = 0; index < 60; index += 1) {
+      const id = String(index).padStart(18, '0')
+      await call(`/__sync/backups/${id}`, { method: 'DELETE', code: created.body.code })
+    }
+    // A per-URL key would never trip; the route key must answer 429 on the next id.
+    expect((await call(`/__sync/backups/${'9'.repeat(18)}`, { method: 'DELETE', code: created.body.code })).status).toBe(429)
+  })
+
+  it('folds Crockford look-alike letters back into digits', () => {
+    expect(normalizeSyncCode('oooo-oooo-oooo-oooo-oooo-oooo')).toBe('0'.repeat(24))
+    expect(normalizeSyncCode('iiii-iiii-iiii-iiii-iiii-iiii')).toBe('1'.repeat(24))
+    expect(normalizeSyncCode('llll-llll-llll-llll-llll-llll')).toBe('1'.repeat(24))
+  })
+
   it('deletes the whole account', async () => {
     const created = await call('/__sync', { method: 'POST' })
     expect((await call('/__sync', { method: 'DELETE', code: created.body.code })).status).toBe(200)
@@ -121,6 +142,15 @@ describe('SyncStore retention and expiry', () => {
     await store.put(code, { name: 'ok', slots: 1, packageText: '{"a":1}' })
     now += 60_001
     expect(await store.list(code)).toEqual([])
+  })
+
+  it('sweeps an abandoned account from disk after the TTL', async () => {
+    const store = new SyncStore(directory, { ttlMs: 60_000, now: () => now })
+    const { code } = await store.create()
+    await store.put(code, { name: 'old', slots: 1, packageText: '{"a":1}' })
+    now += 60_001
+    await store.sweep()
+    expect(await readdir(directory)).toEqual([])
   })
 
   it('does not reveal whether a code exists', async () => {

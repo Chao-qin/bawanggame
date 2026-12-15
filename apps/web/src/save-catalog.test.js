@@ -103,3 +103,15 @@ test('apply tells the adapter to replace an existing slot, and rollback can repl
   await applySaveImport({ apply: [{ slot: row({ slot: 'B' }) }] }, { catalog, replaceAll: true })
   assert.deepEqual(calls.map((call) => [call.name, call.replace]), [['A', true], ['B', true]])
 })
+
+test('a gameKey narrows rows even when the adapter ignores it', async () => {
+  const rows = [
+    { id: 'a', gameKey: 'g1', gameName: 'One', slot: 'A', at: 10, bytes: 5 },
+    { id: 'b', gameKey: 'flash:g2', gameName: 'Two', slot: 'B', at: 20, bytes: 6 },
+  ]
+  const catalog = createSaveCatalog([adapter('flash', rows)])
+  assert.deepEqual((await catalog.list({ platform: 'flash', gameKey: 'g1' })).map((item) => item.id), ['a'])
+  assert.deepEqual((await catalog.list({ platform: 'flash', gameKey: 'g2' })).map((item) => item.id), ['b'])
+  assert.deepEqual((await catalog.list({ platform: 'flash', gameKey: 'flash:g1' })).map((item) => item.id), ['a'])
+  assert.deepEqual(await catalog.list({ platform: 'flash', gameKey: 'g3' }), [])
+})

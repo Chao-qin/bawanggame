@@ -16,29 +16,39 @@ const toneOf = (game) => {
 }
 const initialOf = (game) => Array.from(String(game?.name || '游'))[0] || '游'
 
+// The catalogue is loaded once per app launch: home, discover and search all read the same list instead of firing
+// four catalogue requests on every visit.
+let catalogue = FLASH_GAMES.slice()
+let catalogueStarted = false
+const catalogueListeners = new Set()
+
+function startCatalogue() {
+  if (catalogueStarted) return
+  catalogueStarted = true
+  const seen = new Set(FLASH_GAMES.map((game) => `${game.kind}:${game.file}`))
+  for (const kind of ['j2me', 'maopao', 'html5', 'libretro']) {
+    fetchServerGames(kind).then((list) => {
+      let changed = false
+      for (const game of list) {
+        const key = `${game.kind}:${game.file}`
+        if (!game?.file || seen.has(key)) continue
+        seen.add(key)
+        catalogue.push(game)
+        changed = true
+      }
+      if (changed) for (const notify of catalogueListeners) notify()
+    }).catch(() => {})
+  }
+}
+
 export function useBPlusGames() {
-  // The bundled Flash games are local and must render immediately. A slow remote catalogue (the MRP hall is large)
-  // is merged in as it arrives instead of holding the whole home page behind it.
-  const [games, setGames] = useState(() => FLASH_GAMES.slice())
+  // Bundled Flash games render immediately; a slow remote catalogue is merged in as it arrives.
+  const [games, setGames] = useState(() => catalogue)
   useEffect(() => {
-    let alive = true
-    const seen = new Set(FLASH_GAMES.map((game) => `${game.kind}:${game.file}`))
-    const all = [...FLASH_GAMES]
-    const publish = () => { if (alive) setGames(all.slice()) }
-    for (const kind of ['j2me', 'maopao', 'html5', 'libretro']) {
-      fetchServerGames(kind).then((list) => {
-        let changed = false
-        for (const game of list) {
-          const key = `${game.kind}:${game.file}`
-          if (!game?.file || seen.has(key)) continue
-          seen.add(key)
-          all.push(game)
-          changed = true
-        }
-        if (changed) publish()
-      }).catch(() => {})
-    }
-    return () => { alive = false }
+    const notify = () => setGames(catalogue.slice())
+    catalogueListeners.add(notify)
+    startCatalogue()
+    return () => { catalogueListeners.delete(notify) }
   }, [])
   return games
 }

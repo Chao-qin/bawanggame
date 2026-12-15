@@ -55,7 +55,12 @@ export function createSaveCatalog(adapters = []) {
       const adapters = platform ? [adapterFor(platform)] : [...registry.values()]
       const groups = await Promise.all(adapters.map(async (adapter) => {
         const rows = await adapter.list(gameKey)
-        return (rows || []).map((row) => saveRow({ ...row, platform: adapter.platform, capabilities: adapter.capabilities }))
+        // Not every adapter narrows by gameKey (Flash/HTML5/libretro keep a whole platform), so the catalogue does it
+        // once for all of them. Flash rows carry `flash:<file>`, which a caller may pass with or without the prefix.
+        const wanted = gameKey ? String(gameKey) : ''
+        return (rows || [])
+          .filter((row) => !wanted || row?.gameKey === wanted || row?.gameKey === `flash:${wanted}` || `flash:${row?.gameKey}` === wanted)
+          .map((row) => saveRow({ ...row, platform: adapter.platform, capabilities: adapter.capabilities }))
       }))
       return groups.flat().sort((a, b) => b.at - a.at)
     },

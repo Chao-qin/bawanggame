@@ -2,6 +2,10 @@
 // server stores its hash, and the browser keeps it in localStorage. Losing the code loses access to the cloud copies.
 export const SYNC_CODE_KEY = 'xiaochao.sync.code.v1'
 export const CLOUD_MAX_BYTES = 16 * 1024 * 1024
+/** The packaged app is served by its own static host, which has no `/__sync` route; cloud backup is web-only. */
+export function cloudBackupAvailable(location = globalThis.location) {
+  try { return new URLSearchParams(location?.search || '').get('host') !== 'rn' } catch { return true }
+}
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const CODE = /^[0-9A-HJKMNP-TV-Z]{24}$/
 
@@ -48,6 +52,9 @@ function errorText(status, code, serverMessage = '') {
 }
 
 async function request(path, { code = '', method = 'GET', body, fetchImpl = (...args) => fetch(...args) } = {}) {
+  // A stalled upload must not leave every cloud button disabled forever: 45 s is longer than a 16 MB upload needs.
+  const controller = typeof AbortController === 'function' ? new AbortController() : null
+  const timer = controller ? setTimeout(() => controller.abort(), 45_000) : null
   let response
   try {
     response = await fetchImpl(path, {
@@ -58,9 +65,13 @@ async function request(path, { code = '', method = 'GET', body, fetchImpl = (...
         ...(code ? { authorization: `Bearer ${code}` } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(controller ? { signal: controller.signal } : {}),
     })
-  } catch {
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new CloudBackupError('云端备份超时，请稍后再试', { code: 'timeout' })
     throw new CloudBackupError('网络不可用，云端备份没有完成', { code: 'offline' })
+  } finally {
+    if (timer) clearTimeout(timer)
   }
   let data = null
   try { data = await response.json() } catch {}
@@ -72,7 +83,8 @@ async function request(path, { code = '', method = 'GET', body, fetchImpl = (...
 
 export async function createCloudAccount(fetchImpl) {
   const data = await request('/__sync', { method: 'POST', fetchImpl })
-  return { code: data.code, formatted: data.formatted }
+  if (!data || !normalizeSyncCode(data.code)) throw new CloudBackupError('云端返回的同步码不可用', { code: 'invalid_response' })
+  return { code: normalizeSyncCode(data.code), formatted: data.formatted || formatSyncCode(data.code) }
 }
 
 export async function listCloudBackups(code, fetchImpl) {

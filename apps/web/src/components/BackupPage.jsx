@@ -9,7 +9,7 @@ import { saveText } from '../local-backup.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { copyText } from '../clipboard.js'
 import {
-  createCloudAccount, deleteCloudAccount, deleteCloudBackup, downloadCloudBackup, formatSyncCode,
+  cloudBackupAvailable, createCloudAccount, deleteCloudAccount, deleteCloudBackup, downloadCloudBackup, formatSyncCode,
   forgetStoredSyncCode, listCloudBackups, normalizeSyncCode, readStoredSyncCode, storeSyncCode, uploadCloudBackup,
 } from '../cloud-backup.js'
 import { ListRow } from './ListRow.js'
@@ -255,7 +255,7 @@ export function BackupPage({ onOpenSaves }) {
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={readFile} />
     </SurfaceCard>
 
-    <SurfaceCard padding="md">
+    {cloudBackupAvailable() && <SurfaceCard padding="md">
       <Text size="label" tone="accent">云备份</Text>
       <Text as="h2" size="heading">同步码云备份</Text>
       <Text size="meta" tone="muted">生成一个同步码，在另一台设备输入即可取回备份。同步码就是唯一钥匙，请妥善保存；云端保留最近 3 份，90 天后自动清理。</Text>
@@ -291,7 +291,7 @@ export function BackupPage({ onOpenSaves }) {
       </>}
       {cloudError && <Text className="saveCenterError" role="alert" tone="danger">{cloudError}</Text>}
       {cloudNotice && <Text className="saveCenterNotice" role="status" tone="accent">{cloudNotice}</Text>}
-    </SurfaceCard>
+    </SurfaceCard>}
 
     {snapshot && <SurfaceCard padding="none">
       <ListRow title="导入前快照" subtitle={flashSaveStamp(snapshot.at)} meta="可回滚"

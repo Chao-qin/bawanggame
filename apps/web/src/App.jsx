@@ -748,22 +748,24 @@ export default function App() {
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
   const scrolls = useRef({})
+  // Home, discover and me share the same scroll container with the library tabs, so each shell page keeps its own place.
+  const scrollKey = lobbyTab || (homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : null)
   useLayoutEffect(() => {
-    if (!lobbyTab) {
+    if (!scrollKey) {
       // The hidden lobby lets go of the focus now, not in the middle of the game's player taking it.
       mainRef.current.blur()
       return undefined
     }
-    const restore = () => { mainRef.current.scrollTop = scrolls.current[lobbyTab] || 0 }
+    const restore = () => { mainRef.current.scrollTop = scrolls.current[scrollKey] || 0 }
     restore()
     // A WebView can clamp the first write before the newly shown pane has its height; the next frame has it.
     const frame = requestAnimationFrame(restore)
     // The page scrolls in here, not in the body: without the focus, page and arrow keys would scroll nothing.
     if (!document.activeElement || document.activeElement === document.body) mainRef.current.focus({ preventScroll: true })
     return () => cancelAnimationFrame(frame)
-  }, [lobbyTab])
+  }, [scrollKey])
   const keepScroll = (event) => {
-    if (event.target === mainRef.current && mainRef.current.clientHeight && lobbyTab) scrolls.current[lobbyTab] = mainRef.current.scrollTop
+    if (event.target === mainRef.current && mainRef.current.clientHeight && scrollKey) scrolls.current[scrollKey] = mainRef.current.scrollTop
   }
 
   useEffect(() => {
