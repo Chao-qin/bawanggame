@@ -210,7 +210,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   return <div className="bplusHome">
     <div className="bplusPageHead">
       <div>
-        <Text size="label" tone="accent">小潮霸王</Text>
+        <Text size="label" tone="accent">首页</Text>
         <Text as="h1" size="display">今天玩点什么？</Text>
       </div>
       <button type="button" className="bplusRoundAction" onClick={onOpenLibrary} aria-label="打开游戏库">＋</button>
