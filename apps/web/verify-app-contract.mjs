@@ -161,7 +161,7 @@ try {
   await sleep(300)
   await evaluate(`(() => { const main = document.querySelector('.main'); main.scrollTop = 120; document.querySelectorAll('.bplusPlatforms button')[1].click(); return true })()`)
   await sleep(1100)
-  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash 游戏').click(); true`)
+  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash').click(); true`)
   await sleep(1300)
   const restored = await evaluate(`document.querySelector('.main').scrollTop`)
   check('STATE-1 quick tab switch restores scrollTop', restored === 120, { restored })
@@ -169,7 +169,7 @@ try {
   // STATE-2: the active tab returns to the top.
   await evaluate(`document.querySelector('.main').scrollTop = 600; true`)
   await sleep(300)
-  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash 游戏').click(); true`)
+  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash').click(); true`)
   await sleep(900)
   const reselected = await evaluate(`document.querySelector('.main').scrollTop`)
   check('STATE-2 active tab tap returns to the top', reselected === 0, { reselected })
@@ -194,7 +194,7 @@ try {
   await sleep(1500)
   const afterRefresh = await evaluate(`(() => { const main = document.querySelector('.main'); return { top: main.scrollTop, max: main.scrollHeight - main.clientHeight } })()`)
   check('STATE-3 refresh keeps the scroll position', refreshed === true && afterRefresh.top > 0 && afterRefresh.top === Math.min(800, afterRefresh.max), { refreshed, afterRefresh })
-  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash 游戏').click(); true`)
+  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash').click(); true`)
   await waitFor(`document.querySelectorAll('.pane:not([hidden]) .card').length > 0`, 'the Flash library after the refresh check', 200)
   await sleep(500)
 
