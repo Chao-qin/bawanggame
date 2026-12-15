@@ -8,6 +8,7 @@ import { createSavePackage, parseSavePackage, savePackageFileName } from '../sav
 import { createdSlots, rollbackImportSnapshot } from '../save-import.js'
 import { latestImportSnapshot, removeImportSnapshot, saveImportSnapshot } from '../save-snapshots.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
+import { gameMissing, groupMissing, installedGameKeys } from '../save-orphans.js'
 import { saveText } from '../local-backup.js'
 import { Text } from './Text.js'
 import { StateView } from './StateView.js'
@@ -40,6 +41,7 @@ export function SaveCenterPage({ deep = null }) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState('')
   const [capacity, setCapacity] = useState(null)
+  const [installed, setInstalled] = useState(null)
   const [preview, setPreview] = useState(null)
   const [snapshot, setSnapshot] = useState(null)
   const [report, setReport] = useState(null)
@@ -61,6 +63,7 @@ export function SaveCenterPage({ deep = null }) {
     refresh()
     latestImportSnapshot().then((record) => { if (record && alarm.current) setSnapshot(record) }).catch(() => {})
     navigator.storage?.estimate?.().then((info) => { if (alarm.current) setCapacity(info) }).catch(() => {})
+    installedGameKeys().then((keys) => { if (alarm.current) setInstalled(keys) }).catch(() => { if (alarm.current) setInstalled(new Set()) })
     // Only once: the catalogue instance is stable for the life of the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -182,15 +185,17 @@ export function SaveCenterPage({ deep = null }) {
     })
   }
 
+  const orphanCount = (rows || []).filter((row) => gameMissing(row.platform, row.gameKey, installed) === true).length
   const shownRows = (rows || []).filter((row) => {
-    if (filter !== 'all' && row.kind !== filter) return false
+    if (filter === 'orphan' && gameMissing(row.platform, row.gameKey, installed) !== true) return false
+    else if (filter !== 'all' && filter !== 'orphan' && row.kind !== filter) return false
     if (!deep?.platform) return true
     if (row.platform !== deep.platform) return false
     if (deep.gameKey && row.gameKey !== deep.gameKey) return false
     if (deep.slot && row.slot !== deep.slot) return false
     return true
   })
-  const groups = groupRows(shownRows)
+  const groups = groupRows(shownRows).map((group) => ({ ...group, orphan: groupMissing(group, installed) }))
   return <div className="saveCenter">
     <section className="saveCenterIntro">
       {capacity && <div className="saveStorageCard">
@@ -198,8 +203,9 @@ export function SaveCenterPage({ deep = null }) {
         <div className="saveStorageText"><b>站点存储占用</b><span>{bytesText(capacity.usage)} / {bytesText(capacity.quota)}</span><small>{rows?.length ?? 0} 个槽 · 含站点缓存，随站点数据清除</small></div>
       </div>}
       <Text tone="muted">导出包会保留每个槽位里的多个文件；导入前会先比较时间，旧包不会覆盖更新的进度。</Text>
+      {orphanCount > 0 && <Text size="meta" tone="warning">有 {orphanCount} 个槽位的游戏已不在本机：仍可导出、删除或恢复到同一游戏的新安装。</Text>}
       <div className="saveTabs" role="tablist" aria-label="存档筛选">
-        {[['all', '全部'], ['auto', '自动'], ['manual', '手动']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'isActive' : ''} onClick={() => setFilter(id)}>{label}</button>)}
+        {[['all', '全部'], ['auto', '自动'], ['manual', '手动'], ['orphan', `游戏不在本机${orphanCount ? ` (${orphanCount})` : ''}`]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'isActive' : ''} onClick={() => setFilter(id)}>{label}</button>)}
       </div>
     </section>
 
@@ -261,12 +267,12 @@ export function SaveCenterPage({ deep = null }) {
       icon={<FolderOutline />}
       title={deep?.slot ? '这个存档不存在' : '还没有存档'}
       description={deep?.slot ? '它可能已被删除或属于另一台设备。' : '在游戏里保存一次进度，槽位就会出现在这里。'}
-    /> : groups.map((group) => <section className="saveCenterGame" key={`${group.platform}\n${group.gameKey}`}>
+    /> : groups.map((group) => <section className={`saveCenterGame${group.orphan ? ' isOrphan' : ''}`} key={`${group.platform}\n${group.gameKey}`}>
       <header className="saveCenterGameHead">
         <div>
           <Text as="a" href={`#/saves/${group.platform}/${encodeURIComponent(group.gameKey)}`} size="heading">{group.gameName || group.gameKey}</Text>
           <Text as="a" href={`#/games/${group.platform}/${encodeURIComponent(group.gameKey)}`} size="meta" tone="accent">详情</Text>
-          <Text size="meta" tone="muted">{PLATFORM_LABEL[group.platform] || group.platform} · {group.rows.length} 槽</Text>
+          <Text size="meta" tone="muted">{PLATFORM_LABEL[group.platform] || group.platform} · {group.rows.length} 槽{group.orphan ? ' · 游戏不在本机，存档仍可导出' : ''}</Text>
         </div>
         <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => run(`export-game:${group.gameKey}`, async () => {
           await exportSlots(group.rows, savePackageFileName(Date.now()))

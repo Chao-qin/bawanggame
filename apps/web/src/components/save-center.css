@@ -192,3 +192,7 @@
 .libraryQuickLinks a:active {
   color: var(--ui-accent);
 }
+
+/* A slot whose game file is gone stays usable: the warning is a marker, not a dead end. */
+.saveCenterGame.isOrphan { border-style: dashed; }
+.saveCenterGame.isOrphan .saveCenterGameHead { border-bottom-style: dashed; }
