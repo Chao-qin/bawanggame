@@ -82,3 +82,15 @@
 .keyboardSystem .adm-slider-thumb-icon { display: none; }
 .keyboardSystem .adm-slider-thumb { display: flex; align-items: center; justify-content: center; }
 .keyboardSystem .adm-slider-thumb::after { content: ''; width: 10px; height: 3px; border-radius: 2px; background: var(--ui-accent); }
+
+/* Scheme market: local presets, four per game type; the grid collapses to one column on narrow screens. */
+.schemeMarket { display: grid; gap: 14px; }
+.schemeMarketGroup { display: grid; gap: 8px; }
+.schemeMarketGroup > header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.schemeMarketGroup > header h2 { margin: 0; font-size: 15px; }
+.schemeMarketGroup > header span { color: var(--ui-muted); font-size: 11px; }
+.schemeMarketGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.schemeMarketCard { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); }
+.schemeMarketCard b { font-size: 13px; }
+.schemeMarketCard small { min-height: 30px; color: var(--ui-muted); font-size: 11px; line-height: 1.4; }
+.schemeMarketCard .adm-button { justify-self: start; margin-top: 2px; }
