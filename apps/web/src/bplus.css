@@ -862,3 +862,5 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusInstallText { display: grid; flex: 1 1 160px; gap: 2px; min-width: 0; }
 .bplusInstallActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bplusInstallClose { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ui-muted); font: inherit; font-size: 11px; }
+
+.bplusFavoriteEmpty { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ui-raised); color: var(--ui-accent); font-size: 24px; }
