@@ -1021,7 +1021,7 @@ export default function App() {
       <main ref={mainRef} className="main" tabIndex={-1} onScroll={keepScroll}>
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
-          {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} />}
+          {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} /></Suspense>}
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} onClick={() => switchTab(id)}>{label}</button>)}
