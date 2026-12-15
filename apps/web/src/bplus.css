@@ -475,3 +475,29 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeGrid .storeInfoTitle { font-size: 13px; }
 .storeGrid .storeInfoMeta { font-size: 10px; }
 .storeGrid .storeCard .downloadButton { justify-self: start; margin-top: 6px; min-height: 32px; font-size: 11px; }
+
+/* B+ global search. */
+.bplusSearchPage { width: min(760px, 100%); margin: 0 auto; padding: 4px 0 24px; }
+.bplusSearchBar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.bplusSearchBack, .bplusSearchCancel { border: 0; background: none; color: var(--ui-text); font-size: 14px; }
+.bplusSearchBack { display: grid; place-items: center; width: 36px; height: 40px; font-size: 30px; line-height: 1; }
+.bplusSearchField { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); }
+.bplusSearchField input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ui-text); font-size: 15px; outline: none; }
+.bplusSearchGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; margin-top: 10px; }
+.bplusSearchGrid .bplusCover { width: 100%; flex: none; }
+.bplusSearchEmpty { display: grid; gap: 4px; place-items: center; padding: 60px 16px; color: var(--ui-muted); text-align: center; }
+@media (max-width: 420px) { .bplusSearchGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Short landscape: the floating bar would cover the hero, so the bar takes its own row. */
+@media (max-height: 599px) and (orientation: landscape) {
+  .appShell.bplus .main { padding-bottom: 10px; }
+  .bplusNav {
+    position: static;
+    left: auto;
+    bottom: auto;
+    margin: 4px auto calc(6px + var(--safe-area-bottom, 0px));
+    transform: none;
+    width: min(560px, calc(100% - 24px));
+  }
+  .bplusNavItem { min-height: 42px; }
+}
