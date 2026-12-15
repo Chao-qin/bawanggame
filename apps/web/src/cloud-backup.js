@@ -39,10 +39,10 @@ export function forgetStoredSyncCode(storage = globalThis.localStorage) {
   try { storage?.removeItem(SYNC_CODE_KEY) } catch {}
 }
 
-function errorText(status, code) {
+function errorText(status, code, serverMessage = '') {
   if (status === 401) return '同步码不存在或已失效'
   if (status === 404) return '云备份不存在或已过期'
-  if (status === 413 || code === 'package_too_large') return '备份包超过 16 MB，无法上传'
+  if (status === 413 || code === 'package_too_large') return serverMessage || '备份包超过大小上限，无法上传'
   if (status === 429) return '操作太频繁，请稍后再试'
   return code === 'rate_limited' ? '操作太频繁，请稍后再试' : '云端备份操作失败'
 }
@@ -65,7 +65,7 @@ async function request(path, { code = '', method = 'GET', body, fetchImpl = (...
   let data = null
   try { data = await response.json() } catch {}
   if (!response.ok) {
-    throw new CloudBackupError(errorText(response.status, data?.error), { status: response.status, code: data?.error || '' })
+    throw new CloudBackupError(errorText(response.status, data?.error, data?.message), { status: response.status, code: data?.error || '' })
   }
   return data
 }

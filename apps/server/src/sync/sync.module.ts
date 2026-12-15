@@ -47,7 +47,9 @@ class SyncController {
   constructor(@Inject(SyncStore) private readonly store: SyncStore) {}
 
   private limited(req: IncomingMessage, res: ServerResponse, max: number, windowMs: number) {
-    if (this.limiter.allow(clientAddress(req), max, windowMs)) return false
+    // Each route has its own budget; otherwise a normal create → list → upload → list flow spends the create quota.
+    const path = new URL(req.url ?? '/', 'http://localhost').pathname
+    if (this.limiter.allow(`${req.method} ${path} ${clientAddress(req)}`, max, windowMs)) return false
     json(res, 429, { error: 'rate_limited', message: '操作太频繁，请稍后再试' })
     return true
   }

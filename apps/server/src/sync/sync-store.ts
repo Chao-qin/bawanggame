@@ -155,7 +155,10 @@ export class SyncStore {
   put(code: string, { name, slots, packageText }: { name: string; slots: number; packageText: string }): Promise<SyncBackup> {
     return this.serial(code, async () => {
       const bytes = Buffer.byteLength(packageText)
-      if (bytes > this.maxBytes) throw new SyncStoreError(413, 'package_too_large', `单个备份不能超过 ${Math.floor(this.maxBytes / 1024 / 1024)} MB`)
+      if (bytes > this.maxBytes) {
+        const limit = this.maxBytes >= 1024 * 1024 ? `${Math.floor(this.maxBytes / 1024 / 1024)} MB` : `${Math.floor(this.maxBytes / 1024)} KB`
+        throw new SyncStoreError(413, 'package_too_large', `单个备份不能超过 ${limit}`)
+      }
       const { directory, meta } = await this.load(code)
       const at = this.now()
       const backup: SyncBackup = {
