@@ -535,3 +535,33 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .player.bplusPlayer .runtimeToolbar .adm-button { color: #f2fffb; }
 .player.bplusPlayer .runtimeGame { color: #f2fffb; }
 .player.bplusPlayer .runtimeToolbarToggle { color: #f2fffb; }
+
+/* B+ discover platform tiles: the design's 2-up platform browser. */
+.bplusPlatformTiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bplusPlatformTile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 86px;
+  padding: 14px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: #f4fffc;
+  text-align: left;
+}
+.bplusPlatformTile span { font-size: 17px; font-weight: 800; }
+.bplusPlatformTile small { color: rgb(244 255 252 / .68); font-size: 11px; }
+.bplusPlatformTile.tone-coral { background: linear-gradient(145deg, #d9552f, #451b14); }
+.bplusPlatformTile.tone-violet { background: linear-gradient(145deg, #7d49c7, #241338); }
+.bplusPlatformTile.tone-lime { background: linear-gradient(145deg, #719d38, #1c2a12); }
+.bplusPlatformTile.tone-rose { background: linear-gradient(145deg, #c84478, #361020); }
+.bplusPlatformTile.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.bplusNewGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+.bplusNewGrid .bplusCover { width: 100%; flex: none; }
+@media (max-width: 420px) { .bplusNewGrid { gap: 12px 8px; } }
+.bplusRecentSearches { display: grid; gap: 6px; margin: 0 0 14px; }
+.bplusRecentSearches > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.bplusRecentSearches button { padding: 6px 12px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text); font-size: 12px; }

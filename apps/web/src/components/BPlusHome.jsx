@@ -120,7 +120,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 }
 
 /** B+ discover: one weekly pick and a shelf per platform. */
-export function BPlusDiscover({ onPlay, onOpenLibrary }) {
+export function BPlusDiscover({ onPlay, onOpenLibrary, onOpenPlatform }) {
   const games = useBPlusGames()
   const groups = useMemo(() => {
     const map = new Map()
@@ -140,9 +140,18 @@ export function BPlusDiscover({ onPlay, onOpenLibrary }) {
       <span className="bplusHeroSub">{weekly.desc || '和朋友一起，再来一局。'}</span>
       <span className="bplusPlay" aria-hidden="true">▶</span>
     </button>}
-    {games === null ? <div className="bplusSkeletonRow" /> : groups.map(([kind, list]) => <section className="bplusSection" key={kind}>
-      <header><h2>{PLATFORM_LABEL[kind] || kind}</h2><button type="button" onClick={onOpenLibrary}>游戏库 ›</button></header>
-      <div className="bplusShelf">{list.slice(0, 6).map((game, index) => <BPlusCover key={`${game.kind}:${game.file}`} game={game} index={index} onPlay={onPlay} />)}</div>
-    </section>)}
+    {games === null ? <div className="bplusSkeletonRow" /> : <section className="bplusSection">
+      <header><h2>按平台浏览</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>
+      <div className="bplusPlatformTiles">
+        {groups.map(([kind, list], index) => <button key={kind} type="button" className={`bplusPlatformTile tone-${TONES[index % TONES.length]}`} onClick={() => onOpenPlatform?.(kind)}>
+          <span>{PLATFORM_LABEL[kind] || kind}</span>
+          <small>{list.length} 款</small>
+        </button>)}
+      </div>
+    </section>}
+    {games === null ? <div className="bplusSkeletonRow" /> : <section className="bplusSection">
+      <header><h2>新上架</h2><button type="button" onClick={onOpenLibrary}>游戏库 ›</button></header>
+      <div className="bplusNewGrid">{(games || []).slice(0, 9).map((game, index) => <BPlusCover key={`${game.kind}:${game.file}`} game={game} index={index} onPlay={onPlay} />)}</div>
+    </section>}
   </div>
 }
