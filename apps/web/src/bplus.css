@@ -523,3 +523,15 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusSaveRow small { margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
 .bplusDetailHero .bplusDetailActions .adm-button { border: 0; background: #f8fffb; color: #092d2b; font-weight: 800; }
 .bplusDetailHero .bplusDetailActions .adm-button:last-child { background: rgb(255 255 255 / .14); color: #f4fffc; }
+
+/* B+ player: a dark stage and a floating glass top bar; the game keeps the whole frame. */
+.player.bplusPlayer { background: #050a0e; }
+.player.bplusPlayer .runtimeToolbar:not(.runtimeToolbarCollapsed) {
+  border-color: rgb(255 255 255 / .16);
+  background: rgb(9 20 28 / .58);
+  box-shadow: 0 12px 30px rgb(0 0 0 / .32), inset 0 1px 0 rgb(255 255 255 / .12);
+  color: #f2fffb;
+}
+.player.bplusPlayer .runtimeToolbar .adm-button { color: #f2fffb; }
+.player.bplusPlayer .runtimeGame { color: #f2fffb; }
+.player.bplusPlayer .runtimeToolbarToggle { color: #f2fffb; }
