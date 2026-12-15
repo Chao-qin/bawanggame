@@ -164,3 +164,19 @@
 .annualStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
 .annualStats b { display: block; font-size: 22px; line-height: 1.1; letter-spacing: -.03em; }
 .annualStats span { color: var(--ui-muted); font-size: 10px; }
+
+/* 潮汐值: decoration with an open formula; no purchase or lottery anywhere. */
+.tideHero { overflow: hidden; }
+.tideScore { display: flex; align-items: baseline; gap: 6px; margin: 6px 0 2px; }
+.tideScore b { font-size: 56px; line-height: 1; letter-spacing: -.04em; color: var(--ui-accent); }
+.tideScore span { color: var(--ui-muted); font-size: 13px; }
+.tideRule { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--ui-border); font-size: 12px; }
+.tideRule:first-of-type { border-top: 0; }
+.tideRule b { font-variant-numeric: tabular-nums; }
+.tideStickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; margin-top: 10px; }
+.tideSticker { display: grid; justify-items: center; gap: 2px; padding: 12px 6px; border: 1px dashed var(--ui-border); border-radius: 14px; color: var(--ui-muted); }
+.tideSticker > span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ui-raised); font-size: 22px; }
+.tideSticker b { font-size: 11px; }
+.tideSticker small { font-size: 10px; }
+.tideSticker.isUnlocked { border-style: solid; border-color: var(--ui-accent); color: var(--ui-text); }
+.tideSticker.isUnlocked > span { background: var(--ui-accent); color: var(--ui-accent-ink); }
