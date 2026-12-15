@@ -784,6 +784,19 @@ export default function App() {
     if (route.type === 'library') writeText('xiaochao-tab', route.tab)
   }, [route.type, route.tab])
 
+  // A store tab lives at the end of the chip row; keep the active one visible instead of leaving it off-screen.
+  useEffect(() => {
+    if (route.type !== 'library') return undefined
+    const frame = requestAnimationFrame(() => {
+      const bar = document.querySelector('.bplusPlatforms')
+      const active = bar?.querySelector('button[aria-current="page"]')
+      if (!bar || !active) return
+      const offset = active.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft
+      bar.scrollLeft = Math.max(0, offset - (bar.clientWidth - active.clientWidth) / 2)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [route.type, route.tab])
+
   useEffect(() => {
     if (routeType === 'library' && params.tab !== tab) navigate(routePath(routeForLibrary(tab)), { replace: true })
   }, [navigate, params.tab, routeType, tab])

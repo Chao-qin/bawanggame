@@ -75,15 +75,28 @@
   display: grid;
   justify-items: center;
   gap: 6px;
-  padding: 34px 16px;
-  border: 1px dashed var(--ui-border);
-  border-radius: var(--ui-radius-lg);
+  padding: 40px 20px;
+  border: 1px solid var(--ui-border);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 120% at 50% 0%, var(--ui-accent-soft) 0%, transparent 60%),
+    var(--ui-surface);
   color: var(--ui-muted);
   text-align: center;
 }
+.uiStateIcon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
 .uiState--error { border-color: color-mix(in srgb, var(--ui-danger) 40%, var(--ui-border)); }
 .uiState--offline { border-color: color-mix(in srgb, var(--ui-warning) 40%, var(--ui-border)); }
-.uiStateIcon svg { width: 34px; height: 34px; }
+.uiStateIcon svg { width: 30px; height: 30px; }
 .uiStateAction { margin-top: 4px; }
 .uiStateSpinner {
   width: 22px;

@@ -1,6 +1,7 @@
 import { Button } from 'antd-mobile'
 import { useState } from 'react'
 import { useUpdateNotices } from './UpdateNotices.jsx'
+import { BrandMark } from '../brand/Brand.jsx'
 import { StateView } from './StateView.js'
 import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
@@ -16,7 +17,7 @@ export function NoticesPage() {
   const shown = filter === 'unread' ? notices.entries.filter((item) => !notices.seen.has(item.id)) : notices.entries
   if (notices.status === 'error') return <StateView state="error" title="公告加载失败" description="检查网络后再试。" action={<Button size="small" fill="outline" onClick={notices.retry}>重试</Button>} />
   if (notices.status === 'loading' && !notices.entries.length) return <StateView state="loading" title="正在读取公告" />
-  if (!notices.entries.length) return <StateView state="empty" title="还没有公告" description="维护和版本通知会出现在这里。" />
+  if (!notices.entries.length) return <StateView state="empty" icon={<BrandMark />} title="还没有公告" description="维护和版本通知会出现在这里。" />
   return <div className="settingsPage">
     <div className="noticeFilterRow">
       <div className="noticeFilters" role="tablist" aria-label="公告筛选">
