@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from 'antd-mobile'
 import { j2meStorageId } from '../continue-playing.js'
+import { isFavorite, toggleFavorite } from '../favorites.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { useNativeBack } from '../native-back.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
@@ -26,6 +27,7 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
   useNativeBack(true, onBack, { escape: true })
   const [rows, setRows] = useState(null)
   const [tab, setTab] = useState('intro')
+  const [favorite, setFavorite] = useState(() => isFavorite(game))
   const platform = SAVE_PLATFORM[game.kind] || game.kind
   const gameKey = game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.kind === 'flash' ? `flash:${game.file}` : game.file
   useEffect(() => {
@@ -46,6 +48,7 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
       <Text size="meta" tone="muted">{[game.vendor, game.size ? sizeText(game.size) : '', game.local ? '本机' : '在线'].filter(Boolean).join(' · ')}</Text>
       <div className="bplusDetailActions">
         <Button color="primary" onClick={() => onPlay?.(game)}>{rows?.length ? '继续游戏' : '开始游戏'}</Button>
+        <Button fill="outline" onClick={() => setFavorite(toggleFavorite(game))}>{favorite ? '已收藏' : '想玩'}</Button>
         <Button fill="outline" onClick={onOpenSaves}>存档中心</Button>
       </div>
     </div>

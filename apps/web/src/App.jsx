@@ -25,6 +25,7 @@ import { StatsPage } from './components/StatsPage.jsx'
 import { ProfileEditPage } from './components/ProfileEditPage.jsx'
 import { AboutPage } from './components/AboutPage.jsx'
 import { PrivacyPage } from './components/PrivacyPage.jsx'
+import { FavoritesPage } from './components/FavoritesPage.jsx'
 import { BPlusNav } from './components/BPlusNav.jsx'
 import { DirectPlayGate } from './components/DirectPlayGate.jsx'
 import { DownloadTray } from './DownloadTray.jsx'
@@ -612,6 +613,8 @@ export default function App() {
   const query = new URLSearchParams(location.search)
   const routeType = location.pathname === '/stats'
     ? 'stats'
+    : location.pathname === '/favorites'
+    ? 'favorites'
     : location.pathname === '/about'
     ? 'about'
     : location.pathname === '/privacy'
@@ -684,6 +687,8 @@ export default function App() {
               ? { type: 'stats' }
               : routeType === 'profile'
                 ? { type: 'profile' }
+                : routeType === 'favorites'
+                  ? { type: 'favorites' }
                 : routeType === 'about'
                   ? { type: 'about' }
                   : routeType === 'privacy'
@@ -766,6 +771,7 @@ export default function App() {
   const profileEditPage = route.type === 'profile'
   const aboutPage = route.type === 'about'
   const privacyPage = route.type === 'privacy'
+  const favoritesPage = route.type === 'favorites'
   const searchPage = route.type === 'search'
   const gameDetailPage = route.type === 'game-detail'
   const shellPage = Boolean(lobbyTab) || homePage || discoverPage || profilePage
@@ -1047,7 +1053,7 @@ export default function App() {
     // A cold deep link has no stack: synthesize the page it belongs above instead of the remembered store tab.
     const parent = route.type === 'search' || route.type === 'game-detail' ? '/home'
       : route.type === 'saves' ? '/me'
-      : ['settings', 'device', 'backup', 'notices', 'downloads', 'stats', 'profile', 'about', 'privacy', 'keyboard', 'admin'].includes(route.type) ? '/me'
+      : ['settings', 'device', 'backup', 'notices', 'downloads', 'stats', 'profile', 'favorites', 'about', 'privacy', 'keyboard', 'admin'].includes(route.type) ? '/me'
       : routePath(route.scheme ? { type: 'keyboard' } : routeForLibrary(tab))
     navigate(parent, { replace: true })
   }, [navigate, route.scheme, route.type, tab])
@@ -1083,7 +1089,7 @@ export default function App() {
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} onOpenProfile={() => navigate('/me')} />}
           {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
-          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} /></Suspense>}
+          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} /></Suspense>}
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机', 'flash-store': 'Flash 商城', store: 'Java 商城' })[id] || label}</button>)}
           </nav>}
@@ -1126,6 +1132,7 @@ export default function App() {
     {!directGate && !(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
     {statsPage && <SubPage title="游戏统计" onBack={closeSubPage}><Suspense fallback={subPageLoading('游戏统计')}><StatsPage /></Suspense></SubPage>}
     {profileEditPage && <SubPage title="编辑资料" onBack={closeSubPage}><Suspense fallback={subPageLoading('编辑资料')}><ProfileEditPage onBack={closeSubPage} /></Suspense></SubPage>}
+    {favoritesPage && <SubPage title="收藏与想玩" onBack={closeSubPage}><Suspense fallback={subPageLoading('收藏与想玩')}><FavoritesPage onPlay={startGame} /></Suspense></SubPage>}
     {aboutPage && <SubPage title="关于" onBack={closeSubPage}><Suspense fallback={subPageLoading('关于')}><AboutPage onOpenPrivacy={() => navigate('/privacy')} /></Suspense></SubPage>}
     {privacyPage && <SubPage title="隐私说明" onBack={closeSubPage}><Suspense fallback={subPageLoading('隐私说明')}><PrivacyPage /></Suspense></SubPage>}
     {searchPage && <BPlusSearch onPlay={startGame} onBack={closeSubPage} />}
