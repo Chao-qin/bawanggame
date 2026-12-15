@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clearShortLinks, copyShareLink, createShortLink, shareApiUrl, shortLinkFor, warmShortLink } from './short-links.js'
+import { clearShortLinks, copyShareLink, createShortLink, SHORT_LINK_TTL_MS, shareApiUrl, shortLinkFor, warmShortLink } from './short-links.js'
 
 const route = '/play/j2me/a.jar?src=jar'
 const longUrl = 'https://bawanggame.asia/#/play/j2me/a.jar?src=jar'
@@ -75,6 +75,29 @@ test('forgets a failed request so the next share can try again', async () => {
   }
   assert.equal(await warmShortLink(route, options), '')
   assert.equal(await warmShortLink(route, options), shortUrl)
+  assert.equal(calls, 2)
+})
+
+test('re-asks the server when a prepared code is older than the cache TTL', async () => {
+  clearShortLinks()
+  let calls = 0
+  let clock = 1_000
+  const options = {
+    api: '/api/share-links',
+    now: () => clock,
+    fetchImpl: async () => {
+      calls += 1
+      return new Response(JSON.stringify({ url: `${shortUrl}-${calls}` }), { status: 200 })
+    },
+  }
+  assert.equal(await warmShortLink(route, options), `${shortUrl}-1`)
+  clock += SHORT_LINK_TTL_MS - 1
+  assert.equal(shortLinkFor(route, options), `${shortUrl}-1`)
+  assert.equal(calls, 1)
+  clock += 1
+  const refreshed = shortLinkFor(route, options)
+  assert.equal(typeof refreshed?.then, 'function')
+  assert.equal(await refreshed, `${shortUrl}-2`)
   assert.equal(calls, 2)
 })
 

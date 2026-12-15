@@ -23,6 +23,8 @@ test('every bundled Flash game ships a local icon', () => {
     icons.add(game.iconUrl)
     const icon = readFileSync(new URL(`../public${game.iconUrl}`, import.meta.url), 'utf8')
     assert.match(icon, /^<svg\b/)
+    assert.match(icon, /width="512"/)
+    assert.match(icon, /height="512"/)
     assert.match(icon, /viewBox="0 0 512 512"/)
   }
   assert.equal(icons.size, FLASH_GAMES.length)

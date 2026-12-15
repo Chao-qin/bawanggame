@@ -38,6 +38,14 @@ describe('ShareLinkStore', () => {
     expect(await store.resolve('not-a-code')).toBeUndefined()
   })
 
+  it('finds the code of a route without creating one', async () => {
+    const store = new ShareLinkStore(directory)
+    expect(await store.find(routeOne)).toBeUndefined()
+    const link = await store.create(routeOne)
+    expect(await store.find(routeOne)).toEqual(link)
+    expect(await store.find(routeTwo)).toBeUndefined()
+  })
+
   it('evicts the oldest links when the cap is reached', async () => {
     const store = new ShareLinkStore(directory, 2)
     const first = await store.create(routeOne)

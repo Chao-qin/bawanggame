@@ -99,6 +99,15 @@ export class ShareLinkStore {
     })
   }
 
+  /** The code a route already has, without creating one. Repeated prewarm/open requests must not spend the write budget. */
+  find(route: string): Promise<ShareLink | undefined> {
+    return this.serial(async () => {
+      await this.load()
+      const link = this.byRoute.get(route)
+      return link ? { ...link } : undefined
+    })
+  }
+
   /** Creates a code for `route`, or reuses the code an earlier share of the same route already has. */
   create(route: string): Promise<ShareLink> {
     return this.serial(async () => {

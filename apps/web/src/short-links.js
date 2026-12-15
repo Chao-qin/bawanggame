@@ -8,6 +8,9 @@ import { PUBLIC_SITE_URL } from './share-links.js'
 
 const SHARE_PATH = '/api/share-links'
 const TIMEOUT_MS = 2500
+// A prepared code stays valid while the store keeps it; this only stops a page left open for days from copying a code
+// evicted by the store cap or lost with an unpersisted deployment. Re-asking the server returns the same code.
+export const SHORT_LINK_TTL_MS = 24 * 60 * 60 * 1000
 // A long-lived page prepares one link per opened game menu; this only guards against unbounded growth.
 const CACHE_MAX = 64
 
@@ -64,9 +67,13 @@ const prepared = new Map()
  */
 export function warmShortLink(route, options = {}) {
   if (!route) return Promise.resolve('')
+  const now = options.now ?? Date.now
   const cached = prepared.get(route)
-  if (cached) return cached.url !== undefined ? Promise.resolve(cached.url) : cached.promise
-  const entry = { url: undefined, promise: undefined }
+  if (cached && now() - cached.at < SHORT_LINK_TTL_MS) {
+    return cached.url !== undefined ? Promise.resolve(cached.url) : cached.promise
+  }
+  if (cached) prepared.delete(route)
+  const entry = { url: undefined, promise: undefined, at: now() }
   entry.promise = createShortLink(route, options).then((url) => {
     entry.url = url
     if (!url) prepared.delete(route)
@@ -87,8 +94,10 @@ export function warmShortLink(route, options = {}) {
 /** The prepared short URL, or the request still producing it. A copy tap uses this to choose its one clipboard write. */
 export function shortLinkFor(route, options = {}) {
   if (!route) return ''
+  const now = options.now ?? Date.now
   const cached = prepared.get(route)
-  if (cached) return cached.url !== undefined ? cached.url : cached.promise
+  if (cached && now() - cached.at < SHORT_LINK_TTL_MS) return cached.url !== undefined ? cached.url : cached.promise
+  if (cached) prepared.delete(route)
   return warmShortLink(route, options)
 }
 
