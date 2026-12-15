@@ -48,7 +48,7 @@ function GameRow({ title, items, onOpen }) {
   )
 }
 
-function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, shareable, shortcut, onClose }) {
+function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDetail, shareable, shortcut, onClose }) {
   return <Sheet open={Boolean(game)} label="游戏选项" className="gameMenu" onClose={onClose}>
     {game && <>
       <div className="optionHead">
@@ -58,6 +58,7 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, shar
       </div>
       <div className="optionBody">
         <Button className="optionButton" color="primary" onClick={() => { onStart(game); onClose() }}>启动</Button>
+        <Button className="optionButton" onClick={() => { onDetail(game); onClose() }}>详情</Button>
         {shareable && <Button className="optionButton" onClick={() => { onShare(game); onClose() }}>复制链接</Button>}
         {shortcut && <Button className="optionButton" onClick={() => { onShortcut(game); onClose() }}>添加到桌面</Button>}
         {game.local && <Button className="optionButton" onClick={() => { onSelect(game); onClose() }}>选择</Button>}
@@ -397,6 +398,14 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         shareable={Boolean(shareSource(menuGame))}
         shortcut={canCreateGameShortcut()}
         onShare={shareGame}
+        onDetail={(game) => {
+          const params = new URLSearchParams({ name: game.name || game.file, tab: kind })
+          if (game.vendor) params.set('vendor', game.vendor)
+          if (game.desc) params.set('desc', game.desc)
+          if (game.size) params.set('size', String(game.size))
+          if (game.local) params.set('local', '1')
+          window.location.hash = `#/game/${encodeURIComponent(game.kind)}/${encodeURIComponent(game.file)}?${params}`
+        }}
         onShortcut={pinGame}
         onSelect={selectGame}
         onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : game.kind === 'flash' ? `卸载「${game.name}」及其存档？` : `卸载「${game.name}」？这会删除本机副本。`)}

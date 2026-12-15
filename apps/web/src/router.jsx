@@ -60,6 +60,7 @@ export function createApplicationRouter(runtimeFrame) {
           { path: 'me' },
           { path: 'device' },
           { path: 'backup' },
+          { path: 'game/:kind/*' },
           { path: 'games/:platform/:gameKey' },
           { path: 'notices' },
           { path: 'downloads' },

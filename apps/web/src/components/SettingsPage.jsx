@@ -38,6 +38,12 @@ export function SettingsPage({ onOpenSaves, onOpenProfile, onOpenBackup }) {
       </div>
     </SurfaceCard>
 
+    <SurfaceCard padding="none">
+      <ListRow title="布局方案" subtitle="B+ 现代媒体库：4 个主导航、封面卡与玻璃底栏" meta="当前" />
+      <ListRow title="密度" subtitle="舒适" meta="默认" />
+      <ListRow title="动效" subtitle="标准，遵循系统减少动态效果" meta="跟随系统" />
+    </SurfaceCard>
+
     <SurfaceCard padding="md">
       <Text as="h2" size="heading">默认键盘</Text>
       <Text size="meta" tone="muted">进入游戏后仍可在工具栏里开关和调整。</Text>
