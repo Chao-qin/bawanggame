@@ -310,6 +310,10 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         if (degrade(error)) job.loaded = 0
         else job.loaded = Number(job.loaded) || 0
       }
+      // A job saved by the earlier compressed-length bug keeps its old error text and a total smaller than the bytes
+      // that are actually stored. Repair the display; the next start also passes the catalog's real total.
+      if (job.error?.startsWith('下载内容不完整')) job.error = '下载没有完成，请检查网络后重试'
+      if (job.total && job.loaded > job.total && crossOrigin(job.url)) job.total = job.loaded
       if (job.status === DOWNLOAD_STATUS.downloading || job.status === DOWNLOAD_STATUS.queued) {
         // Another tab (or the runtime iframe) may still be writing this job; leave it alone. A job from this
         // session's previous document is ours, and an old job with no heartbeat is dead.

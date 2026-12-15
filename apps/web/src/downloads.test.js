@@ -645,3 +645,23 @@ test('a cross-origin mirror restarts instead of sending a Range it cannot prefli
     else delete globalThis.location
   }
 })
+
+test('restoring a legacy compressed-length failure repairs its total and message', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'runtime:mrp:legacy', kind: 'mrp', url: 'https://mirror.test/legacy.mrp', total: 6, loaded: 0, status: 'failed', error: '下载内容不完整（10/6）', client: 'test-tab', createdAt: now, updatedAt: now })
+  await store.append('runtime:mrp:legacy', 0, new Blob([all]))
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  Object.defineProperty(globalThis, 'location', { value: { origin: 'http://app.test', href: 'http://app.test/' }, configurable: true })
+  try {
+    const queue = manager(store, async () => { throw new Error('must not fetch') })
+    const restored = await queue.restore()
+    assert.equal(restored[0].total, all.length)
+    assert.equal(restored[0].error, '下载没有完成，请检查网络后重试')
+    await queue.cancel('runtime:mrp:legacy')
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'location', descriptor)
+    else delete globalThis.location
+  }
+})
