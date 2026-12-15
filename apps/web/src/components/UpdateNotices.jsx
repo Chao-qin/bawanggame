@@ -7,6 +7,7 @@ import { isEmbeddedHost } from '../online.js'
 import { cachedNotices, CHECK_INTERVAL_MS, hostDismissed, mergeDismissed, refreshNotices, rememberDismissed, resolveNoticesUrl, saveHostDismissed, selectNotices } from '../updates.js'
 import { browserStorage } from '../storage.js'
 import { StatusBanner } from './ListView.jsx'
+import { cleanReleaseText } from '../release-notes.js'
 import { Sheet } from './Sheet.jsx'
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || ''
@@ -29,7 +30,10 @@ function openExternal(url) {
   link.click()
 }
 
-const Body = ({ text }) => (text ? <div className="noticeBody">{text}</div> : null)
+const Body = ({ text }) => {
+  const clean = cleanReleaseText(text)
+  return clean ? <div className="noticeBody">{clean}</div> : null
+}
 
 function useNoticeIds(key, hostIds, saveHost) {
   const [ids, setIds] = useState(() => mergeDismissed(hostIds, readIds(key)))

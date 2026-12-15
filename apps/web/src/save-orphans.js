@@ -1,9 +1,9 @@
-// "Game not on this device": a save whose local game file is gone. Only platforms with a local file list can answer;
-// a streamed platform is never called orphaned just because it is not downloaded.
+// "Game not on this device": a save whose local game file is gone. Only the Java library can answer this: a Flash
+// save can belong to a bundled/server game that was never in the local store, so it is never called orphaned.
 import { j2meStorageId } from './continue-playing.js'
 import { list as listLocalFlash } from './localFlash.js'
 
-const LOCAL_PLATFORMS = new Set(['j2me', 'flash'])
+const LOCAL_PLATFORMS = new Set(['j2me'])
 
 export function installedKeyFor(kind, file) {
   if (kind === 'j2me') return `j2me:${j2meStorageId(file)}`
@@ -32,7 +32,7 @@ export async function installedGameKeys({ LocalJars = globalThis.LocalJars, list
   return keys
 }
 
-/** null means "this platform cannot know"; true/false are answers for j2me and flash. */
+/** null means "this platform cannot know"; only Java currently answers. */
 export function gameMissing(platform, gameKey, installed) {
   if (!LOCAL_PLATFORMS.has(platform) || !(installed instanceof Set)) return null
   const key = saveKey({ platform, gameKey })

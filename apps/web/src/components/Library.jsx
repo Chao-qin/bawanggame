@@ -10,7 +10,7 @@ import { filterGames } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { copyShareLink, warmShortLink } from '../short-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
-import { importGames } from '../local-backup.js'
+import { backupFileName, exportGames, importGames, saveText } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
 import { explain } from '../readable.js'
@@ -144,6 +144,21 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     setMenuGame(null)
     if (!removing) exitSelection()
   }, [active, removing])
+
+  async function backupLocalGames() {
+    if (busy || !localGames.length) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const text = await exportGames(kind)
+      await saveText(text, backupFileName(kind))
+      setNotice({ text: `已备份 ${localGames.length} 款本机游戏；用「添加」导入同一个文件即可恢复` })
+    } catch (error) {
+      setNotice({ text: `备份失败：${explain(error, '无法保存备份文件', 'backup')}`, failed: true })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function handlePlay(g) {
     onPlay(g)
@@ -336,6 +351,9 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       </a>
       <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
         <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
+        {installable && (
+          <Button size="small" fill="outline" disabled={busy || !localGames.length} onClick={backupLocalGames}>备份</Button>
+        )}
         {installable && (
           <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple data-library={kind} onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
