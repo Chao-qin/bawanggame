@@ -544,7 +544,7 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         const encoded = response.headers.get('content-encoding')
         const trustedLength = response.type !== 'cors' && !encoded
         const length = trustedLength ? Number(response.headers.get('content-length') || 0) : 0
-        if (length && !job.total) job.total = length
+        if (length) job.total = length
       }
       const etag = response.headers.get('etag')
       if (etag) job.etag = etag

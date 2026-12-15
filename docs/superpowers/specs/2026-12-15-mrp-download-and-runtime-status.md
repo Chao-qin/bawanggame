@@ -31,6 +31,7 @@
 - `RuntimeLoading`：品牌标记放在柔和底板中，下面是一行文案和细进度扫光，不再只是裸图标和文字。
 - `RuntimeFailure`：改为居中卡片：柔和危险色图标、标题「游戏暂时没有启动」、说明文字、主按钮「重试」和可选「返回大厅」。不再使用红色描边整个卡片。
 - 帧内运行时（MRP/MRP iframe）通过 `postMessage` 把 boot/failure 状态发给父页面，父页面加 `runtimeFrameStarting` / `runtimeFrameFailed`。启动和失败期间隐藏装 App 胶囊与下载球，避免遮挡和强制旋转下的错位。
+- iframe 内点击「重试」会整页重载，旧文档的 React cleanup 不会执行；父页面在收到新的 boot 或 ready 消息时主动清除 `runtimeFrameFailed`，避免恢复后装 App 胶囊一直不出现。
 - 启动/失败标记在运行时卸载或切换游戏时清理，避免父页面残留状态。
 
 ## 4. 验收

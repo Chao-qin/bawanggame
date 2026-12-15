@@ -665,3 +665,36 @@ test('restoring a legacy compressed-length failure repairs its total and message
     else delete globalThis.location
   }
 })
+
+test('a same-origin 200 response replaces a stale total with the new length', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const queue = manager(store, async () => new Response(all, { headers: { 'content-length': String(all.length) } }))
+  const { blob, job } = await queue.start({ id: 'jar:grown', url: '/jar/grown.jar', total: 6 })
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(job.total, all.length)
+  await queue.ack('jar:grown')
+})
+
+test('resuming after a restore repair finishes from the stored bytes without fetching', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'runtime:mrp:repair', kind: 'mrp', url: 'https://mirror.test/repair.mrp', total: 6, loaded: 0, status: 'failed', error: '下载内容不完整（10/6）', client: 'test-tab', createdAt: now, updatedAt: now })
+  await store.append('runtime:mrp:repair', 0, new Blob([all]))
+  let calls = 0
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  Object.defineProperty(globalThis, 'location', { value: { origin: 'http://app.test', href: 'http://app.test/' }, configurable: true })
+  try {
+    const queue = manager(store, async () => { calls += 1; throw new Error('must not fetch') })
+    await queue.restore()
+    const { blob, job } = await queue.resume('runtime:mrp:repair')
+    assert.equal(await blob.text(), 'abcdefghij')
+    assert.equal(job.status, 'ready')
+    assert.equal(calls, 0)
+    await queue.ack('runtime:mrp:repair')
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'location', descriptor)
+    else delete globalThis.location
+  }
+})

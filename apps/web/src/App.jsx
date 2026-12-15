@@ -7,6 +7,7 @@ import { MrpPlayer } from './runtime/MrpPlayer.jsx'
 import { LocalRevivalPlayer } from './runtime/LocalRevivalPlayer.jsx'
 import { FlashPlayer } from './runtime/FlashPlayer.jsx'
 import { RuntimeFailure, RuntimeLoading } from './runtime/RuntimeStatus.jsx'
+import { applyFrameStatus, clearFrameFailure } from './runtime/frame-status.js'
 import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
 import { RuntimeCapture, SchemeNotice } from './runtime/SchemePanel.jsx'
 import { BubbleGameIcon, FlashGameIcon, FlashStoreIcon, JavaGameIcon, JavaStoreIcon } from './components/PlatformIcons.jsx'
@@ -519,11 +520,10 @@ function RuntimeFrame({ route, nativeBackSignal, onBack, onCancelBack }) {
       if (event.data === RUNTIME_EXIT_MESSAGE) onBack()
       if (event.data === RUNTIME_CANCEL_EXIT_MESSAGE) onCancelBack?.()
       if (event.data?.type === 'xiaochao:runtime-flag') {
-        const flag = event.data.name === 'runtimeStarting' ? 'runtimeFrameStarting'
-          : event.data.name === 'runtimeFailed' ? 'runtimeFrameFailed' : null
-        if (flag) document.body.classList.toggle(flag, Boolean(event.data.active))
+        applyFrameStatus(document.body.classList, event.data.name, event.data.active)
       }
       if (event.data === RUNTIME_READY_MESSAGE) {
+        clearFrameFailure(document.body.classList)
         setFrameReady(true)
         syncInsets()
         event.source.focus()
