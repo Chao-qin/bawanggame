@@ -988,7 +988,10 @@ export default function App() {
 
   // Changes when a game is installed or removed on any page: every tab reads this device's games again.
   const [localVersion, setLocalVersion] = useState(0)
-  const onLocalChange = useCallback(() => setLocalVersion((value) => value + 1), [])
+  const onLocalChange = useCallback(() => {
+    setLocalVersion((value) => value + 1)
+    window.dispatchEvent(new CustomEvent('xiaochao:local-change'))
+  }, [])
   // The download center installs a recovered download outside the store; the library must notice that too.
   useEffect(() => {
     const changed = () => setLocalVersion((value) => value + 1)
@@ -1017,8 +1020,8 @@ export default function App() {
   // Refresh again when leaving the admin page, where notices may have just been published.
   const notices = useUpdateNotices(!adminPage)
   const [noticeCenterOpen, setNoticeCenterOpen] = useState(false)
-  const showNoticeCenter = Boolean(lobbyTab && noticeCenterOpen)
-  useEffect(() => { if (!lobbyTab) setNoticeCenterOpen(false) }, [lobbyTab])
+  const showNoticeCenter = Boolean(shellPage && noticeCenterOpen)
+  useEffect(() => { if (!shellPage) setNoticeCenterOpen(false) }, [shellPage])
 
   return <>
     <div className="appShell bplus" hidden={!shellPage}>
