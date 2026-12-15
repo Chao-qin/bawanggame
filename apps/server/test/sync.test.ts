@@ -135,6 +135,24 @@ describe('SyncStore retention and expiry', () => {
     expect(list.map((item) => item.name)).toEqual(['backup-3', 'backup-2', 'backup-1'])
   })
 
+  it('caps the whole account footprint across uploads', async () => {
+    const store = new SyncStore(directory, { maxBackups: 3, maxBytes: 1024, maxAccountBytes: 1500, now: () => now })
+    const { code } = await store.create()
+    await store.put(code, { name: 'one', slots: 1, packageText: 'x'.repeat(800) })
+    await expect(store.put(code, { name: 'two', slots: 1, packageText: 'x'.repeat(800) })).rejects.toMatchObject({ status: 409, code: 'account_full' })
+    expect(await store.list(code)).toHaveLength(1)
+  })
+
+  it('rotates old packages instead of refusing when the account cap allows it', async () => {
+    const store = new SyncStore(directory, { maxBackups: 3, maxBytes: 1024, maxAccountBytes: 3000, now: () => now })
+    const { code } = await store.create()
+    for (let index = 0; index < 4; index += 1) {
+      now += 1
+      await store.put(code, { name: `p-${index}`, slots: 1, packageText: 'x'.repeat(800) })
+    }
+    expect((await store.list(code)).map((item) => item.name)).toEqual(['p-3', 'p-2', 'p-1'])
+  })
+
   it('drops backups after the TTL and rejects a package over the byte limit', async () => {
     const store = new SyncStore(directory, { maxBackups: 3, maxBytes: 1024, ttlMs: 60_000, now: () => now })
     const { code } = await store.create()

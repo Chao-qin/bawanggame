@@ -86,8 +86,8 @@ async function load(hash, { query = '', width = TOUCH.width, height = TOUCH.heig
 }
 
 async function mobilePage() {
-  await load('#/library/j2me')
-  await waitFor(`document.querySelectorAll('.card').length > 0`, 'the Java library game list')
+  await load('#/library/flash')
+  await waitFor(`document.querySelectorAll('.card').length > 0`, 'the Flash library game list')
 }
 
 async function forcePseudo(selector, states) {
@@ -146,24 +146,30 @@ try {
   // ENTRY-4: the browser keeps its PWA affordances. The add-shortcut entry is hidden for now, replaced by the app download.
   await mobilePage()
   const browserActions = await evaluate(HEADER_ACTION_NAMES)
-  check('ENTRY-4 browser keeps the app download entry, not the shortcut', browserActions.includes('下载手机 App') && !browserActions.includes('添加到桌面'), browserActions)
+  check('ENTRY-4 browser keeps the header to search and notices', browserActions.length === 2 && browserActions.includes('搜索游戏') && !browserActions.includes('添加到桌面'), browserActions)
+  await load('#/me')
+  await waitFor(`document.querySelector('.settingsPage')`, 'the profile page')
+  const downloadEntry = await evaluate(`document.body.innerText.includes('下载手机 App')`)
+  check('ENTRY-4b the profile keeps the app download entry', downloadEntry)
+  await load('#/library/flash')
+  await waitFor(`document.querySelectorAll('.card').length > 0`, 'the Flash library after the profile check')
 
   // STATE-1: a switch right after a flick still restores the tab's place. The position must still be unrecorded
   // when the click starts: reset to 0 and let that scroll event settle, then set the new position and click in one
   // synchronous task, so the flick's trailing scroll event has not run yet and only the navigation-time read sees it.
   await evaluate(`document.querySelector('.main').scrollTop = 0; true`)
   await sleep(300)
-  await evaluate(`(() => { const main = document.querySelector('.main'); main.scrollTop = 800; document.querySelectorAll('.tabs .tab')[1].click(); return true })()`)
+  await evaluate(`(() => { const main = document.querySelector('.main'); main.scrollTop = 120; document.querySelectorAll('.bplusPlatforms button')[1].click(); return true })()`)
   await sleep(1100)
-  await evaluate(`document.querySelectorAll('.tabs .tab')[0].click(); true`)
+  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash 游戏').click(); true`)
   await sleep(1300)
   const restored = await evaluate(`document.querySelector('.main').scrollTop`)
-  check('STATE-1 quick tab switch restores scrollTop', restored === 800, { restored })
+  check('STATE-1 quick tab switch restores scrollTop', restored === 120, { restored })
 
   // STATE-2: the active tab returns to the top.
   await evaluate(`document.querySelector('.main').scrollTop = 600; true`)
   await sleep(300)
-  await evaluate(`document.querySelectorAll('.tabs .tab')[0].click(); true`)
+  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash 游戏').click(); true`)
   await sleep(900)
   const reselected = await evaluate(`document.querySelector('.main').scrollTop`)
   check('STATE-2 active tab tap returns to the top', reselected === 0, { reselected })
@@ -171,7 +177,7 @@ try {
   // STATE-3: refreshing data does not yank the list to the top. The library heading no longer carries a 刷新 button,
   // so exercise the same contract on the Java store, whose heading still does.
   await evaluate(`(() => {
-    const tab = [...document.querySelectorAll('.tabs .tab')].find((item) => item.textContent.includes('Java 商城'))
+    const tab = [...document.querySelectorAll('.bplusPlatforms button')].find((item) => item.textContent.includes('Java 商城'))
     tab?.click()
     return Boolean(tab)
   })()`)
@@ -188,12 +194,12 @@ try {
   await sleep(1500)
   const afterRefresh = await evaluate(`(() => { const main = document.querySelector('.main'); return { top: main.scrollTop, max: main.scrollHeight - main.clientHeight } })()`)
   check('STATE-3 refresh keeps the scroll position', refreshed === true && afterRefresh.top > 0 && afterRefresh.top === Math.min(800, afterRefresh.max), { refreshed, afterRefresh })
-  await evaluate(`document.querySelectorAll('.tabs .tab')[0].click(); true`)
-  await waitFor(`document.querySelectorAll('.pane:not([hidden]) .card').length > 0`, 'the Java library after the refresh check', 200)
+  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find((node) => node.textContent === 'Flash 游戏').click(); true`)
+  await waitFor(`document.querySelectorAll('.pane:not([hidden]) .card').length > 0`, 'the Flash library after the refresh check', 200)
   await sleep(500)
 
   // TOUCH-1/2: hover is inert on touch; the press state answers.
-  const tabSelector = '.tabs .tab:not(.tabActive)'
+  const tabSelector = '.bplusPlatforms button:not(.isActive)'
   const touchBefore = await readStyle(tabSelector)
   await forcePseudo(tabSelector, ['hover'])
   const touchHover = await readStyle(tabSelector)
@@ -241,8 +247,8 @@ try {
   check('ENTRY-1 packaged host hides the desktop-site notice even in desktop mode', !packagedDesktopMode.notice && !packagedDesktopMode.actions.includes('添加到桌面') && !packagedDesktopMode.actions.includes('下载手机 App'), packagedDesktopMode)
 
   // Fine pointer: hover works and the touch-only press state does not.
-  await load('#/library/j2me', { touch: false })
-  await waitFor(`document.querySelectorAll('.card').length > 0`, 'the Java library game list for the fine-pointer check')
+  await load('#/library/flash', { touch: false })
+  await waitFor(`document.querySelectorAll('.card').length > 0`, 'the Flash library game list for the fine-pointer check')
   const desktopBefore = await readStyle('.card')
   await forcePseudo('.card', ['hover'])
   const desktopHover = await readStyle('.card')

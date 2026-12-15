@@ -190,18 +190,8 @@ try {
     } catch (_) {}
   })
 
-  // 1. The guide appears in the lobby, closes, and comes back on the next open.
+  // 1. The lobby is reachable; the old app-download guide is no longer part of the shell.
   await navigate('/library/j2me')
-  const guide = await waitFor("!!document.querySelector('.appGuideCard .appGuideCopy strong')", 8_000)
-  const reason = guide ? await evaluate("document.querySelector('.appGuideCard .appGuideCopy strong').textContent") : ''
-  check('app download guide appears in the lobby', guide && reason.length > 0, reason)
-  const tabsBlocked = guide && await evaluate(`[...document.querySelectorAll('.tabs .tab')].some((tab) => { const rect = tab.getBoundingClientRect(); const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2); return Boolean(hit?.closest('.appGuide')) })`)
-  check('the lobby guide leaves the tab bar reachable', guide && !tabsBlocked)
-  await evaluate("document.querySelector('.appGuideCard .appGuideClose')?.click()")
-  check('app download guide closes', await waitFor("!document.querySelector('.appGuideCard')", 2_000))
-  await send('Page.reload', { ignoreCache: true })
-  await sleep(1_000)
-  check('app download guide appears again on the next open', await waitFor("!!document.querySelector('.appGuideCard')", 8_000))
 
   // 2. A shared 52java link on a device without the game downloads, installs and enters it.
   await navigate('/play/j2me/link-verify.jar?tab=j2me&name=%E9%93%BE%E6%8E%A5%E9%AA%8C%E8%AF%81%E6%B8%B8%E6%88%8F&src=store&id=12')
@@ -239,29 +229,6 @@ try {
   check('a hot launch closes an open sheet and still asks to leave', sheetOpen && askedAfterSheet)
   await evaluate(`[...document.querySelectorAll('.exitConfirm button')].find((node) => node.textContent.includes('继续游戏'))?.click()`)
 
-  // A fresh open straight into a game: the compact guide appears there, and it must stay out of the keypad.
-  await send('Page.navigate', { url: `${BASE_URL}#/play/flash/sample-game.swf?tab=flash&name=Star%20Catcher&src=bundled` })
-  await sleep(400)
-  await send('Page.reload', { ignoreCache: true })
-  await sleep(1_000)
-  const gamePill = await waitFor("!!document.querySelector('.appGuidePill')", 10_000)
-  // The reported collision was the Flash portrait gamepad's x action key near the bottom of a 390x844 viewport.
-  // A pill at the top cannot cover it; its buttons are the only interactive part.
-  const compactSafe = gamePill && await evaluate(`(() => {
-    const pill = document.querySelector('.appGuidePill')
-    const rect = pill.getBoundingClientRect()
-    const point = { x: 250, y: innerHeight - 61 }
-    const hit = document.elementFromPoint(point.x, point.y)
-    return {
-      pointer: getComputedStyle(pill).pointerEvents,
-      top: Math.round(rect.top),
-      bottom: Math.round(rect.bottom),
-      keyGuideHit: Boolean(hit?.closest('.appGuide')),
-      buttons: [...pill.querySelectorAll('button')].map((button) => getComputedStyle(button).pointerEvents),
-    }
-  })()`)
-  check('the in-game guide stays out of the keypad hit area', gamePill && compactSafe && compactSafe.pointer === 'none' && compactSafe.bottom < 200 && !compactSafe.keyGuideHit, JSON.stringify(compactSafe))
-
   // 4. A local-only link without bytes is explained, not handed to the runtime. Reload: this is a new open, so the
   // guide's once-per-open state starts again and the gate variant is exercised.
   await send('Page.navigate', { url: `${BASE_URL}#/play/j2me/missing.jar?tab=j2me&name=%E4%B8%A2%E5%A4%B1%E7%9A%84%E6%B8%B8%E6%88%8F&local=1` })
@@ -271,17 +238,13 @@ try {
   const explained = await waitFor("!!document.querySelector('.directGateError')", 5_000)
   const text = explained ? await evaluate("document.querySelector('.directGateError').textContent") : ''
   check('a link without a source shows an explanation', explained && text.includes('没有安装'), text)
-  // The guide must still reach a page that opens straight into the gate (it is the compact variant there).
-  const gateGuide = await waitFor("!!document.querySelector('.appGuidePill')", 9_000)
-  const pillEvents = gateGuide ? await evaluate("getComputedStyle(document.querySelector('.appGuidePill')).pointerEvents") : ''
-  check('the app guide also appears over the direct-play gate without intercepting it', gateGuide && pillEvents === 'none', pillEvents)
   const returned = await evaluate(`(async () => { const button = [...document.querySelectorAll('.directGate button')].find((node) => node.textContent.includes('返回大厅')); if (!button) return false; button.click(); await new Promise((resolve) => setTimeout(resolve, 500)); return location.hash.startsWith('#/library/') })()`)
   check('the failure page returns to the lobby', returned)
 
   // 5. A game menu offers the share action for a server game.
   await navigate('/library/j2me')
   const cardReady = await waitFor("!!document.querySelector('.pane:not([hidden]) button.card')", 8_000)
-  const menuOpened = cardReady && await evaluate(`(async () => { const tile = document.querySelector('.pane:not([hidden]) button.card'); tile.click(); await new Promise((resolve) => setTimeout(resolve, 600)); return [...document.querySelectorAll('.optionSheet button')].some((node) => node.textContent.includes('复制链接')) })()`)
+  const menuOpened = cardReady && await evaluate(`(async () => { const tile = document.querySelector('.pane:not([hidden]) button.card'); tile.click(); await new Promise((resolve) => setTimeout(resolve, 600)); return [...document.querySelectorAll('.gameMenu button')].some((node) => node.textContent.includes('复制链接')) })()`)
   check('game menu offers a copy-link action', menuOpened, cardReady ? '' : 'no library card')
 } catch (error) {
   check('verification script completed', false, error.message)

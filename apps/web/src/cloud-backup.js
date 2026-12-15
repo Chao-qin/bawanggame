@@ -20,6 +20,7 @@ export class CloudBackupError extends Error {
 
 export function normalizeSyncCode(value) {
   const compact = String(value ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '')
+    .replace(/O/g, '0').replace(/[IL]/g, '1')
   return CODE.test(compact) ? compact : ''
 }
 
@@ -44,6 +45,7 @@ export function forgetStoredSyncCode(storage = globalThis.localStorage) {
 }
 
 function errorText(status, code, serverMessage = '') {
+  if (code === 'account_full') return serverMessage || '云备份空间不足，请先删除旧备份'
   if (status === 401) return '同步码不存在或已失效'
   if (status === 404) return '云备份不存在或已过期'
   if (status === 413 || code === 'package_too_large') return serverMessage || '备份包超过大小上限，无法上传'
@@ -56,6 +58,7 @@ async function request(path, { code = '', method = 'GET', body, fetchImpl = (...
   const controller = typeof AbortController === 'function' ? new AbortController() : null
   const timer = controller ? setTimeout(() => controller.abort(), 45_000) : null
   let response
+  let data = null
   try {
     response = await fetchImpl(path, {
       method,
@@ -67,14 +70,14 @@ async function request(path, { code = '', method = 'GET', body, fetchImpl = (...
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       ...(controller ? { signal: controller.signal } : {}),
     })
+    // The body is part of the request: a download that stalls after its headers must still time out.
+    try { data = await response.json() } catch {}
   } catch (error) {
     if (error?.name === 'AbortError') throw new CloudBackupError('云端备份超时，请稍后再试', { code: 'timeout' })
     throw new CloudBackupError('网络不可用，云端备份没有完成', { code: 'offline' })
   } finally {
     if (timer) clearTimeout(timer)
   }
-  let data = null
-  try { data = await response.json() } catch {}
   if (!response.ok) {
     throw new CloudBackupError(errorText(response.status, data?.error, data?.message), { status: response.status, code: data?.error || '' })
   }

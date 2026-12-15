@@ -39,9 +39,9 @@ export function SettingsPage({ onOpenSaves, onOpenProfile, onOpenBackup }) {
     </SurfaceCard>
 
     <SurfaceCard padding="none">
-      <ListRow title="布局方案" subtitle="B+ 现代媒体库：4 个主导航、封面卡与玻璃底栏" meta="当前" />
-      <ListRow title="密度" subtitle="舒适" meta="默认" />
-      <ListRow title="动效" subtitle="标准，遵循系统减少动态效果" meta="跟随系统" />
+      <ListRow title="布局方案" subtitle="B+ 现代媒体库：4 个主导航、封面卡与玻璃底栏，随当前版本自动应用" meta="自动" />
+      <ListRow title="密度" subtitle="舒适，按屏幕宽度自动选择" meta="自动" />
+      <ListRow title="动效" subtitle="标准，遵循系统减少动态效果" meta="跟随系统 · 自动" />
     </SurfaceCard>
 
     <SurfaceCard padding="md">
