@@ -1,3 +1,4 @@
+import { Toast } from 'antd-mobile'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { validArtwork } from '../artwork.js'
 import { fetchServerGames } from '../games.js'
@@ -5,10 +6,13 @@ import { hasLocalJars } from '../lobby-data.js'
 import { list as listLocalFlash } from '../localFlash.js'
 import { shownText } from '../names.js'
 import { FLASH_GAMES } from '../flash-games.js'
-import { resolveGameForSave } from '../continue-playing.js'
+import { j2meStorageId, resolveGameForSave } from '../continue-playing.js'
 import { prefersReducedMotion } from '../motion.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { readProfile } from '../profile.js'
+import { DAILY_GOAL_MS, dateKey, dailyStreak, ensureDaily, gameDayKey, markDailyComplete, replaceDaily } from '../daily.js'
+import { playtimeFor } from '../playtime.js'
+import { buildDailyCard, saveShareCard } from '../share-card.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { Text } from './Text.js'
 import { InstallGuideCard } from './InstallGuideCard.jsx'
@@ -16,6 +20,16 @@ import { WeeklyChallengeCard } from './WeeklyChallengeCard.jsx'
 import '../bplus.css'
 
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 'HTML5', libretro: '经典主机', 'local-revival': 'MRP' }
+const SAVE_PLATFORM = { j2me: 'j2me', maopao: 'mrp', flash: 'flash', html5: 'html5', libretro: 'libretro' }
+const saveIdentity = (game) => ({
+  platform: SAVE_PLATFORM[game.kind] || game.kind,
+  gameKey: game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.kind === 'flash' ? `flash:${game.file}` : game.file,
+})
+const savedToday = (game, rows) => {
+  const { platform, gameKey } = saveIdentity(game)
+  const today = dateKey()
+  return (rows || []).some((row) => row.platform === platform && row.gameKey === gameKey && dateKey(new Date(Number(row.at) || 0)) === today)
+}
 const TONES = ['teal', 'coral', 'violet', 'lime', 'rose', 'amber']
 const toneOf = (game) => {
   let hash = 0
@@ -173,6 +187,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile })
   const games = useBPlusGames()
   const profile = readProfile()
   const [rows, setRows] = useState(null)
+  const [dailyState, setDailyState] = useState(null)
   useEffect(() => {
     let alive = true
     createSaveLibraryCatalog().list().then((list) => { if (alive) setRows(list || []) }).catch(() => { if (alive) setRows([]) })
@@ -191,7 +206,28 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile })
   }, [games, rows])
 
   const recommended = useMemo(() => (games || []).filter((game) => game !== hero?.game).slice(0, 8), [games, hero])
-  const daily = games?.length ? games[new Date().getDate() % games.length] : null
+  useEffect(() => { if (games?.length) setDailyState(ensureDaily(games)) }, [games])
+  const dailyGame = useMemo(() => {
+    if (!dailyState?.pickedKey) return games?.[0] || null
+    return (games || []).find((game) => gameDayKey(game) === dailyState.pickedKey) || dailyState.pickedGame || null
+  }, [dailyState, games])
+  const dailyMs = dailyGame ? playtimeFor(gameDayKey(dailyGame)) : 0
+  const dailyDone = Boolean(dailyState?.completedAt)
+  // Ten visible minutes, or a save made today for this game: both are real local facts, nothing is estimated.
+  useEffect(() => {
+    if (!dailyGame || !dailyState || dailyState.completedAt) return
+    const todayMs = playtimeFor(gameDayKey(dailyGame))
+    if (todayMs < DAILY_GOAL_MS && !savedToday(dailyGame, rows)) return
+    const result = markDailyComplete()
+    if (!result.completed) return
+    setDailyState(result.state)
+    Toast.show({ content: '今日完成 · 潮汐值 +1', duration: 3000 })
+  }, [dailyGame, dailyState, rows])
+  const swapDaily = () => {
+    const result = replaceDaily(games || [])
+    if (!result.ok) { Toast.show({ content: result.error }); return }
+    setDailyState(result.state)
+  }
   const recents = (rows || []).slice(0, 3).map((row) => ({ row, game: resolveGameForSave(row, games || []) }))
   const slides = useMemo(() => {
     const out = []
@@ -208,10 +244,10 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile })
       meta: hero.row ? `${flashSaveStamp(hero.row.at)} · ${hero.row.slot}` : '从游戏库挑一款经典',
       sub: hero.row ? (hero.row.platform === 'maopao' ? '自动备份已开启' : '存档保存在本机') : '即点即玩，无需安装',
     })
-    if (daily) push({ chip: '今日一局', game: daily, meta: `${PLATFORM_LABEL[daily.kind] || daily.kind} · 玩一局再走`, sub: daily.desc || '换一款，今天就玩它。' })
+    if (dailyGame) push({ chip: '今日一局', game: dailyGame, meta: `${PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · 玩一局再走`, sub: dailyGame.desc || '换一款，今天就玩它。' })
     for (const game of recommended) push({ chip: '为你推荐', game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '经典老游戏，打开就能玩。' })
     return out
-  }, [daily, hero, recommended])
+  }, [dailyGame, hero, recommended])
 
   return <div className="bplusHome">
     <div className="bplusPageHead">
@@ -233,11 +269,19 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile })
 
     <InstallGuideCard />
 
-    {daily && <button type="button" className="bplusDaily" onClick={() => onPlay?.(daily)}>
-      <span className="bplusDailyIcon" aria-hidden="true">日</span>
-      <span><b>今日一局 · {daily.name}</b><small>{PLATFORM_LABEL[daily.kind] || daily.kind} · 玩一局再走</small></span>
-      <span aria-hidden="true">›</span>
-    </button>}
+    {dailyGame && <div className={`bplusDaily${dailyDone ? ' isDone' : ''}`}>
+      <button type="button" className="bplusDailyMain" onClick={() => onPlay?.(dailyGame)}>
+        <span className="bplusDailyIcon" aria-hidden="true">{dailyDone ? '✓' : '日'}</span>
+        <span className="bplusDailyText"><b>今日一局 · {dailyGame.name}</b><small>{PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · {dailyDone ? `今日完成 · 连续 ${dailyStreak()} 天` : dailyMs > 0 ? `今天已玩 ${Math.floor(dailyMs / 60000)}/${DAILY_GOAL_MS / 60000} 分钟` : '玩满 10 分钟或完成一次存档'}</small></span>
+      </button>
+      <span className="bplusDailyActions">
+        {!dailyState?.offset && !dailyDone && <button type="button" className="bplusDailySwap" onClick={swapDaily}>换一个</button>}
+        {dailyDone && <button type="button" className="bplusDailySwap" onClick={async () => {
+          const ok = await saveShareCard(buildDailyCard({ date: dailyState.dateKey, game: dailyGame, streak: dailyStreak(), completed: true }), `xiaochao-daily-${dailyState.dateKey}.png`)
+          Toast.show({ content: ok ? '今日卡已保存为图片' : '无法生成今日卡' })
+        }}>今日卡</button>}
+      </span>
+    </div>}
 
     <WeeklyChallengeCard />
 

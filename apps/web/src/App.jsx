@@ -54,6 +54,7 @@ import { isEmbeddedHost } from './online.js'
 import { requestOrientation } from './orientation.js'
 import { RUNTIME_SHEET_EVENT } from './runtime/KeypadPiece.jsx'
 import { trackPlay } from './analytics.js'
+import { startPlayClock } from './playtime.js'
 import { readText, writeText } from './storage.js'
 
 const KeyboardTestPage = lazy(() => import('./keyboard/KeyboardTestPage.jsx').then((module) => ({ default: module.KeyboardTestPage })))
@@ -781,7 +782,12 @@ export default function App() {
   // One play per game entry, whichever document runs it (frame or app page); leaving the route ends it. A direct
   // link is not one yet: it is first turned into lobby + game entry (below), which then starts the play.
   const playedGame = location.state?.xiaochaoGameEntry ? game : null
-  useEffect(() => (playedGame ? trackPlay(playedGame) : undefined), [playedGame])
+  useEffect(() => {
+    if (!playedGame) return undefined
+    const endTracking = trackPlay(playedGame)
+    const stopClock = startPlayClock(playedGame)
+    return () => { endTracking(); stopClock() }
+  }, [playedGame])
 
   // The tabs stay mounted once they were opened, in one scroll container: each has its own place in it.
   const lobbyTab = route.type === 'library' ? tab : null

@@ -142,14 +142,25 @@
 .bplusDaily {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   width: 100%;
   margin-top: 14px;
-  padding: 12px 14px;
-  border: 0;
+  padding: 10px 10px 10px 14px;
   border-radius: 18px;
   background: #fff2c8;
   color: #4d3608;
+}
+.bplusDaily.isDone { background: color-mix(in srgb, var(--ui-accent) 16%, #fff2c8); }
+.bplusDailyMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
   text-align: left;
 }
 .bplusDailyIcon {
@@ -163,10 +174,27 @@
   color: #4a3100;
   font-weight: 800;
 }
+.bplusDaily.isDone .bplusDailyIcon { background: var(--ui-accent); color: var(--ui-accent-ink); }
+.bplusDailyText { min-width: 0; }
 .bplusDaily b, .bplusDaily small { display: block; }
-.bplusDaily b { font-size: 13px; }
+.bplusDaily b { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .bplusDaily small { margin-top: 3px; color: #7d5e1f; font-size: 11px; }
-.bplusDaily > :last-child { margin-left: auto; font-size: 22px; color: #9c7a2f; }
+.bplusDaily.isDone small { color: var(--ui-accent); }
+.bplusDailyActions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.bplusDailySwap {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid rgb(124 94 31 / .28);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .5);
+  color: #5d4515;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bplusDailySwap:disabled { opacity: .4; }
+.bplusDaily.isDone .bplusDailySwap { border-color: color-mix(in srgb, var(--ui-accent) 45%, transparent); color: var(--ui-accent); }
 
 .bplusSection { margin-top: 24px; }
 .bplusSection > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }

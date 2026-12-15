@@ -4,6 +4,7 @@ export const TIDE_RULES = [
   { id: 'saves', label: '存档槽', unit: '个', points: 2 },
   { id: 'achievements', label: '解锁成就', unit: '个', points: 3 },
   { id: 'weeks', label: '完成每周挑战', unit: '周', points: 5 },
+  { id: 'daily', label: '完成每日一局', unit: '天', points: 1 },
 ]
 
 export const STICKERS = [
