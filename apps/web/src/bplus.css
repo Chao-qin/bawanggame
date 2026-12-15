@@ -491,7 +491,8 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 .bplusSearchBar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .bplusSearchBack, .bplusSearchCancel { border: 0; background: none; color: var(--ui-text); font-size: 14px; }
-.bplusSearchBack { display: grid; place-items: center; width: 36px; height: 40px; font-size: 30px; line-height: 1; }
+.bplusSearchBack { display: grid; place-items: center; width: 44px; height: 44px; font-size: 30px; line-height: 1; }
+.bplusSearchClear { flex: 0 0 auto; width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--ui-raised); color: var(--ui-muted); font-size: 16px; line-height: 1; }
 .bplusSearchField { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); }
 .bplusSearchField input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ui-text); font-size: 15px; outline: none; }
 .bplusSearchGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; margin-top: 10px; }

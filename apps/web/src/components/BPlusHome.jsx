@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { validArtwork } from '../artwork.js'
 import { fetchServerGames } from '../games.js'
+import { hasLocalJars } from '../lobby-data.js'
+import { list as listLocalFlash } from '../localFlash.js'
+import { shownText } from '../names.js'
 import { FLASH_GAMES } from '../flash-games.js'
 import { resolveGameForSave } from '../continue-playing.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
@@ -17,28 +21,57 @@ const toneOf = (game) => {
 const initialOf = (game) => Array.from(String(game?.name || '游'))[0] || '游'
 
 // The catalogue is loaded once per app launch: home, discover and search all read the same list instead of firing
-// four catalogue requests on every visit.
+// four catalogue requests on every visit. Locally imported games join it, so 继续游戏 can resolve their saves.
 let catalogue = FLASH_GAMES.slice()
 let catalogueStarted = false
 const catalogueListeners = new Set()
+const catalogueKeys = new Set(FLASH_GAMES.map((game) => `${game.kind}:${game.file}`))
+
+function mergeGames(games) {
+  let changed = false
+  for (const game of games || []) {
+    const key = `${game.kind}:${game.file}`
+    if (!game?.file || catalogueKeys.has(key)) continue
+    catalogueKeys.add(key)
+    catalogue.push(game)
+    changed = true
+  }
+  if (changed) for (const notify of catalogueListeners) notify()
+}
+
+async function mergeLocalGames() {
+  const games = []
+  try {
+    if (hasLocalJars()) {
+      for (const info of await window.LocalJars.list()) {
+        if (!info?.file) continue
+        games.push({
+          kind: 'j2me', file: info.file, name: info.name || info.file, vendor: shownText(info.vendor),
+          size: info.data ? info.data.size : 0, iconUrl: info.icon ? URL.createObjectURL(info.icon) : null, local: true,
+        })
+      }
+    }
+  } catch {}
+  try {
+    const { records } = await listLocalFlash()
+    for (const record of records || []) {
+      games.push({
+        kind: 'flash', file: record.id, name: record.name, vendor: '', desc: record.description || '',
+        size: record.size, iconUrl: validArtwork(record.artwork) ? URL.createObjectURL(record.artwork) : null, local: true,
+      })
+    }
+  } catch {}
+  mergeGames(games)
+}
 
 function startCatalogue() {
   if (catalogueStarted) return
   catalogueStarted = true
-  const seen = new Set(FLASH_GAMES.map((game) => `${game.kind}:${game.file}`))
   for (const kind of ['j2me', 'maopao', 'html5', 'libretro']) {
-    fetchServerGames(kind).then((list) => {
-      let changed = false
-      for (const game of list) {
-        const key = `${game.kind}:${game.file}`
-        if (!game?.file || seen.has(key)) continue
-        seen.add(key)
-        catalogue.push(game)
-        changed = true
-      }
-      if (changed) for (const notify of catalogueListeners) notify()
-    }).catch(() => {})
+    fetchServerGames(kind).then((list) => mergeGames(list)).catch(() => {})
   }
+  void mergeLocalGames()
+  globalThis.window?.addEventListener?.('xiaochao:local-change', () => { void mergeLocalGames() })
 }
 
 export function useBPlusGames() {

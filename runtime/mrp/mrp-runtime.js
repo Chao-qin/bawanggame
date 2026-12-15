@@ -621,7 +621,10 @@
     if (payload.game !== saveGame) return Promise.reject(new Error('这是另一个游戏的存档'));
     var files = payload.files.map(function (file) {
       return { path: String(file.path || ''), data: saveBase64ToBytes(file.data) };
-    }).filter(function (file) { return file.path && file.data.length; });
+    }).filter(function (file) {
+      // A package cannot escape the game's virtual FS with `..` segments.
+      return file.path && file.data.length && file.path.split('/').indexOf('..') < 0;
+    });
     if (!files.length) return Promise.reject(new Error('存档没有数据'));
     var size = files.reduce(function (total, file) { return total + file.data.length; }, 0);
     if (size > SAVE_MAX_BYTES) return Promise.reject(new Error('游戏数据超过 32 MB，无法导入'));

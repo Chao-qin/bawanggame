@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clearBlobSaveArea, flashSaveScope, hostEntries, localFlashName, readSaveArea, relativeEntries, savedSize, writeSaveArea } from './flash-saves.js'
+import { clearBlobSaveArea, flashSaveScope, flashScopeOfSlot, hostEntries, localFlashName, readSaveArea, relativeEntries, savedSize, writeSaveArea } from './flash-saves.js'
 
 function storageOf(values) {
   const map = new Map(Object.entries(values))
@@ -80,6 +80,18 @@ test('a scoped save area stays on this host and matches a whole path segment', (
   assert.equal(storage.map.get('127.0.0.1/flash/game.swf/test'), 'D')
   assert.equal(storage.map.get('127.0.0.1/flash/my-game.swf/test'), 'B')
   assert.equal(storage.map.get('other/flash/game.swf/test'), 'C')
+})
+
+test('a slot derives its own game scope instead of clearing the host', () => {
+  const storage = enumerable({
+    '127.0.0.1/flash/sample-game.swf/highscore': 'old',
+    '127.0.0.1/flash/fruit-madness.swf/level': 'other game',
+  })
+  const entries = { '127.0.0.1/flash/sample-game.swf/highscore': 'new' }
+  assert.equal(flashScopeOfSlot(entries, location), 'sample-game.swf')
+  assert.equal(writeSaveArea(storage, location, entries, flashScopeOfSlot(entries, location)), true)
+  assert.equal(storage.map.get('127.0.0.1/flash/sample-game.swf/highscore'), 'new')
+  assert.equal(storage.map.get('127.0.0.1/flash/fruit-madness.swf/level'), 'other game')
 })
 
 test('a downloaded game gets a stable virtual movie name for its own saves', () => {

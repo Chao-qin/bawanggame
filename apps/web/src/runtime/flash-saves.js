@@ -255,10 +255,24 @@ export async function copyFlashSlot(key, name) {
   return copy
 }
 
+/** The SWF segment inside a slot's keys: restoring must replace one game, never the whole host's save area. */
+export function flashScopeOfSlot(entries, location = globalThis.location) {
+  const host = hostOf(location)
+  if (!host) return ''
+  for (const key of Object.keys(entries || {})) {
+    if (!key.startsWith(`${host}/`)) continue
+    const match = key.split('/').find((part) => /\.swf$/i.test(part))
+    if (match) return match
+  }
+  return ''
+}
+
 export async function restoreFlashSaves(key, { storage = globalThis.localStorage, location = globalThis.location, scope = '' } = {}) {
   const slot = await run('readonly', (store) => store.get(key))
   if (!slot || slot.format !== FLASH_SAVE_FORMAT) throw new Error('存档不存在')
-  if (!writeSaveArea(storage, location, slot.entries, scope)) throw new Error('本机存储不可用')
+  // An empty scope means "every key on this host", which would delete every other Flash game's saves.
+  const own = scope || flashScopeOfSlot(slot.entries, location)
+  if (!writeSaveArea(storage, location, slot.entries, own)) throw new Error('本机存储不可用')
   return slot
 }
 
