@@ -145,3 +145,16 @@
 .saveTimelineTop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .saveTimelineTop b { font-size: 13px; }
 .saveTimelineTop span, .saveTimelineBody small { color: var(--ui-muted); font-size: 11px; }
+
+/* Achievement wall: the state column is a date once unlocked, progress before that. */
+.achievementRow { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--ui-border); }
+.achievementRow:first-child { border-top: 0; }
+.achievementMark { display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--ui-border); color: var(--ui-muted); font-weight: 800; }
+.achievementRow.isUnlocked .achievementMark { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--ui-accent-ink); }
+.achievementBody { display: grid; flex: 1 1 auto; gap: 3px; min-width: 0; }
+.achievementBody b { font-size: 13px; }
+.achievementBody small { color: var(--ui-muted); font-size: 11px; }
+.achievementTrack { display: block; height: 6px; margin-top: 3px; overflow: hidden; border-radius: 999px; background: var(--ui-raised); }
+.achievementTrack i { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); }
+.achievementState { flex: 0 0 auto; max-width: 74px; color: var(--ui-muted); font-size: 10px; text-align: right; }
+.achievementRow.isUnlocked .achievementState { color: var(--ui-accent); }
