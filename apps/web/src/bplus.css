@@ -864,3 +864,16 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusInstallClose { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ui-muted); font: inherit; font-size: 11px; }
 
 .bplusFavoriteEmpty { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ui-raised); color: var(--ui-accent); font-size: 24px; }
+
+.bplusNoteInput {
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  resize: vertical;
+}
+.bplusNoteInput:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }

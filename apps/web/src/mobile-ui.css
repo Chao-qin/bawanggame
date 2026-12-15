@@ -506,11 +506,11 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   min-width: 0;
 }
 .search .adm-input { --font-size: 16px; }
-:is(.appShell, .subPage, .optionSheet, .exitBox) .adm-button {
+:is(.appShell, .subPage, .optionSheet, .exitBox, .bplusGameDetail, .bplusSearchPage) .adm-button {
   --border-radius: var(--ui-radius-md);
   min-height: var(--ui-control-size);
 }
-:is(.appShell, .subPage, .optionSheet, .installShortcutMessage, .player) .adm-button-primary:not(.adm-button-fill-outline, .adm-button-fill-none) {
+:is(.appShell, .subPage, .optionSheet, .installShortcutMessage, .player, .bplusGameDetail, .bplusSearchPage) .adm-button-primary:not(.adm-button-fill-outline, .adm-button-fill-none) {
   background-color: var(--ui-accent);
   color: var(--ui-accent-ink);
   font-weight: 700;
