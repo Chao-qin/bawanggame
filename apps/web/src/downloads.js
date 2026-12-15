@@ -203,6 +203,16 @@ export function parseContentRange(value) {
   }
 }
 
+/** A cross-origin mirror may not allow the Range header through its CORS preflight (GitHub Pages answers 405). */
+function crossOrigin(url) {
+  try {
+    const origin = globalThis.location?.origin
+    return Boolean(origin && new URL(url, origin).origin !== origin)
+  } catch {
+    return false
+  }
+}
+
 const copy = (job) => ({ ...job })
 
 /** Survives a reload (so the next document recognizes its own interrupted job) but not another tab. */
@@ -471,8 +481,15 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       }
       const headers = {}
       if (job.loaded > 0) {
-        headers.Range = `bytes=${job.loaded}-`
-        if (job.etag) headers['If-Range'] = job.etag
+        if (crossOrigin(job.url)) {
+          // The mirror's CORS preflight rejects Range; restart this small file instead of failing every retry.
+          await discardChunks(job)
+          restarted = true
+          Object.assign(job, { restarted: true, error: '该来源不支持断点续传，已重新开始' })
+        } else {
+          headers.Range = `bytes=${job.loaded}-`
+          if (job.etag) headers['If-Range'] = job.etag
+        }
       }
       const response = await fetchImpl(job.url, { headers, signal: controller.signal, credentials: 'omit' })
       if (response.status === 416 && job.loaded > 0) {
@@ -515,17 +532,23 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
           throw downloadError('range_mismatch', '服务器返回的下载区间不一致，请重试')
         }
         if (range.total) job.total = range.total
-      } else if (!response.headers.get('content-encoding')) {
-        const length = Number(response.headers.get('content-length') || 0)
-        if (length) job.total = length
+      } else {
+        // Content-Length is only the file's size when the body is not encoded and the response is same-origin. A
+        // cross-origin CORS response hides Content-Encoding (GitHub Pages gzips the MRP mirror), so its Content-Length
+        // is the compressed size while fetch delivers the decoded bytes. A caller-provided total or the final blob
+        // size is the only trustworthy check there.
+        const encoded = response.headers.get('content-encoding')
+        const trustedLength = response.type !== 'cors' && !encoded
+        const length = trustedLength ? Number(response.headers.get('content-length') || 0) : 0
+        if (length && !job.total) job.total = length
       }
       const etag = response.headers.get('etag')
       if (etag) job.etag = etag
       job.restarted = restarted || undefined
       setJob(job, { total: job.total })
 
-      // fetch decompresses a gzip body; content-length then describes other bytes than the reader delivers.
-      const expectedBytes = response.headers.get('content-encoding') ? 0 : Number(response.headers.get('content-length') || 0)
+      const trustedLength = response.type !== 'cors' && !response.headers.get('content-encoding')
+      const expectedBytes = trustedLength ? Number(response.headers.get('content-length') || 0) : 0
       let receivedBytes = 0
       let offset = job.loaded
       if (!response.body) {
@@ -552,11 +575,11 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
       }
 
       if (expectedBytes && receivedBytes !== expectedBytes) {
-        throw downloadError('incomplete', `下载内容不完整（${receivedBytes}/${expectedBytes}）`)
+        throw downloadError('incomplete', '下载没有完成，请检查网络后重试', new Error(`下载内容不完整（${receivedBytes}/${expectedBytes}）`))
       }
       const blob = storage ? await storage.blob(job.id) : new Blob([])
       if (job.total && blob.size !== job.total) {
-        throw downloadError('incomplete', `下载内容不完整（${blob.size}/${job.total}）`)
+        throw downloadError('incomplete', '下载没有完成，请检查网络后重试', new Error(`下载内容不完整（${blob.size}/${job.total}）`))
       }
       await finish(job, blob, restarted, entry, heartbeat)
     } catch (cause) {
@@ -636,6 +659,9 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         // A later start may know where the finished file belongs (the store knows the game id and icon). Persisting
         // it here is what lets the download center install the file without making the player search again.
         if (installer) job.installer = installer
+        // A caller that knows the real size (the MRP catalog does) corrects a job saved by an earlier attempt whose
+        // Content-Length came from a compressed cross-origin response.
+        if (total) job.total = total
         job.url = url || job.url
         job.label = label || job.label
         job.kind = kind || job.kind

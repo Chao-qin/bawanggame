@@ -6,7 +6,7 @@ import { createRuntimeSession, loadClassicInOrder, loadStyle } from './loadScrip
 import { cleanupRuntimeArtifacts } from './cleanup.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
-import { resolveMrpFileUrl } from '../maopao.js'
+import { resolveMrpSource } from '../maopao.js'
 import { downloads } from '../downloads.js'
 
 export function MrpPlayer({ game, onExit, onReady }) {
@@ -52,8 +52,8 @@ export function MrpPlayer({ game, onExit, onReady }) {
       try {
         // A game outside the packed set loads from the public mirror (maopao.js). Fetch it through the page's queue
         // first: the emulator only sees a ready blob, so a refresh resumes the download instead of starting over.
-        const fileUrl = await resolveMrpFileUrl(game.file)
-        const blob = await downloads().fetchBlob({ id: `runtime:mrp:${game.file}`, url: fileUrl, label: game.name || game.file, kind: 'mrp' })
+        const source = await resolveMrpSource(game.file)
+        const blob = await downloads().fetchBlob({ id: `runtime:mrp:${game.file}`, url: source.url, total: source.size || undefined, label: game.name || game.file, kind: 'mrp' })
         if (!alive || !session.active) return
         mrpObjectUrl = URL.createObjectURL(blob)
         window.__XIAOCHAO_RUNTIME_MRP_URL = mrpObjectUrl

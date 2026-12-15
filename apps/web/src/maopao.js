@@ -36,14 +36,20 @@ export function mrpBadges(game) {
   return [game.bundled === false ? '需联网' : '', game.compat === 'frozen' ? '可能无法运行' : ''].filter(Boolean)
 }
 
-/** Resolves where to load `file` from by reading the catalog; a game started from a URL has no entry in hand. */
-export async function resolveMrpFileUrl(file, fetchImpl = fetch) {
+/** The address and catalog size of an MRP file; the size lets the cross-origin download validate the decoded bytes. */
+export async function resolveMrpSource(file, fetchImpl = fetch) {
   try {
     const response = await fetchImpl(MRP_CATALOG_URL)
-    if (!response.ok) return mrpFileUrl(file)
+    if (!response.ok) return { url: mrpFileUrl(file), size: 0 }
     const catalog = await response.json()
-    return mrpFileUrl(file, Array.isArray(catalog) ? catalog.find((entry) => entry && entry.file === file) : null)
+    const entry = Array.isArray(catalog) ? catalog.find((item) => item && item.file === file) : null
+    return { url: mrpFileUrl(file, entry), size: Number(entry?.size) || 0 }
   } catch {
-    return mrpFileUrl(file)
+    return { url: mrpFileUrl(file), size: 0 }
   }
+}
+
+/** Resolves where to load `file` from by reading the catalog; a game started from a URL has no entry in hand. */
+export async function resolveMrpFileUrl(file, fetchImpl = fetch) {
+  return (await resolveMrpSource(file, fetchImpl)).url
 }

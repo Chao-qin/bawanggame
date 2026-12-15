@@ -518,6 +518,11 @@ function RuntimeFrame({ route, nativeBackSignal, onBack, onCancelBack }) {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
       if (event.data === RUNTIME_EXIT_MESSAGE) onBack()
       if (event.data === RUNTIME_CANCEL_EXIT_MESSAGE) onCancelBack?.()
+      if (event.data?.type === 'xiaochao:runtime-flag') {
+        const flag = event.data.name === 'runtimeStarting' ? 'runtimeFrameStarting'
+          : event.data.name === 'runtimeFailed' ? 'runtimeFrameFailed' : null
+        if (flag) document.body.classList.toggle(flag, Boolean(event.data.active))
+      }
       if (event.data === RUNTIME_READY_MESSAGE) {
         setFrameReady(true)
         syncInsets()
@@ -537,7 +542,10 @@ function RuntimeFrame({ route, nativeBackSignal, onBack, onCancelBack }) {
   }, [onBack, onCancelBack])
 
   // Removing the frame does not unmount the player inside it, so the app host's orientation is handed back here.
-  useEffect(() => () => requestOrientation('auto'), [])
+  useEffect(() => () => {
+    document.body.classList.remove('runtimeStarting', 'runtimeFailed', 'runtimeFrameStarting', 'runtimeFrameFailed')
+    requestOrientation('auto')
+  }, [])
 
   useEffect(() => {
     if (lastBackSignal.current === nativeBackSignal) return

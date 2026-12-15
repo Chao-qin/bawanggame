@@ -579,3 +579,69 @@ test('start() on an in-memory ready job whose chunks were evicted downloads it a
   assert.equal(again.job.status, 'ready')
   await queue.ack('store:j2me:evicted')
 })
+
+function corsResponse(body, headers = {}) {
+  const response = new Response(body, { status: 200, headers })
+  Object.defineProperty(response, 'type', { value: 'cors' })
+  return response
+}
+
+test('a cross-origin compressed Content-Length does not reject the decoded body', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  // GitHub Pages gzips the MRP mirror: the browser decodes 10 bytes while CORS exposes a compressed length of 6.
+  const queue = manager(store, async () => corsResponse(all, { 'content-length': '6' }))
+  const { blob, job } = await queue.start({ id: 'runtime:mrp:cors', url: 'https://vmrp.github.io/public/mrps/a.mrp', total: all.length })
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(job.total, all.length)
+  await queue.ack('runtime:mrp:cors')
+})
+
+test('a caller-provided total repairs a failed job saved with a compressed length', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'runtime:mrp:old', url: 'https://vmrp.github.io/public/mrps/old.mrp', total: 6, loaded: all.length, status: 'failed', client: 'test-tab', createdAt: now, updatedAt: now })
+  await store.append('runtime:mrp:old', 0, new Blob([all]))
+  const queue = manager(store, async () => { throw new Error('must not fetch') })
+  const { blob, job } = await queue.start({ id: 'runtime:mrp:old', url: 'https://vmrp.github.io/public/mrps/old.mrp', total: all.length })
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(job.total, all.length)
+  assert.equal(job.status, 'ready')
+  await queue.ack('runtime:mrp:old')
+})
+
+test('a same-origin short body is still reported as incomplete with a player-facing message', async () => {
+  const store = createMemoryStore()
+  const queue = manager(store, async () => new Response(bytes('123456'), { headers: { 'content-length': '10' } }))
+  await assert.rejects(
+    queue.start({ id: 'jar:short', url: '/jar/short.jar' }),
+    (error) => error.code === 'incomplete' && error.message === '下载没有完成，请检查网络后重试',
+  )
+})
+
+test('a cross-origin mirror restarts instead of sending a Range it cannot preflight', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'runtime:mrp:cors-resume', url: 'https://mirror.test/a.mrp', total: all.length, loaded: 4, status: 'interrupted', client: 'other-tab', createdAt: now, updatedAt: now - 60_000 })
+  await store.append('runtime:mrp:cors-resume', 0, new Blob([all.slice(0, 4)]))
+  const calls = []
+  const fetcher = async (url, { headers = {} } = {}) => {
+    calls.push(headers)
+    return new Response(all, { headers: { 'content-length': String(all.length) } })
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  Object.defineProperty(globalThis, 'location', { value: { origin: 'http://app.test', href: 'http://app.test/' }, configurable: true })
+  try {
+    const queue = manager(store, fetcher)
+    const { blob } = await queue.start({ id: 'runtime:mrp:cors-resume', url: 'https://mirror.test/a.mrp', total: all.length })
+    assert.equal(await blob.text(), 'abcdefghij')
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].Range, undefined)
+    await queue.ack('runtime:mrp:cors-resume')
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'location', descriptor)
+    else delete globalThis.location
+  }
+})

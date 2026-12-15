@@ -714,6 +714,90 @@ body.runtimeStarting .player .runtimeToolbar {
   visibility: hidden;
   pointer-events: none;
 }
+/* The load card: the brand sits on its own soft tile, the label stays quiet, and a thin sweep says the page is still
+   working even when the network is slow. */
+.runtimeBootMark {
+  display: grid;
+  width: 84px;
+  height: 84px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--ui-stage-text) 12%, transparent);
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--ui-surface) 72%, transparent);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 0.12);
+}
+.runtimeBootLabel { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; }
+.runtimeBootTrack {
+  width: 116px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-stage-text) 14%, transparent);
+}
+.runtimeBootTrack i {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-accent);
+  animation: runtimeBootSweep var(--ui-motion-loop) var(--ui-ease-in-out) infinite;
+}
+@keyframes runtimeBootSweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(280%); }
+}
+/* A failed start is a card, not an alarm box: the problem is explained once, the primary action is obvious, and the
+   optional way out is quieter. The boot/failure layer is rotated with the game when the app turns a landscape game. */
+.runtimeFailureCard {
+  display: grid;
+  width: min(22rem, calc(100vw - 32px));
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 22%, var(--ui-border));
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 140% at 10% 0%, color-mix(in srgb, var(--ui-danger) 10%, transparent), transparent 58%),
+    var(--ui-surface);
+  box-shadow: 0 20px 44px rgb(10 28 24 / 0.22), 0 2px 8px rgb(10 28 24 / 0.08);
+  text-align: center;
+}
+.runtimeFailureIcon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto;
+  place-items: center;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--ui-danger) 14%, var(--ui-raised));
+  color: var(--ui-danger);
+  font-size: 24px;
+}
+.runtimeFailureTitle { font-size: 16px; font-weight: 700; }
+.runtimeFailureMessage { color: var(--ui-muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.runtimeFailureActions { display: grid; gap: 8px; margin-top: 2px; }
+.runtimeFailureButton {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.runtimeFailureButtonSecondary { border-color: var(--ui-border); background: var(--ui-raised); color: var(--ui-text); }
+.runtimeFailureButton:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+/* The app invitation belongs to the lobby/play chrome, not to a boot or failure screen: in forced rotation it was
+   rotated over the loading card as well. */
+body.runtimeStarting .appGuide,
+body.runtimeFailed .appGuide,
+body.runtimeFrameStarting .appGuide,
+body.runtimeFrameFailed .appGuide { display: none; }
+/* The download ball is useful while a game runs; on a boot or failure layer it only covers the status card. */
+body.runtimeStarting .downloadBallDock,
+body.runtimeFailed .downloadBallDock,
+body.runtimeFrameStarting .downloadBallDock,
+body.runtimeFrameFailed .downloadBallDock { display: none; }
 
 /* Runtime player layout, every runtime (J2ME, MRP, Flash). Out of fullscreen the stage stays inside the safe area on
    every side (status bar, cutout, the system navigation), and the toolbar's row comes on top of that on an upright
