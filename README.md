@@ -86,7 +86,20 @@ docker compose logs -f web
 docker compose down
 ```
 
-Inside the image nginx listens on `PORT` and serves the built site and runtime files itself (immutable caching for hashed files, ETag revalidation for the rest, pre-compressed gzip); the Node server listens on `127.0.0.1:3000` behind it and keeps the API, WebSocket routes and catalogs. Anything nginx cannot find on disk is passed to Node. Running `pnpm start` or `deploy.sh` does not use nginx. Render builds the same Dockerfile and supplies the container's `PORT` at runtime. Compose and Render run the Web service without publishing TURN ports. For direct Docker runs, set `TURN=0` to run just the Node service.
+Inside the image nginx listens on `PORT` and serves the built site and runtime files itself (immutable caching for hashed files, ETag revalidation for the rest, pre-compressed gzip); the Node server listens on `127.0.0.1:3000` behind it and keeps the API, WebSocket routes and catalogs. Anything nginx cannot find on disk is passed to Node. Running `pnpm start` or `deploy.sh` does not use nginx. Render builds the same Dockerfile and supplies the container's `PORT` at runtime. Render does not publish TURN ports; use the optional Compose `turn` service or a separate coturn host for relay. For direct Docker runs without a relay, set `TURN=0`.
+
+### Self-hosted TURN relay
+
+`compose.yaml` includes an optional coturn service. It signs the same short-lived credentials `/__ice` hands to browsers, so the static secret never reaches a client.
+
+```bash
+TURN_SECRET="$(openssl rand -hex 32)" \
+TURN_IP=203.0.113.10 \
+TURN_URL="turn:203.0.113.10:3478,turn:203.0.113.10:3478?transport=tcp" \
+docker compose --profile turn up -d --build
+```
+
+Allow `3478/tcp`, `3478/udp` and `49160-49200/udp` through the host firewall/NAT. `TURN_IP` must be the address players can reach (the host's public IPv4); coturn maps its relay candidates to it. For TLS/DTLS, terminate on a separate coturn deployment with certificates and point `TURN_URL` at `turns:`.
 
 Run `node scripts/verify-web-docker.mjs` with Node.js 22 to test the image in an isolated Compose project. The test checks the built lobby and runtime assets, the read-only JAR mount, and 52java preflight without contacting the upstream catalog.
 
