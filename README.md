@@ -99,7 +99,9 @@ TURN_URL="turn:203.0.113.10:3478,turn:203.0.113.10:3478?transport=tcp" \
 docker compose --profile turn up -d --build
 ```
 
-Allow `3478/tcp`, `3478/udp` and `49160-49200/udp` through the host firewall/NAT. `TURN_IP` must be the address players can reach (the host's public IPv4); coturn maps its relay candidates to it. For TLS/DTLS, terminate on a separate coturn deployment with certificates and point `TURN_URL` at `turns:`.
+Allow `3478/tcp`, `3478/udp` and `49160-49200/udp` through the host firewall/NAT.
+
+After deployment, prove data really relays (not just that `/__ice` signs): `VERIFY_BASE_URL=https://your.host/ pnpm verify:turn`. It must print `localType: relay`, `remoteType: relay` and `message: relay-ok`. The full device/host checklist is in `docs/superpowers/specs/2026-12-16-real-device-turn-runbook.md`. `TURN_IP` must be the address players can reach (the host's public IPv4); coturn maps its relay candidates to it. For TLS/DTLS, terminate on a separate coturn deployment with certificates and point `TURN_URL` at `turns:`.
 
 Run `node scripts/verify-web-docker.mjs` with Node.js 22 to test the image in an isolated Compose project. The test checks the built lobby and runtime assets, the read-only JAR mount, and 52java preflight without contacting the upstream catalog.
 

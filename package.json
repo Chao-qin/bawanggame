@@ -28,7 +28,8 @@
     "release:check": "node scripts/check-release-version.mjs",
     "verify:downloads": "node apps/web/verify-downloads.mjs",
     "verify:direct-links": "node apps/web/verify-direct-links.mjs",
-    "verify:libretro-core": "node apps/web/verify-libretro-core.mjs"
+    "verify:libretro-core": "node apps/web/verify-libretro-core.mjs",
+    "verify:turn": "node apps/web/verify-turn.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.7",
