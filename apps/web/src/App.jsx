@@ -18,7 +18,8 @@ import { schemeGame } from './keyboard/schemes.js'
 import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
 import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
-import { PrimaryNavigation } from './components/PrimaryNavigation.jsx'
+import { BPlusDiscover, BPlusHome } from './components/BPlusHome.jsx'
+import { BPlusNav } from './components/BPlusNav.jsx'
 import { DownloadAppButton } from './components/DownloadAppButton.jsx'
 import { AppDownloadGuide } from './components/AppDownloadGuide.jsx'
 import { DirectPlayGate } from './components/DirectPlayGate.jsx'
@@ -88,6 +89,8 @@ function routeForGame(game, tab) {
 }
 
 function routePath(route) {
+  if (route.type === 'home') return '/home'
+  if (route.type === 'discover') return '/discover'
   if (route.type === 'keyboard-test') return '/test/keyboard'
   if (route.type === 'keyboard') return route.scheme ? '/keyboard/scheme/' + encodeURIComponent(route.scheme) : '/keyboard'
   if (route.type === 'admin') return '/admin'
@@ -603,7 +606,11 @@ export default function App() {
   const params = useParams()
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
-  const routeType = /^\/saves(\/|$)/.test(location.pathname)
+  const routeType = location.pathname === '/home'
+    ? 'home'
+    : location.pathname === '/discover'
+      ? 'discover'
+    : /^\/saves(\/|$)/.test(location.pathname)
     ? 'saves'
     : /^\/games\//.test(location.pathname)
       ? 'games'
@@ -631,7 +638,7 @@ export default function App() {
       ? 'admin'
     : location.pathname.startsWith('/play/')
       ? 'play'
-      : 'library'
+      : location.pathname === '/' ? 'home' : 'library'
   const tabParam = params.tab || query.get('tab') || readText('xiaochao-tab') || 'j2me'
   const tab = TAB_IDS.has(tabParam) ? tabParam : 'j2me'
   const gameFile = params['*'] || ''
@@ -657,6 +664,10 @@ export default function App() {
           ? { type: 'admin' }
           : routeType === 'saves'
             ? { type: 'saves' }
+            : routeType === 'home'
+              ? { type: 'home' }
+              : routeType === 'discover'
+                ? { type: 'discover' }
             : routeType === 'games'
               ? { type: 'games', platform: params.platform || '', gameKey: decodeRouteParam(params.gameKey) }
               : routeType === 'backup'
@@ -721,6 +732,9 @@ export default function App() {
 
   // The tabs stay mounted once they were opened, in one scroll container: each has its own place in it.
   const lobbyTab = route.type === 'library' ? tab : null
+  const homePage = route.type === 'home'
+  const discoverPage = route.type === 'discover'
+  const shellPage = Boolean(lobbyTab) || homePage || discoverPage || profilePage
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
   const scrolls = useRef({})
@@ -933,7 +947,8 @@ export default function App() {
 
   function startGame(game) {
     rememberLobbyScroll()
-    const next = routeForGame(game, tab)
+    const gameTab = { j2me: 'j2me', maopao: 'maopao', flash: 'flash', 'local-revival': 'flash', html5: 'html5', libretro: 'libretro' }[game.kind]
+    const next = routeForGame(game, gameTab || tab)
     navigate(routePath(next), { state: { xiaochaoGameEntry: true, originTab: tab } })
   }
 
@@ -989,7 +1004,7 @@ export default function App() {
   useEffect(() => { if (!lobbyTab) setNoticeCenterOpen(false) }, [lobbyTab])
 
   return <>
-    <div className="appShell" hidden={!lobbyTab}>
+    <div className="appShell bplus" hidden={!shellPage}>
       <header className="header">
         <div className="headerBar">
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
@@ -998,23 +1013,35 @@ export default function App() {
               <KeyboardIcon />
             </Button>
             <DownloadAppButton />
-            <ThemeMenu active={Boolean(lobbyTab)} />
+            <ThemeMenu active={Boolean(shellPage)} />
             <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
           </div>
         </div>
-        <PrimaryNavigation items={TABS} activeId={tab} onSelect={switchTab} />
       </header>
       <main ref={mainRef} className="main" tabIndex={-1} onScroll={keepScroll}>
           <DesktopSiteNotice />
+          {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
+          {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} />}
+          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} /></Suspense>}
+          {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
+            {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} onClick={() => switchTab(id)}>{label}</button>)}
+          </nav>}
           {!adminPage && <UpdateNotices notices={notices} popups={Boolean(lobbyTab) && !showNoticeCenter} />}
-          {TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {
+          {lobbyTab && TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {
             const page = { active: id === lobbyTab, localVersion, onLocalChange, refresher }
             return <RefreshablePane key={id} hidden={id !== tab} onRefresh={() => refresher.current[id]?.() ?? true}>
               {id === 'store' ? <JavaStore {...page} /> : id === 'flash-store' ? <FlashStore {...page} /> : <Library kind={id} onPlay={startGame} onOpenStore={switchTab} {...page} />}
             </RefreshablePane>
           })}
-          <Disclaimer active={Boolean(lobbyTab)} />
+          <Disclaimer active={Boolean(shellPage)} />
       </main>
+      {shellPage && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : 'library'}
+        onSelect={(id) => {
+          if (id === 'home') navigate('/home')
+          else if (id === 'discover') navigate('/discover')
+          else if (id === 'library') navigate('/library/' + tab)
+          else navigate('/me')
+        }} />}
       <div id={SHELL_ACTIONS_ID} className="appShellActions" />
     </div>
     {keyboardSystem && <Suspense fallback={subPageLoading('键盘')}><KeyboardSystemPage scheme={route.scheme} onOpen={openScheme} onBack={closeSubPage} /></Suspense>}
@@ -1022,7 +1049,6 @@ export default function App() {
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
     {savesPage && <SubPage title={savesDeep?.slot || '存档中心'} onBack={closeSaves}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage deep={savesDeep} /></Suspense></SubPage>}
     {settingsPage && <SubPage title="设置" onBack={closeSubPage}><Suspense fallback={subPageLoading('设置')}><SettingsPage onOpenSaves={() => navigate('/saves')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} /></Suspense></SubPage>}
-    {profilePage && <SubPage title="我的" onBack={closeSubPage}><Suspense fallback={subPageLoading('我的')}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} /></Suspense></SubPage>}
     {devicePage && <SubPage title="设备详情" onBack={closeSubPage}><Suspense fallback={subPageLoading('设备详情')}><DevicePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenProfile={() => navigate('/me')} /></Suspense></SubPage>}
     {gamesPage && <SubPage title="游戏详情" onBack={() => navigate('/saves')}><Suspense fallback={subPageLoading('游戏详情')}><GameDetailPage platform={route.platform} gameKey={route.gameKey} onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
     {backupPage && <SubPage title="备份与恢复" onBack={closeSubPage}><Suspense fallback={subPageLoading('备份与恢复')}><BackupPage onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
@@ -1037,6 +1063,6 @@ export default function App() {
     {/* A framed runtime carries its own ball inside the frame, where it can stay in the letterbox around the game
         picture. The lobby's ball would sit on top of the frame as a second ball over the emulator. */}
     {!directGate && !(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
-    <AppDownloadGuide variant={lobbyTab ? 'lobby' : 'play'} />
+    {!shellPage && <AppDownloadGuide variant="play" />}
   </>
 }

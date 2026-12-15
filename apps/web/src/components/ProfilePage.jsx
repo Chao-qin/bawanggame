@@ -8,11 +8,11 @@ import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
 import './settings-page.css'
 
-const platformLabel = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5' }
+const platformLabel = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5', libretro: '经典主机' }
 const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches ? '本机手机浏览器' : '本机桌面浏览器')
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */
-export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice }) {
+export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
@@ -28,7 +28,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice }) {
     <SurfaceCard padding="md">
       <Text size="label" tone="accent">本机玩家</Text>
       <Text as="h2" size="title">游客</Text>
-      <Text size="meta" tone="muted">还没有账号系统；收藏、设置和存档都只在这台设备上。</Text>
+      <Text size="meta" tone="muted">用同步码跨设备备份存档；不需要邮箱账号，收藏和设置仍只在这台设备上。</Text>
     </SurfaceCard>
 
     <SurfaceCard padding="none">
@@ -39,8 +39,8 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice }) {
 
     <SurfaceCard padding="none">
       <ListRow title="此设备" subtitle={deviceLabel()} meta="本机" actions={<Button size="small" fill="outline" onClick={onOpenDevice}>详情</Button>} />
-      <ListRow title="存储" subtitle={storage ? `已用 ${Math.round(storage.usage / 1024 / 1024)} MB / 可用 ${Math.round(storage.quota / 1024 / 1024)} MB` : '读取中…'} meta="未申请云同步" />
-      <ListRow title="设备同步" subtitle="V2 账号与设备同步还未接入" meta="后续" />
+      <ListRow title="存储" subtitle={storage ? `已用 ${Math.round(storage.usage / 1024 / 1024)} MB / 可用 ${Math.round(storage.quota / 1024 / 1024)} MB` : '读取中…'} meta="本机" />
+      <ListRow title="云备份" subtitle="用同步码在设备之间取回存档" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />
     </SurfaceCard>
 
     {error && <StateView state="error" title="读取失败" description={error} />}

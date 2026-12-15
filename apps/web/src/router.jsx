@@ -49,6 +49,8 @@ export function createApplicationRouter(runtimeFrame) {
         element: <App />,
         errorElement: <RouteFailure />,
         children: [
+          { path: 'home' },
+          { path: 'discover' },
           { path: 'library/:tab?' },
           { path: 'play/:kind/*' },
           { path: 'saves' },
