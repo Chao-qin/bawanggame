@@ -1,6 +1,7 @@
 import { Button } from 'antd-mobile'
 import { useEffect, useState } from 'react'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
+import { gameMissing, installedGameKeys } from '../save-orphans.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
@@ -19,6 +20,7 @@ const bytesText = (bytes) => {
 export function GameDetailPage({ platform, gameKey, onOpenSaves }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
+  const [installed, setInstalled] = useState(null)
   const valid = Boolean(platform && gameKey)
   useEffect(() => {
     let alive = true
@@ -26,6 +28,7 @@ export function GameDetailPage({ platform, gameKey, onOpenSaves }) {
     createSaveLibraryCatalog().list({ platform, gameKey })
       .then((list) => { if (alive) setRows(list) })
       .catch((why) => { if (alive) { setRows([]); setError(why?.message || '无法读取存档') } })
+    installedGameKeys().then((keys) => { if (alive) setInstalled(keys) }).catch(() => { if (alive) setInstalled(new Set()) })
     return () => { alive = false }
   }, [platform, gameKey, valid])
   const name = rows?.[0]?.gameName || gameKey
@@ -44,11 +47,21 @@ export function GameDetailPage({ platform, gameKey, onOpenSaves }) {
 
     {error && <StateView state="error" title="读取失败" description={error} />}
     {rows !== null && rows.length === 0 && <StateView state="empty" title="还没有这个游戏的存档" description="在游戏里保存一次进度，槽位就会出现在这里。" />}
-    {rows !== null && rows.length > 0 && <SurfaceCard padding="none">
-      {rows.map((row) => <ListRow key={`${row.platform}:${row.id}`} title={row.slot}
-        subtitle={`${flashSaveStamp(row.at)}${row.kind === 'auto' ? ' · 自动备份' : ''} · ${bytesText(row.bytes)}`}
-        meta={`${row.fileCount || 1} 个文件`}
-        actions={<Button size="mini" fill="outline" onClick={() => { window.location.hash = `#/saves/${row.platform}/${encodeURIComponent(row.gameKey)}/${encodeURIComponent(row.slot)}` }}>查看</Button>} />)}
+    {rows !== null && rows.length > 0 && <SurfaceCard padding="md">
+      <Text as="h3" size="heading">槽位时间轴</Text>
+      <ol className="saveTimeline">
+        {rows.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map((row) => {
+          const orphan = gameMissing(row.platform, row.gameKey, installed) === true
+          return <li className={`saveTimelineItem ${row.kind === 'auto' ? 'isAuto' : 'isManual'}`} key={`${row.platform}:${row.id}`}>
+            <span className="saveTimelineDot" aria-hidden="true" />
+            <div className="saveTimelineBody">
+              <div className="saveTimelineTop"><b>{row.slot}</b><span>{flashSaveStamp(row.at)}</span></div>
+              <small>{row.kind === 'auto' ? '自动备份' : '手动存档'} · {bytesText(row.bytes)} · {row.fileCount || 1} 个文件{orphan ? ' · 游戏不在本机' : ''}</small>
+            </div>
+            <Button size="mini" fill="outline" onClick={() => { window.location.hash = `#/saves/${row.platform}/${encodeURIComponent(row.gameKey)}/${encodeURIComponent(row.slot)}` }}>查看</Button>
+          </li>
+        })}
+      </ol>
     </SurfaceCard>}
   </div>
 }
