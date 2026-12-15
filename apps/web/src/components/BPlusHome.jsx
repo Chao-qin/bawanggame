@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { validArtwork } from '../artwork.js'
 import { fetchServerGames } from '../games.js'
 import { hasLocalJars } from '../lobby-data.js'
@@ -6,6 +6,7 @@ import { list as listLocalFlash } from '../localFlash.js'
 import { shownText } from '../names.js'
 import { FLASH_GAMES } from '../flash-games.js'
 import { resolveGameForSave } from '../continue-playing.js'
+import { prefersReducedMotion } from '../motion.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { Text } from './Text.js'
@@ -116,6 +117,47 @@ export function BPlusCover({ game, index = 0, onPlay }) {
   </button>
 }
 
+/** One banner: auto-advancing slides with dots, swipe and pause on hover/focus. */
+function BPlusHeroCarousel({ slides, onPlay }) {
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const touchX = useRef(null)
+  const count = slides.length
+  useEffect(() => {
+    if (index >= count) setIndex(0)
+  }, [count, index])
+  useEffect(() => {
+    if (count < 2 || paused) return undefined
+    if (prefersReducedMotion(globalThis)) return undefined
+    const timer = setTimeout(() => setIndex((current) => (current + 1) % count), 6000)
+    return () => clearTimeout(timer)
+  }, [count, index, paused])
+  if (!count) return null
+  const move = (delta) => setIndex((current) => (current + delta + count) % count)
+  return <section className="bplusCarousel" aria-roledescription="carousel" aria-label="精选推荐"
+    onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+    onFocusCapture={() => setPaused(true)} onBlurCapture={() => setPaused(false)}
+    onTouchStart={(event) => { touchX.current = event.touches[0]?.clientX ?? null }}
+    onTouchEnd={(event) => {
+      if (touchX.current == null) return
+      const delta = (event.changedTouches[0]?.clientX ?? touchX.current) - touchX.current
+      touchX.current = null
+      if (Math.abs(delta) > 40) move(delta < 0 ? 1 : -1)
+    }}>
+    <div className="bplusCarouselTrack" style={{ transform: `translateX(-${index * 100}%)` }}>
+      {slides.map((slide) => <button key={slide.key} type="button" className={`bplusHero bplusSlide tone-${toneOf(slide.game)}`} onClick={() => onPlay?.(slide.game)}>
+        <span className="bplusHeroChip">{slide.chip}</span>
+        <span className="bplusHeroPlatform">{PLATFORM_LABEL[slide.game.kind] || slide.game.kind}</span>
+        <span className="bplusHeroMeta">{slide.meta}</span>
+        <strong className="bplusHeroTitle">{slide.game.name}</strong>
+        <span className="bplusHeroSub">{slide.sub}</span>
+        <span className="bplusPlay" aria-hidden="true">▶</span>
+      </button>)}
+    </div>
+    {count > 1 && <div className="bplusCarouselDots">{slides.map((slide, dot) => <button key={slide.key} type="button" className={dot === index ? 'on' : ''} aria-label={`第 ${dot + 1} 张推荐`} aria-current={dot === index ? 'true' : undefined} onClick={() => setIndex(dot)} />)}</div>}
+  </section>
+}
+
 /** B+ home: continue hero, daily pick, recommended cover shelf and the newest saves. */
 export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   const games = useBPlusGames()
@@ -140,6 +182,25 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   const recommended = useMemo(() => (games || []).filter((game) => game !== hero?.game).slice(0, 8), [games, hero])
   const daily = games?.length ? games[new Date().getDate() % games.length] : null
   const recents = (rows || []).slice(0, 3).map((row) => ({ row, game: resolveGameForSave(row, games || []) }))
+  const slides = useMemo(() => {
+    const out = []
+    const seen = new Set()
+    const push = (slide) => {
+      if (!slide.game) return
+      const key = `${slide.game.kind}:${slide.game.file}`
+      if (seen.has(key) || out.length >= 3) return
+      seen.add(key)
+      out.push({ ...slide, key })
+    }
+    if (hero) push({
+      chip: hero.row ? '继续游戏' : '开始游戏', game: hero.game,
+      meta: hero.row ? `${flashSaveStamp(hero.row.at)} · ${hero.row.slot}` : '从游戏库挑一款经典',
+      sub: hero.row ? (hero.row.platform === 'maopao' ? '自动备份已开启' : '存档保存在本机') : '即点即玩，无需安装',
+    })
+    if (daily) push({ chip: '今日一局', game: daily, meta: `${PLATFORM_LABEL[daily.kind] || daily.kind} · 玩一局再走`, sub: daily.desc || '换一款，今天就玩它。' })
+    for (const game of recommended) push({ chip: '为你推荐', game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '经典老游戏，打开就能玩。' })
+    return out
+  }, [daily, hero, recommended])
 
   return <div className="bplusHome">
     <div className="bplusPageHead">
@@ -150,15 +211,9 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
       <button type="button" className="bplusRoundAction" onClick={onOpenLibrary} aria-label="打开游戏库">＋</button>
     </div>
 
-    {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : hero ? <button type="button" className="bplusHero" onClick={() => onPlay?.(hero.game)}>
-      <span className="bplusHeroChip">{hero.row ? '继续游戏' : '开始游戏'}</span>
-      <span className="bplusHeroPlatform">{PLATFORM_LABEL[hero.game.kind] || hero.game.kind}</span>
-      <span className="bplusHeroMeta">{hero.row ? `${flashSaveStamp(hero.row.at)} · ${hero.row.slot}` : '从游戏库挑一款经典'}</span>
-      <strong className="bplusHeroTitle">{hero.game.name}</strong>
-      <span className="bplusHeroSub">{hero.row ? (hero.row.platform === 'maopao' ? '自动备份已开启' : '存档保存在本机') : '即点即玩，无需安装'}</span>
-      <span className="bplusPlay" aria-hidden="true">▶</span>
-      <span className="bplusHeroProgress" aria-hidden="true" />
-    </button> : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}
+    {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : slides.length
+      ? <BPlusHeroCarousel slides={slides} onPlay={onPlay} />
+      : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}
 
     {daily && <button type="button" className="bplusDaily" onClick={() => onPlay?.(daily)}>
       <span className="bplusDailyIcon" aria-hidden="true">日</span>
@@ -196,15 +251,21 @@ export function BPlusDiscover({ onPlay, onOpenLibrary, onOpenPlatform }) {
     return [...map.entries()].filter(([, list]) => list.length)
   }, [games])
   const weekly = games?.[1] || games?.[0]
+  const discoverSlides = useMemo(() => {
+    const out = []
+    const seen = new Set()
+    for (const game of games || []) {
+      if (out.length >= 3) break
+      const key = `${game.kind}:${game.file}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ key, chip: out.length === 0 ? '本周精选' : out.length === 1 ? '编辑精选' : '新上架', game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '和朋友一起，再来一局。' })
+    }
+    return out
+  }, [games])
   return <div className="bplusHome bplusDiscover">
     <div className="bplusPageHead"><div><Text size="label" tone="accent">发现</Text><Text as="h1" size="display">老游戏，新玩法</Text></div></div>
-    {weekly && <button type="button" className={`bplusHero tone-${toneOf(weekly)}`} onClick={() => onPlay?.(weekly)}>
-      <span className="bplusHeroChip">本周精选</span>
-      <span className="bplusHeroPlatform">{PLATFORM_LABEL[weekly.kind] || weekly.kind}</span>
-      <strong className="bplusHeroTitle">{weekly.name}</strong>
-      <span className="bplusHeroSub">{weekly.desc || '和朋友一起，再来一局。'}</span>
-      <span className="bplusPlay" aria-hidden="true">▶</span>
-    </button>}
+    {weekly && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
     {games === null ? <div className="bplusSkeletonRow" /> : <section className="bplusSection">
       <header><h2>按平台浏览</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>
       <div className="bplusPlatformTiles">

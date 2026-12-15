@@ -602,3 +602,46 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 .bplusHeroLoading { min-height: 220px; background: linear-gradient(90deg, var(--ui-raised), var(--ui-surface), var(--ui-raised)); background-size: 200% 100%; animation: bplusShimmer var(--ui-motion-loop) var(--ui-ease-constant) infinite; }
+
+/* B+ banner carousel: one slide at a time, dots and swipe, auto-advance unless paused or reduced motion. */
+.bplusCarousel { position: relative; overflow: hidden; border-radius: 26px; box-shadow: 0 18px 36px rgb(5 24 30 / .22); }
+.bplusCarouselTrack { display: flex; transition: transform var(--ui-motion-slow) var(--ui-ease-standard); }
+.bplusCarousel .bplusHero { flex: 0 0 100%; min-width: 100%; border-radius: 0; box-shadow: none; }
+.bplusCarouselDots { position: absolute; right: 88px; bottom: 26px; z-index: 2; display: flex; align-items: center; gap: 6px; }
+.bplusCarouselDots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: rgb(255 255 255 / .38); }
+.bplusCarouselDots button.on { width: 20px; background: #2fe0c2; }
+.bplusCarouselDots button:focus-visible { outline: 2px solid #f7fff9; outline-offset: 2px; }
+
+/* Wide brand lockup: the tagline fills the space above the trim instead of leaving a bare gap. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .appShell.bplus .brandTagline { display: block; margin-top: 4px; font-size: 10px; letter-spacing: .16em; }
+}
+
+/* The library toolbar is a surface card, not a sticky strip: the save card above it must never slide underneath. */
+.library .toolbar {
+  position: static;
+  margin: 0 0 14px;
+  padding: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  box-shadow: none;
+}
+.library .search { --background: var(--ui-raised); }
+
+/* Store skeletons use the same square cover as a loaded store card, not the old horizontal row. */
+.storeGrid .skeletonCard {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.storeGrid .skeletonCard > .skeletonArtwork { width: 100%; aspect-ratio: 1 / 1; border-radius: 20px; }
+.storeGrid .skeletonCard > span { padding: 10px 2px 0; }
+
+/* Store heading follows the B+ page lockup instead of the old list header. */
+.storePage .sectionHeading { margin-top: 6px; }
+.storePage .sectionHeading h2 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -.04em; }
