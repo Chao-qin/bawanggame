@@ -51,6 +51,7 @@ export function createApplicationRouter(runtimeFrame) {
         children: [
           { path: 'home' },
           { path: 'search' },
+          { path: 'stats' },
           { path: 'discover' },
           { path: 'library/:tab?' },
           { path: 'play/:kind/*' },
