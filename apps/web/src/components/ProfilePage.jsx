@@ -1,7 +1,9 @@
 import { Button } from 'antd-mobile'
 import { useEffect, useState } from 'react'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
+import { isEmbeddedHost } from '../online.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
+import { APK_DOWNLOAD_URL } from '../updates.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
 import { SurfaceCard } from './SurfaceCard.js'
@@ -10,6 +12,7 @@ import './settings-page.css'
 
 const platformLabel = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5', libretro: '经典主机' }
 const deviceLabel = () => (globalThis.matchMedia?.('(pointer: coarse)').matches ? '本机手机浏览器' : '本机桌面浏览器')
+const canDownloadApp = () => !(globalThis.matchMedia?.('(display-mode: standalone)').matches || globalThis.navigator?.standalone === true) && !isEmbeddedHost()
 
 /** L1 我的 / 设备: local-only profile, the device and its save footprint. No account sync yet. */
 export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices }) {
@@ -52,6 +55,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
       <ListRow title="存储" subtitle={storage ? `已用 ${Math.round(storage.usage / 1024 / 1024)} MB / 可用 ${Math.round(storage.quota / 1024 / 1024)} MB` : '读取中…'} meta="本机" />
       <ListRow title="云备份" subtitle="用同步码在设备之间取回存档" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />
       <ListRow title="公告" subtitle="维护与版本通知" actions={<Button size="small" fill="outline" onClick={onOpenNotices}>打开</Button>} />
+      {canDownloadApp() && <ListRow title="下载手机 App" subtitle="安装安卓包，离线也能玩" actions={<Button size="small" color="primary" onClick={() => window.open(APK_DOWNLOAD_URL, '_blank', 'noopener')}>下载</Button>} />}
     </SurfaceCard>
 
     {error && <StateView state="error" title="读取失败" description={error} />}
