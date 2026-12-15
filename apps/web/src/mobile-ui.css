@@ -2299,3 +2299,7 @@ html[data-glass="on"] body[data-popup-open="true"] .tabs {
     [data-glass] .tabs { background: var(--ui-background); }
   }
 }
+
+/* A Text child inside a filled button must inherit the button's ink, not paint the page text colour on top of it. */
+.adm-button-primary .uiText,
+.adm-button-danger .uiText { color: inherit; }
