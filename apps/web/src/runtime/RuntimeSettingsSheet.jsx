@@ -54,8 +54,12 @@ function EmulatorSettings({ active, ready, onClose, getContainer }) {
  *  (useScreenPlace); `onAdjustScreen` closes the sheet for 「调整画面」. */
 export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, game, emulatorReady, screen, onAdjustScreen }) {
   const session = useContext(SchemeContext)
+  // A tab remembered from another game type (the emulator tab of a Java game, opened now over Flash) is not in this
+  // sheet; without a fallback the sheet would open with no active tab and no content.
+  const available = [family && 'mapping', family && 'display', runtime === 'j2me' && 'emulator', game && 'saves'].filter(Boolean)
+  const active = available.includes(tab) ? tab : available[0]
   return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
-    <Tabs className="runtimeSettingsTabs" activeKey={tab} onChange={onTabChange}>
+    <Tabs className="runtimeSettingsTabs" activeKey={active} onChange={onTabChange}>
       {family && <Tabs.Tab key="mapping" title="操作方案">
         {session && <InputMappingPanel container={getContainer} active={visible && tab === 'mapping'} />}
       </Tabs.Tab>}
