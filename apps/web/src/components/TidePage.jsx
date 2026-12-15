@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { readUnlocks } from '../achievements.js'
 import { fetchRecent } from '../cloud.js'
+import { dailyCompletedDays } from '../daily.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { nextSticker, stickersFor, tideBreakdown, tideScore } from '../tide.js'
 import { readWeeklyDone } from '../weekly-challenge.js'
@@ -24,6 +25,7 @@ export function TidePage() {
     saves: (rows || []).length,
     achievements: Object.keys(readUnlocks()).length,
     weeks: Object.keys(readWeeklyDone()).length,
+    daily: dailyCompletedDays(),
   }), [plays, rows])
   const score = tideScore(stats)
   const breakdown = tideBreakdown(stats)

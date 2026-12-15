@@ -38,6 +38,17 @@ export function buildStatsCard(summary) {
   }
 }
 
+export function buildDailyCard({ date = '', game, streak = 0, completed = false } = {}) {
+  return {
+    eyebrow: '每日一局',
+    title: game?.name || '今天先逛逛游戏库',
+    subtitle: completed ? `今日完成 · 连续 ${streak} 天` : '打开游戏，玩满 10 分钟就算完成',
+    stats: [{ value: String(streak || 0), label: '连续天数' }],
+    lines: [date, game?.kind ? String(game.kind) : ''].filter(Boolean),
+    footnote: '来自这台设备的真实记录 · 不估算时长',
+  }
+}
+
 export function buildWeeklyCard(challenge) {
   return {
     eyebrow: '每周挑战',

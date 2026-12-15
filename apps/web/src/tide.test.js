@@ -3,9 +3,9 @@ import test from 'node:test'
 import { nextSticker, stickersFor, STICKERS, TIDE_RULES, tideBreakdown, tideScore } from './tide.js'
 
 test('tide points are derived with the published rules', () => {
-  assert.equal(tideScore({ opens: 5, saves: 2, achievements: 1, weeks: 1 }), 5 + 4 + 3 + 5)
-  assert.deepEqual(tideBreakdown({ opens: 5 }).map((rule) => rule.total), [5, 0, 0, 0])
-  assert.equal(TIDE_RULES.reduce((sum, rule) => sum + rule.points, 0), 11)
+  assert.equal(tideScore({ opens: 5, saves: 2, achievements: 1, weeks: 1, daily: 2 }), 5 + 4 + 3 + 5 + 2)
+  assert.deepEqual(tideBreakdown({ opens: 5 }).map((rule) => rule.total), [5, 0, 0, 0, 0])
+  assert.equal(TIDE_RULES.reduce((sum, rule) => sum + rule.points, 0), 12)
 })
 
 test('negative or missing counts never subtract and never crash', () => {
