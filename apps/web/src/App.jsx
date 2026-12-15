@@ -21,7 +21,6 @@ import { BPlusDiscover, BPlusHome } from './components/BPlusHome.jsx'
 import { BPlusSearch } from './components/BPlusSearch.jsx'
 import { BPlusGameDetail } from './components/BPlusGameDetail.jsx'
 import { BPlusNav } from './components/BPlusNav.jsx'
-import { DownloadAppButton } from './components/DownloadAppButton.jsx'
 import { DirectPlayGate } from './components/DirectPlayGate.jsx'
 import { DownloadTray } from './DownloadTray.jsx'
 import { ensureDirectGame, messageOf } from './direct-play.js'
@@ -29,7 +28,6 @@ import { buildPlayRoute, sourceFromQuery } from './share-links.js'
 import { NoticeCenter, UpdateNotices, useUpdateNotices } from './components/UpdateNotices.jsx'
 import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
-import { ThemeMenu } from './components/ThemeMenu.jsx'
 import { Library, SHELL_ACTIONS_ID } from './components/Library.jsx'
 import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
@@ -1016,11 +1014,6 @@ export default function App() {
             <Button className="headerAction" fill="none" onClick={() => navigate('/search')} aria-label="搜索游戏">
               <SearchOutline />
             </Button>
-            <Button className="headerAction" fill="none" onClick={() => { rememberLobbyScroll(); navigate(routePath({ type: 'keyboard' })) }} aria-label="操作：按键方案、屏幕键盘与实体手柄">
-              <KeyboardIcon />
-            </Button>
-            <DownloadAppButton />
-            <ThemeMenu active={Boolean(shellPage)} />
             <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
           </div>
         </div>
@@ -1029,7 +1022,7 @@ export default function App() {
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
           {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} />}
-          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} /></Suspense>}
+          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} /></Suspense>}
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} onClick={() => switchTab(id)}>{label}</button>)}
           </nav>}
