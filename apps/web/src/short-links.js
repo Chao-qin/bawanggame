@@ -130,14 +130,23 @@ export async function copyShareLink(route, options = {}) {
   }
 
   if (short && typeof short.then === 'function' && typeof copyDeferred === 'function') {
+    // A promise-backed clipboard write cannot be cancelled once handed to the browser, so the content resolves to a
+    // refusal when a later share has already won. That keeps the older game from overwriting the newer clipboard.
+    const guarded = Promise.resolve(short).then((url) => {
+      if (!current()) throw new Error('stale share')
+      return url || longUrl
+    })
+    // A browser without deferred clipboard support never consumes `guarded`; this keeps that refusal handled.
+    guarded.catch(() => {})
     try {
-      const link = await copyDeferred(Promise.resolve(short).then((url) => url || longUrl), longUrl)
+      const link = await copyDeferred(guarded, longUrl)
       if (link !== null) {
         if (!current()) return { stale: true }
         return link && link !== longUrl ? { link, short: true } : { link: longUrl, short: false }
       }
     } catch (_) {
-      // The deferred write was refused; the long link is copied below.
+      // The deferred write was refused; the long link is copied below unless a later share has won meanwhile.
+      if (!current()) return { stale: true }
     }
   }
 

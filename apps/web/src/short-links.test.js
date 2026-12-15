@@ -177,6 +177,23 @@ test('a later share wins and stops the earlier one before it writes the clipboar
   assert.deepEqual(copied, [])
 })
 
+test('a later share refuses the earlier deferred write instead of overwriting the newer clipboard', async () => {
+  let current = true
+  let resolveShort
+  const copied = []
+  const pending = copyShareLink(route, {
+    longUrl,
+    short: new Promise((resolve) => { resolveShort = resolve }),
+    copy: async (value) => { copied.push(value) },
+    copyDeferred: async (text) => text,
+    current: () => current,
+  })
+  current = false
+  resolveShort(shortUrl)
+  assert.deepEqual(await pending, { stale: true })
+  assert.deepEqual(copied, [])
+})
+
 test('a failed first copy is reported instead of pretending a link was copied', async () => {
   await assert.rejects(() => copyShareLink(route, {
     longUrl,
