@@ -175,8 +175,8 @@
   display: flex;
   gap: 12px;
   overflow-x: auto;
-  margin: 0 -18px;
-  padding: 2px 18px 8px;
+  margin: 0;
+  padding: 2px 0 8px;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
@@ -329,7 +329,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 
 @media (max-width: 420px) {
   .bplusHome { padding-inline: 0; }
-  .bplusShelf { margin-inline: -18px; padding-inline: 18px; }
+  .bplusShelf { margin-inline: 0; padding-inline: 0; }
   .bplusHero { min-height: 210px; border-radius: 22px; }
   .bplusHeroTitle { font-size: 30px; }
 }
@@ -477,7 +477,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeGrid .storeCard .downloadButton { justify-self: start; margin-top: 6px; min-height: 32px; font-size: 11px; }
 
 /* B+ global search. */
-.bplusSearchPage { width: min(760px, 100%); margin: 0 auto; padding: 4px 0 24px; }
+.bplusSearchPage { width: min(760px, 100%); margin: 0 auto; padding: 4px max(16px, var(--safe-area-right, 0px)) 24px max(16px, var(--safe-area-left, 0px)); }
 .bplusSearchBar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .bplusSearchBack, .bplusSearchCancel { border: 0; background: none; color: var(--ui-text); font-size: 14px; }
 .bplusSearchBack { display: grid; place-items: center; width: 36px; height: 40px; font-size: 30px; line-height: 1; }
@@ -503,7 +503,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 /* B+ game detail (library -> 详情). */
-.bplusGameDetail { width: min(760px, 100%); margin: 0 auto; padding-bottom: 24px; }
+.bplusGameDetail { width: min(760px, 100%); margin: 0 auto; padding: 12px max(16px, var(--safe-area-right, 0px)) 24px max(16px, var(--safe-area-left, 0px)); }
 .bplusGameDetailBar { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin-bottom: 12px; text-align: center; font-weight: 800; }
 .bplusGameDetailBar button { border: 0; background: none; color: var(--ui-text); font-size: 30px; line-height: 1; }
 .bplusDetailHero .bplusDetailActions { display: flex; gap: 8px; margin-top: 16px; }
