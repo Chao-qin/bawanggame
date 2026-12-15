@@ -9,7 +9,7 @@
 |---|---|---|
 | P0 | V2 设计收口 126/126、Text/毛玻璃基础 | 已完成（PR #154，main `d38b6bb`） |
 | P1 | 存档中心：统一包 v2、三运行时导出/导入、导入事务、自动备份、存档中心 UI | **核心已完成**：包/目录/适配器/UI/持久化快照/回滚；剩余孤儿存档、槽位时间轴 |
-| P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **本机范围已完成**：5 个原语 + 首页「继续游戏」+ 存档/设置/我的/公告/下载/设备/游戏详情/备份恢复深层页 + 键盘 L1–L2；账号云备份按蓝图归 V2.1，未接入 |
+| P2 | UI 系统化：SurfaceCard/ListRow/Chip/Badge/StateView/Layer、继续游戏、深层页面 L1–L3 | **已完成**：5 个原语 + 首页「继续游戏」+ 存档/设置/我的/公告/下载/设备/游戏详情/备份恢复深层页 + 键盘 L1–L2；同步码云备份已接入 |
 | P3 | 运行时系统：DisplayHost/InputHost/KernelRegistry + 三运行时接入 | **已接入**：三玩家绑定 RuntimeHost；InputHost 路由键盘；Flash 画面盒由 DisplayHost 控制；J2ME/MRP 舞台覆盖已在 flag 后验证；默认切换仍待真机矩阵 |
 | P4 | 联机：J2ME `/__bt` 大厅；Flash `/__play` 共享控制 | **已完成**：J2ME 大厅；Flash 房主视频+音频推流、客人画面与声音、按键 DataChannel、审批/移出/断线、60s 保活；生产 TURN 需部署 `TURN_URL`/`TURN_SECRET` |
 | P5 | 新平台：HTML5 + 一个 libretro 核心 | **已完成**：HTML5 独立 origin/CSP 与存档桥完成；libretro 用自托管 EmulatorJS + FCEUmm 运行，启动/输入/电池存档/存档中心/退出已浏览器验证 |
@@ -101,6 +101,14 @@
 - 性能：Flash 共享同机 loopback 5.04s 131 帧 ≈ 26 FPS（headless SwiftShader，不代表真机/硬件浏览器）。
 - 测试：`pnpm test` 服务端 146、Web 547 全通过。
 - 仍缺：真实 Android 设备、iOS、真实 coturn 中继、真机性能；桌面无 WebGL2 的 headless libretro 仍会因 SwiftShader `GLctx` 失败（环境相关，Android 正常）。
+
+### 云备份（同步码，2026-12-15）
+
+- 后端 `apps/server/src/sync/`：`POST /__sync` 生成同步码；`GET /__sync` 列表；`POST /__sync/backups` 上传；`GET /__sync/backups/:id` 下载；`DELETE /__sync/backups/:id` 删除；`DELETE /__sync` 删除整个同步码。
+- 同步码为 24 位 Crockford base32（120 bit），服务端只保存 SHA-256；`SYNC_DIR` 下每个同步码一个目录，元数据与包分开原子写。
+- 限制：每个同步码保留最近 3 份，单包 16 MiB，90 天 TTL，按 IP 限流；服务端只校验包的外层结构与大小，不解析存档槽。
+- 前端 `cloud-backup.js` + 备份页：生成/连接/复制同步码、上传当前存档、下载后走现有导入预览恢复、删除单份/整个同步码。
+- `/__sync` 与 `/__ice` 已从 Service Worker 缓存排除，避免读到旧的云列表。
 
 ## Review 记录
 

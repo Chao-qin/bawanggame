@@ -98,3 +98,32 @@
   display: block;
   margin-bottom: 8px;
 }
+
+.cloudCodeField {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+.cloudCodeInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line, #d8d2c4);
+  border-radius: 12px;
+  background: var(--ui-surface, #fff);
+  color: var(--ui-text, #1d1a14);
+  font: 600 16px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.cloudCode {
+  display: block;
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ui-surface-sunken, #f2eee4);
+  font: 700 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .06em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

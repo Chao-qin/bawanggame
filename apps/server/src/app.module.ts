@@ -11,7 +11,8 @@ import { LibretroModule } from './libretro/libretro.module.js'
 import { ReportingModule } from './reporting/reporting.module.js'
 import { SeoModule } from './seo/seo.module.js'
 import { SharesModule } from './shares/shares.module.js'
+import { SyncModule } from './sync/sync.module.js'
 
 // Routes register in import order; AssetsModule holds the catch-all route and must stay last.
-@Module({ imports: [ReportingModule, NoticesModule, JavaModule, FlashModule, Html5Module, JarsModule, RealtimeModule, IceModule, LibretroModule, SeoModule, SharesModule, AssetsModule] })
+@Module({ imports: [ReportingModule, NoticesModule, JavaModule, FlashModule, Html5Module, JarsModule, RealtimeModule, IceModule, LibretroModule, SeoModule, SharesModule, SyncModule, AssetsModule] })
 export class AppModule {}

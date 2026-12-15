@@ -1,4 +1,4 @@
-const CACHE = 'xiaochao-bawang-v3'
+const CACHE = 'xiaochao-bawang-v4'
 
 self.addEventListener('install', () => self.skipWaiting())
 
@@ -16,6 +16,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   // The server's API answers (notices, admin session and list) are live state: never from or into the cache.
   if (url.pathname.startsWith('/api/')) return
+  // Cloud backup, ICE credentials and the other live endpoints must never be served from the cache.
+  if (url.pathname === '/__sync' || url.pathname.startsWith('/__sync/') || url.pathname === '/__ice') return
 
   // A page that reloads or leaves while a streamed .wasm passes through here gets it aborted, and every later load on that
   // page fails. The browser fetches it itself; the copy kept on the side is only for offline.
