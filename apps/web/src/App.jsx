@@ -1005,8 +1005,9 @@ export default function App() {
   const closeSaves = useCallback(() => {
     if (!savesDeep?.gameKey) { closeSubPage(); return }
     const base = `/saves/${savesDeep.platform}/${encodeURIComponent(savesDeep.gameKey)}`
-    if (savesDeep.slot) navigate(base)
-    else navigate('/saves')
+    // Upward, not a new entry: pushing the parent again makes back alternate between the two pages.
+    if (savesDeep.slot) navigate(base, { replace: true })
+    else navigate('/saves', { replace: true })
   }, [closeSubPage, navigate, savesDeep])
   const subPageLoading = (title) => <SubPage title={title} onBack={closeSubPage}><StatusBanner tone="loading">加载中</StatusBanner></SubPage>
   // Refresh again when leaving the admin page, where notices may have just been published.
@@ -1060,7 +1061,7 @@ export default function App() {
     {savesPage && <SubPage title={savesDeep?.slot || '存档中心'} onBack={closeSaves}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage deep={savesDeep} /></Suspense></SubPage>}
     {settingsPage && <SubPage title="设置" onBack={closeSubPage}><Suspense fallback={subPageLoading('设置')}><SettingsPage onOpenSaves={() => navigate('/saves')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} /></Suspense></SubPage>}
     {devicePage && <SubPage title="设备详情" onBack={closeSubPage}><Suspense fallback={subPageLoading('设备详情')}><DevicePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} /></Suspense></SubPage>}
-    {gamesPage && <SubPage title="游戏详情" onBack={() => navigate('/saves')}><Suspense fallback={subPageLoading('游戏详情')}><GameDetailPage platform={route.platform} gameKey={route.gameKey} onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
+    {gamesPage && <SubPage title="游戏详情" onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/saves', { replace: true }) }}><Suspense fallback={subPageLoading('游戏详情')}><GameDetailPage platform={route.platform} gameKey={route.gameKey} onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
     {backupPage && <SubPage title="备份与恢复" onBack={closeSubPage}><Suspense fallback={subPageLoading('备份与恢复')}><BackupPage onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={subPageLoading('公告')}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={subPageLoading('下载中心')}><DownloadsPage /></Suspense></SubPage>}

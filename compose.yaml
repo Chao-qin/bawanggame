@@ -30,6 +30,7 @@ services:
       - reporting-logs:/app/.data/reporting
       - notices:/app/.data/notices
       - share-links:/app/.data/share-links
+      - cloud-backups:/app/.data/cloud-backups
       - type: bind
         source: ./games/jar
         target: /app/games/jar
@@ -41,3 +42,4 @@ volumes:
   reporting-logs:
   notices:
   share-links:
+  cloud-backups:
