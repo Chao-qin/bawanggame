@@ -272,6 +272,7 @@ export async function restoreFlashSaves(key, { storage = globalThis.localStorage
   if (!slot || slot.format !== FLASH_SAVE_FORMAT) throw new Error('存档不存在')
   // An empty scope means "every key on this host", which would delete every other Flash game's saves.
   const own = scope || flashScopeOfSlot(slot.entries, location)
+  if (!own) throw new Error('无法确定这个存档的游戏范围')
   if (!writeSaveArea(storage, location, slot.entries, own)) throw new Error('本机存储不可用')
   return slot
 }

@@ -263,6 +263,7 @@ export function BackupPage({ onOpenSaves }) {
       <Text size="meta" tone="muted">生成一个同步码，在另一台设备输入即可取回备份。同步码就是唯一钥匙，请妥善保存；云端保留最近 3 份，90 天后自动清理。</Text>
       {!syncCode ? <>
         <Text size="meta" tone="muted">不需要邮箱或密码。新设备输入旧同步码即可连接已有备份。</Text>
+        {cloudError && <Text className="saveCenterError" role="alert" tone="danger">{cloudError}</Text>}
         <div className="settingsChips">
           <Button color="primary" loading={cloudBusy === 'create'} disabled={Boolean(cloudBusy)} onClick={createCloud}>生成同步码</Button>
         </div>

@@ -39,15 +39,25 @@ function mergeGames(games) {
   if (changed) for (const notify of catalogueListeners) notify()
 }
 
+let localCatalogue = []
+
 async function mergeLocalGames() {
-  const games = []
+  // Reuse the existing object (and its cover URL) when a record is still installed; drop records that left the device.
+  const known = new Map(localCatalogue.map((game) => [`${game.kind}:${game.file}`, game]))
+  const next = []
+  const add = (game) => {
+    const old = known.get(`${game.kind}:${game.file}`)
+    next.push(old ? Object.assign(old, game) : game)
+  }
   try {
     if (hasLocalJars()) {
       for (const info of await window.LocalJars.list()) {
         if (!info?.file) continue
-        games.push({
+        const old = known.get(`j2me:${info.file}`)
+        add({
           kind: 'j2me', file: info.file, name: info.name || info.file, vendor: shownText(info.vendor),
-          size: info.data ? info.data.size : 0, iconUrl: info.icon ? URL.createObjectURL(info.icon) : null, local: true,
+          size: info.data ? info.data.size : 0,
+          iconUrl: old?.iconUrl || (info.icon ? URL.createObjectURL(info.icon) : null), local: true,
         })
       }
     }
@@ -55,13 +65,23 @@ async function mergeLocalGames() {
   try {
     const { records } = await listLocalFlash()
     for (const record of records || []) {
-      games.push({
-        kind: 'flash', file: record.id, name: record.name, vendor: '', desc: record.description || '',
-        size: record.size, iconUrl: validArtwork(record.artwork) ? URL.createObjectURL(record.artwork) : null, local: true,
+      const old = known.get(`flash:${record.id}`)
+      add({
+        kind: 'flash', file: record.id, name: record.name, vendor: '', desc: record.description || '', size: record.size,
+        iconUrl: old?.iconUrl || (validArtwork(record.artwork) ? URL.createObjectURL(record.artwork) : null), local: true,
       })
     }
   } catch {}
-  mergeGames(games)
+  const nextKeys = new Set(next.map((game) => `${game.kind}:${game.file}`))
+  const removed = localCatalogue.filter((game) => !nextKeys.has(`${game.kind}:${game.file}`))
+  if (removed.length) {
+    const gone = new Set(removed.map((game) => `${game.kind}:${game.file}`))
+    catalogue = catalogue.filter((game) => !gone.has(`${game.kind}:${game.file}`))
+    for (const key of gone) catalogueKeys.delete(key)
+  }
+  localCatalogue = next
+  mergeGames(next)
+  if (removed.length) for (const notify of catalogueListeners) notify()
 }
 
 function startCatalogue() {
