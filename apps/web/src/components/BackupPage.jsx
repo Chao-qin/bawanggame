@@ -23,7 +23,7 @@ const LAST_BACKUP = 'xiaochao.last-backup'
 const readBackupStamp = () => { try { return Number(localStorage.getItem(LAST_BACKUP)) || 0 } catch { return 0 } }
 
 /** L1 备份与恢复: one portable package for every runtime, a preview before writing, and the local rollback snapshot.
- *  Account cloud backup is deliberately not faked: this page says what exists and what is still V2.1. */
+ *  Account cloud backup uses a sync code; this page reports what exists and never fakes a missing copy. */
 export function BackupPage({ onOpenSaves }) {
   const catalog = useRef(null)
   if (!catalog.current) catalog.current = createSaveLibraryCatalog()
