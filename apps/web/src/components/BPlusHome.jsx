@@ -144,21 +144,23 @@ function BPlusHeroCarousel({ slides, onPlay }) {
       touchX.current = null
       if (Math.abs(delta) > 40) move(delta < 0 ? 1 : -1)
     }}>
-    <div className="bplusCarouselTrack" style={{ transform: `translateX(-${index * 100}%)` }}>
-      {slides.map((slide) => <button key={slide.key} type="button" className={`bplusHero bplusSlide tone-${toneOf(slide.game)}`} onClick={() => onPlay?.(slide.game)}>
-        <span className="bplusHeroChip">{slide.chip}</span>
-        <span className="bplusHeroPlatform">{PLATFORM_LABEL[slide.game.kind] || slide.game.kind}</span>
-        <span className="bplusHeroMeta">{slide.meta}</span>
-        <strong className="bplusHeroTitle">{slide.game.name}</strong>
-        <span className="bplusHeroSub">{slide.sub}</span>
-        <span className="bplusHeroArt" aria-hidden="true">{slide.game.iconUrl ? <img src={slide.game.iconUrl} alt="" /> : <b>{initialOf(slide.game)}</b>}</span>
-        <span className="bplusPlay" aria-hidden="true">▶</span>
-      </button>)}
+    <div className="bplusCarouselViewport">
+      <div className="bplusCarouselTrack" style={{ transform: `translateX(-${index * 100}%)` }}>
+        {slides.map((slide) => <button key={slide.key} type="button" className={`bplusHero bplusSlide tone-${toneOf(slide.game)}`} onClick={() => onPlay?.(slide.game)}>
+          <span className="bplusHeroChip">{slide.chip}</span>
+          <span className="bplusHeroPlatform">{PLATFORM_LABEL[slide.game.kind] || slide.game.kind}</span>
+          <span className="bplusHeroMeta">{slide.meta}</span>
+          <strong className="bplusHeroTitle">{slide.game.name}</strong>
+          <span className="bplusHeroSub">{slide.sub}</span>
+          <span className="bplusHeroArt" aria-hidden="true">{slide.game.iconUrl ? <img src={slide.game.iconUrl} alt="" /> : <b>{initialOf(slide.game)}</b>}</span>
+          <span className="bplusPlay" aria-hidden="true">▶</span>
+        </button>)}
+      </div>
+      {count > 1 && <>
+        <button type="button" className="bplusCarouselArrow prev" aria-label="上一张推荐" onClick={() => move(-1)}>‹</button>
+        <button type="button" className="bplusCarouselArrow next" aria-label="下一张推荐" onClick={() => move(1)}>›</button>
+      </>}
     </div>
-    {count > 1 && <>
-      <button type="button" className="bplusCarouselArrow prev" aria-label="上一张推荐" onClick={() => move(-1)}>‹</button>
-      <button type="button" className="bplusCarouselArrow next" aria-label="下一张推荐" onClick={() => move(1)}>›</button>
-    </>}
     {count > 1 && <div className="bplusCarouselDots">{slides.map((slide, dot) => <button key={slide.key} type="button" className={dot === index ? 'on' : ''} aria-label={`第 ${dot + 1} 张推荐`} aria-current={dot === index ? 'true' : undefined} onClick={() => setIndex(dot)} />)}</div>}
   </section>
 }
