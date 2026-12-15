@@ -11,7 +11,7 @@ import './settings-page.css'
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5', libretro: '经典主机' }
 
 /** L1 设备详情: what this browser can do and where the local data lives. No user-agent string is shown. */
-export function DevicePage({ onOpenSaves, onOpenSettings, onOpenProfile }) {
+export function DevicePage({ onOpenSaves, onOpenSettings, onOpenProfile, onOpenBackup }) {
   const [rows, setRows] = useState(() => describeDevice(deviceSnapshot()))
   const [counts, setCounts] = useState(null)
   const [error, setError] = useState('')
@@ -44,6 +44,7 @@ export function DevicePage({ onOpenSaves, onOpenSettings, onOpenProfile }) {
       <ListRow title="本机存档" meta={counts === null ? '读取中…' : `${Object.values(counts).reduce((a, b) => a + b, 0)} 槽`}
         subtitle={counts === null ? '读取中…' : Object.entries(counts).map(([platform, count]) => `${PLATFORM_LABEL[platform] || platform} ${count}`).join(' · ') || '还没有存档'}
         actions={<Button size="small" fill="outline" onClick={onOpenSaves}>打开</Button>} />
+      <ListRow title="云备份" subtitle="同步码备份，换设备可恢复" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />
       <ListRow title="设置" subtitle="主题、材质、默认键盘" actions={<Button size="small" fill="outline" onClick={onOpenSettings}>打开</Button>} />
       <ListRow title="我的" subtitle="本机玩家与存档概览" actions={<Button size="small" fill="outline" onClick={onOpenProfile}>打开</Button>} />
     </SurfaceCard>
