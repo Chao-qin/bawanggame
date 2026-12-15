@@ -102,6 +102,18 @@
 - 测试：`pnpm test` 服务端 146、Web 547 全通过。
 - 仍缺：真实 Android 设备、iOS、真实 coturn 中继、真机性能；桌面无 WebGL2 的 headless libretro 仍会因 SwiftShader `GLctx` 失败（环境相关，Android 正常）。
 
+### Review R2 修复（2026-12-15）
+
+- nginx 为 `/__sync` 单独放开 17 MiB body 与 60s body timeout；全局 256k 不再拦云备份上传。
+- 云备份增加每同步码总字节配额（默认 3×16 MiB，`SYNC_ACCOUNT_BYTES`），超限返回 409 `account_full`；上传前先计算保留集合，拒绝时不留孤儿文件。
+- `sweep()` 与上传/列表共享同一账号串行链，避免清理读到上传中途的索引。
+- 浏览器/网页端同步码同样折叠 O→0、I/L→1；请求超时覆盖响应体读取；`createCloudAccount` 校验返回码。
+- 平台 chips 补 `aria-current="page"` 与按压缩放；库/商城封面网格在桌面改为自适应多列，触屏仍两列；桌面 hover 有描边反馈。
+- 手动验证脚本从旧 `.tabs/.tab` 迁到 `.bplusPlatforms button`；移除已删除的 App 下载引导与主题下拉检查；`verify:app-contract` 18/18 通过。
+- 设置中的布局/密度/动效标注为自动项；首页 Hero 仅对 J2ME/冒泡显示“自动备份已开启”。
+- nginx 配置私有网段 `real_ip`，避免平台代理后所有用户共用一个限流桶。
+- 全量测试 553 通过，服务端 sync 13 项通过；typecheck、build 通过；APK 重新构建、签名并安装。
+
 ### Review R1 修复（2026-12-15）
 
 - 搜索页与游戏详情页改为独立滚动容器（`height:100%` + `overflow-y:auto`），补顶部/底部安全区；搜到底、横屏详情均可滚动。
