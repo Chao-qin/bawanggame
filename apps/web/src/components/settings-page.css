@@ -158,3 +158,9 @@
 .achievementTrack i { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); }
 .achievementState { flex: 0 0 auto; max-width: 74px; color: var(--ui-muted); font-size: 10px; text-align: right; }
 .achievementRow.isUnlocked .achievementState { color: var(--ui-accent); }
+
+/* Annual report: one dark cover card, then the same bars and rows as 统计 so the numbers read the same way. */
+.annualHero h2 { margin: 4px 0 2px; font-size: 44px; line-height: 1; letter-spacing: -.04em; }
+.annualStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ui-border); }
+.annualStats b { display: block; font-size: 22px; line-height: 1.1; letter-spacing: -.03em; }
+.annualStats span { color: var(--ui-muted); font-size: 10px; }
