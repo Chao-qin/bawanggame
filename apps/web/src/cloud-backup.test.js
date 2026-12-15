@@ -66,7 +66,7 @@ test('HTTP failures become actionable Chinese errors', async () => {
     (error) => error instanceof CloudBackupError && error.status === 401 && error.message.includes('同步码'),
   )
   await assert.rejects(
-    () => uploadCloudBackup(CODE, { slots: [] }, { fetchImpl: async () => respond(413, { error: 'package_too_large' }) }),
+    () => uploadCloudBackup(CODE, { slots: [] }, { fetchImpl: async () => respond(413, { error: 'package_too_large', message: '单个备份不能超过 16 MB' }) }),
     (error) => error.status === 413 && error.message.includes('16 MB'),
   )
   await assert.rejects(

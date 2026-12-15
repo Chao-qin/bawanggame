@@ -78,6 +78,13 @@ describe('cloud backup HTTP API', () => {
     expect((await call('/__sync/backups', { method: 'POST', code: created.body.code, body: { name: '大包', slots: 1, package: oversized } })).status).toBe(413)
   })
 
+  it('keeps route limits independent', async () => {
+    const created = await call('/__sync', { method: 'POST' })
+    for (let index = 0; index < 8; index += 1) await call('/__sync', { code: created.body.code })
+    // The eight list reads must not consume the five-create budget.
+    expect((await call('/__sync', { method: 'POST' })).status).toBe(201)
+  })
+
   it('deletes the whole account', async () => {
     const created = await call('/__sync', { method: 'POST' })
     expect((await call('/__sync', { method: 'DELETE', code: created.body.code })).status).toBe(200)
