@@ -46,10 +46,10 @@ class SyncController {
 
   constructor(@Inject(SyncStore) private readonly store: SyncStore) {}
 
-  private limited(req: IncomingMessage, res: ServerResponse, max: number, windowMs: number) {
+  private limited(req: IncomingMessage, res: ServerResponse, max: number, windowMs: number, route: string) {
     // Each route has its own budget; otherwise a normal create → list → upload → list flow spends the create quota.
-    const path = new URL(req.url ?? '/', 'http://localhost').pathname
-    if (this.limiter.allow(`${req.method} ${path} ${clientAddress(req)}`, max, windowMs)) return false
+    // The key uses the route template, not the URL: `/backups/:id` must share one bucket instead of one per id.
+    if (this.limiter.allow(`${req.method} ${route} ${clientAddress(req)}`, max, windowMs)) return false
     json(res, 429, { error: 'rate_limited', message: '操作太频繁，请稍后再试' })
     return true
   }
@@ -67,7 +67,7 @@ class SyncController {
 
   @Post('__sync')
   create(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
-    if (this.limited(req, res, 5, 10 * 60 * 1000)) return
+    if (this.limited(req, res, 5, 10 * 60 * 1000, '__sync:create')) return
     return this.guarded(res, async () => {
       const account = await this.store.create()
       json(res, 201, account)
@@ -76,7 +76,7 @@ class SyncController {
 
   @Get('__sync')
   list(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
-    if (this.limited(req, res, 120, 60 * 1000)) return
+    if (this.limited(req, res, 120, 60 * 1000, '__sync:list')) return
     return this.guarded(res, async () => {
       const code = codeOf(req)
       if (!code) return json(res, 401, { error: 'invalid_code', message: '同步码不存在或已失效' })
@@ -86,7 +86,7 @@ class SyncController {
 
   @Post('__sync/backups')
   upload(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
-    if (this.limited(req, res, 30, 60 * 1000)) return
+    if (this.limited(req, res, 30, 60 * 1000, '__sync:upload')) return
     return this.guarded(res, async () => {
       const code = codeOf(req)
       if (!code) return json(res, 401, { error: 'invalid_code', message: '同步码不存在或已失效' })
@@ -103,7 +103,7 @@ class SyncController {
 
   @Get('__sync/backups/:id')
   download(@Req() req: IncomingMessage, @Param('id') id: string, @Res() res: ServerResponse) {
-    if (this.limited(req, res, 120, 60 * 1000)) return
+    if (this.limited(req, res, 120, 60 * 1000, '__sync:download')) return
     return this.guarded(res, async () => {
       const code = codeOf(req)
       if (!code) return json(res, 401, { error: 'invalid_code', message: '同步码不存在或已失效' })
@@ -121,7 +121,7 @@ class SyncController {
 
   @Delete('__sync/backups/:id')
   remove(@Req() req: IncomingMessage, @Param('id') id: string, @Res() res: ServerResponse) {
-    if (this.limited(req, res, 60, 60 * 1000)) return
+    if (this.limited(req, res, 60, 60 * 1000, '__sync:remove')) return
     return this.guarded(res, async () => {
       const code = codeOf(req)
       if (!code) return json(res, 401, { error: 'invalid_code', message: '同步码不存在或已失效' })
@@ -133,7 +133,7 @@ class SyncController {
 
   @Delete('__sync')
   removeAccount(@Req() req: IncomingMessage, @Res() res: ServerResponse) {
-    if (this.limited(req, res, 10, 60 * 1000)) return
+    if (this.limited(req, res, 10, 60 * 1000, '__sync:remove-account')) return
     return this.guarded(res, async () => {
       const code = codeOf(req)
       if (!code) return json(res, 401, { error: 'invalid_code', message: '同步码不存在或已失效' })

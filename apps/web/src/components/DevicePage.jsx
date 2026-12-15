@@ -1,4 +1,5 @@
 import { Button } from 'antd-mobile'
+import { cloudBackupAvailable } from '../cloud-backup.js'
 import { useEffect, useState } from 'react'
 import { describeDevice, deviceSnapshot } from '../device-info.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
@@ -44,7 +45,7 @@ export function DevicePage({ onOpenSaves, onOpenSettings, onOpenProfile, onOpenB
       <ListRow title="本机存档" meta={counts === null ? '读取中…' : `${Object.values(counts).reduce((a, b) => a + b, 0)} 槽`}
         subtitle={counts === null ? '读取中…' : Object.entries(counts).map(([platform, count]) => `${PLATFORM_LABEL[platform] || platform} ${count}`).join(' · ') || '还没有存档'}
         actions={<Button size="small" fill="outline" onClick={onOpenSaves}>打开</Button>} />
-      <ListRow title="云备份" subtitle="同步码备份，换设备可恢复" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />
+      {cloudBackupAvailable() && <ListRow title="云备份" subtitle="同步码备份，换设备可恢复" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />}
       <ListRow title="设置" subtitle="主题、材质、默认键盘" actions={<Button size="small" fill="outline" onClick={onOpenSettings}>打开</Button>} />
       <ListRow title="我的" subtitle="本机玩家与存档概览" actions={<Button size="small" fill="outline" onClick={onOpenProfile}>打开</Button>} />
     </SurfaceCard>

@@ -24,7 +24,7 @@ const sizeText = (bytes) => {
 export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
   const [rows, setRows] = useState(null)
   const platform = SAVE_PLATFORM[game.kind] || game.kind
-  const gameKey = game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.file
+  const gameKey = game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.kind === 'flash' ? `flash:${game.file}` : game.file
   useEffect(() => {
     let alive = true
     createSaveLibraryCatalog().list({ platform, gameKey }).then((list) => { if (alive) setRows(list) }).catch(() => { if (alive) setRows([]) })

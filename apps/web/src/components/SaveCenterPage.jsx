@@ -192,7 +192,7 @@ export function SaveCenterPage({ deep = null }) {
     <section className="saveCenterIntro">
       {capacity && <div className="saveStorageCard">
         <div className="saveStorageRing" style={{ '--save-pct': `${Math.min(100, Math.max(1, Math.round((capacity.usage / Math.max(1, capacity.quota)) * 100)))}%` }}><b>{Math.min(100, Math.max(1, Math.round((capacity.usage / Math.max(1, capacity.quota)) * 100)))}%</b></div>
-        <div className="saveStorageText"><b>本机存档空间</b><span>{bytesText(capacity.usage)} / {bytesText(capacity.quota)}</span><small>{rows?.length ?? 0} 个槽 · 存档随站点数据清除</small></div>
+        <div className="saveStorageText"><b>站点存储占用</b><span>{bytesText(capacity.usage)} / {bytesText(capacity.quota)}</span><small>{rows?.length ?? 0} 个槽 · 含站点缓存，随站点数据清除</small></div>
       </div>}
       <Text tone="muted">导出包会保留每个槽位里的多个文件；导入前会先比较时间，旧包不会覆盖更新的进度。</Text>
       <div className="saveTabs" role="tablist" aria-label="存档筛选">

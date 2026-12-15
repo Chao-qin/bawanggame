@@ -1,6 +1,7 @@
 import { Button } from 'antd-mobile'
 import { useEffect, useState } from 'react'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
+import { cloudBackupAvailable } from '../cloud-backup.js'
 import { isEmbeddedHost } from '../online.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { APK_DOWNLOAD_URL } from '../updates.js'
@@ -27,7 +28,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
   }, [])
   const counts = (rows || []).reduce((total, row) => ({ ...total, [row.platform]: (total[row.platform] || 0) + 1 }), {})
   const latest = rows?.[0]
-  const used = storage ? Math.max(1, Math.round(storage.usage / 1024 / 1024)) : null
+  const used = storage ? Math.max(0, Math.round(storage.usage / 1024 / 1024)) : null
   return <div className="settingsPage bplusProfile">
     <SurfaceCard className="bplusProfileCard" padding="md">
       <div className="bplusProfileTop">
@@ -53,7 +54,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
     <SurfaceCard padding="none">
       <ListRow title="此设备" subtitle={deviceLabel()} meta="本机" actions={<Button size="small" fill="outline" onClick={onOpenDevice}>详情</Button>} />
       <ListRow title="存储" subtitle={storage ? `已用 ${Math.round(storage.usage / 1024 / 1024)} MB / 可用 ${Math.round(storage.quota / 1024 / 1024)} MB` : '读取中…'} meta="本机" />
-      <ListRow title="云备份" subtitle="用同步码在设备之间取回存档" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />
+      {cloudBackupAvailable() && <ListRow title="云备份" subtitle="用同步码在设备之间取回存档" actions={<Button size="small" fill="outline" onClick={onOpenBackup}>打开</Button>} />}
       <ListRow title="公告" subtitle="维护与版本通知" actions={<Button size="small" fill="outline" onClick={onOpenNotices}>打开</Button>} />
       {canDownloadApp() && <ListRow title="下载手机 App" subtitle="安装安卓包，离线也能玩" actions={<Button size="small" color="primary" onClick={() => window.open(APK_DOWNLOAD_URL, '_blank', 'noopener')}>下载</Button>} />}
     </SurfaceCard>
