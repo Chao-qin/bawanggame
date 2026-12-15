@@ -128,6 +128,8 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 
   const hero = useMemo(() => {
     for (const row of rows || []) {
+      // Java/冒泡 apply a pending or automatic slot on launch; a newer manual slot is not what will resume.
+      if ((row.platform === 'j2me' || row.platform === 'mrp') && row.kind !== 'auto') continue
       const game = resolveGameForSave(row, games || [])
       if (game) return { row, game }
     }
@@ -148,7 +150,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
       <button type="button" className="bplusRoundAction" onClick={onOpenLibrary} aria-label="打开游戏库">＋</button>
     </div>
 
-    {hero ? <button type="button" className="bplusHero" onClick={() => onPlay?.(hero.game)}>
+    {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : hero ? <button type="button" className="bplusHero" onClick={() => onPlay?.(hero.game)}>
       <span className="bplusHeroChip">{hero.row ? '继续游戏' : '开始游戏'}</span>
       <span className="bplusHeroPlatform">{PLATFORM_LABEL[hero.game.kind] || hero.game.kind}</span>
       <span className="bplusHeroMeta">{hero.row ? `${flashSaveStamp(hero.row.at)} · ${hero.row.slot}` : '从游戏库挑一款经典'}</span>
