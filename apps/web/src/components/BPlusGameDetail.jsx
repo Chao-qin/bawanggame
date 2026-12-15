@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Button } from 'antd-mobile'
+import { Button, Toast } from 'antd-mobile'
 import { j2meStorageId } from '../continue-playing.js'
 import { isFavorite, toggleFavorite } from '../favorites.js'
+import { NOTE_MAX, readNote, writeNote } from '../notes.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { useNativeBack } from '../native-back.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
@@ -28,6 +29,8 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
   const [rows, setRows] = useState(null)
   const [tab, setTab] = useState('intro')
   const [favorite, setFavorite] = useState(() => isFavorite(game))
+  const [note, setNote] = useState(() => readNote(game))
+  const [draft, setDraft] = useState(() => readNote(game))
   const platform = SAVE_PLATFORM[game.kind] || game.kind
   const gameKey = game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.kind === 'flash' ? `flash:${game.file}` : game.file
   useEffect(() => {
@@ -53,7 +56,7 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
       </div>
     </div>
     <div className="bplusDetailTabs" role="tablist" aria-label="详情分栏">
-      {[['intro', '简介'], ['saves', `存档${rows?.length ? ` (${rows.length})` : ''}`], ['ops', '操作']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'isActive' : ''} onClick={() => setTab(id)}>{label}</button>)}
+      {[['intro', '简介'], ['saves', `存档${rows?.length ? ` (${rows.length})` : ''}`], ['notes', '笔记'], ['ops', '操作']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'isActive' : ''} onClick={() => setTab(id)}>{label}</button>)}
     </div>
 
     {tab === 'intro' && <section className="bplusDetailSection">
@@ -72,6 +75,23 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
         <span className={`bplusRecentArt tone-${toneOf(game)}`} aria-hidden="true">存</span>
         <span><b>{row.slot}</b><small>{flashSaveStamp(row.at)} · {row.kind === 'auto' ? '自动' : '手动'}</small></span>
       </div>) : <Text size="meta" tone="muted">还没有这个游戏的存档。</Text>}
+    </section>}
+
+    {tab === 'notes' && <section className="bplusDetailSection">
+      <h3>我的笔记</h3>
+      <Text size="meta" tone="muted">攻略、通关进度或想记住的事；只保存在本机，最多 {NOTE_MAX} 字。</Text>
+      <textarea className="bplusNoteInput" value={draft} maxLength={NOTE_MAX} rows={6} placeholder="例如：第三关先拿钥匙，再回到入口。"
+        onChange={(event) => setDraft(event.target.value)} aria-label="游戏笔记" />
+      <div className="settingsChips">
+        <Button size="small" color="primary" onClick={() => {
+          const saved = writeNote(game, draft)
+          setNote(saved)
+          setDraft(saved)
+          Toast.show({ content: saved ? '笔记已保存' : '空笔记已删除' })
+        }}>保存笔记</Button>
+        {note && <Button size="small" fill="none" onClick={() => { writeNote(game, ''); setNote(''); setDraft(''); Toast.show({ content: '笔记已删除' }) }}>删除</Button>}
+      </div>
+      {note && <Text size="meta" tone="muted">已保存 {Array.from(note).length} 字。</Text>}
     </section>}
 
     {tab === 'ops' && <section className="bplusDetailSection">
