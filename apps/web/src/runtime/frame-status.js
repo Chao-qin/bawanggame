@@ -7,8 +7,8 @@ export const FRAME_STATUS_FLAGS = Object.freeze({
 })
 
 export function applyFrameStatus(classList, name, active) {
+  if (!Object.hasOwn(FRAME_STATUS_FLAGS, name)) return null
   const flag = FRAME_STATUS_FLAGS[name]
-  if (!flag) return null
   // A retry reloads the iframe document, so the old failure flag cannot rely on its React cleanup. The new boot is
   // the first reliable sign that the failure layer is gone; a ready message clears it too.
   if (active && name === 'runtimeStarting') classList.remove('runtimeFrameFailed')

@@ -620,7 +620,7 @@ test('a same-origin short body is still reported as incomplete with a player-fac
   )
 })
 
-test('a cross-origin mirror restarts instead of sending a Range it cannot preflight', async () => {
+test('a cross-origin mirror whose preflight rejects Range falls back to a full GET', async () => {
   const all = bytes('abcdefghij')
   const store = createMemoryStore()
   const now = Date.now()
@@ -629,6 +629,7 @@ test('a cross-origin mirror restarts instead of sending a Range it cannot prefli
   const calls = []
   const fetcher = async (url, { headers = {} } = {}) => {
     calls.push(headers)
+    if (headers.Range) throw new TypeError('Failed to fetch')
     return new Response(all, { headers: { 'content-length': String(all.length) } })
   }
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'location')
@@ -637,13 +638,60 @@ test('a cross-origin mirror restarts instead of sending a Range it cannot prefli
     const queue = manager(store, fetcher)
     const { blob } = await queue.start({ id: 'runtime:mrp:cors-resume', url: 'https://mirror.test/a.mrp', total: all.length })
     assert.equal(await blob.text(), 'abcdefghij')
-    assert.equal(calls.length, 1)
-    assert.equal(calls[0].Range, undefined)
+    assert.equal(calls.length, 2)
+    assert.equal(calls[0].Range, 'bytes=4-')
+    assert.equal(calls[1].Range, undefined)
     await queue.ack('runtime:mrp:cors-resume')
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'location', descriptor)
     else delete globalThis.location
   }
+})
+
+test('a CORS mirror that exposes Content-Range still resumes instead of restarting', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'runtime:mrp:cors-range', url: 'https://mirror.test/range.mrp', total: all.length, loaded: 4, status: 'interrupted', client: 'other-tab', createdAt: now, updatedAt: now - 60_000 })
+  await store.append('runtime:mrp:cors-range', 0, new Blob([all.slice(0, 4)]))
+  const calls = []
+  const fetcher = async (url, { headers = {} } = {}) => {
+    calls.push(headers)
+    const response = new Response(all.slice(4), { status: 206, headers: { 'content-range': 'bytes 4-9/10', 'content-length': '6' } })
+    Object.defineProperty(response, 'type', { value: 'cors' })
+    return response
+  }
+  const queue = manager(store, fetcher)
+  const { blob } = await queue.start({ id: 'runtime:mrp:cors-range', url: 'https://mirror.test/range.mrp', total: all.length })
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].Range, 'bytes=4-')
+  await queue.ack('runtime:mrp:cors-range')
+})
+
+test('a CORS mirror that hides Content-Range falls back to a full GET', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'runtime:mrp:cors-hidden', url: 'https://mirror.test/hidden.mrp', total: all.length, loaded: 4, status: 'interrupted', client: 'other-tab', createdAt: now, updatedAt: now - 60_000 })
+  await store.append('runtime:mrp:cors-hidden', 0, new Blob([all.slice(0, 4)]))
+  const calls = []
+  const fetcher = async (url, { headers = {} } = {}) => {
+    calls.push(headers)
+    if (headers.Range) {
+      const response = new Response(all.slice(4), { status: 206, headers: { 'content-length': '6' } })
+      Object.defineProperty(response, 'type', { value: 'cors' })
+      return response
+    }
+    return new Response(all, { headers: { 'content-length': String(all.length) } })
+  }
+  const queue = manager(store, fetcher)
+  const { blob } = await queue.start({ id: 'runtime:mrp:cors-hidden', url: 'https://mirror.test/hidden.mrp', total: all.length })
+  assert.equal(await blob.text(), 'abcdefghij')
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].Range, 'bytes=4-')
+  assert.equal(calls[1].Range, undefined)
+  await queue.ack('runtime:mrp:cors-hidden')
 })
 
 test('restoring a legacy compressed-length failure repairs its total and message', async () => {
@@ -697,4 +745,16 @@ test('resuming after a restore repair finishes from the stored bytes without fet
     if (descriptor) Object.defineProperty(globalThis, 'location', descriptor)
     else delete globalThis.location
   }
+})
+
+test('a failed plain-GET fallback keeps the stored partial bytes', async () => {
+  const all = bytes('abcdefghij')
+  const store = createMemoryStore()
+  const now = Date.now()
+  await store.put({ id: 'runtime:mrp:offline', url: 'https://mirror.test/offline.mrp', total: all.length, loaded: 4, status: 'interrupted', client: 'other-tab', createdAt: now, updatedAt: now - 60_000 })
+  await store.append('runtime:mrp:offline', 0, new Blob([all.slice(0, 4)]))
+  const queue = manager(store, async () => { throw new TypeError('Failed to fetch') })
+  await assert.rejects(queue.start({ id: 'runtime:mrp:offline', url: 'https://mirror.test/offline.mrp', total: all.length }))
+  assert.equal(await store.size('runtime:mrp:offline'), 4)
+  await queue.cancel('runtime:mrp:offline')
 })

@@ -483,19 +483,49 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         }
         await discardChunks(job)
       }
-      const headers = {}
-      if (job.loaded > 0) {
-        if (crossOrigin(job.url)) {
-          // The mirror's CORS preflight rejects Range; restart this small file instead of failing every retry.
-          await discardChunks(job)
-          restarted = true
-          Object.assign(job, { restarted: true, error: '该来源不支持断点续传，已重新开始' })
-        } else {
+      let useRange = job.loaded > 0
+      let retriedWithoutRange = false
+      let response
+      let responseRange = null
+      for (;;) {
+        const headers = {}
+        if (useRange) {
           headers.Range = `bytes=${job.loaded}-`
           if (job.etag) headers['If-Range'] = job.etag
         }
+        try {
+          response = await fetchImpl(job.url, { headers, signal: controller.signal, credentials: 'omit' })
+        } catch (error) {
+          // A CORS preflight may reject Range even though a plain GET is allowed (GitHub Pages does). Retry the
+          // already-downloaded job once from zero instead of failing every attempt.
+          if (!useRange || retriedWithoutRange || !(error instanceof TypeError)) throw error
+          // Keep the stored chunks until the plain GET actually answers: an offline failure must not throw away a
+          // resumable partial file. The 200 branch below discards them once the server sends a full body.
+          restarted = true
+          retriedWithoutRange = true
+          useRange = false
+          Object.assign(job, { restarted: true, error: '该来源不支持断点续传，已重新开始' })
+          continue
+        }
+        if (useRange && response.status === 206) {
+          responseRange = parseContentRange(response.headers.get('content-range'))
+          if (!responseRange || responseRange.start !== job.loaded) {
+            // A CORS server may support Range but hide Content-Range. Retrying without Range is the only safe way to
+            // continue; a same-origin mismatch is a real server problem and still fails below.
+            if (retriedWithoutRange) {
+              await discardChunks(job)
+              throw downloadError('range_mismatch', '服务器返回的下载区间不一致，请重试')
+            }
+            restarted = true
+            retriedWithoutRange = true
+            useRange = false
+            Object.assign(job, { restarted: true, error: '该来源不支持断点续传，已重新开始' })
+            continue
+          }
+          if (responseRange.total) job.total = responseRange.total
+        }
+        break
       }
-      const response = await fetchImpl(job.url, { headers, signal: controller.signal, credentials: 'omit' })
       if (response.status === 416 && job.loaded > 0) {
         const notSatisfied = /^bytes\s+\*\/(\d+)$/i.exec(response.headers.get('content-range') || '')
         if (notSatisfied) job.total = Number(notSatisfied[1])
@@ -530,7 +560,7 @@ export function createDownloads({ store: initialStore = null, fetchImpl = (...ar
         throw error
       }
       if (response.status === 206) {
-        const range = parseContentRange(response.headers.get('content-range'))
+        const range = responseRange
         if (!range || range.start !== job.loaded) {
           await discardChunks(job)
           throw downloadError('range_mismatch', '服务器返回的下载区间不一致，请重试')

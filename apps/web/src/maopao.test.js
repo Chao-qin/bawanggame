@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mrpBadges, mrpFileUrl, MRP_REMOTE_BASE, normalizeMrpEntry, resolveMrpFileUrl, resolveMrpSource } from './maopao.js'
+import { mrpBadges, mrpFileUrl, MRP_REMOTE_BASE, normalizeMrpEntry, resolveMrpSource } from './maopao.js'
 
 const catalog = [
   { file: 'a b.mrp', name: 'A', bundled: true, compat: 'alive', size: 120 },
@@ -17,10 +17,10 @@ test('a packed game loads locally, an unpacked one from the public mirror', () =
 })
 
 test('resolving from the catalog covers a game started from its URL', async () => {
-  assert.equal(await resolveMrpFileUrl('c.mrp', fetchCatalog), MRP_REMOTE_BASE + 'c.mrp')
-  assert.equal(await resolveMrpFileUrl('a b.mrp', fetchCatalog), '/maopao/public/mrps/a%20b.mrp')
-  assert.equal(await resolveMrpFileUrl('missing.mrp', fetchCatalog), '/maopao/public/mrps/missing.mrp')
-  assert.equal(await resolveMrpFileUrl('c.mrp', async () => { throw new Error('offline') }), '/maopao/public/mrps/c.mrp')
+  assert.equal((await resolveMrpSource('c.mrp', fetchCatalog)).url, MRP_REMOTE_BASE + 'c.mrp')
+  assert.equal((await resolveMrpSource('a b.mrp', fetchCatalog)).url, '/maopao/public/mrps/a%20b.mrp')
+  assert.equal((await resolveMrpSource('missing.mrp', fetchCatalog)).url, '/maopao/public/mrps/missing.mrp')
+  assert.equal((await resolveMrpSource('c.mrp', async () => { throw new Error('offline') })).url, '/maopao/public/mrps/c.mrp')
 })
 
 test('a source carries the catalog size for cross-origin download validation', async () => {

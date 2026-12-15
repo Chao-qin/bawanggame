@@ -48,8 +48,3 @@ export async function resolveMrpSource(file, fetchImpl = fetch) {
     return { url: mrpFileUrl(file), size: 0 }
   }
 }
-
-/** Resolves where to load `file` from by reading the catalog; a game started from a URL has no entry in hand. */
-export async function resolveMrpFileUrl(file, fetchImpl = fetch) {
-  return (await resolveMrpSource(file, fetchImpl)).url
-}

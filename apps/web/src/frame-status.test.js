@@ -23,6 +23,8 @@ test('frame boot and failure flags hide the parent chrome', () => {
   applyFrameStatus(classes, 'runtimeStarting', true)
   assert.equal(classes.has('runtimeFrameStarting'), true)
   assert.equal(applyFrameStatus(classes, 'unknown', true), null)
+  assert.equal(applyFrameStatus(classes, '__proto__', true), null)
+  assert.equal(applyFrameStatus(classes, 'constructor', true), null)
 })
 
 test('a retrying boot clears the stale failure flag', () => {
