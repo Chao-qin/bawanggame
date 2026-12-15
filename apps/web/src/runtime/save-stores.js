@@ -121,6 +121,11 @@ export function chooseSaveName(taken, requested, fallback = '存档') {
   return chosen
 }
 
+/** J2ME parses its pending restore as JSON; MRP reads the id as a raw string. */
+export function pendingRestoreValue(platform, id) {
+  return platform === 'j2me' ? JSON.stringify(id) : id
+}
+
 export function createIndexedAdapter(platform, { localStorage: storage = globalThis.localStorage } = {}) {
   const { format, pending } = config(platform)
   const capabilities = ['list', 'remove', 'restore', 'export', 'import', 'copy', 'auto']
@@ -153,7 +158,10 @@ export function createIndexedAdapter(platform, { localStorage: storage = globalT
       const chosen = replace
         ? (String(name || payload.slot || '').trim().slice(0, 200) || '导入存档')
         : chooseSaveName(sameGame.map((slot) => slot.name), name || payload.slot)
-      const files = (payload.files || []).map((file) => {
+      const files = (payload.files || []).filter((file) => {
+        // An imported package cannot name a path that escapes the game's tree.
+        return typeof file?.path === 'string' && file.path && file.path.split('/').indexOf('..') < 0
+      }).map((file) => {
         const bytes = base64ToBytes(file.data)
         // J2ME stores Blobs; MRP stores byte arrays.
         return { path: file.path, data: platform === 'j2me' ? new Blob([bytes]) : bytes }
@@ -177,7 +185,8 @@ export function createIndexedAdapter(platform, { localStorage: storage = globalT
       const slot = await readIndexedSlot(platform, id)
       if (!slot) throw new Error('存档不存在')
       try {
-        storage.setItem(`${pending}${slot.game}`, id)
+        // The runtime chooses the encoding: J2ME parses its pending key as JSON, MRP reads the id as a raw string.
+        storage.setItem(`${pending}${slot.game}`, pendingRestoreValue(platform, id))
       } catch {
         throw new Error('本机存储不可用')
       }

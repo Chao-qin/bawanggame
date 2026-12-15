@@ -239,6 +239,9 @@ export async function importFlashSlot(payload, { gameId, location = globalThis.l
   }
   if (!gameId) throw new Error('缺少游戏标识')
   const entries = hostEntries(payload.entries, location)
+  const scope = flashScopeOfSlot(entries, location)
+  const file = String(gameId).replace(/^flash:/, '')
+  if (scope && scope !== file && scope !== localFlashName(file)) throw new Error('存档与游戏不匹配')
   const size = savedSize(entries)
   if (!Object.keys(entries).length) throw new Error('存档没有数据')
   if (size > MAX_SLOT_BYTES) throw new Error('游戏存档过大，无法导入')
