@@ -14,9 +14,11 @@
     <script>
       (function () {
         var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d', amoled: '#000000', contrast: '#000000' }
-        var theme, glass
+        var theme, glass, density, motion
         try { theme = window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
         try { glass = window.localStorage.getItem('xiaochao.glass.v1') } catch (_) {}
+        try { density = window.localStorage.getItem('xiaochao.density.v1') } catch (_) {}
+        try { motion = window.localStorage.getItem('xiaochao.motion.v1') } catch (_) {}
         try { theme = theme || window.parent.__XIAOCHAO_THEME__ } catch (_) {}
         try { glass = glass || window.parent.__XIAOCHAO_GLASS__ } catch (_) {}
         if (!Object.prototype.hasOwnProperty.call(colors, theme)) {
@@ -26,6 +28,8 @@
         else if (glass !== 'on' && glass !== 'off') glass = 'on'
         document.documentElement.dataset.appTheme = theme
         document.documentElement.dataset.glass = glass
+        document.documentElement.dataset.density = density === 'compact' ? 'compact' : 'comfortable'
+        document.documentElement.dataset.motion = motion === 'reduce' ? 'reduce' : 'standard'
         document.querySelector('meta[name="theme-color"]').setAttribute('content', colors[theme])
       })()
     </script>
