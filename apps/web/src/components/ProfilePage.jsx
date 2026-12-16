@@ -1,11 +1,14 @@
-import { Button } from 'antd-mobile'
+import { Button, Toast } from 'antd-mobile'
 import { useEffect, useState } from 'react'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { cloudBackupAvailable } from '../cloud-backup.js'
 import { isEmbeddedHost } from '../online.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { APK_DOWNLOAD_URL } from '../updates.js'
-import { initialOf, readProfile } from '../profile.js'
+import { readProfile } from '../profile.js'
+import { identityMeta, readIdentity } from '../identity.js'
+import { copyText } from '../clipboard.js'
+import { PlayerAvatar } from './PlayerAvatar.jsx'
 import { ACHIEVEMENTS, unlockedCount } from '../achievements.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
@@ -19,11 +22,13 @@ const canDownloadApp = () => !(globalThis.matchMedia?.('(display-mode: standalon
 const chevron = (label, onClick) => <Button size="small" fill="none" className="bplusRowChevron" aria-label={label} onClick={onClick}>›</Button>
 
 /** L1 我的: local-only profile, then three clear groups — games, sync/devices, app settings. */
-export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats, onEditProfile, onOpenAbout, onOpenPrivacy, onOpenFavorites, onOpenAchievements, onOpenAnnual, onOpenCollections, onOpenTide }) {
+export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats, onEditProfile, onOpenAbout, onOpenPrivacy, onOpenFavorites, onOpenAchievements, onOpenAnnual, onOpenCollections, onOpenTide }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
   const profile = readProfile()
+  const identity = readIdentity()
+  const identityInfo = identityMeta(identity)
   useEffect(() => {
     let alive = true
     createSaveLibraryCatalog().list().then((list) => { if (alive) setRows(list) }).catch((why) => { if (alive) { setRows([]); setError(why?.message || '无法读取存档') } })
@@ -38,12 +43,20 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
 
     <SurfaceCard className="bplusProfileCard" padding="md">
       <div className="bplusProfileTop">
-        <span className={`bplusAvatar tone-${profile.avatar}`} aria-hidden="true">{initialOf(profile.name)}</span>
-        <span className="bplusProfileName"><Text as="strong" size="title">{profile.name}</Text><Text size="meta" tone="muted">本机 · 无需登录</Text></span>
+        <PlayerAvatar id={profile.avatar} size={58} className="bplusAvatarArt" />
+        <span className="bplusProfileName"><Text as="strong" size="title">{profile.name}</Text><Text size="meta" tone="muted">{identityInfo.joined} · 本机身份</Text></span>
         <span className="bplusProfileSide">
           <span className="bplusSyncBadge">{cloudBackupAvailable() ? '同步码可用' : '仅本机'}</span>
           <Button size="mini" fill="none" onClick={onEditProfile}>编辑</Button>
         </span>
+      </div>
+      <div className="bplusIdentityRow">
+        <span>本机 ID <b>{identityInfo.shortId}</b></span>
+        <button type="button" onClick={async () => {
+          try { await copyText(identity.id); Toast.show({ content: '本机 ID 已复制' }) }
+          catch { Toast.show({ content: '无法复制' }) }
+        }}>复制</button>
+        <small>换设备用同步码恢复，不需要账号</small>
       </div>
       <div className="bplusProfileStats">
         <div><b>{rows === null ? '—' : rows.length}</b><span>存档</span></div>
@@ -54,6 +67,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
 
     <Text size="meta" tone="muted" className="bplusGroupLabel">游戏与收藏</Text>
     <SurfaceCard padding="none">
+      <ListRow title="游戏圈" subtitle="看大家在玩什么，也发一条" actions={chevron('打开游戏圈', onOpenCircle)} />
       <ListRow title="存档" meta={rows === null ? '读取中…' : `${rows.length} 槽`}
         subtitle={latest ? `最近：${latest.gameName} · ${latest.slot} · ${flashSaveStamp(latest.at)}` : '还没有存档'}
         actions={chevron('打开存档', onOpenSaves)} />

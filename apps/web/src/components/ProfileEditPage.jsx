@@ -1,7 +1,7 @@
 import { Button } from 'antd-mobile'
 import { useState } from 'react'
-import { AVATARS, initialOf, NAME_MAX, normalizeName, readProfile, writeProfile } from '../profile.js'
-import { Chip } from './Chip.js'
+import { AVATARS, NAME_MAX, normalizeName, readProfile, writeProfile } from '../profile.js'
+import { PlayerAvatar } from './PlayerAvatar.jsx'
 import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
 import './settings-page.css'
@@ -26,7 +26,7 @@ export function ProfileEditPage({ onBack }) {
       <Text as="h2" size="heading">本机玩家</Text>
       <Text size="meta" tone="muted">昵称和头像只保存在这台设备，不上传、不影响存档。</Text>
       <div className="profileEditPreview">
-        <span className={`bplusAvatar tone-${avatar}`} aria-hidden="true">{initialOf(clean || saved.name)}</span>
+        <PlayerAvatar id={avatar} size={58} className="profileEditAvatar" />
         <span><b>{clean || saved.name}</b><small>{clean === saved.name && avatar === saved.avatar ? '当前资料' : '未保存的修改'}</small></span>
       </div>
       <label className="profileEditField">
@@ -36,8 +36,12 @@ export function ProfileEditPage({ onBack }) {
         <small>{Array.from(clean).length}/{NAME_MAX}</small>
       </label>
       {error && <Text size="meta" tone="danger" role="alert">{error}</Text>}
-      <div className="settingsChips" role="group" aria-label="头像颜色">
-        {AVATARS.map(({ id, label }) => <Chip key={id} selected={avatar === id} onClick={() => setAvatar(id)}>{label}</Chip>)}
+      <div className="avatarGrid" role="radiogroup" aria-label="头像">
+        {AVATARS.map(({ id, label }) => <button key={id} type="button" role="radio" aria-checked={avatar === id}
+          aria-label={label} title={label} className={'avatarPick' + (avatar === id ? ' isOn' : '')}
+          onClick={() => setAvatar(id)}>
+          <PlayerAvatar id={id} size={48} />
+        </button>)}
       </div>
     </SurfaceCard>
     <div className="profileEditActions">

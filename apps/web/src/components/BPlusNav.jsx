@@ -6,6 +6,13 @@ function HomeIcon(props) {
   </svg>
 }
 
+function CircleIcon(props) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+    <path d="M20 11.5a6.5 6.5 0 0 1-6.5 6.5H9l-4 3 1-4.2A6.5 6.5 0 1 1 20 11.5z" />
+    <path d="M9 10h.01M12 12.5h.01M15 10h.01" />
+  </svg>
+}
+
 function SaveIcon(props) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
     <path d="M5 4h12l2 2v14H5z" />
@@ -17,6 +24,7 @@ const ITEMS = [
   { id: 'home', label: '首页', Icon: HomeIcon },
   { id: 'discover', label: '发现', Icon: CompassOutline },
   { id: 'library', label: '游戏库', Icon: AppOutline },
+  { id: 'circle', label: '游戏圈', Icon: CircleIcon },
   { id: 'me', label: '我的', Icon: UserOutline },
 ]
 

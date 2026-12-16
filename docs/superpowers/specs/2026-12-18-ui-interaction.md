@@ -1,0 +1,64 @@
+# 交互与按压反馈规范
+
+2026-12-18 · 适用 `apps/web`（V2 壳层、设置、存档、游戏圈、运行时工具栏）
+
+## 1. 原则
+
+1. **每个可点控件都要有按压反馈**，包括纯文字按钮、行尾箭头、分段控件和导航项，而不只是主按钮。
+2. **hover 只在能 hover 的指针上出现**（`@media (hover: hover) and (pointer: fine)`），触屏不做悬停态。
+3. **动效只有一个主人**：时长/缓动全部取 `motion.css` 的 token；`prefers-reduced-motion` 只允许出现在 `motion.css` / `motion.js`。
+4. **减少动态时不取消反馈**：用静态着色替代扩散波纹（见 §4）。
+5. **禁用态必须看起来不可点**：降低对比、去掉滤镜和阴影，不能是一块发白的主题色。
+
+## 2. Token
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `--ui-motion-fast` | 120ms | 按压位移、颜色切换 |
+| `--ui-motion-base` | 160ms | 常规过渡 |
+| `--ui-motion-slow` | 200ms | 较大入场 |
+| `--ui-ease-standard` | `cubic-bezier(.2,0,0,1)` | 所有过渡/动画 |
+| `--ui-press-scale` | `.97` | 按下的缩放 |
+| `--ui-ripple-alpha` | `.22` | 波纹起始不透明度 |
+| `--ui-ripple-duration` | `calc(--ui-motion-slow * 2.5)` | 波纹时长（500ms） |
+
+颜色一律取语义 token（`--ui-text`、`--ui-muted`、`--ui-accent`、`--ui-accent-soft`、`--ui-border`、`--ui-raised`、`--ui-surface`、`--ui-danger`），不在组件里写死品牌色。
+
+## 3. 组件规则
+
+| 组件 | 按下 | 悬停（fine pointer） | 焦点 | 禁用 |
+| --- | --- | --- | --- | --- |
+| `.adm-button-primary` | `scale(.97)` + 波纹 | `brightness(1.05)` | 2px 焦点环 | 中性底 + muted 文字 |
+| `.adm-button`（outline/default） | `scale(.97)` + 波纹 | `brightness(1.05)` | 2px 焦点环 | `opacity .5; saturate(.55)` |
+| 文字按钮（`.circleAction`、`.saveCenterAction`、`.backupTextLink`） | 背景 `--ui-raised` / `opacity .7` | 文字色提升 | 2px 焦点环 | `opacity .45` |
+| 图标按钮（行尾箭头、工具栏） | 波纹 + `--ui-raised` 底 | 同上 | 2px 焦点环 | 不显示 |
+| 分段控件 `.settingsChoice` | `scale(.97)`；选中项 `--ui-accent` 实心 | 边框 `--ui-accent` | 2px 焦点环 | `opacity .45`，整组说明原因 |
+| 导航项 `.bplusNavItem` | 波纹 + 文字/图标变实 | 背景 `--ui-raised` | 2px 焦点环 | — |
+| 卡片（`.bplusCover` 等） | 封面 `translateY(-4px)` | 同左 + 阴影 | 2px 焦点环 | — |
+| 槽位操作组 `.saveCenterActions` | 分段底色变深 | 分段底色 `--ui-raised`；删除转红 | 分段焦点环 | 分段禁用 |
+
+原则：**同类控件只有一种形态**。例如槽位操作是一个描边组，组内分段用底色区分，而不是四个独立胶囊。
+
+## 4. 波纹（`ui/ripple.js`）
+
+- 在 `main.jsx` 安装一次：`installRipple(window)`，使用事件委托，组件不需要各自实现。
+- 命中目标：`button`、`[role="button"]`、`.adm-button`、`a[data-ripple]`；`disabled` 与 `aria-disabled="true"` 直接跳过。
+- 按下时给宿主加 `uiRippleHost`（`position: relative; overflow: hidden`），插入一个从指针位置扩散的 `.uiRipple`，动画结束或 620ms 兜底后移除，宿主类一并移除，避免长期裁剪绝对定位子元素。
+- **减少动态**（系统设置或设置页「减少」）：插入 `.uiRippleStatic` 整块着色 150ms，不做扩散动画。
+- 几何与命中规则可测：`rippleGeometry(rect, x, y)`、`rippleHostOf(target)`。
+
+## 5. 新增控件的检查清单
+
+1. 是 `button` 或 `[role="button"]` 吗（波纹自动生效）？
+2. 按下时除了波纹，还有颜色/位移变化吗？
+3. hover 规则是否包在 `@media (hover: hover) and (pointer: fine)` 内？
+4. 焦点环是不是 2px + 2px offset，并且没有被 `overflow: hidden` 裁掉？
+5. 禁用态是否中性、可辨？
+6. 时长/缓动是否全部来自 motion token（`pnpm test:web` 会检查）？
+7. 手机 44px、桌面 32–36px 的命中区是否满足？
+
+## 6. 头像（`components/PlayerAvatar.jsx`）
+
+- 8 个默认头像：像素勇者、小恐龙、街机摇杆、吃豆、章鱼船长、太空猫、乌龟、小幽灵；全部为内联 SVG，任意尺寸清晰。
+- 旧资料里的颜色 id（`teal`/`coral`/…）仍然有效，映射到对应头像，不丢用户资料。
+- 头像用于：顶栏、左栏用户卡、我的页面、编辑资料、游戏圈动态与评论；不再用姓名首字代替。

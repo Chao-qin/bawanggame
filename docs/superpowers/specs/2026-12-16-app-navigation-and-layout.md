@@ -160,6 +160,15 @@ Flash 商城  [共 244,681 款]                [直链添加] [刷新]
 - 存储占用是浅色摘要条（48px 环 + 用量），不再是页面顶部的大暗块。
 - 游戏名必须解析到目录里的 `name`，不得出现 `mrp:311044_...mrp` 这类内部键；只有目录里确实找不到时才退回键名。
 
+## 3.10 游戏圈与用户身份
+
+- 主导航五项：首页 / 发现 / 游戏库 / 游戏圈 / 我的；桌面与平板同样是五项，手机底栏 `repeat(5, 1fr)`。游戏圈是壳层一级页（`/circle`），保留 rail。
+- 游戏圈是服务端 feed：`GET /api/circle/feed`、`POST /api/circle/posts`、`POST /api/circle/posts/:id/like`、`GET|POST /api/circle/posts/:id/comments`、`DELETE /api/circle/posts/:id`；数据写入 `.data/circle/circle.json`，单实例内存读、原子写。
+- 桌面两栏：主列（发帖 + 列表）与 260px 侧栏（正在热玩、圈规）；手机单列。发帖支持关联游戏，帖子显示游戏卡、赞、评论（评论内嵌展开、Enter 发送）。
+- 发布、点赞、评论都按设备 id 节流（10 分钟 3 帖 / 10 条评论，1 分钟 60 次赞），文本 400 / 评论 200 / 昵称 24 字上限，图标只接受同源或 https。
+- 身份：`identity.js` 生成并持久化本机 id（`u_...`），与昵称/头像一起组成作者；换设备靠同步码，不需要账号。我的页显示本机 ID 与加入时间，可复制。
+- 默认头像是 8 个内联 SVG 吉祥物（`PlayerAvatar.jsx`），在编辑资料里选择；旧颜色 id 自动映射，不会丢资料。
+
 ## 4. 轮播（Embla Carousel）
 
 使用 `embla-carousel-react`，不再手写 touch 处理：

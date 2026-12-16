@@ -8,7 +8,7 @@
     "build": "pnpm --filter @xiaochao/web build",
     "start": "pnpm --filter @xiaochao/server start",
     "test": "pnpm --filter @xiaochao/server test --maxWorkers=4 --minWorkers=1 && pnpm test:web",
-    "test:web": "node --test --test-concurrency=4 apps/web/src/*.test.js apps/web/src/keyboard/*.test.js apps/web/src/runtime/*.test.js runtime/j2me/*.test.mjs",
+    "test:web": "node --test --test-concurrency=4 apps/web/src/*.test.js apps/web/src/ui/*.test.js apps/web/src/keyboard/*.test.js apps/web/src/runtime/*.test.js runtime/j2me/*.test.mjs",
     "verify:app-contract": "node apps/web/verify-app-contract.mjs",
     "verify:runtime-sheets": "node apps/web/verify-runtime-sheets.mjs",
     "verify:runtime-saves": "node apps/web/verify-runtime-saves.mjs",
