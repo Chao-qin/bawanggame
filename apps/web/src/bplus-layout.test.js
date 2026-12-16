@@ -64,6 +64,14 @@ test('phones keep the bottom bar and short landscape puts the bar after the cont
   assert.match(css, /@media \(max-height: 599px\) and \(orientation: landscape\) \{[\s\S]*?\.appShell\.bplus \.bplusNav \{ order: 3; \}/)
 })
 
+test('daily and weekly share a desktop row, and the rail adds 存档中心/设置', () => {
+  const css = read('./bplus.css')
+  const pulse = rules(css, '.appShell.bplus .bplusPulse').find((rule) => /auto-fit/.test(rule))
+  assert.ok(pulse, 'missing the desktop pulse row')
+  assert.equal(declaration(pulse, 'grid-template-columns'), 'repeat(auto-fit, minmax(280px, 1fr))')
+  assert.match(css, /\.appShell\.bplus \.bplusNavExtra \{ display: grid; \}/)
+})
+
 test('desktop recommendations are a five-column grid, not a shelf', () => {
   const rule = rules(read('./bplus.css'), '.appShell.bplus .bplusShelf').find((body) => /repeat\(5/.test(body))
   assert.ok(rule, 'missing the desktop recommendation grid')
