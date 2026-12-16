@@ -34,7 +34,7 @@ export function ProfilePage({ onOpenSaves, onOpenSettings, onOpenDevice, onOpenB
   const latest = rows?.[0]
   const used = storage ? Math.max(0, Math.round(storage.usage / 1024 / 1024)) : null
   return <div className="settingsPage bplusProfile">
-    <div className="bplusPageHead"><Text as="h1" size="display">我的</Text></div>
+    <h1 className="uiVisuallyHidden">我的</h1>
 
     <SurfaceCard className="bplusProfileCard" padding="md">
       <div className="bplusProfileTop">

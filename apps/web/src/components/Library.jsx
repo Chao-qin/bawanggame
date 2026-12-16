@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile'
-import { CloseOutline, FolderOutline } from 'antd-mobile-icons'
+import { CloseOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { copyText, copyTextDeferred } from '../clipboard.js'
@@ -371,15 +371,6 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
           />
         )}
       </ListView>
-      <a className="saveCenterEntry" href="#/saves">
-        <span className="saveCenterEntryIcon" aria-hidden="true"><FolderOutline /></span>
-        <span className="saveCenterEntryText">
-          <Text as="strong" size="body" weight={700}>存档中心</Text>
-          <Text size="meta" tone="muted">三套存档统一查看、导出和换机恢复</Text>
-        </span>
-        <Text as="span" size="meta" tone="accent">打开</Text>
-      </a>
-
       {selectMode && active && createPortal(<div className="selectBar" aria-label="已选游戏操作">
         <span role="status">已选 {selectedGames.length} 个</span>
         <Button color="danger" size="small" disabled={busy || removing || !selectedGames.length}

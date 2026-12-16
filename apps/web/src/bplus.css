@@ -15,7 +15,7 @@
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  margin: 0 0 12px;
+  margin: 8px 0 12px;
   padding: 6px 0 10px;
   background: linear-gradient(var(--ui-background) 72%, transparent);
   scrollbar-width: none;
@@ -46,18 +46,9 @@
 .bplusHome {
   width: min(1100px, 100%);
   margin: 0 auto;
-  padding: 4px 0 24px;
+  padding: 10px 0 24px;
   color: var(--ui-text);
 }
-.bplusPageHead {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 10px 0 16px;
-}
-.bplusPageHead .uiText--label { display: block; margin-bottom: 4px; letter-spacing: .12em; }
-.bplusPageHead h1 { margin: 0; font-size: clamp(26px, 7vw, 34px); line-height: 1.08; letter-spacing: -.03em; }
 
 .bplusHero {
   position: relative;
@@ -766,7 +757,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusCarouselArrow.next { right: 14px; }
 @media (min-width: 1024px) and (min-height: 600px) { .bplusCarouselArrow { display: grid; } }
 
-.bplusProfile .bplusPageHead { margin-bottom: 4px; }
 .bplusCloudCard .adm-button { margin-top: 12px; }
 .bplusRowChevron { min-width: 44px; min-height: 44px; color: var(--ui-muted); font-size: 24px; line-height: 1; }
 .bplusRowChevron .adm-button-loading { display: none; }
@@ -909,10 +899,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusWeeklyCount { flex: 0 0 auto; color: var(--ui-accent); font-size: 12px; font-variant-numeric: tabular-nums; }
 .bplusWeeklyActions { display: flex; justify-content: flex-end; margin-top: 8px; }
 
-/* One page-head pattern: title + optional subtitle, no uppercase eyebrow. */
-.bplusPageHeadText { display: grid; gap: 2px; min-width: 0; }
-.bplusPageHeadText .uiText { margin: 0; }
-.libraryPageHead { margin: 10px 0 4px; }
 .appShell.bplus .headerBar::after { content: none; }
 
 /* Library actions: search owns the full row, actions sit together below it. */
@@ -980,7 +966,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 /* On phones every platform is visible; stores wrap to a second line instead of hiding off-screen. */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .bplusPlatforms {
     position: static;
     flex-wrap: wrap;
@@ -992,3 +978,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   }
   .bplusPlatforms button { min-height: 40px; padding: 0 11px; }
 }
+
+/* The visible page title is the app bar; keep one real heading for assistive technology. */
+.uiVisuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

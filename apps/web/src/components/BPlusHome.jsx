@@ -252,10 +252,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   }, [dailyGame, hero, recommended])
 
   return <div className="bplusHome">
-    <div className="bplusPageHead">
-      <Text as="h1" size="display">今天玩点什么？</Text>
-    </div>
-
+    <h1 className="uiVisuallyHidden">首页</h1>
     {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : slides.length
       ? <BPlusHeroCarousel slides={slides} onPlay={onPlay} />
       : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}
@@ -321,12 +318,7 @@ export function BPlusDiscover({ onPlay, onOpenLibrary, onOpenPlatform }) {
     return out
   }, [games])
   return <div className="bplusHome bplusDiscover">
-    <div className="bplusPageHead">
-      <div className="bplusPageHeadText">
-        <Text as="h1" size="display">发现</Text>
-        <Text size="meta" tone="muted">老游戏，新玩法</Text>
-      </div>
-    </div>
+    <h1 className="uiVisuallyHidden">发现</h1>
     {weekly && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
     {games === null ? <div className="bplusSkeletonRow" /> : <section className="bplusSection">
       <header><h2>按平台浏览</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>
