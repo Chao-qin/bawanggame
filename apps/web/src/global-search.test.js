@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { matchScore, readStoreGames, requestStoreSearch, searchGames, STORE_SEARCH, STORE_SEARCH_EVENT, takeStoreSearch } from './global-search.js'
+import { askStores, matchScore, readStoreGames, requestStoreSearch, searchGames, STORE_SEARCH, STORE_SEARCH_EVENT, takeStoreSearch } from './global-search.js'
 
 const game = (name, extra = {}) => ({ kind: 'flash', file: `${name}.swf`, name, vendor: '', desc: '', local: false, ...extra })
 
@@ -54,10 +54,33 @@ test('each store answer becomes the same result row', () => {
   assert.equal(flash.total, 41)
   assert.deepEqual(flash.games, [{ id: '0005-C3S4-AVA3', name: '原子对称', meta: '2 KB', coverUrl: 'https://example.test/a.webp' }])
   const java = readStoreGames('store', { games: [{ id: '10388', name: '仙剑奇侠传', plays: 35059 }] })
-  assert.equal(java.total, 1)
+  // The Java catalogue does not say how many it has: the first page of a longer list is not a total.
+  assert.equal(java.total, null)
+  assert.equal(java.pages, 1)
   assert.deepEqual(java.games, [{ id: '10388', name: '仙剑奇侠传', meta: '35,059 次下载', coverUrl: null }])
   assert.deepEqual(readStoreGames('store', { games: [{ id: '1' }] }).games, [])
   assert.deepEqual(readStoreGames('store', null).games, [])
+  assert.equal(readStoreGames('store', { games: [], page: 1, pages: 2, total: null }).pages, 2)
+})
+
+test('one store failing never takes the other answer with it', async () => {
+  const answer = (body, ok = true) => ({ ok, status: ok ? 200 : 502, json: async () => body })
+  const groups = await askStores('仙剑', {
+    fetchImpl: async (path) => {
+      if (path.startsWith('/__52java/')) return answer({ games: [{ id: '10388', name: '仙剑奇侠传' }], page: 1, pages: 2, total: null })
+      return answer({ error: 'flash_catalog_unavailable' }, false)
+    },
+  })
+  assert.deepEqual(groups.map((group) => [group.id, group.failed, group.total, group.pages]), [['flash-store', true, null, 1], ['store', false, null, 2]])
+  assert.deepEqual(groups[1].games.map((game) => game.name), ['仙剑奇侠传'])
+})
+
+test('a replaced query is cancelled, a timed-out one is a failure', async () => {
+  const abort = Object.assign(new Error('aborted'), { name: 'AbortError' })
+  const groups = await askStores('仙剑', { fetchImpl: async () => { throw abort }, shouldCancel: () => true })
+  assert.deepEqual(groups, [])
+  const timedOut = await askStores('仙剑', { fetchImpl: async () => { throw abort }, shouldCancel: () => false })
+  assert.deepEqual(timedOut.map((group) => [group.failed, group.cancelled]), [[true, false], [true, false]])
 })
 
 test('a store tab takes the waiting query once, and hears about it when already open', () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { SearchOutline } from 'antd-mobile-icons'
 import { useNativeBack } from '../native-back.js'
 import { searchGames, useStoreSearch } from '../global-search.js'
@@ -7,6 +7,7 @@ import { Text } from './Text.js'
 import '../bplus.css'
 
 const RECENT_KEY = 'xiaochao.search.recent'
+const RESUME_KEY = 'xiaochao.search.resume'
 const readRecent = () => {
   try {
     const rows = JSON.parse(globalThis.localStorage?.getItem(RECENT_KEY) || '[]')
@@ -18,6 +19,16 @@ const readRecent = () => {
 const SCOPES = [['all', '全部'], ['local', '本机'], ['online', '在线'], ['store', '商城']]
 // The grid is a preview, not the catalogue: the count still says how many matched.
 const SHOWN = 24
+
+const readResume = () => {
+  try {
+    const saved = JSON.parse(globalThis.sessionStorage?.getItem(RESUME_KEY) || 'null')
+    if (!saved || typeof saved.query !== 'string') return null
+    return { query: saved.query, scope: SCOPES.some(([id]) => id === saved.scope) ? saved.scope : 'all' }
+  } catch { return null }
+}
+const writeResume = (value) => { try { globalThis.sessionStorage?.setItem(RESUME_KEY, JSON.stringify(value)) } catch {} }
+const clearResume = () => { try { globalThis.sessionStorage?.removeItem(RESUME_KEY) } catch {} }
 
 function SearchSection({ title, count, note, children }) {
   return <section className="searchSection">
@@ -41,20 +52,37 @@ function ResultGrid({ games, onPlay, limit, onMore }) {
   </>
 }
 
+/** A store says how many it has, or only how far its pages go: the first page must never read as the total. */
+const storeRowCount = (group) => group.total != null
+  ? `${group.total} 款`
+  : group.pages > 1 ? `首页 ${group.games.length} 款 · 共 ${group.pages} 页` : `${group.games.length} 款`
+
 /** B+ global search: one field over this device, the platform catalogues and both stores — each answer shown apart. */
 export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
   const games = useBPlusGames()
-  useNativeBack(true, onBack, { escape: true })
-  const [query, setQuery] = useState('')
-  const [scope, setScope] = useState('all')
+  const [start] = useState(readResume)
+  const [query, setQuery] = useState(start?.query || '')
+  const [scope, setScope] = useState(start?.scope || 'all')
   const [recent, setRecent] = useState(readRecent)
   const matches = useMemo(() => searchGames(games, query), [games, query])
   const stores = useStoreSearch(query)
   const needle = query.trim()
-  const storeCount = stores.groups.reduce((sum, group) => sum + group.total, 0)
+  const close = () => {
+    // Going into a store keeps the search; closing it ends the search.
+    clearResume()
+    onBack?.()
+  }
+  useNativeBack(true, close, { escape: true })
+  useEffect(() => { writeResume({ query, scope }) }, [query, scope])
+  const storeFailed = stores.groups.some((group) => group.failed)
+  const storeKnown = stores.groups.every((group) => group.total != null)
+  const storeCount = stores.groups.reduce((sum, group) => sum + (group.total ?? group.games.length), 0)
+  // A failed ask is not "0 results": it says nothing about how many there are.
+  const storeLabel = storeFailed && storeCount === 0 ? '—' : `${storeCount}${storeKnown ? '' : '+'}`
   const storePending = Boolean(needle) && !stores.offline && (stores.loading || stores.term !== needle)
   const counts = { all: matches.local.length + matches.online.length + storeCount, local: matches.local.length, online: matches.online.length, store: storeCount }
-  const empty = Boolean(needle) && !matches.local.length && !matches.online.length && !storePending && !stores.offline && !stores.groups.some((group) => group.failed) && storeCount === 0
+  const empty = Boolean(needle) && !matches.local.length && !matches.online.length && !storePending
+    && (stores.offline || (storeCount === 0 && !storeFailed))
   const remember = (term) => {
     const value = term.trim()
     if (!value) return
@@ -65,10 +93,11 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
   const play = (game) => { remember(query); onPlay?.(game) }
   const openStore = (id) => { remember(query); onOpenStore?.(id, needle) }
   const shows = (id) => scope === 'all' || scope === id
+  const scopeCount = (id) => id === 'store' ? storeLabel : id === 'all' && !storeKnown ? `${counts.all}+` : String(counts[id])
   return <div className="bplusSearchPage">
     <h1 className="uiVisuallyHidden">搜索</h1>
     <header className="bplusSearchBar">
-      <button type="button" className="bplusSearchBack" onClick={onBack} aria-label="返回">‹</button>
+      <button type="button" className="bplusSearchBack" onClick={close} aria-label="返回">‹</button>
       <label className="bplusSearchField"><SearchOutline aria-hidden="true" /><input autoFocus aria-label="搜索游戏名或厂商" value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
@@ -80,13 +109,13 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
         placeholder="搜索游戏名或厂商" />
         {query && <button type="button" className="bplusSearchClear" onClick={() => setQuery('')} aria-label="清空搜索">×</button>}
       </label>
-      <button type="button" className="bplusSearchCancel" onClick={onBack}>取消</button>
+      <button type="button" className="bplusSearchCancel" onClick={close}>取消</button>
     </header>
 
     <div className="searchScopes" role="tablist" aria-label="搜索范围">
       {SCOPES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={scope === id}
         className={scope === id ? 'isActive' : ''} onClick={() => setScope(id)}>
-        {label}{needle && counts[id] > 0 && <b aria-hidden="true">{counts[id]}</b>}
+        {label}{needle && counts[id] > 0 && <b aria-hidden="true">{scopeCount(id)}</b>}
       </button>)}
     </div>
 
@@ -107,7 +136,7 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
 
     {!empty && needle && shows('local') && (matches.local.length > 0 || scope === 'local') && <SearchSection title="本机游戏" count={matches.local.length} note="已经在这台设备上，点开即玩。">
       {matches.local.length
-        ? <ResultGrid games={matches.local} onPlay={play} limit={scope === 'all' ? 6 : SHOWN} onMore={scope === 'all' ? () => setScope('local') : undefined} />
+        ? <ResultGrid games={matches.local} onPlay={play} limit={scope === 'all' ? 9 : SHOWN} onMore={scope === 'all' ? () => setScope('local') : undefined} />
         : <p className="searchNote">本机没有匹配的游戏{scope === 'local' ? '，可以到「在线」或「商城」里找。' : '。'}</p>}
     </SearchSection>}
 
@@ -117,32 +146,37 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
         : <p className="searchNote">在线目录没有匹配的游戏。</p>}
     </SearchSection>}
 
-    {!empty && needle && shows('store') && (storeCount > 0 || storePending || stores.offline || scope === 'store') && <SearchSection title="商城" count={storeCount} note="在商城里查看全部结果并加入本机。">
+    {!empty && needle && shows('store') && (storeCount > 0 || storePending || storeFailed || stores.offline || scope === 'store') && <SearchSection title="商城" count={storeLabel} note="在商城里查看全部结果并加入本机。">
       {stores.offline
         ? <p className="searchNote">当前离线，只能搜索本机与在线目录。</p>
         : storePending
           ? <p className="searchNote" role="status">正在搜索两个商城…</p>
-          : stores.groups.map((group) => group.failed
-            ? <p key={group.id} className="searchNote">{group.label}暂时不可用，稍后再试。</p>
-            : <button key={group.id} type="button" className="searchStoreRow" onClick={() => openStore(group.id)}>
-              <span className="searchStoreText">
-                <b>{group.label}<span>{group.total} 款</span></b>
-                <small>{group.games.length ? [...new Set(group.games.map((game) => game.name))].slice(0, 3).join('、') : '没有匹配的游戏'}</small>
-              </span>
-              <span className="searchStoreGo">去商城</span>
-            </button>)}
-      {!storePending && !stores.offline && stores.groups.every((group) => !group.games.length) && !stores.groups.some((group) => group.failed) && (
-        <p className="searchNote">两个商城都没有「{needle}」，换个关键词再试。</p>
-      )}
+          : <>
+            {stores.groups.map((group) => group.failed
+              ? <div key={group.id} className="searchStoreRow isFailed">
+                <span className="searchStoreText"><b>{group.label}</b><small>搜索失败，稍后再试。</small></span>
+                <button type="button" className="searchStoreGo" onClick={stores.retry}>重试</button>
+              </div>
+              : <button key={group.id} type="button" className="searchStoreRow" onClick={() => openStore(group.id)}>
+                <span className="searchStoreText">
+                  <b>{group.label}<span>{storeRowCount(group)}</span></b>
+                  <small>{group.games.length ? [...new Set(group.games.map((game) => game.name))].slice(0, 3).join('、') : '没有匹配的游戏'}</small>
+                </span>
+                <span className="searchStoreGo">去商城</span>
+              </button>)}
+            {!storeFailed && stores.groups.every((group) => !group.games.length) && (
+              <p className="searchNote">两个商城都没有「{needle}」，换个关键词再试。</p>
+            )}
+          </>}
     </SearchSection>}
 
     {empty && <section className="searchEmpty">
       <b>没有找到「{needle}」</b>
-      <span>本机、在线目录和两个商城都没有匹配的游戏。</span>
-      <div className="searchEmptyActions">
+      <span>{stores.offline ? '当前离线：只搜索了本机与在线目录。' : '本机、在线目录和两个商城都没有匹配的游戏。'}</span>
+      {!stores.offline && <div className="searchEmptyActions">
         <button type="button" onClick={() => openStore('flash-store')}>在 Flash 商城搜索</button>
         <button type="button" onClick={() => openStore('store')}>在 Java 商城搜索</button>
-      </div>
+      </div>}
     </section>}
   </div>
 }

@@ -516,7 +516,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--ui-border);
   border-radius: 999px;
@@ -535,7 +535,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .searchScopeList dd { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
 .searchRecent { display: grid; gap: 8px; margin-top: 16px; }
 .searchRecent > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.searchRecent button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 13px; }
+.searchRecent button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 13px; }
 .searchSection { margin-top: 20px; }
 .searchSectionHead { display: grid; gap: 2px; margin-bottom: 10px; }
 .searchSectionHead h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
@@ -560,7 +560,18 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .searchStoreText b { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
 .searchStoreText b span { color: var(--ui-muted); font-size: 11px; font-weight: 600; }
 .searchStoreText small { overflow: hidden; color: var(--ui-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.searchStoreGo { flex: 0 0 auto; color: var(--ui-accent); font-size: 12px; font-weight: 700; }
+.searchStoreRow.isFailed { border-style: dashed; }
+.searchStoreGo {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--ui-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
 .searchMore {
   display: block;
   width: 100%;
@@ -577,7 +588,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .searchEmpty b { font-size: 16px; }
 .searchEmpty span { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
 .searchEmptyActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
-.searchEmptyActions button { min-height: 40px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 12px; font-weight: 700; }
+.searchEmptyActions button { min-height: 44px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 12px; font-weight: 700; }
 @media (max-width: 767px) {
   .library .gameGrid, .storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -748,7 +759,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeHeadSearch { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .storeSearchRow { display: contents; }
 .storeHeadSearch .categorySelect { max-width: none; }
-.storeHeadSearch .storeSearchSubmit { min-width: 84px; min-height: 40px; }
+.storeHeadSearch .storeSearchSubmit { min-width: 84px; min-height: 44px; }
 @media (max-width: 639px) {
   /* A store with categories puts the field on its own line; one without keeps it beside 搜索. */
   .storeHeadSearch.hasFilters .search { grid-column: 1 / -1; }
