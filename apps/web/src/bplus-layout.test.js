@@ -58,6 +58,11 @@ test('the desktop rail owns the brand and is a column, not a floating phone bar'
   assert.equal(declaration(rail, 'border-radius'), '0')
 })
 
+test('a hidden shell is display:none even when the desktop grid is active', () => {
+  const css = read('./bplus.css')
+  assert.match(css, /\.appShell\.bplus\[hidden\] \{ display: none; \}/)
+})
+
 test('phones keep the bottom bar and short landscape puts the bar after the content', () => {
   const css = read('./bplus.css')
   assert.match(css, /@media \(max-width: 767px\) \{[\s\S]*?\.bplusNav \{/)
