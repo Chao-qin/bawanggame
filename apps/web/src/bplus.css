@@ -978,3 +978,17 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .libraryToolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .libraryToolbarActions { justify-content: flex-end; }
 }
+
+/* On phones every platform is visible; stores wrap to a second line instead of hiding off-screen. */
+@media (max-width: 767px) {
+  .bplusPlatforms {
+    position: static;
+    flex-wrap: wrap;
+    overflow: visible;
+    padding: 2px 0 4px;
+    -webkit-mask-image: none;
+    mask-image: none;
+    touch-action: auto;
+  }
+  .bplusPlatforms button { min-height: 40px; padding: 0 11px; }
+}
