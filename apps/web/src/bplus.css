@@ -43,6 +43,10 @@
   color: var(--ui-background);
 }
 
+/* The shell's grid/flex display must never beat the hidden attribute: subpages mount outside it, and a hidden
+   shell that still occupies 100dvh pushes them below the viewport (the blank #/saves screen). */
+.appShell.bplus[hidden] { display: none; }
+
 .bplusHome {
   width: min(1100px, 100%);
   margin: 0 auto;
