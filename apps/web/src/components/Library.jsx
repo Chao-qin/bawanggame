@@ -327,11 +327,9 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
 
   return (
     <section className="library">
-            {!kind.endsWith('-store') && kind !== 'store' && <div className="bplusStats">
-        <div><b>{all.length}</b><span>游戏</span></div>
-        <div><b>{new Set(all.map((game) => game.kind)).size || '—'}</b><span>平台</span></div>
-        <div><b>{saveCount ?? '—'}</b><span>存档</span></div>
-      </div>}
+      {!kind.endsWith('-store') && kind !== 'store' && <Text size="meta" tone="muted" className="libraryCounts">
+        {all.length} 款游戏 · {new Set(all.map((game) => game.kind)).size || '—'} 个平台 · {saveCount ?? '—'} 个存档
+      </Text>}
       <ContinuePlaying kind={kind} games={all} onPlay={handlePlay} onOpenSaves={() => { window.location.hash = '#/saves' }} />
       <nav className="libraryQuickLinks" aria-label="更多">
         <a href="#/settings">设置</a>
@@ -341,30 +339,18 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         <a href="#/netplay">联机</a>
         <a href="#/flash-room">Flash 共享</a>
       </nav>
-      <a className="saveCenterEntry" href="#/saves">
-        <span className="saveCenterEntryIcon" aria-hidden="true"><FolderOutline /></span>
-        <span className="saveCenterEntryText">
-          <Text as="strong" size="body" weight={700}>存档中心</Text>
-          <Text size="meta" tone="muted">三套存档统一查看、导出和换机恢复</Text>
-        </span>
-        <Text as="span" size="meta" tone="accent">打开</Text>
-      </a>
-      <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
+      <div className="libraryToolbar">
         <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
-        {installable && (
+        {installable && <div className="libraryToolbarActions">
           <Button size="small" fill="outline" disabled={busy || !localGames.length} onClick={backupLocalGames}>备份</Button>
-        )}
-        {installable && (
           <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple data-library={kind} onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
           </FilePicker>
-        )}
-        {installable && (
           <Button size="small" fill="outline" disabled={busy || removing || (!selectMode && !localGames.length)} onClick={() => {
             if (selectMode) exitSelection()
             else setSelectMode(true)
           }}>{selectMode ? '取消' : '卸载'}</Button>
-        )}
+        </div>}
       </div>
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
       <ListView loading={loading} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
@@ -385,6 +371,15 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
           />
         )}
       </ListView>
+      <a className="saveCenterEntry" href="#/saves">
+        <span className="saveCenterEntryIcon" aria-hidden="true"><FolderOutline /></span>
+        <span className="saveCenterEntryText">
+          <Text as="strong" size="body" weight={700}>存档中心</Text>
+          <Text size="meta" tone="muted">三套存档统一查看、导出和换机恢复</Text>
+        </span>
+        <Text as="span" size="meta" tone="accent">打开</Text>
+      </a>
+
       {selectMode && active && createPortal(<div className="selectBar" aria-label="已选游戏操作">
         <span role="status">已选 {selectedGames.length} 个</span>
         <Button color="danger" size="small" disabled={busy || removing || !selectedGames.length}

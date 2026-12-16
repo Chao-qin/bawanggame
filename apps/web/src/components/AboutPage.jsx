@@ -61,7 +61,6 @@ export function AboutPage({ onOpenPrivacy }) {
   }
   return <div className="settingsPage">
     <SurfaceCard padding="md">
-      <Text size="label" tone="accent">关于</Text>
       <Text as="h2" size="title">小潮霸王</Text>
       <Text size="meta" tone="muted">老游戏，正当潮。Java、冒泡、Flash、网页与经典主机，打开就能玩。</Text>
       <dl className="aboutMeta">

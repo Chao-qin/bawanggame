@@ -42,7 +42,6 @@ export function DevicePage({ onOpenSaves, onOpenSettings, onOpenProfile, onOpenB
   }, [])
   return <div className="settingsPage">
     <SurfaceCard padding="md">
-      <Text size="label" tone="accent">设备与同步</Text>
       <Text as="h2" size="title">这台设备</Text>
       <Text size="meta" tone="muted">这些信息只在本机读取，不会上传。</Text>
     </SurfaceCard>

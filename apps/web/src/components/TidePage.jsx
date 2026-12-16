@@ -34,7 +34,6 @@ export function TidePage() {
   if (plays === null || rows === null) return <StateView state="loading" title="正在计算潮汐值" />
   return <div className="settingsPage">
     <SurfaceCard padding="md" className="tideHero">
-      <Text size="label" tone="accent">潮汐值</Text>
       <div className="tideScore"><b>{score}</b><span>点</span></div>
       <Text size="meta" tone="muted">只由这台设备上的真实记录换算，不能充值、不能购买，也不影响游戏与存档。</Text>
       {next && <Text size="meta" tone="muted">再得 {next.at - score} 点解锁「{next.label}」</Text>}

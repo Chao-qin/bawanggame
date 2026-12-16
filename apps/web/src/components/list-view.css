@@ -43,9 +43,12 @@
   display: grid;
   justify-items: center;
   gap: 6px;
-  padding: 36px 16px 32px;
-  border: 1px dashed var(--ui-border);
-  border-radius: var(--ui-radius-lg);
+  padding: 32px 16px 28px;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 120% at 50% 0%, var(--ui-accent-soft) 0%, transparent 62%),
+    var(--ui-surface);
   text-align: center;
   overflow-wrap: anywhere;
 }

@@ -55,7 +55,6 @@ export function AchievementsPage({ onOpenStats }) {
   const done = evaluated.filter((item) => unlocks[item.id]).length
   return <div className="settingsPage">
     <SurfaceCard padding="md">
-      <Text size="label" tone="accent">成就</Text>
       <Text as="h2" size="title">本机成就墙</Text>
       <Text size="meta" tone="muted">已解锁 {done} / {evaluated.length}。只根据这台设备上真实发生的打开、时长、存档、收藏、联机与每日完成判定。</Text>
       <div className="settingsChips">

@@ -28,7 +28,6 @@ export function CollectionsPage({ id = '', onPlay, onOpen, onBackToList }) {
     if (!current) return <div className="settingsPage"><StateView state="empty" title="这个合集不存在" description="它可能已被删除。" /></div>
     return <div className="settingsPage">
       <SurfaceCard padding="md">
-        <Text size="label" tone="accent">合集</Text>
         <Text as="h2" size="title">{current.name}</Text>
         <Text size="meta" tone="muted">{current.games.length} 款游戏 · 更新于 {flashSaveStamp(current.updatedAt)}</Text>
       </SurfaceCard>
@@ -72,7 +71,6 @@ export function CollectionsPage({ id = '', onPlay, onOpen, onBackToList }) {
   }
   return <div className="settingsPage">
     <SurfaceCard padding="md">
-      <Text size="label" tone="accent">合集</Text>
       <Text as="h2" size="title">把游戏分组</Text>
       <Text size="meta" tone="muted">例如「周末必玩」「通关清单」。只保存在本机，不影响游戏和存档。</Text>
       <label className="profileEditField">
