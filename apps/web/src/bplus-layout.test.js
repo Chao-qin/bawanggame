@@ -23,6 +23,15 @@ test('the store card button centres its label inside its own touch box', () => {
   assert.equal(rules(css, '.storeGrid .storeCard .downloadButton').map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px')
 })
 
+test('the desktop rail clears the 1100px content column instead of covering it', () => {
+  const css = read('./bplus.css')
+  const rail = rules(css, '.bplusNav').find((rule) => /width:\s*190px/.test(rule) && /left\s*:/.test(rule))
+  assert.ok(rail, 'missing the desktop rail rule')
+  // Content starts at max(232px, (100% - 1100px) / 2); the rail must end 24px before that. Centring the rail on a
+  // narrower box made it overlap the column by 40px on 1600px-and-wider viewports.
+  assert.equal(declaration(rail, 'left'), 'max(16px, calc((100% - 1100px) / 2 - 190px - 24px))')
+})
+
 test('the profile page starts one card gap below the app bar', () => {
   const profile = rules(read('./bplus.css'), '.bplusProfile').map((rule) => declaration(rule, 'padding-top')).find(Boolean)
   // The design value in docs/superpowers/specs/2026-12-16-app-navigation-and-layout.md: content starts on the same
