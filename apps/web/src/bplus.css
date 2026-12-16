@@ -1554,3 +1554,18 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     backdrop-filter: none;
   }
 }
+
+/* Deep pages keep the primary rail on desktop/tablet. The page itself is fixed over the shell's content area, so
+   the rail, its install card and the user card stay reachable; phones keep the full-screen page. */
+@media (min-width: 768px) {
+  .appShell.bplus.has-subpage .headerActions,
+  .appShell.bplus.has-subpage .main,
+  .appShell.bplus.has-subpage .appShellActions { visibility: hidden; }
+  .appShell.bplus.has-subpage .brand,
+  .appShell.bplus.has-subpage .bplusNav,
+  .appShell.bplus.has-subpage .bplusRailFoot { position: relative; z-index: 60; }
+  .appShell.bplus.has-subpage::before { z-index: 55; }
+}
+@media (max-width: 767px) {
+  .appShell.bplus.has-subpage { display: none; }
+}

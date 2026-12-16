@@ -34,7 +34,7 @@ export function BPlusNav({ active = 'home', onSelect }) {
       <span>{label}</span>
     </button>)}
     <span className="bplusNavGroup" aria-hidden="true">你的</span>
-    {EXTRAS.map(({ id, label, Icon }) => <button key={id} type="button" className="bplusNavItem bplusNavExtra" onClick={() => onSelect?.(id)}>
+    {EXTRAS.map(({ id, label, Icon }) => <button key={id} type="button" className={"bplusNavItem bplusNavExtra" + (active === id ? ' isActive' : '')} aria-current={active === id ? 'page' : undefined} onClick={() => onSelect?.(id)}>
       <Icon aria-hidden="true" />
       <span>{label}</span>
     </button>)}
