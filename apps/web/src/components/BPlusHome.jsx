@@ -241,13 +241,16 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
       seen.add(key)
       out.push({ ...slide, key })
     }
-    if (hero) push({
+    const heroSlide = hero ? {
       chip: hero.row ? '继续游戏' : '开始游戏', game: hero.game,
       meta: hero.row ? `${flashSaveStamp(hero.row.at)} · ${hero.row.slot}` : '从游戏库挑一款经典',
       sub: hero.row ? (hero.row.platform === 'maopao' ? '自动备份已开启' : '存档保存在本机') : '即点即玩，无需安装',
-    })
+    } : null
+    // A saved game is surfaced as 继续游戏 under the carousel, so the banner stays an editorial pick.
+    if (heroSlide && !hero.row) push(heroSlide)
     if (dailyGame) push({ chip: '今日一局', game: dailyGame, meta: `${PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · 玩一局再走`, sub: dailyGame.desc || '换一款，今天就玩它。' })
     for (const game of recommended) push({ chip: '为你推荐', game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '经典老游戏，打开就能玩。' })
+    if (!out.length && heroSlide) push(heroSlide)
     return out
   }, [dailyGame, hero, recommended])
 
@@ -256,6 +259,16 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
     {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : slides.length
       ? <BPlusHeroCarousel slides={slides} onPlay={onPlay} />
       : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}
+
+    {hero?.row && hero?.game && <button type="button" className="bplusResume" onClick={() => onPlay?.(hero.game)}>
+      <span className={`bplusResumeArt tone-${toneOf(hero.game)}`} aria-hidden="true">{initialOf(hero.game)}</span>
+      <span className="bplusResumeText">
+        <small>继续游戏</small>
+        <b>{hero.game.name}</b>
+        <span>{PLATFORM_LABEL[hero.game.kind] || hero.game.kind} · {flashSaveStamp(hero.row.at)} · {hero.row.slot}</span>
+      </span>
+      <span className="bplusResumeGo">继续 <span aria-hidden="true">→</span></span>
+    </button>}
 
     <InstallGuideCard />
 
