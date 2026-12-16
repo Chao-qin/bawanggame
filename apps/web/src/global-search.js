@@ -71,11 +71,21 @@ export function readStoreGames(id, body) {
   return { games, total: source.total(body), pages: Math.max(1, Number(body?.pages) || 1) }
 }
 
+/** A store that never answers is a failure after `deadlineMs`, whichever transport is under it: the app's host
+ *  request ignores a browser AbortSignal, so the wait itself has to end. */
+function withDeadline(promise, deadlineMs) {
+  let timer
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error('store search timed out'), { name: 'TimeoutError' })), deadlineMs)
+  })
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer))
+}
+
 /** Both stores' answers to one term. Each store fails on its own, so one broken catalogue never hides the other. */
-export async function askStores(term, { fetchImpl = onlineFetch, signal, shouldCancel = (error) => error?.name === 'AbortError' } = {}) {
+export async function askStores(term, { fetchImpl = onlineFetch, signal, deadlineMs = 12_000, shouldCancel = (error) => error?.name === 'AbortError' } = {}) {
   const ask = async ([id, source]) => {
     try {
-      const response = await fetchImpl(source.path(term), signal)
+      const response = await withDeadline(Promise.resolve(fetchImpl(source.path(term), signal)), deadlineMs)
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       const { games, total, pages } = readStoreGames(id, await response.json())
       return { id, label: source.label, games, total, pages, failed: false, cancelled: false }
@@ -107,17 +117,11 @@ export function useStoreSearch(query) {
       return undefined
     }
     let alive = true
-    let timedOut = false
     const controller = new AbortController()
     const pause = setTimeout(() => {
       setState({ term, loading: true, offline: false, groups: [] })
-      const timeout = setTimeout(() => {
-        timedOut = true
-        controller.abort()
-      }, STORE_TIMEOUT_MS)
-      askStores(term, { signal: controller.signal, shouldCancel: (error) => error?.name === 'AbortError' && !timedOut })
+      askStores(term, { signal: controller.signal, deadlineMs: STORE_TIMEOUT_MS })
         .then((groups) => { if (alive) setState({ term, loading: false, offline: false, groups }) })
-        .finally(() => clearTimeout(timeout))
     }, STORE_PAUSE_MS)
     return () => {
       alive = false

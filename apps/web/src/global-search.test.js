@@ -75,6 +75,11 @@ test('one store failing never takes the other answer with it', async () => {
   assert.deepEqual(groups[1].games.map((game) => game.name), ['仙剑奇侠传'])
 })
 
+test('a store that never answers fails after the deadline', async () => {
+  const groups = await askStores('仙剑', { deadlineMs: 10, fetchImpl: () => new Promise(() => {}) })
+  assert.deepEqual(groups.map((group) => [group.id, group.failed]), [['flash-store', true], ['store', true]])
+})
+
 test('a replaced query is cancelled, a timed-out one is a failure', async () => {
   const abort = Object.assign(new Error('aborted'), { name: 'AbortError' })
   const groups = await askStores('仙剑', { fetchImpl: async () => { throw abort }, shouldCancel: () => true })
