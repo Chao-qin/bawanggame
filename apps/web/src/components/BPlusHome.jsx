@@ -134,6 +134,24 @@ export function BPlusCover({ game, index = 0, onPlay }) {
   </button>
 }
 
+/** A drawn chevron: the ‹ and › glyphs sit off-centre inside a circle because of their side bearings. */
+function ChevronIcon({ direction = 'left', size = 18 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d={direction === 'left' ? 'M15.5 5 8.5 12l7 7' : 'M8.5 5 15.5 12l-7 7'}
+      fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+}
+
+/**
+ * The banner's cover. Square icons and transparent art are contained on a blurred copy of themselves; portrait posters
+ * are cropped to fill the tile, so a poster's own title band never shows up as a white strip.
+ */
+function HeroArt({ game }) {
+  return <span className="bplusHeroArt" aria-hidden="true">
+    {game.iconUrl ? <img src={game.iconUrl} alt="" loading="lazy" /> : <b>{initialOf(game)}</b>}
+  </span>
+}
+
 /** One banner: Embla owns touch/mouse dragging and snapping; the UI adds autoplay, dots and arrows. */
 function BPlusHeroCarousel({ slides, onPlay, stats }) {
   const count = slides.length
@@ -167,23 +185,32 @@ function BPlusHeroCarousel({ slides, onPlay, stats }) {
     <div className="bplusCarouselViewport" ref={emblaRef}>
       <div className="bplusCarouselTrack">
         {slides.map((slide) => <button key={slide.key} type="button" className={`bplusHero bplusSlide tone-${toneOf(slide.game)}`} onClick={() => onPlay?.(slide.game)}>
-          <span className="bplusHeroChip">{slide.chip}</span>
-          <span className="bplusHeroPlatform">{PLATFORM_LABEL[slide.game.kind] || slide.game.kind}</span>
-          <span className="bplusHeroMeta">{slide.meta}</span>
-          <strong className="bplusHeroTitle">{slide.game.name}</strong>
-          <span className="bplusHeroSub">{slide.sub}</span>
+          <span className="bplusHeroBody">
+            <span className="bplusHeroChips">
+              <span className="bplusHeroChip">{slide.chip}</span>
+              <span className="bplusHeroPlatform">{PLATFORM_LABEL[slide.game.kind] || slide.game.kind}</span>
+            </span>
+            <strong className="bplusHeroTitle">{slide.game.name}</strong>
+            <span className="bplusHeroSub">{slide.sub}</span>
+            <span className="bplusHeroFoot">
+              <span className="bplusHeroCta">开始游戏<ChevronIcon direction="right" size={14} /></span>
+            </span>
+          </span>
           {stats && <span className="bplusHeroStats">
-            <span><b>{stats.games}</b> 款可玩</span>
-            <span><b>{stats.saves}</b> 个存档</span>
-            <span>今日 <b>{stats.today}</b> 分钟</span>
+            <span><b>{stats.games}</b><small>款可玩</small></span>
+            <span><b>{stats.saves}</b><small>个存档</small></span>
+            <span><b>{stats.today}</b><small>今日分钟</small></span>
           </span>}
-          <span className="bplusHeroArt" aria-hidden="true">{slide.game.iconUrl ? <img src={slide.game.iconUrl} alt="" /> : <b>{initialOf(slide.game)}</b>}</span>
-          <span className="bplusPlay" aria-hidden="true">▶</span>
+          <HeroArt game={slide.game} />
         </button>)}
       </div>
       {count > 1 && <>
-        <button type="button" className="bplusCarouselArrow prev" aria-label="上一张推荐" onClick={() => emblaApi?.scrollPrev()}>‹</button>
-        <button type="button" className="bplusCarouselArrow next" aria-label="下一张推荐" onClick={() => emblaApi?.scrollNext()}>›</button>
+        <button type="button" className="bplusCarouselArrow prev" aria-label="上一张推荐" onClick={() => emblaApi?.scrollPrev()}>
+          <ChevronIcon direction="left" />
+        </button>
+        <button type="button" className="bplusCarouselArrow next" aria-label="下一张推荐" onClick={() => emblaApi?.scrollNext()}>
+          <ChevronIcon direction="right" />
+        </button>
       </>}
     </div>
     {count > 1 && <div className="bplusCarouselDots">{slides.map((slide, dot) => <button key={slide.key} type="button" className={dot === index ? 'on' : ''} aria-label={`第 ${dot + 1} 张推荐`} aria-current={dot === index ? 'true' : undefined} onClick={() => goTo(dot)} />)}</div>}
@@ -235,7 +262,19 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
     if (!result.ok) { Toast.show({ content: result.error }); return }
     setDailyState(result.state)
   }
-  const recents = (rows || []).slice(0, 3).map((row) => ({ row, game: resolveGameForSave(row, games || []) }))
+  // 最近游玩 is per game, not per save slot: the same title saved three times is one row.
+  const recents = useMemo(() => {
+    const seen = new Set()
+    const out = []
+    for (const row of rows || []) {
+      const key = `${row.platform}:${row.gameKey}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ row, game: resolveGameForSave(row, games || []) })
+      if (out.length >= 3) break
+    }
+    return out
+  }, [rows, games])
   const slides = useMemo(() => {
     const out = []
     const seen = new Set()
@@ -266,7 +305,9 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
       : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}
 
     {hero?.row && hero?.game && <button type="button" className="bplusResume" onClick={() => onPlay?.(hero.game)}>
-      <span className={`bplusResumeArt tone-${toneOf(hero.game)}`} aria-hidden="true">{initialOf(hero.game)}</span>
+      <span className={`bplusResumeArt tone-${toneOf(hero.game)}`} aria-hidden="true">
+        {hero.game.iconUrl ? <img src={hero.game.iconUrl} alt="" loading="lazy" /> : initialOf(hero.game)}
+      </span>
       <span className="bplusResumeText">
         <small>继续游戏</small>
         <b>{hero.game.name}</b>
@@ -304,7 +345,9 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
     <section className="bplusSection">
       <header><h2>最近游玩</h2><button type="button" onClick={onOpenSaves}>存档中心 ›</button></header>
       {recents.length ? <div className="bplusRecent">{recents.map(({ row, game }) => <button key={`${row.platform}:${row.id}`} type="button" className="bplusRecentRow" onClick={() => game ? onPlay?.(game) : onOpenSaves?.()}>
-        <span className={`bplusRecentArt tone-${game ? toneOf(game) : 'teal'}`} aria-hidden="true">{game ? initialOf(game) : '存'}</span>
+        <span className={`bplusRecentArt tone-${game ? toneOf(game) : 'teal'}`} aria-hidden="true">
+          {game?.iconUrl ? <img src={game.iconUrl} alt="" loading="lazy" /> : game ? initialOf(game) : '存'}
+        </span>
         <span className="bplusRecentText"><b>{game?.name || row.gameName || row.gameKey}</b><small>{PLATFORM_LABEL[row.platform] || row.platform} · {flashSaveStamp(row.at)}</small></span>
         <span className="bplusRecentPlay" aria-hidden="true">▶</span>
       </button>)}</div> : <Text size="meta" tone="muted">玩过的游戏会出现在这里。</Text>}

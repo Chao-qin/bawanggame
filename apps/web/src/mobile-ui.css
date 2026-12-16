@@ -6,6 +6,9 @@
   --ui-space-3: 12px;
   --ui-space-4: 16px;
   --ui-radius-sm: 8px;
+  /* Cover art is drawn at this radius: the 512px icon set already paints a 22% rounded square, so any other value
+     leaves the card's own background visible at the four corners. */
+  --art-radius: 21.9%;
   --ui-radius-md: 12px;
   --ui-radius-lg: 16px;
   /* Heavy sans, next to the drawn wordmark; every platform has one of these, and CJK never falls back to Latin. */
@@ -436,8 +439,8 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   min-height: var(--ui-header-row);
   white-space: nowrap;
 }
-.brand .brandMark { width: 36px; height: 36px; }
-.brand h1 .brandWordmark { height: 23px; }
+.brand .brandMark { width: 40px; height: 40px; }
+.brand h1 .brandWordmark { height: 27px; }
 .brandTagline { display: none; margin-top: 5px; color: var(--ui-muted); font-size: 11px; line-height: 1; letter-spacing: 0.12em; }
 @media (min-width: 1024px) and (min-height: 600px) {
   .brandTagline { display: block; }
@@ -621,6 +624,7 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   font-size: 21px;
   font-weight: 800;
 }
+.gameArtwork { border-radius: var(--art-radius); }
 .gameArtwork img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .gameArtwork.artworkFill { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .storeCard .gameArtwork img, .gameArtwork.artworkFill img { object-fit: cover; }
@@ -1307,9 +1311,9 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
     gap: 0 8px;
     padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px));
   }
-  .brand { gap: 6px; }
-  .brand .brandMark { width: 28px; height: 28px; }
-  .brand h1 .brandWordmark { height: 19px; }
+  .brand { gap: 8px; }
+  .brand .brandMark { width: 32px; height: 32px; }
+  .brand h1 .brandWordmark { height: 21px; }
 }
 
 /* 「主题」 menu (components/ThemeMenu.jsx): an antd-mobile action sheet, centred on a wide screen. The popupClassName
