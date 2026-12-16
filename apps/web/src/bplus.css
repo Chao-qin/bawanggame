@@ -745,15 +745,19 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeHeadActions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .storeHeadActions .adm-button { --border-radius: 999px; }
 .storeHeadNote { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.45; }
-.storeHeadSearch { display: grid; gap: 8px; }
-.storeSearchRow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.storeSearchRow .categorySelect { flex: 1 1 auto; max-width: none; }
-.storeHeadSearch .storeSearchSubmit { flex: 0 0 auto; min-width: 84px; min-height: 40px; }
+.storeHeadSearch { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.storeSearchRow { display: contents; }
+.storeHeadSearch .categorySelect { max-width: none; }
+.storeHeadSearch .storeSearchSubmit { min-width: 84px; min-height: 40px; }
+@media (max-width: 639px) {
+  /* A store with categories puts the field on its own line; one without keeps it beside 搜索. */
+  .storeHeadSearch.hasFilters .search { grid-column: 1 / -1; }
+}
 @media (min-width: 640px) {
   /* One row from the search field on: field, category, submit. */
-  .storeHeadSearch { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
-  .storeSearchRow { display: contents; }
-  .storeSearchRow .categorySelect { max-width: 160px; }
+  .storeHeadSearch { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .storeHeadSearch.hasFilters .search { grid-column: auto; }
+  .storeHeadSearch .categorySelect { max-width: 160px; }
 }
 
 /* The banner carries the game's own cover, so a slide reads as art plus a headline, not a bare gradient. */

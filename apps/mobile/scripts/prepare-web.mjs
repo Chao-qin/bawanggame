@@ -29,7 +29,10 @@ if (!fs.existsSync(generatedSite)) {
 fs.rmSync(target, { recursive: true, force: true })
 fs.cpSync(generatedSite, target, { recursive: true })
 const revision = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim()
-fs.writeFileSync(path.join(target, 'mobile-resource-version'), `${revision}\n`, 'utf8')
+// The marker names the web bundle too: a rebuild of the same commit with different assets must still reach the phone,
+// or an installed app keeps serving the copy it unpacked last time.
+const bundle = (fs.readFileSync(path.join(target, 'index.html'), 'utf8').match(/assets\/index-([A-Za-z0-9_-]+)\.js/) || [])[1] || ''
+fs.writeFileSync(path.join(target, 'mobile-resource-version'), `${revision}${bundle ? `-${bundle}` : ''}\n`, 'utf8')
 const jarRoot = path.join(target, 'jar')
 const jarReader = { Blob, TextDecoder, DecompressionStream, Response }
 runInNewContext(fs.readFileSync(path.join(repoRoot, 'runtime/j2me/config/localjars.js'), 'utf8'), jarReader)

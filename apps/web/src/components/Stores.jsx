@@ -75,7 +75,7 @@ function StorePage({ id, text, refresher, store, installed, filters, filterKey =
         </div>
       </div>
       {text && <p className="storeHeadNote">{text}</p>}
-      {!catalog.offline && <form className="storeHeadSearch" onSubmit={(event) => { event.preventDefault(); search(query) }}>
+      {!catalog.offline && <form className={`storeHeadSearch${filters ? ' hasFilters' : ''}`} onSubmit={(event) => { event.preventDefault(); search(query) }}>
         <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onSearch={search} onClear={() => search('')} />
         <div className="storeSearchRow">
           {filters}
