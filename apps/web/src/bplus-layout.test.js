@@ -23,16 +23,16 @@ test('the store card button centres its label inside its own touch box', () => {
   assert.equal(rules(css, '.storeGrid .storeCard .downloadButton').map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px')
 })
 
-test('the desktop shell is a 232px rail beside a 1032px column, 40px apart', () => {
+test('the desktop shell is a 232px rail beside a 952px column, 40px apart', () => {
   const css = read('./bplus.css')
-  const shell = rules(css, '.appShell.bplus').find((rule) => /display:\s*grid/.test(rule) && /1032px/.test(rule))
+  const shell = rules(css, '.appShell.bplus').find((rule) => /display:\s*grid/.test(rule) && /952px/.test(rule))
   assert.ok(shell, 'missing the desktop shell grid')
   assert.equal(declaration(shell, '--bplus-rail-width'), '232px')
   assert.equal(declaration(shell, '--bplus-rail-gap'), '40px')
-  assert.equal(declaration(shell, '--bplus-content-width'), '1032px')
+  assert.equal(declaration(shell, '--bplus-content-width'), '952px')
   assert.equal(declaration(shell, 'grid-template-columns'), 'var(--bplus-rail-width) minmax(0, var(--bplus-content-width))')
   assert.equal(declaration(shell, 'column-gap'), 'var(--bplus-rail-gap)')
-  assert.equal(declaration(shell, 'max-width'), '1400px')
+  assert.equal(declaration(shell, 'max-width'), '1320px')
   assert.equal(declaration(shell, 'padding-inline'), '48px')
 })
 
@@ -56,6 +56,12 @@ test('the desktop rail owns the brand and is a column, not a floating phone bar'
   assert.ok(rail, 'the destinations must fill the rail under the brand')
   assert.equal(declaration(rail, 'position'), 'static')
   assert.equal(declaration(rail, 'border-radius'), '0')
+})
+
+test('phones keep the bottom bar and short landscape puts the bar after the content', () => {
+  const css = read('./bplus.css')
+  assert.match(css, /@media \(max-width: 767px\) \{[\s\S]*?\.bplusNav \{/)
+  assert.match(css, /@media \(max-height: 599px\) and \(orientation: landscape\) \{[\s\S]*?\.appShell\.bplus \.bplusNav \{ order: 3; \}/)
 })
 
 test('desktop recommendations are a five-column grid, not a shelf', () => {

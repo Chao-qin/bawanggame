@@ -248,7 +248,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
     } : null
     // A saved game is surfaced as 继续游戏 under the carousel, so the banner stays an editorial pick.
     if (heroSlide && !hero.row) push(heroSlide)
-    if (dailyGame) push({ chip: '今日一局', game: dailyGame, meta: `${PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · 玩一局再走`, sub: dailyGame.desc || '换一款，今天就玩它。' })
+    if (dailyGame && !(hero?.row && dailyGame === hero.game)) push({ chip: '今日一局', game: dailyGame, meta: `${PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · 玩一局再走`, sub: dailyGame.desc || '换一款，今天就玩它。' })
     for (const game of recommended) push({ chip: '为你推荐', game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '经典老游戏，打开就能玩。' })
     if (!out.length && heroSlide) push(heroSlide)
     return out
