@@ -384,10 +384,11 @@ export function BPlusDiscover({ onPlay, onOpenLibrary, onOpenPlatform }) {
     {weekly && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
     {games === null ? <div className="bplusSkeletonRow" /> : <section className="bplusSection">
       <header><h2>按平台浏览</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>
-      <div className="bplusPlatformTiles">
-        {groups.map(([kind, list], index) => <button key={kind} type="button" className={`bplusPlatformTile tone-${TONES[index % TONES.length]}`} onClick={() => onOpenPlatform?.(kind)}>
+      <div className="bplusPlatformBar">
+        {groups.map(([kind, list]) => <button key={kind} type="button" className="bplusPlatformChip" onClick={() => onOpenPlatform?.(kind)}>
+          <i className={`is-${kind}`} aria-hidden="true" />
           <span>{PLATFORM_LABEL[kind] || kind}</span>
-          <small>{list.length} 款</small>
+          <small>{list.length}</small>
         </button>)}
       </div>
     </section>}

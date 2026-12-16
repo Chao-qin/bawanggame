@@ -1,0 +1,68 @@
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--ui-background) 78%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  backdrop-filter: blur(14px) saturate(130%);
+}
+.welcomeCard {
+  display: grid;
+  gap: 12px;
+  width: min(560px, 100%);
+  padding: 24px;
+  border: 1px solid var(--ui-border);
+  border-radius: 26px;
+  background: var(--ui-surface);
+  box-shadow: 0 30px 70px rgb(20 30 24 / .22);
+}
+.welcomeBrand { display: flex; align-items: center; gap: 10px; }
+.welcomeBrand span { display: grid; gap: 1px; }
+.welcomeBrand b { font-size: 15px; font-weight: 850; letter-spacing: -.01em; }
+.welcomeBrand small { color: var(--ui-muted); font-size: 10.5px; letter-spacing: .16em; }
+.welcomeCard h1 { margin: 6px 0 0; font-size: 24px; font-weight: 850; letter-spacing: -.03em; }
+.welcomeLead { margin: 0; color: var(--ui-muted); font-size: 12.5px; line-height: 1.65; }
+.welcomeField { position: relative; display: grid; gap: 6px; margin-top: 4px; }
+.welcomeField > span { color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+.welcomeField input {
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 46px 0 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+.welcomeField input:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.welcomeField em { position: absolute; right: 12px; bottom: 16px; color: var(--ui-muted); font-size: 11px; font-style: normal; }
+.welcomeAvatars { display: grid; gap: 10px; }
+.welcomeAvatars h2 { margin: 0 0 6px; color: var(--ui-muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.welcomeAvatars .avatarGrid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .welcomeAvatars .avatarGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.welcome .adm-button-primary:not(.adm-button-disabled) {
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font-weight: 750;
+}
+.welcomeActions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.welcomeSkip {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.welcomeSkip:active { color: var(--ui-text); }
