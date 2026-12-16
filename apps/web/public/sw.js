@@ -1,6 +1,9 @@
-const CACHE = 'xiaochao-bawang-v4'
+const CACHE = 'xiaochao-bawang-v5'
 
-self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('install', event => {
+  // Keep one app-shell copy so a navigation that cannot reach the server still gets the page instead of a blank tab.
+  event.waitUntil(caches.open(CACHE).then(cache => cache.add('/')).catch(() => {}).then(() => self.skipWaiting()))
+})
 
 self.addEventListener('activate', event => {
   event.waitUntil(
@@ -29,7 +32,13 @@ self.addEventListener('fetch', event => {
 
   // HTML and JSON must always see the current app/runtime state.
   if (request.mode === 'navigate' || request.url.endsWith('.json')) {
-    event.respondWith(fetch(request).catch(() => caches.match(request)))
+    event.respondWith(fetch(request).catch(async () => {
+      const cached = await caches.match(request)
+      if (cached) return cached
+      const shell = await caches.match('/')
+      if (shell) return shell
+      return new Response('<meta charset="utf-8"><title>小潮霸王</title><body style="font-family:system-ui;padding:40px"><h1>暂时连不上服务器</h1><p>网络恢复后刷新即可继续；本机存档不会丢失。</p></body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    }))
     return
   }
 

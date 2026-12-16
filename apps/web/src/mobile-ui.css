@@ -279,6 +279,16 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .routeFailure p { margin: 0; color: var(--ui-muted); }
 .routeFailure > div { display: flex; gap: 12px; }
 .routeFailure .adm-button { min-height: 44px; }
+.routeFailure button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink, #fff);
+  font-weight: 700;
+  cursor: pointer;
+}
 .runtimeFrame {
   position: fixed;
   inset: 0;

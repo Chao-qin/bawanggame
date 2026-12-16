@@ -31,6 +31,7 @@ import { AnnualPage } from './components/AnnualPage.jsx'
 import { CollectionsPage } from './components/CollectionsPage.jsx'
 import { TidePage } from './components/TidePage.jsx'
 import { BPlusNav } from './components/BPlusNav.jsx'
+import { RouteBoundary } from './components/RouteBoundary.jsx'
 import { DirectPlayGate } from './components/DirectPlayGate.jsx'
 import { DownloadTray } from './DownloadTray.jsx'
 import { ensureDirectGame, messageOf } from './direct-play.js'
@@ -622,6 +623,22 @@ function dateLabelOf(date = new Date()) {
 
 export default function App() {
   useEffect(() => installResponsiveContract(), [])
+  // A tab opened before the last build keeps the old chunk map. Vite fires this when the lazy page's file is gone;
+  // reload once into the current build instead of leaving a blank route.
+  useEffect(() => {
+    const key = 'xiaochao.chunk-reload'
+    const reset = setTimeout(() => { try { sessionStorage.removeItem(key) } catch {} }, 10000)
+    const onPreloadError = (event) => {
+      let seen = false
+      try { seen = sessionStorage.getItem(key) === '1' } catch {}
+      if (seen) return
+      try { sessionStorage.setItem(key, '1') } catch {}
+      event.preventDefault?.()
+      window.location.reload()
+    }
+    window.addEventListener('vite:preloadError', onPreloadError)
+    return () => { clearTimeout(reset); window.removeEventListener('vite:preloadError', onPreloadError) }
+  }, [])
   const location = useLocation()
   const params = useParams()
   const navigate = useNavigate()
@@ -1126,7 +1143,7 @@ export default function App() {
   const showNoticeCenter = Boolean(shellPage && noticeCenterOpen)
   useEffect(() => { if (!shellPage) setNoticeCenterOpen(false) }, [shellPage])
 
-  return <>
+  return <RouteBoundary>
     <div className="appShell bplus" hidden={!shellPage}>
       <header className="header">
         <div className="headerBar">
@@ -1227,5 +1244,5 @@ export default function App() {
     {searchPage && <BPlusSearch onPlay={startGame} onBack={closeSubPage}
             onOpenStore={(id, query) => { requestStoreSearch(id, query); navigate('/library/' + id) }} />}
     {gameDetailPage && <BPlusGameDetail game={route.game} onPlay={startGame} onBack={closeSubPage} onOpenSaves={() => navigate('/saves')} />}
-  </>
+  </RouteBoundary>
 }
