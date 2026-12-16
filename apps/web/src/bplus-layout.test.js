@@ -31,6 +31,7 @@ test('the desktop shell is a 232px rail beside a 1240px column, 40px apart', () 
   assert.equal(declaration(shell, '--bplus-rail-gap'), '40px')
   assert.equal(declaration(shell, 'grid-template-columns'), 'var(--bplus-rail-width) minmax(0, 1240px)')
   assert.equal(declaration(shell, 'column-gap'), 'var(--bplus-rail-gap)')
+  assert.equal(declaration(shell, 'padding-inline'), '48px')
 })
 
 test('the tablet shell uses an 84px icon rail and three covers per row', () => {
