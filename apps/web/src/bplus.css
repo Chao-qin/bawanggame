@@ -865,7 +865,17 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 .bplusGreeting, .bplusRailFoot, .bplusHeaderAvatar { display: none; }
 .bplusGreetingDate { margin: 0 0 8px; color: var(--ui-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .2em; }
-.bplusGreetingTitle { margin: 0; font-size: 31px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; }
+.bplusGreeting { min-width: 0; }
+.bplusGreetingTitle {
+  margin: 0;
+  overflow: hidden;
+  font-size: 31px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .bplusHeaderCluster { display: flex; align-items: center; gap: 10px; }
 .bplusHeaderCluster .headerActions { order: 0; }
 .bplusTopSearch { display: none; }
@@ -911,9 +921,22 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   color: #3b2405; font-size: 15px; font-weight: 800;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .4);
 }
-.bplusRailUserText b { display: block; font-size: 12.5px; font-weight: 700; }
-.bplusRailUserText small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
+.bplusRailUserText { min-width: 0; }
+.bplusRailUserText b { display: block; overflow: hidden; font-size: 12.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.bplusRailUserText small { display: block; margin-top: 2px; overflow: hidden; color: var(--ui-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .bplusRailChev { margin-left: auto; color: var(--ui-muted); font-size: 16px; }
+.bplusHeaderAvatar.tone-teal,
+.bplusRailAvatar.tone-teal { background: linear-gradient(145deg, #0d5b5b, #063033); color: #eafff9; }
+.bplusHeaderAvatar.tone-coral,
+.bplusRailAvatar.tone-coral { background: linear-gradient(145deg, #d9552f, #451b14); color: #fff; }
+.bplusHeaderAvatar.tone-violet,
+.bplusRailAvatar.tone-violet { background: linear-gradient(145deg, #7d49c7, #241338); color: #fff; }
+.bplusHeaderAvatar.tone-lime,
+.bplusRailAvatar.tone-lime { background: linear-gradient(145deg, #719d38, #1c2a12); color: #fff; }
+.bplusHeaderAvatar.tone-rose,
+.bplusRailAvatar.tone-rose { background: linear-gradient(145deg, #c84478, #361020); color: #fff; }
+.bplusHeaderAvatar.tone-amber,
+.bplusRailAvatar.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); color: #fff; }
 
 /* Tablet: an 84px icon rail, 2×2 platform tiles and three covers per row. */
 @media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px) {
@@ -956,14 +979,14 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     z-index: 1;
   }
   .appShell.bplus .brand > div { display: none; }
-  .appShell.bplus .bplusGreeting { grid-column: 2; grid-row: 1; align-self: start; display: block; padding: 14px 2px 0; }
+  .appShell.bplus .bplusGreeting { grid-column: 2; grid-row: 1; align-self: start; display: block; padding: 14px 110px 0 2px; }
   .appShell.bplus .bplusGreetingDate { font-size: 9.5px; }
   .appShell.bplus .bplusGreetingTitle { font-size: 23px; }
   .appShell.bplus .bplusHeaderCluster { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin-top: 16px; }
   .bplusHeaderAvatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; font-size: 14px; }
   .appShell.bplus .main {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 2 / 4;
     min-height: 0;
     padding: 0 0 32px;
   }
@@ -1041,13 +1064,13 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus {
     --bplus-rail-width: 232px;
     --bplus-rail-gap: 40px;
-    --bplus-content-width: 1032px;
+    --bplus-content-width: 952px;
     display: grid;
     grid-template-columns: var(--bplus-rail-width) minmax(0, var(--bplus-content-width));
     grid-template-rows: 96px minmax(0, 1fr) auto;
     column-gap: var(--bplus-rail-gap);
     justify-content: center;
-    max-width: 1400px;
+    max-width: 1320px;
     margin-inline: auto;
     padding-inline: 48px;
   }
@@ -1079,7 +1102,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     border: 0;
     z-index: 1;
   }
-  .appShell.bplus .bplusGreeting { grid-column: 2; grid-row: 1; align-self: start; display: block; padding: 26px 4px 0; }
+  .appShell.bplus .bplusGreeting { grid-column: 2; grid-row: 1; align-self: start; display: block; padding: 26px 420px 0 4px; }
   .appShell.bplus .bplusHeaderCluster {
     grid-column: 2;
     grid-row: 1;
@@ -1125,7 +1148,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusHeaderAvatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; }
   .appShell.bplus .main {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 2 / 4;
     min-height: 0;
     padding: 0 0 56px;
   }
@@ -1452,3 +1475,11 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 
 /* The visible page title is the app bar; keep one real heading for assistive technology. */
 .uiVisuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .appShell.bplus::before {
+    background: var(--ui-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

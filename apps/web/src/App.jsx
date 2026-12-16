@@ -45,6 +45,7 @@ import { FlashStore, JavaStore } from './components/Stores.jsx'
 import { Disclaimer } from './components/Disclaimer.jsx'
 import { useNativeBack } from './native-back.js'
 import { initialOf, readProfile } from './profile.js'
+import { installApp } from './install-app.js'
 import { keepTab, question } from './components/Sheet.jsx'
 import { RefreshablePane } from './components/RefreshablePane.jsx'
 import { SubPage } from './components/SubPage.jsx'
@@ -634,6 +635,15 @@ export default function App() {
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
   const profile = readProfile()
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
+      event.preventDefault()
+      navigate('/search')
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate])
   const routeType = location.pathname === '/stats'
     ? 'stats'
     : location.pathname === '/favorites'
@@ -1136,7 +1146,7 @@ export default function App() {
           <div className="bplusHeaderCluster">
             <button type="button" className="bplusTopSearch" onClick={() => navigate('/search')} aria-label="搜索游戏">
               <SearchOutline />
-              <span>搜索游戏、厂商或存档</span>
+              <span>搜索游戏、厂商</span>
               <kbd>⌘ K</kbd>
             </button>
             <div className="headerActions" role="group" aria-label="快捷操作">
@@ -1145,7 +1155,7 @@ export default function App() {
               </Button>
               <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
             </div>
-            <button type="button" className="bplusHeaderAvatar" data-avatar={profile.avatar} onClick={() => navigate('/me')} aria-label="我的">
+            <button type="button" className={`bplusHeaderAvatar tone-${profile.avatar}`} onClick={() => navigate('/me')} aria-label="我的">
               {initialOf(profile.name)}
             </button>
           </div>
@@ -1159,15 +1169,15 @@ export default function App() {
           else navigate('/me', { replace: true })
         }} />}
       {shellPage && <div className="bplusRailFoot">
-        <button type="button" className="bplusRailInstall" onClick={() => navigate('/downloads')}>
+        <button type="button" className="bplusRailInstall" aria-label="装到桌面" onClick={() => { void installApp() }}>
           <span className="bplusRailInstallIcon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" /></svg>
           </span>
           <span className="bplusRailInstallText"><b>装到桌面</b><small>离线也能玩</small></span>
           <span className="bplusRailInstallGo" aria-hidden="true">安装</span>
         </button>
-        <button type="button" className="bplusRailUser" onClick={() => navigate('/me')}>
-          <span className="bplusRailAvatar" data-avatar={profile.avatar} aria-hidden="true">{initialOf(profile.name)}</span>
+        <button type="button" className="bplusRailUser" aria-label={`${profile.name} · 我的`} onClick={() => navigate('/me')}>
+          <span className={`bplusRailAvatar tone-${profile.avatar}`} aria-hidden="true">{initialOf(profile.name)}</span>
           <span className="bplusRailUserText"><b>{profile.name}</b><small>游客 · 本机</small></span>
           <span className="bplusRailChev" aria-hidden="true">›</span>
         </button>
