@@ -23,14 +23,16 @@ test('the store card button centres its label inside its own touch box', () => {
   assert.equal(rules(css, '.storeGrid .storeCard .downloadButton').map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px')
 })
 
-test('the desktop shell is a 232px rail beside a 1240px column, 40px apart', () => {
+test('the desktop shell is a 232px rail beside a 1032px column, 40px apart', () => {
   const css = read('./bplus.css')
-  const shell = rules(css, '.appShell.bplus').find((rule) => /display:\s*grid/.test(rule) && /1240px/.test(rule))
+  const shell = rules(css, '.appShell.bplus').find((rule) => /display:\s*grid/.test(rule) && /1032px/.test(rule))
   assert.ok(shell, 'missing the desktop shell grid')
   assert.equal(declaration(shell, '--bplus-rail-width'), '232px')
   assert.equal(declaration(shell, '--bplus-rail-gap'), '40px')
-  assert.equal(declaration(shell, 'grid-template-columns'), 'var(--bplus-rail-width) minmax(0, 1240px)')
+  assert.equal(declaration(shell, '--bplus-content-width'), '1032px')
+  assert.equal(declaration(shell, 'grid-template-columns'), 'var(--bplus-rail-width) minmax(0, var(--bplus-content-width))')
   assert.equal(declaration(shell, 'column-gap'), 'var(--bplus-rail-gap)')
+  assert.equal(declaration(shell, 'max-width'), '1400px')
   assert.equal(declaration(shell, 'padding-inline'), '48px')
 })
 

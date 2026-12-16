@@ -1041,11 +1041,14 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus {
     --bplus-rail-width: 232px;
     --bplus-rail-gap: 40px;
+    --bplus-content-width: 1032px;
     display: grid;
-    grid-template-columns: var(--bplus-rail-width) minmax(0, 1240px);
+    grid-template-columns: var(--bplus-rail-width) minmax(0, var(--bplus-content-width));
     grid-template-rows: 96px minmax(0, 1fr) auto;
     column-gap: var(--bplus-rail-gap);
     justify-content: center;
+    max-width: 1400px;
+    margin-inline: auto;
     padding-inline: 48px;
   }
   .appShell.bplus::before {
