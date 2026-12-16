@@ -102,6 +102,17 @@ async function readStyle(selector) {
   return evaluate(`(() => { const s = getComputedStyle(document.querySelector(${JSON.stringify(selector)})); return { border: s.borderTopColor, background: s.backgroundColor } })()`)
 }
 
+/** The card hover contract is a lifted artwork, not a border on the card itself. */
+async function readCardHover(selector) {
+  return evaluate(`(() => {
+    const card = document.querySelector(${JSON.stringify(selector)})
+    if (!card) return null
+    const art = card.querySelector('.gameArtwork, .flashCover, .bplusCoverArt')
+    const s = art ? getComputedStyle(art) : null
+    return { transform: s?.transform || '', shadow: s?.boxShadow || '' }
+  })()`)
+}
+
 /** Computed durations of a temporary element with an inline 1s animation and transition. */
 function readMotionProbe() {
   return evaluate(`(() => {
@@ -250,12 +261,14 @@ try {
   await load('#/library/flash', { touch: false })
   await waitFor(`document.querySelectorAll('.card').length > 0`, 'the Flash library game list for the fine-pointer check')
   const desktopBefore = await readStyle('.card')
+  const cardHoverBefore = await readCardHover('.card')
   await forcePseudo('.card', ['hover'])
-  const desktopHover = await readStyle('.card')
+  await sleep(350)
+  const desktopHover = await readCardHover('.card')
   await forcePseudo('.card', ['active'])
   const desktopActive = await readStyle('.card')
   await forcePseudo('.card', [])
-  check('TOUCH-1 hover shows on a fine pointer', desktopHover.border !== desktopBefore.border, { desktopBefore, desktopHover })
+  check('TOUCH-1 hover lifts the artwork on a fine pointer', desktopHover.transform !== cardHoverBefore.transform && desktopHover.shadow !== cardHoverBefore.shadow, { cardHoverBefore, desktopHover })
   check('TOUCH-2 press feedback is touch-only', desktopActive.background === desktopBefore.background, { desktopBefore, desktopActive })
 
   // MOTION-2: reduced motion reaches CSS without a per-component rule.

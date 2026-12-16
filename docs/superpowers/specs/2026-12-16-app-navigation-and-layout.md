@@ -111,6 +111,13 @@ Flash 商城  [共 244,681 款]                [直链添加] [刷新]
 - 高度 <600px 的短横屏使用静态导航条，且导航位于内容之后（`order`），不能夹在 header 与内容之间。
 - 新增/修改壳层时必须同步 `apps/web/src/bplus-layout.test.js` 的结构断言：桌面 232px / 40px / 1240px，平板 84px / 20px / 3 列，品牌在 rail 内，导航 `position: static`。
 
+## 3.4 指针 hover
+
+- 可点击卡片只有一种 hover：封面（或平台色块）上浮 3–4px + 阴影，卡片本身不加边框、不加底色。
+- 适用范围：游戏库卡片、商城卡片、推荐 / 新上架封面、平台卡、最近游玩行。手机没有 hover，用按下态。
+- 键盘焦点用 2px `--ui-focus` ring，不借用 hover 边框；`.library .card` 与 `.storeCard` 上旧的 `border-color: accent` 已移除。
+- 任何新增卡片必须先复用这套 hover，不能给单个页面单独写边框/底色 hover。
+
 ## 4. 轮播（Embla Carousel）
 
 使用 `embla-carousel-react`，不再手写 touch 处理：

@@ -745,13 +745,47 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusRecentSearches button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text); font-size: 12px; }
 
 
-/* Pointer devices get a hover edge; touch relies on the press state. */
+/* One hover language for every clickable card: the artwork lifts, the card itself never grows a border.
+   The old library/store border made a rectangle around the cover *and* its title, which looked like a selection
+   frame; the B+ shelves and platform tiles had no hover at all. */
+.library .card .gameArtwork,
+.storeGrid .storeCard .gameArtwork,
+.storeGrid .storeCard .flashCover,
+.bplusCover .bplusCoverArt,
+.bplusPlatformTile {
+  transition: transform var(--ui-motion-base) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
+}
 @media (hover: hover) and (pointer: fine) {
-  .library .card:hover,
-  .storeGrid .storeCard:hover {
-    border-color: var(--ui-accent);
+  .library .card:hover .gameArtwork,
+  .storeGrid .storeCard:hover .gameArtwork,
+  .storeGrid .storeCard:hover .flashCover,
+  .bplusCover:hover .bplusCoverArt {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 34px rgb(20 15 5 / .18);
+  }
+  .bplusPlatformTile:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 34px rgb(20 15 5 / .18);
+  }
+  .bplusRecentRow:hover {
+    border-color: color-mix(in srgb, var(--ui-accent) 32%, var(--ui-border));
     background: var(--ui-raised);
   }
+  /* Cancel the legacy generic card hover from mobile-ui.css for the B+ cover cards. */
+  .library .card:hover,
+  .storeGrid .storeCard:hover {
+    border-color: transparent;
+    background: transparent;
+  }
+}
+.library .card:focus-visible,
+.storeGrid .storeCard:focus-visible,
+.bplusCover:focus-visible,
+.bplusPlatformTile:focus-visible,
+.bplusRecentRow:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
+  border-radius: 20px;
 }
 
 .bplusHeroLoading { min-height: 220px; background: linear-gradient(90deg, var(--ui-raised), var(--ui-surface), var(--ui-raised)); background-size: 200% 100%; animation: bplusShimmer var(--ui-motion-loop) var(--ui-ease-constant) infinite; }
