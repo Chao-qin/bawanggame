@@ -1121,11 +1121,8 @@ export default function App() {
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
           {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
-          {lobbyTab && <div className="bplusPageHead libraryPageHead">
-            <div className="bplusPageHeadText">
-              <Text as="h1" size="display">{tab === 'store' || tab === 'flash-store' ? '商城' : '游戏库'}</Text>
-              <Text size="meta" tone="muted">{tab === 'store' || tab === 'flash-store' ? '发现并安装新的老游戏' : '本机与在线游戏，点开即玩'}</Text>
-            </div>
+          {lobbyTab && tab !== 'store' && tab !== 'flash-store' && <div className="bplusPageHead libraryPageHead">
+            <Text as="h1" size="display">游戏库</Text>
           </div>}
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机', 'flash-store': 'Flash 商城', store: 'Java 商城' })[id] || label}</button>)}
