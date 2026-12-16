@@ -272,6 +272,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 
     <InstallGuideCard />
 
+    <div className="bplusPulse">
     {dailyGame && <div className={`bplusDaily${dailyDone ? ' isDone' : ''}`}>
       <button type="button" className="bplusDailyMain" onClick={() => onPlay?.(dailyGame)}>
         <span className="bplusDailyIcon" aria-hidden="true">{dailyDone ? '✓' : '日'}</span>
@@ -285,8 +286,8 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
         }}>今日卡</button>}
       </span>
     </div>}
-
-    <WeeklyChallengeCard />
+      <WeeklyChallengeCard />
+    </div>
 
     <section className="bplusSection">
       <header><h2>为你推荐</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>

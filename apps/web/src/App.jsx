@@ -1166,6 +1166,8 @@ export default function App() {
           if (id === 'home') navigate('/home', { replace: true })
           else if (id === 'discover') navigate('/discover', { replace: true })
           else if (id === 'library') navigate('/library/' + lastShelfTab.current, { replace: true })
+          else if (id === 'saves') navigate('/saves')
+          else if (id === 'settings') navigate('/settings')
           else navigate('/me', { replace: true })
         }} />}
       {shellPage && <div className="bplusRailFoot">
