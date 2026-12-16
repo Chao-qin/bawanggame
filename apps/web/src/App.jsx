@@ -850,6 +850,11 @@ export default function App() {
   const searchPage = route.type === 'search'
   const gameDetailPage = route.type === 'game-detail'
   const shellPage = Boolean(lobbyTab) || homePage || discoverPage || profilePage
+  // Deep pages mount outside the shell. On desktop/tablet the shell stays behind them for the rail; on phones it
+  // is hidden and the page is the whole screen.
+  const subPageOpen = Boolean(savesPage || settingsPage || downloadsPage || backupPage || noticesPage || netplayPage ||
+    flashRoomPage || statsPage || profileEditPage || favoritesPage || achievementsPage || annualPage || tidePage ||
+    collectionsPage || aboutPage || privacyPage || devicePage || gamesPage || keyboardSystem || keyboardTest || adminPage)
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
   // 游戏库 returns to the last shelf, never to a store tab left open behind it.
@@ -1152,7 +1157,7 @@ export default function App() {
   useEffect(() => { if (!shellPage) setNoticeCenterOpen(false) }, [shellPage])
 
   return <RouteBoundary>
-    <div className="appShell bplus" hidden={!shellPage}>
+    <div className={"appShell bplus" + (subPageOpen ? ' has-subpage' : '')} hidden={!shellPage && !subPageOpen}>
       <header className="header">
         <div className="headerBar">
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
@@ -1178,7 +1183,7 @@ export default function App() {
           </div>
         </div>
       </header>
-      {shellPage && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : 'library'}
+      {(shellPage || subPageOpen) && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : savesPage ? 'saves' : settingsPage ? 'settings' : 'library'}
         onSelect={(id) => {
           if (id === 'home') navigate('/home', { replace: true })
           else if (id === 'discover') navigate('/discover', { replace: true })
@@ -1187,7 +1192,7 @@ export default function App() {
           else if (id === 'settings') navigate('/settings')
           else navigate('/me', { replace: true })
         }} />}
-      {shellPage && <div className="bplusRailFoot">
+      {(shellPage || subPageOpen) && <div className="bplusRailFoot">
         <button type="button" className="bplusRailInstall" aria-label="装到桌面" onClick={() => { void installApp() }}>
           <span className="bplusRailInstallIcon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" /></svg>

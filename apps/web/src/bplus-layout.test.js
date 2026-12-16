@@ -58,6 +58,13 @@ test('the desktop rail owns the brand and is a column, not a floating phone bar'
   assert.equal(declaration(rail, 'border-radius'), '0')
 })
 
+test('deep pages keep the rail and align with the lobby content column', () => {
+  const css = read('./components/sub-page.css')
+  assert.match(css, /\.subPage \{\s*position: fixed;/s)
+  assert.match(css, /padding-left: calc\(max\(0px, \(100vw - 1320px\) \/ 2\) \+ 320px\);/)
+  assert.match(css, /padding-left: 126px;/)
+})
+
 test('a hidden shell is display:none even when the desktop grid is active', () => {
   const css = read('./bplus.css')
   assert.match(css, /\.appShell\.bplus\[hidden\] \{ display: none; \}/)

@@ -118,6 +118,13 @@ Flash 商城  [共 244,681 款]                [直链添加] [刷新]
 - 键盘焦点用 2px `--ui-focus` ring，不借用 hover 边框；`.library .card` 与 `.storeCard` 上旧的 `border-color: accent` 已移除。
 - 任何新增卡片必须先复用这套 hover，不能给单个页面单独写边框/底色 hover。
 
+## 3.5 深层页面
+
+- 桌面/平板进入存档中心、设置、下载中心、备份、统计、公告、联机、键盘等 SubPage 时，左侧 rail 保留：品牌、主导航、安装卡与用户卡都可继续使用，存档中心/设置会高亮。
+- SubPage 固定在内容列内，左边与主壳内容列一致：≥1024px 为 `calc(max(0px, (100vw - 1320px) / 2) + 320px)`，右侧 `calc(max(0px, (100vw - 1320px) / 2) + 48px)`；768–1023px 为左 126px、右 22px。PageBar 的返回和标题在内容列内。
+- 手机（≤767px）SubPage 仍全屏，壳层隐藏，页面自带 PageBar 返回，不显示底部导航。
+- 搜索页与游戏详情目前保持沉浸式全屏，不显示 rail；若要统一，需要单独给这两类页面补内容列偏移。
+
 ## 4. 轮播（Embla Carousel）
 
 使用 `embla-carousel-react`，不再手写 touch 处理：
