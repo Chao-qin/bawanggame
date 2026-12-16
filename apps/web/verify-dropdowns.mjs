@@ -143,7 +143,7 @@ try {
   await sleep(400)
   await shot('store-category')
   const beforeFilter = await evaluate(`({
-    count: document.querySelector('.storePage .count')?.textContent.trim() || '',
+    count: document.querySelector('.storePage .storeHeadCount')?.textContent.trim() || '',
     first: document.querySelector('.storeCard .storeInfoTitle')?.textContent.trim() || '',
     cards: document.querySelectorAll('.storeCard').length,
   })`)
@@ -160,12 +160,12 @@ try {
   // The catalogue must actually re-filter, not just change the button label.
   await waitFor(`(() => {
     const first = document.querySelector('.storeCard .storeInfoTitle')?.textContent.trim() || ''
-    const count = document.querySelector('.storePage .count')?.textContent.trim() || ''
+    const count = document.querySelector('.storePage .storeHeadCount')?.textContent.trim() || ''
     const settled = count && count !== '加载中' && count !== '加载失败'
     return settled && first !== '' && (first !== ${JSON.stringify(beforeFilter.first)} || count !== ${JSON.stringify(beforeFilter.count)})
   })()`, 'the re-filtered catalog', 80)
   const afterFilter = await evaluate(`({
-    count: document.querySelector('.storePage .count')?.textContent.trim() || '',
+    count: document.querySelector('.storePage .storeHeadCount')?.textContent.trim() || '',
     first: document.querySelector('.storeCard .storeInfoTitle')?.textContent.trim() || '',
     cards: document.querySelectorAll('.storeCard').length,
   })`)

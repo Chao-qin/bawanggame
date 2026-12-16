@@ -135,7 +135,7 @@ export function BPlusCover({ game, index = 0, onPlay }) {
 }
 
 /** One banner: Embla owns touch/mouse dragging and snapping; the UI adds autoplay, dots and arrows. */
-function BPlusHeroCarousel({ slides, onPlay }) {
+function BPlusHeroCarousel({ slides, onPlay, stats }) {
   const count = slides.length
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: count > 1, align: 'start', duration: 24 })
   const [index, setIndex] = useState(0)
@@ -172,6 +172,11 @@ function BPlusHeroCarousel({ slides, onPlay }) {
           <span className="bplusHeroMeta">{slide.meta}</span>
           <strong className="bplusHeroTitle">{slide.game.name}</strong>
           <span className="bplusHeroSub">{slide.sub}</span>
+          {stats && <span className="bplusHeroStats">
+            <span><b>{stats.games}</b> 款可玩</span>
+            <span><b>{stats.saves}</b> 个存档</span>
+            <span>今日 <b>{stats.today}</b> 分钟</span>
+          </span>}
           <span className="bplusHeroArt" aria-hidden="true">{slide.game.iconUrl ? <img src={slide.game.iconUrl} alt="" /> : <b>{initialOf(slide.game)}</b>}</span>
           <span className="bplusPlay" aria-hidden="true">▶</span>
         </button>)}
@@ -257,7 +262,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   return <div className="bplusHome">
     <h1 className="uiVisuallyHidden">首页</h1>
     {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : slides.length
-      ? <BPlusHeroCarousel slides={slides} onPlay={onPlay} />
+      ? <BPlusHeroCarousel slides={slides} onPlay={onPlay} stats={{ games: games?.length || 0, saves: rows?.length || 0, today: Math.floor(dailyMs / 60000) }} />
       : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}
 
     {hero?.row && hero?.game && <button type="button" className="bplusResume" onClick={() => onPlay?.(hero.game)}>
