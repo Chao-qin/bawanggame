@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { SearchOutline } from 'antd-mobile-icons'
 import { useNativeBack } from '../native-back.js'
 import { searchGames, useStoreSearch } from '../global-search.js'
@@ -20,20 +20,22 @@ const SCOPES = [['all', '全部'], ['local', '本机'], ['online', '在线'], ['
 // The grid is a preview, not the catalogue: the count still says how many matched.
 const SHOWN = 24
 
-const readResume = () => {
+const clearResume = () => { try { globalThis.sessionStorage?.removeItem(RESUME_KEY) } catch {} }
+/** What a store handoff left behind, once: only opening a store keeps the search, not every way of leaving. */
+const takeResume = () => {
   try {
     const saved = JSON.parse(globalThis.sessionStorage?.getItem(RESUME_KEY) || 'null')
+    clearResume()
     if (!saved || typeof saved.query !== 'string') return null
     return { query: saved.query, scope: SCOPES.some(([id]) => id === saved.scope) ? saved.scope : 'all' }
   } catch { return null }
 }
 const writeResume = (value) => { try { globalThis.sessionStorage?.setItem(RESUME_KEY, JSON.stringify(value)) } catch {} }
-const clearResume = () => { try { globalThis.sessionStorage?.removeItem(RESUME_KEY) } catch {} }
 
 function SearchSection({ title, count, note, children }) {
   return <section className="searchSection">
     <header className="searchSectionHead">
-      <h2>{title}<span role="status">{count}</span></h2>
+      <h2>{title}<span>{count}</span></h2>
       {note && <p>{note}</p>}
     </header>
     {children}
@@ -53,14 +55,16 @@ function ResultGrid({ games, onPlay, limit, onMore }) {
 }
 
 /** A store says how many it has, or only how far its pages go: the first page must never read as the total. */
-const storeRowCount = (group) => group.total != null
-  ? `${group.total} 款`
-  : group.pages > 1 ? `首页 ${group.games.length} 款 · 共 ${group.pages} 页` : `${group.games.length} 款`
+const storeRowCount = (group) => group.games.length === 0
+  ? '0 款'
+  : group.total != null
+    ? `${group.total} 款`
+    : group.pages > 1 ? `首页 ${group.games.length} 款 · 共 ${group.pages} 页` : `${group.games.length} 款`
 
 /** B+ global search: one field over this device, the platform catalogues and both stores — each answer shown apart. */
 export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
   const games = useBPlusGames()
-  const [start] = useState(readResume)
+  const [start] = useState(takeResume)
   const [query, setQuery] = useState(start?.query || '')
   const [scope, setScope] = useState(start?.scope || 'all')
   const [recent, setRecent] = useState(readRecent)
@@ -73,13 +77,14 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
     onBack?.()
   }
   useNativeBack(true, close, { escape: true })
-  useEffect(() => { writeResume({ query, scope }) }, [query, scope])
-  const storeFailed = stores.groups.some((group) => group.failed)
-  const storeKnown = stores.groups.every((group) => group.total != null)
-  const storeCount = stores.groups.reduce((sum, group) => sum + (group.total ?? group.games.length), 0)
+  const storePending = Boolean(needle) && !stores.offline && (stores.loading || stores.term !== needle)
+  // While a new term is being searched the groups still belong to the previous one, so they are not counted.
+  const activeGroups = storePending ? [] : stores.groups
+  const storeFailed = activeGroups.some((group) => group.failed)
+  const storeKnown = activeGroups.every((group) => !group.failed && (group.games.length === 0 || group.total != null))
+  const storeCount = activeGroups.reduce((sum, group) => sum + (group.games.length === 0 ? 0 : group.total ?? group.games.length), 0)
   // A failed ask is not "0 results": it says nothing about how many there are.
   const storeLabel = storeFailed && storeCount === 0 ? '—' : `${storeCount}${storeKnown ? '' : '+'}`
-  const storePending = Boolean(needle) && !stores.offline && (stores.loading || stores.term !== needle)
   const counts = { all: matches.local.length + matches.online.length + storeCount, local: matches.local.length, online: matches.online.length, store: storeCount }
   const empty = Boolean(needle) && !matches.local.length && !matches.online.length && !storePending
     && (stores.offline || (storeCount === 0 && !storeFailed))
@@ -91,7 +96,12 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
     try { globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(next)) } catch {}
   }
   const play = (game) => { remember(query); onPlay?.(game) }
-  const openStore = (id) => { remember(query); onOpenStore?.(id, needle) }
+  const openStore = (id) => {
+    // Coming back from a store should show this search again; closing the search ends it.
+    writeResume({ query, scope })
+    remember(query)
+    onOpenStore?.(id, needle)
+  }
   const shows = (id) => scope === 'all' || scope === id
   const scopeCount = (id) => id === 'store' ? storeLabel : id === 'all' && !storeKnown ? `${counts.all}+` : String(counts[id])
   return <div className="bplusSearchPage">
@@ -112,8 +122,8 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
       <button type="button" className="bplusSearchCancel" onClick={close}>取消</button>
     </header>
 
-    <div className="searchScopes" role="tablist" aria-label="搜索范围">
-      {SCOPES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={scope === id}
+    <div className="searchScopes" role="group" aria-label="搜索范围">
+      {SCOPES.map(([id, label]) => <button key={id} type="button" aria-pressed={scope === id}
         className={scope === id ? 'isActive' : ''} onClick={() => setScope(id)}>
         {label}{needle && counts[id] > 0 && <b aria-hidden="true">{scopeCount(id)}</b>}
       </button>)}
@@ -146,7 +156,7 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore }) {
         : <p className="searchNote">在线目录没有匹配的游戏。</p>}
     </SearchSection>}
 
-    {!empty && needle && shows('store') && (storeCount > 0 || storePending || storeFailed || stores.offline || scope === 'store') && <SearchSection title="商城" count={storeLabel} note="在商城里查看全部结果并加入本机。">
+    {!empty && needle && shows('store') && (storePending || stores.offline || stores.groups.length > 0 || scope === 'store') && <SearchSection title="商城" count={storeLabel} note="在商城里查看全部结果并加入本机。">
       {stores.offline
         ? <p className="searchNote">当前离线，只能搜索本机与在线目录。</p>
         : storePending

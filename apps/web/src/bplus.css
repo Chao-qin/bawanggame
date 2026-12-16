@@ -563,6 +563,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .searchStoreRow.isFailed { border-style: dashed; }
 .searchStoreGo {
   flex: 0 0 auto;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 6px;
   border: 0;
