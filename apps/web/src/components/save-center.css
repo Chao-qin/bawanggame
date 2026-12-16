@@ -134,13 +134,40 @@
   background: var(--ui-accent-soft);
 }
 .saveCenterInfo small { color: var(--ui-muted); font-size: 12px; }
-.saveCenterActions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
-.saveCenterActions .adm-button { min-height: 36px !important; padding: 0 10px; }
-.saveCenterRestore { --border-radius: 999px; }
+/* Slot actions are one bordered control, not four loose labels: each segment answers hover and press. */
+.saveCenterActions {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+}
+.saveCenterActions .adm-button {
+  min-height: 34px !important;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  --border-radius: 0;
+  color: var(--ui-text);
+  font-weight: 600;
+  transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard);
+}
+.saveCenterActions .adm-button + .adm-button { border-left: 1px solid var(--ui-border); }
+.saveCenterActions .adm-button:active:not(.adm-button-disabled) { background: var(--ui-raised); transform: none; }
+.saveCenterRestore { background: var(--ui-accent-soft) !important; color: var(--ui-accent) !important; font-weight: 750; }
 .saveCenterAction { color: var(--ui-muted) !important; }
+.saveCenterAction.adm-button-danger { color: var(--ui-danger) !important; }
+@media (hover: hover) and (pointer: fine) {
+  .saveCenterActions .adm-button:hover { background: var(--ui-raised); color: var(--ui-text); }
+  .saveCenterActions .saveCenterRestore:hover { background: color-mix(in srgb, var(--ui-accent) 20%, var(--ui-surface)) !important; }
+  .saveCenterActions .adm-button-danger:hover { background: color-mix(in srgb, var(--ui-danger) 10%, var(--ui-surface)); color: var(--ui-danger) !important; }
+}
 @media (max-width: 480px) {
-  .saveCenterRow { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .saveCenterActions { justify-content: flex-start; margin-left: -10px; }
+  .saveCenterRow { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .saveCenterActions { justify-content: flex-start; align-self: flex-start; }
 }
 /* Lobby entry: a small module above the library toolbar, not a fifth header button (no crowding at 320px). */
 .saveCenterEntry {

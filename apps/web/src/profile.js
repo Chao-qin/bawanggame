@@ -2,17 +2,22 @@
 export const PROFILE_KEY = 'xiaochao.profile.v1'
 export const NAME_MAX = 12
 
+// The mascots in components/PlayerAvatar.jsx. Older profiles stored a colour id; those ids stay valid and are drawn as
+// the mascot that replaced them, so nobody's avatar disappears after the update.
 export const AVATARS = [
-  { id: 'teal', label: '海玻璃' },
-  { id: 'coral', label: '珊瑚' },
-  { id: 'violet', label: '紫贝' },
-  { id: 'lime', label: '青柠' },
-  { id: 'rose', label: '玫瑰' },
-  { id: 'amber', label: '琥珀' },
+  { id: 'knight', label: '像素勇者' },
+  { id: 'dino', label: '小恐龙' },
+  { id: 'joy', label: '街机摇杆' },
+  { id: 'pac', label: '吃豆' },
+  { id: 'octo', label: '章鱼船长' },
+  { id: 'astro', label: '太空猫' },
+  { id: 'turtle', label: '乌龟' },
+  { id: 'ghost', label: '小幽灵' },
 ]
+const LEGACY_AVATARS = ['teal', 'coral', 'violet', 'lime', 'rose', 'amber']
 
-export const DEFAULT_PROFILE = { name: '游客玩家', avatar: 'teal' }
-const AVATAR_IDS = new Set(AVATARS.map(({ id }) => id))
+export const DEFAULT_PROFILE = { name: '游客玩家', avatar: 'knight' }
+const AVATAR_IDS = new Set([...AVATARS.map(({ id }) => id), ...LEGACY_AVATARS])
 
 export function normalizeName(value) {
   const text = String(value ?? '').replace(/\s+/g, ' ').trim()

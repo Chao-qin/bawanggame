@@ -71,32 +71,31 @@
 .uiListRowMeta { flex: none; }
 .uiListRowActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 
+/* A state is a short line of text, not a half-screen poster: an empty list should leave room for the page. */
 .uiState {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 40px 20px;
+  gap: 4px;
+  padding: 22px 18px;
   border: 1px solid var(--ui-border);
-  border-radius: 24px;
-  background:
-    radial-gradient(120% 120% at 50% 0%, var(--ui-accent-soft) 0%, transparent 60%),
-    var(--ui-surface);
+  border-radius: 18px;
+  background: var(--ui-surface);
   color: var(--ui-muted);
   text-align: center;
 }
 .uiStateIcon {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  margin-bottom: 6px;
-  border-radius: 18px;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 2px;
+  border-radius: 12px;
   background: var(--ui-accent-soft);
   color: var(--ui-accent);
 }
 .uiState--error { border-color: color-mix(in srgb, var(--ui-danger) 40%, var(--ui-border)); }
 .uiState--offline { border-color: color-mix(in srgb, var(--ui-warning) 40%, var(--ui-border)); }
-.uiStateIcon svg { width: 30px; height: 30px; }
+.uiStateIcon svg { width: 20px; height: 20px; }
 .uiStateAction { margin-top: 4px; }
 .uiStateSpinner {
   width: 22px;

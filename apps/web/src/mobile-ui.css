@@ -6,6 +6,10 @@
   --ui-space-3: 12px;
   --ui-space-4: 16px;
   --ui-radius-sm: 8px;
+  /* Press feedback: one set of numbers for every control (see docs/superpowers/specs/2026-12-18-ui-interaction.md). */
+  --ui-press-scale: .97;
+  --ui-ripple-alpha: .22;
+  --ui-ripple-duration: calc(var(--ui-motion-slow) * 2.5);
   /* Cover art is drawn at this radius: the 512px icon set already paints a 22% rounded square, so any other value
      leaves the card's own background visible at the four corners. */
   --art-radius: 21.9%;
@@ -536,6 +540,62 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
+
+/* ── Interaction feedback ──────────────────────────────────────────────────────────────────────────────────
+   Every control answers a press, not only the ones that happened to get a hover rule. Colour/transition only, so
+   card artwork keeps its own lift; hover is limited to pointers that can actually hover. */
+.adm-button { transition: transform var(--ui-motion-fast) var(--ui-ease-standard), filter var(--ui-motion-base) var(--ui-ease-standard), opacity var(--ui-motion-base) var(--ui-ease-standard); }
+.adm-button:not(.adm-button-disabled):active { transform: scale(.97); filter: brightness(.95); }
+.adm-button-disabled { opacity: .5; filter: saturate(.55); }
+:is(.appShell, .subPage) .adm-button-primary.adm-button-disabled {
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  filter: none;
+  opacity: 1;
+}
+button:not(.adm-button):not(:disabled):active,
+[role="button"]:active { opacity: .7; }
+a:active { opacity: .72; }
+/* Zero-specificity fallback: components that already draw their own focus ring keep it. */
+:where(button, a, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .adm-button:not(.adm-button-disabled):hover { filter: brightness(1.05); }
+  button:not(.adm-button):not(:disabled):hover { transition: opacity var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard); }
+}
+
+
+/* ── Ripple ────────────────────────────────────────────────────────────────────────────────────────────────
+   Installed once by ui/ripple.js through a delegated pointerdown handler; the host only gains this class while a
+   ripple is alive, so a control that positions children itself is never permanently clipped. */
+.uiRippleHost { position: relative; overflow: hidden; }
+.uiRipple {
+  position: absolute;
+  z-index: 3;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(.2);
+  pointer-events: none;
+  animation: uiRippleIn var(--ui-ripple-duration) var(--ui-ease-standard) forwards;
+  will-change: opacity, transform;
+}
+@keyframes uiRippleIn {
+  0% { opacity: var(--ui-ripple-alpha); transform: scale(.2); }
+  100% { opacity: 0; transform: scale(1); }
+}
+/* Reduced motion: the press still answers, with a tint instead of a growing circle. */
+.uiRippleStatic {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+  opacity: .14;
+  transform: none;
+  animation: none;
+}
 .appShell .upload {
   max-width: 100%;
   overflow: hidden;
@@ -885,6 +945,26 @@ body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
   width: max-content;
   max-width: calc(var(--runtime-stage-width) - 32px);
   transform: translateX(-50%);
+}
+
+/* Desktop and tablet landscape: the toolbar is a real bar above the stage instead of a floating pill over the game's
+   own HUD. The stage gives up the row, exactly like an upright phone. Fullscreen keeps the overlay. */
+@media (min-width: 768px) {
+  body.viewport-landscape:not(.fullscreen-active) .player .playerStage { top: var(--runtime-toolbar-row); }
+  body.viewport-landscape:not(.fullscreen-active) .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
+    position: absolute;
+    z-index: 220;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    transform: none;
+    border-width: 0 0 1px;
+    border-radius: 0 0 18px 18px;
+    padding: 8px 16px;
+  }
+  body.viewport-landscape:not(.fullscreen-active) .player .runtimeToolbarContent { flex: 1 1 auto; }
 }
 
 /* Fullscreen: the toolbar has no room of its own, and the stage takes the whole screen, cutout included. Only what is

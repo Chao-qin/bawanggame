@@ -18,6 +18,7 @@ import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
 import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { BPlusDiscover, BPlusHome } from './components/BPlusHome.jsx'
+import { CirclePage } from './components/CirclePage.jsx'
 import { BPlusSearch } from './components/BPlusSearch.jsx'
 import { requestStoreSearch } from './global-search.js'
 import { BPlusGameDetail } from './components/BPlusGameDetail.jsx'
@@ -44,7 +45,8 @@ import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
 import { Disclaimer } from './components/Disclaimer.jsx'
 import { useNativeBack } from './native-back.js'
-import { initialOf, readProfile } from './profile.js'
+import { readProfile } from './profile.js'
+import { PlayerAvatar } from './components/PlayerAvatar.jsx'
 import { installApp } from './install-app.js'
 import { keepTab, question } from './components/Sheet.jsx'
 import { RefreshablePane } from './components/RefreshablePane.jsx'
@@ -677,6 +679,8 @@ export default function App() {
     ? 'home'
     : location.pathname === '/discover'
       ? 'discover'
+    : location.pathname === '/circle'
+      ? 'circle'
     : /^\/saves(\/|$)/.test(location.pathname)
     ? 'saves'
     : /^\/game\//.test(location.pathname)
@@ -759,6 +763,8 @@ export default function App() {
               ? { type: 'home' }
               : routeType === 'discover'
                 ? { type: 'discover' }
+              : routeType === 'circle'
+                ? { type: 'circle' }
             : routeType === 'games'
               ? { type: 'games', platform: params.platform || '', gameKey: decodeRouteParam(params.gameKey) }
               : routeType === 'backup'
@@ -830,6 +836,7 @@ export default function App() {
   const lobbyTab = route.type === 'library' ? tab : null
   const homePage = route.type === 'home'
   const discoverPage = route.type === 'discover'
+  const circlePage = route.type === 'circle'
   const statsPage = route.type === 'stats'
   const profileEditPage = route.type === 'profile'
   const aboutPage = route.type === 'about'
@@ -841,7 +848,7 @@ export default function App() {
   const tidePage = route.type === 'tide'
   const searchPage = route.type === 'search'
   const gameDetailPage = route.type === 'game-detail'
-  const shellPage = Boolean(lobbyTab) || homePage || discoverPage || profilePage
+  const shellPage = Boolean(lobbyTab) || homePage || discoverPage || circlePage || profilePage
   // Deep pages mount outside the shell. On desktop/tablet the shell stays behind them for the rail; on phones it
   // is hidden and the page is the whole screen.
   const subPageOpen = Boolean(savesPage || settingsPage || downloadsPage || backupPage || noticesPage || netplayPage ||
@@ -856,7 +863,7 @@ export default function App() {
   }, [lobbyTab])
   const scrolls = useRef({})
   // Home, discover and me share the same scroll container with the library tabs, so each shell page keeps its own place.
-  const scrollKey = lobbyTab || (homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : null)
+  const scrollKey = lobbyTab || (homePage ? 'home' : discoverPage ? 'discover' : circlePage ? 'circle' : profilePage ? 'me' : null)
   useLayoutEffect(() => {
     if (!scrollKey) {
       // The hidden lobby lets go of the focus now, not in the middle of the game's player taking it.
@@ -1169,17 +1176,18 @@ export default function App() {
               </Button>
               <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
             </div>
-            <button type="button" className={`bplusHeaderAvatar tone-${profile.avatar}`} onClick={() => navigate('/me')} aria-label="我的">
-              {initialOf(profile.name)}
+            <button type="button" className="bplusHeaderAvatar" onClick={() => navigate('/me')} aria-label="我的">
+              <PlayerAvatar id={profile.avatar} size={40} />
             </button>
           </div>
         </div>
       </header>
-      {(shellPage || subPageOpen) && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : savesPage ? 'saves' : settingsPage ? 'settings' : 'library'}
+      {(shellPage || subPageOpen) && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : circlePage ? 'circle' : profilePage ? 'me' : savesPage ? 'saves' : settingsPage ? 'settings' : 'library'}
         onSelect={(id) => {
           if (id === 'home') navigate('/home', { replace: true })
           else if (id === 'discover') navigate('/discover', { replace: true })
           else if (id === 'library') navigate('/library/' + lastShelfTab.current, { replace: true })
+          else if (id === 'circle') navigate('/circle', { replace: true })
           else if (id === 'saves') navigate('/saves')
           else if (id === 'settings') navigate('/settings')
           else navigate('/me', { replace: true })
@@ -1193,7 +1201,7 @@ export default function App() {
           <span className="bplusRailInstallGo" aria-hidden="true">安装</span>
         </button>
         <button type="button" className="bplusRailUser" aria-label={`${profile.name} · 我的`} onClick={() => navigate('/me')}>
-          <span className={`bplusRailAvatar tone-${profile.avatar}`} aria-hidden="true">{initialOf(profile.name)}</span>
+          <PlayerAvatar id={profile.avatar} size={36} className="bplusRailAvatar" />
           <span className="bplusRailUserText"><b>{profile.name}</b><small>游客 · 本机</small></span>
           <span className="bplusRailChev" aria-hidden="true">›</span>
         </button>
@@ -1202,7 +1210,8 @@ export default function App() {
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
           {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
-          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
+          {circlePage && <CirclePage />}
+          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机', 'flash-store': 'Flash 商城', store: 'Java 商城' })[id] || label}</button>)}

@@ -37,9 +37,11 @@ export function StatsPage() {
 
   const saves = rows || []
   const savePlatforms = new Set(saves.map((row) => row.platform))
+  const empty = summary.opens === 0 && saves.length === 0
   if (plays === null || rows === null) return <StateView state="loading" title="正在统计" />
   return <div className="settingsPage bplusStatsPage">
-    <SurfaceCard padding="md">
+    {empty && <StateView state="empty" title="还没有可统计的数据" description="玩一局游戏后，打开次数、平台分布和排行会出现在这里。" />}
+    {!empty && <SurfaceCard padding="md">
       <Text as="h2" size="title">本机游玩概览</Text>
       <div className="bplusProfileStats">
         <div><b>{summary.opens}</b><span>打开次数</span></div>
@@ -55,9 +57,9 @@ export function StatsPage() {
           Toast.show({ content: ok ? '分享卡已保存为图片' : '无法生成分享卡，请检查浏览器下载权限' })
         }}>保存分享卡</Button>
       </div>
-    </SurfaceCard>
+    </SurfaceCard>}
 
-    <SurfaceCard padding="md">
+    {!empty && <SurfaceCard padding="md">
       <Text as="h3" size="heading">平台分布</Text>
       {summary.opens === 0 ? <Text size="meta" tone="muted">玩过的游戏会按平台出现在这里。</Text> : PLATFORM_ORDER.filter((id) => summary.byPlatform.has(id)).map((id) => {
         const count = summary.byPlatform.get(id)
@@ -68,15 +70,15 @@ export function StatsPage() {
         </div>
       })}
       <Text size="meta" tone="muted">存档覆盖 {savePlatforms.size} 个平台 · {saves.length} 个槽位</Text>
-    </SurfaceCard>
+    </SurfaceCard>}
 
-    <SurfaceCard padding="none">
+    {!empty && <SurfaceCard padding="none">
       <div className="bplusSectionHead"><h3>最常玩</h3></div>
       {summary.top.length ? summary.top.map((item) => <div className="statsTopRow" key={`${item.kind}:${item.file}`}>
         <span className={`bplusRecentArt tone-teal`} aria-hidden="true">{Array.from(String(item.name || '游'))[0]}</span>
         <span><b>{item.name}</b><small>{PLATFORM_LABEL[item.kind] || item.kind}</small></span>
         <b>{item.count || 1} 次</b>
       </div>) : <Text size="meta" tone="muted" className="statsEmpty">玩过之后这里会有排行。</Text>}
-    </SurfaceCard>
+    </SurfaceCard>}
   </div>
 }

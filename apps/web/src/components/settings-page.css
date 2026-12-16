@@ -1,20 +1,163 @@
 .settingsPage {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   padding-bottom: 24px;
+  max-width: 880px;
 }
-.settingsPage > .uiSurface {
+
+/* A settings group is one surface with hairline rows, not a pile of equal-weight chips. */
+.settingsGroup {
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background: var(--ui-surface);
+}
+.settingsGroupHead {
   display: grid;
-  gap: 8px;
+  gap: 4px;
+  padding: 16px 18px 12px;
 }
-.settingsChips {
+.settingsGroupHead h2 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.settingsGroupHead p { margin: 0; }
+
+.settingsRow {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--ui-border);
+}
+.settingsRowText { display: grid; gap: 2px; min-width: 0; }
+.settingsRowText b { font-size: 14px; font-weight: 700; }
+.settingsRowText small { color: var(--ui-muted); font-size: 12px; line-height: 1.45; }
+
+/* Segmented control: a tinted track, the chosen option lifts out of it. */
+.settingsChoice {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-raised);
 }
-.settingsPage .uiListRow {
-  padding-inline: 14px;
+.settingsChoice button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
 }
+.settingsChoice button.isOn {
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  font-weight: 750;
+}
+.settingsChoice button:disabled { opacity: .45; }
+.settingsChoice button:active:not(:disabled) { transform: scale(.97); }
+
+@media (min-width: 768px) {
+  .settingsRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+  }
+  .settingsChoice { justify-content: flex-end; }
+}
+
+.settingsChevron {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ui-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.settingsChevron:active { background: var(--ui-raised); color: var(--ui-text); }
+
+.settingsGroup.isDanger { border-color: color-mix(in srgb, var(--ui-danger) 32%, var(--ui-border)); }
+.settingsDangerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  background: none;
+  color: var(--ui-danger);
+  text-align: left;
+  cursor: pointer;
+}
+.settingsDangerRow span { display: grid; gap: 2px; }
+.settingsDangerRow b { font-size: 14px; font-weight: 700; }
+.settingsDangerRow small { color: var(--ui-muted); font-size: 12px; }
+.settingsDangerRow em { flex: none; font-size: 12px; font-style: normal; font-weight: 700; }
+.settingsDangerRow:active { background: color-mix(in srgb, var(--ui-danger) 10%, transparent); }
+
+.settingsPage .uiListRow { padding-inline: 16px; }
+
+/* Avatar picker: the mascots themselves, not their names. */
+.avatarGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.avatarPick {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  cursor: pointer;
+  transition: border-color var(--ui-motion-base) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
+}
+.avatarPick.isOn {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-accent) 26%, transparent);
+}
+.avatarPick:active { transform: scale(.96); }
+.profileEditAvatar { flex: none; }
+.playerAvatar { display: block; flex: none; }
+
+/* Backup: two real actions, the cross-link stays quiet. */
+.backupActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 6px;
+}
+.backupTextLink {
+  min-height: 40px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ui-accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+.backupTextLink:active { opacity: .7; }
+.backupTextLink:disabled { opacity: .45; cursor: default; }
 
 .noticePageItem {
   border-width: 0 0 1px;

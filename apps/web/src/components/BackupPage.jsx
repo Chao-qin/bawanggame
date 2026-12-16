@@ -252,10 +252,10 @@ export function BackupPage({ onOpenSaves }) {
       <Text as="h2" size="title">本机备份包</Text>
       <Text size="meta" tone="muted">一个文件包含所有运行时的存档槽；导入前会显示将要覆盖的槽位，并保留回滚快照。</Text>
       <Text size="meta" tone="muted">{rows === null ? '正在统计…' : `${rows.length} 个槽位 · ${total < 1024 * 1024 ? `${Math.max(1, Math.round(total / 1024))} KB` : `${(total / 1024 / 1024).toFixed(1)} MB`}${lastBackup ? ` · 上次备份 ${flashSaveStamp(lastBackup)}` : ''}`}</Text>
-      <div className="settingsChips">
+      <div className="backupActions">
         <Button color="primary" loading={busy === 'export'} disabled={Boolean(busy) || !rows?.length} onClick={exportAll}>导出备份包</Button>
         <Button fill="outline" loading={busy === 'read'} disabled={Boolean(busy)} onClick={() => file.current?.click()}>导入备份包</Button>
-        <Button fill="outline" disabled={Boolean(busy)} onClick={onOpenSaves}>打开存档中心</Button>
+        <button type="button" className="backupTextLink" disabled={Boolean(busy)} onClick={onOpenSaves}>打开存档中心</button>
       </div>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={readFile} />
     </SurfaceCard>
