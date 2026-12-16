@@ -19,6 +19,7 @@ import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { BPlusDiscover, BPlusHome } from './components/BPlusHome.jsx'
 import { BPlusSearch } from './components/BPlusSearch.jsx'
+import { requestStoreSearch } from './global-search.js'
 import { BPlusGameDetail } from './components/BPlusGameDetail.jsx'
 import { StatsPage } from './components/StatsPage.jsx'
 import { ProfileEditPage } from './components/ProfileEditPage.jsx'
@@ -1166,7 +1167,8 @@ export default function App() {
     {collectionsPage && <SubPage title={route.id ? '合集' : '合集'} onBack={() => { if (route.id) navigate('/collections', { replace: true }); else closeSubPage() }}><Suspense fallback={subPageLoading('合集')}><CollectionsPage id={route.id} onPlay={startGame} onOpen={(value) => navigate(`/collections/${value}`)} onBackToList={() => navigate('/collections', { replace: true })} /></Suspense></SubPage>}
     {aboutPage && <SubPage title="关于" onBack={closeSubPage}><Suspense fallback={subPageLoading('关于')}><AboutPage onOpenPrivacy={() => navigate('/privacy')} /></Suspense></SubPage>}
     {privacyPage && <SubPage title="隐私说明" onBack={closeSubPage}><Suspense fallback={subPageLoading('隐私说明')}><PrivacyPage /></Suspense></SubPage>}
-    {searchPage && <BPlusSearch onPlay={startGame} onBack={closeSubPage} />}
+    {searchPage && <BPlusSearch onPlay={startGame} onBack={closeSubPage}
+            onOpenStore={(id, query) => { requestStoreSearch(id, query); navigate('/library/' + id) }} />}
     {gameDetailPage && <BPlusGameDetail game={route.game} onPlay={startGame} onBack={closeSubPage} onOpenSaves={() => navigate('/saves')} />}
   </>
 }

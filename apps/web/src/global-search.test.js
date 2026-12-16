@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { matchScore, readStoreGames, requestStoreSearch, searchGames, STORE_SEARCH, STORE_SEARCH_EVENT, takeStoreSearch } from './global-search.js'
+
+const game = (name, extra = {}) => ({ kind: 'flash', file: `${name}.swf`, name, vendor: '', desc: '', local: false, ...extra })
+
+test('a search splits what this device has from what the catalogue offers', () => {
+  const found = searchGames([
+    game('黄金矿工', { local: true }),
+    game('金矿探险'),
+    game('水果狂潮'),
+  ], '矿')
+  assert.deepEqual(found.local.map((row) => row.name), ['黄金矿工'])
+  assert.deepEqual(found.online.map((row) => row.name), ['金矿探险'])
+})
+
+test('the closer the name, the higher the result', () => {
+  const games = [game('大富翁之金矿'), game('金矿'), game('金矿探险'), game('宝藏', { desc: '挖金矿' })]
+  assert.deepEqual(searchGames(games, '金矿').online.map((row) => row.name), ['金矿', '金矿探险', '大富翁之金矿', '宝藏'])
+  assert.equal(matchScore(games[1], '金矿'), 4)
+  assert.equal(matchScore(games[2], '金矿'), 3)
+  assert.equal(matchScore(games[0], '金矿'), 2)
+  assert.equal(matchScore(games[3], '金矿'), 1)
+})
+
+test('a search also answers on the maker, description and file name', () => {
+  const maker = game('冒险岛', { vendor: '像素工坊' })
+  const about = game('海底世界', { desc: '收集金矿与珍珠' })
+  const file = game('无名', { file: 'gold-miner.swf' })
+  assert.equal(matchScore(maker, '像素'), 1)
+  assert.equal(matchScore(about, '金矿'), 1)
+  assert.equal(matchScore(file, 'gold-miner'), 1)
+  assert.deepEqual(searchGames([maker, about, file], '金矿').online.map((row) => row.name), ['海底世界'])
+})
+
+test('an empty query searches nothing instead of everything', () => {
+  const found = searchGames([game('黄金矿工'), game('水果狂潮')], '   ')
+  assert.deepEqual(found, { local: [], online: [] })
+  assert.deepEqual(searchGames(null, '矿'), { local: [], online: [] })
+})
+
+test('each store is asked for the first page of the query', () => {
+  for (const source of Object.values(STORE_SEARCH)) {
+    const [path, search] = source.path('仙 剑').split('?')
+    const params = new URLSearchParams(search)
+    assert.equal(params.get('query'), '仙 剑')
+    assert.equal(params.get('page'), '1')
+    assert.match(path, /^\/__(flash|52java)\/catalog$/)
+  }
+})
+
+test('each store answer becomes the same result row', () => {
+  const flash = readStoreGames('flash-store', { games: [{ code: '0005-C3S4-AVA3', name: '原子对称', size: 2048, coverUrl: 'https://example.test/a.webp' }, { name: '没有编号' }], total: 41 })
+  assert.equal(flash.total, 41)
+  assert.deepEqual(flash.games, [{ id: '0005-C3S4-AVA3', name: '原子对称', meta: '2 KB', coverUrl: 'https://example.test/a.webp' }])
+  const java = readStoreGames('store', { games: [{ id: '10388', name: '仙剑奇侠传', plays: 35059 }] })
+  assert.equal(java.total, 1)
+  assert.deepEqual(java.games, [{ id: '10388', name: '仙剑奇侠传', meta: '35,059 次下载', coverUrl: null }])
+  assert.deepEqual(readStoreGames('store', { games: [{ id: '1' }] }).games, [])
+  assert.deepEqual(readStoreGames('store', null).games, [])
+})
+
+test('a store tab takes the waiting query once, and hears about it when already open', () => {
+  const heard = []
+  globalThis.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail } }
+  globalThis.window = { dispatchEvent: (event) => { heard.push(event) } }
+  try {
+    requestStoreSearch('store', '仙剑')
+    assert.deepEqual(heard.map((event) => [event.type, event.detail]), [[STORE_SEARCH_EVENT, { id: 'store', query: '仙剑' }]])
+    assert.equal(takeStoreSearch('store'), '仙剑')
+    assert.equal(takeStoreSearch('store'), null)
+    assert.equal(takeStoreSearch('flash-store'), null)
+  } finally {
+    delete globalThis.CustomEvent
+    delete globalThis.window
+  }
+})

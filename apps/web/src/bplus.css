@@ -486,7 +486,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeGrid .storeInfo { padding: 8px 2px 0; }
 .storeGrid .storeInfoTitle { font-size: 13px; }
 .storeGrid .storeInfoMeta { font-size: 10px; }
-.storeGrid .storeCard .downloadButton { justify-self: start; margin-top: 6px; min-height: 32px; font-size: 11px; }
+.storeGrid .storeCard .downloadButton { justify-self: start; margin-top: 6px; font-size: 12px; }
 
 /* B+ global search. */
 .bplusSearchPage {
@@ -506,13 +506,81 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusSearchClear { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--ui-raised); color: var(--ui-muted); font-size: 16px; line-height: 1; }
 .bplusSearchField { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); }
 .bplusSearchField input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ui-text); font-size: 15px; outline: none; }
-.bplusSearchGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; margin-top: 10px; }
+.bplusSearchGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 108px), 1fr)); gap: 14px 10px; margin-top: 10px; }
 .bplusSearchGrid .bplusCover { width: 100%; flex: none; }
 .bplusSearchEmpty { display: grid; gap: 4px; place-items: center; padding: 60px 16px; color: var(--ui-muted); text-align: center; }
+
+/* Search: the scopes it covers, then one section per place a result comes from. */
+.searchScopes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.searchScopes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.searchScopes button.isActive { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
+.searchScopes b { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--ui-raised); color: var(--ui-muted); font-size: 10px; line-height: 18px; text-align: center; }
+.searchScopes button.isActive b { background: rgb(255 255 255 / .22); color: inherit; }
+.searchIntro { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-surface); }
+.searchScopeList { display: grid; gap: 8px; margin: 0; }
+.searchScopeList > div { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
+.searchScopeList dt { color: var(--ui-text); font-size: 13px; font-weight: 700; }
+.searchScopeList dd { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.searchRecent { display: grid; gap: 8px; margin-top: 16px; }
+.searchRecent > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.searchRecent button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 13px; }
+.searchSection { margin-top: 20px; }
+.searchSectionHead { display: grid; gap: 2px; margin-bottom: 10px; }
+.searchSectionHead h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
+.searchSectionHead h2 span { color: var(--ui-muted); font-size: 12px; font-weight: 600; }
+.searchSectionHead p { margin: 0; color: var(--ui-muted); font-size: 12px; }
+.searchNote { margin: 0; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.searchStoreRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-align: left;
+}
+.searchStoreRow + .searchStoreRow, .searchNote + .searchStoreRow { margin-top: 8px; }
+.searchStoreText { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.searchStoreText b { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.searchStoreText b span { color: var(--ui-muted); font-size: 11px; font-weight: 600; }
+.searchStoreText small { overflow: hidden; color: var(--ui-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.searchStoreGo { flex: 0 0 auto; color: var(--ui-accent); font-size: 12px; font-weight: 700; }
+.searchMore {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.searchEmpty { display: grid; gap: 6px; justify-items: center; margin-top: 16px; padding: 36px 16px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-surface); text-align: center; }
+.searchEmpty b { font-size: 16px; }
+.searchEmpty span { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.searchEmptyActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.searchEmptyActions button { min-height: 40px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 12px; font-weight: 700; }
 @media (max-width: 767px) {
   .library .gameGrid, .storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 420px) { .bplusSearchGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Short landscape: the floating bar would cover the hero, so the bar takes its own row. */
 @media (max-height: 599px) and (orientation: landscape) {
@@ -651,9 +719,42 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeGrid .skeletonCard > .skeletonArtwork { width: 100%; aspect-ratio: 1 / 1; border-radius: 20px; }
 .storeGrid .skeletonCard > span { padding: 10px 2px 0; }
 
-/* Store heading follows the B+ page lockup instead of the old list header. */
-.storePage .sectionHeading { margin-top: 6px; }
-.storePage .sectionHeading h2 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -.04em; }
+/* The store's own header: name, count and actions on one line, what the store is underneath, then search. */
+.storeHead {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 14px;
+  padding: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+}
+.storeHeadRow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.storeHeadTitle { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.storeHeadTitle h2 { margin: 0; font-size: 19px; font-weight: 750; line-height: 1.2; letter-spacing: -.02em; }
+.storeHeadCount {
+  padding: 2px 9px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.storeHeadActions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.storeHeadActions .adm-button { --border-radius: 999px; }
+.storeHeadNote { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.45; }
+.storeHeadSearch { display: grid; gap: 8px; }
+.storeSearchRow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.storeSearchRow .categorySelect { flex: 1 1 auto; max-width: none; }
+.storeHeadSearch .storeSearchSubmit { flex: 0 0 auto; min-width: 84px; min-height: 40px; }
+@media (min-width: 640px) {
+  /* One row from the search field on: field, category, submit. */
+  .storeHeadSearch { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+  .storeSearchRow { display: contents; }
+  .storeSearchRow .categorySelect { max-width: 160px; }
+}
 
 /* The banner carries the game's own cover, so a slide reads as art plus a headline, not a bare gradient. */
 .bplusHeroArt {
@@ -776,22 +877,20 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .noticeFilters button.on { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
 
 
-/* Store cards keep the CTA compact instead of a full-width bar under every cover. */
+/* Store cards keep the CTA compact instead of a full-width bar under every cover; the label stays centred. */
 .storeGrid .storeCard .downloadButton {
   align-self: flex-start;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: auto;
   min-width: 0;
   padding: 0 16px;
   border-radius: 999px;
+  line-height: 1;
+  white-space: nowrap;
 }
 .storeGrid .storeInfo { gap: 2px; }
-.storePage .sectionHeading .count {
-  padding: 2px 9px;
-  border: 1px solid var(--ui-border);
-  border-radius: 999px;
-  background: var(--ui-raised);
-}
 
 /* On desktop the left arrow sits in the text margin, so the slide copy starts after it. */
 @media (min-width: 1024px) and (min-height: 600px) {
@@ -953,6 +1052,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     border-radius: 24px;
   }
 }
+
+/* The app bar already names the page: content starts at the same 12px rhythm as the cards below it. */
+.bplusProfile { padding-top: 12px; }
 
 .bplusProfile .uiListRowBody .uiText--meta {
   overflow: hidden;

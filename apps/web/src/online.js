@@ -2,7 +2,7 @@
 //   - a browser served by the Node server requests its relative /__52java/* and /__flash/* paths;
 //   - an app package built with MOBILE_52JAVA_API_BASE requests that remote server instead;
 //   - otherwise the installed app's host answers the same paths natively (apps/mobile/src/host/onlineProxy.ts).
-const remoteBase = String(import.meta.env.VITE_52JAVA_API_BASE || '').replace(/\/+$/, '')
+const remoteBase = String(import.meta.env?.VITE_52JAVA_API_BASE || '').replace(/\/+$/, '')
 const HOST_TIMEOUT_MS = 120_000
 
 export function isEmbeddedHost() {
