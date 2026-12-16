@@ -811,7 +811,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusNav {
     top: calc(var(--safe-area-top, 0px) + 88px);
     bottom: auto;
-    left: max(16px, calc((100% - 1400px) / 2));
+    /* Sit in the gutter before the 1100px column: content left - rail width - 24px gap. Centring the rail on a
+       narrower 1400px box overlapped the column by 40px once the viewport passed ~1484px. */
+    left: max(16px, calc((100% - 1100px) / 2 - 190px - 24px));
     width: 190px;
     grid-template-columns: 1fr;
     gap: 6px;
