@@ -23,13 +23,42 @@ test('the store card button centres its label inside its own touch box', () => {
   assert.equal(rules(css, '.storeGrid .storeCard .downloadButton').map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px')
 })
 
-test('the desktop rail clears the 1100px content column instead of covering it', () => {
+test('the desktop shell is a 232px rail beside a 1240px column, 40px apart', () => {
   const css = read('./bplus.css')
-  const rail = rules(css, '.bplusNav').find((rule) => /width:\s*190px/.test(rule) && /left\s*:/.test(rule))
-  assert.ok(rail, 'missing the desktop rail rule')
-  // Content starts at max(232px, (100% - 1100px) / 2); the rail must end 24px before that. Centring the rail on a
-  // narrower box made it overlap the column by 40px on 1600px-and-wider viewports.
-  assert.equal(declaration(rail, 'left'), 'max(16px, calc((100% - 1100px) / 2 - 190px - 24px))')
+  const shell = rules(css, '.appShell.bplus').find((rule) => /display:\s*grid/.test(rule) && /1240px/.test(rule))
+  assert.ok(shell, 'missing the desktop shell grid')
+  assert.equal(declaration(shell, '--bplus-rail-width'), '232px')
+  assert.equal(declaration(shell, '--bplus-rail-gap'), '40px')
+  assert.equal(declaration(shell, 'grid-template-columns'), 'var(--bplus-rail-width) minmax(0, 1240px)')
+  assert.equal(declaration(shell, 'column-gap'), 'var(--bplus-rail-gap)')
+})
+
+test('the tablet shell uses an 84px icon rail and three covers per row', () => {
+  const css = read('./bplus.css')
+  const shell = rules(css, '.appShell.bplus').find((rule) => /display:\s*grid/.test(rule) && /84px/.test(rule))
+  assert.ok(shell, 'missing the tablet shell grid')
+  assert.equal(declaration(shell, '--bplus-rail-width'), '84px')
+  assert.equal(declaration(shell, '--bplus-rail-gap'), '20px')
+  const shelf = rules(css, '.appShell.bplus .bplusShelf').find((rule) => /repeat\(3/.test(rule))
+  assert.ok(shelf, 'missing the tablet recommendation grid')
+  assert.equal(declaration(shelf, 'grid-template-columns'), 'repeat(3, minmax(0, 1fr))')
+})
+
+test('the desktop rail owns the brand and is a column, not a floating phone bar', () => {
+  const css = read('./bplus.css')
+  const brand = rules(css, '.appShell.bplus .brand').find((rule) => /grid-column:\s*1/.test(rule))
+  assert.ok(brand, 'the brand must sit in the rail')
+  assert.equal(declaration(brand, 'grid-row'), '1')
+  const rail = rules(css, '.appShell.bplus .bplusNav').find((rule) => /grid-row:\s*2/.test(rule))
+  assert.ok(rail, 'the destinations must fill the rail under the brand')
+  assert.equal(declaration(rail, 'position'), 'static')
+  assert.equal(declaration(rail, 'border-radius'), '0')
+})
+
+test('desktop recommendations are a five-column grid, not a shelf', () => {
+  const rule = rules(read('./bplus.css'), '.appShell.bplus .bplusShelf').find((body) => /repeat\(5/.test(body))
+  assert.ok(rule, 'missing the desktop recommendation grid')
+  assert.equal(declaration(rule, 'grid-template-columns'), 'repeat(5, minmax(0, 1fr))')
 })
 
 test('the profile page starts one card gap below the app bar', () => {

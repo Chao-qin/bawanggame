@@ -50,6 +50,56 @@
   color: var(--ui-text);
 }
 
+/* The newest save gets its own strip, so the banner can stay an editorial pick. */
+.bplusResume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgb(31 45 38 / .08);
+}
+.bplusResumeArt {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 14px;
+  background: linear-gradient(150deg, #0d6b5f, #06352f);
+  color: #d8fbf0;
+  font-size: 21px;
+  font-weight: 900;
+}
+.bplusResumeText { min-width: 0; }
+.bplusResumeText small { display: block; color: var(--ui-accent); font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+.bplusResumeText b { display: block; margin-top: 2px; overflow: hidden; font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.bplusResumeText span { display: block; margin-top: 2px; overflow: hidden; color: var(--ui-muted); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+.bplusResumeGo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink, #fff);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bplusResume:hover { border-color: var(--ui-accent); background: var(--ui-raised); }
+}
+
 .bplusHero {
   position: relative;
   display: block;
@@ -337,6 +387,12 @@
 }
 .bplusNavItem svg { width: 22px; height: 22px; }
 .bplusNavItem.isActive { background: color-mix(in srgb, var(--ui-accent) 18%, transparent); color: var(--ui-accent); font-weight: 800; }
+.appShell.bplus .bplusNavItem.isActive {
+  background: linear-gradient(135deg, #0d6b5f, #075048);
+  color: #f2fffb;
+  box-shadow: 0 10px 22px rgb(7 80 72 / .26), inset 0 1px 0 rgb(255 255 255 / .18);
+}
+.appShell.bplus .bplusNavItem.isActive svg { color: var(--mint, #8fe3cf); }
 html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ui-surface); }
 
 @media (max-width: 420px) {
@@ -596,7 +652,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 
 /* Short landscape: the floating bar would cover the hero, so the bar takes its own row. */
 @media (max-height: 599px) and (orientation: landscape) {
-  .appShell.bplus .main { padding-bottom: 10px; }
+  .appShell.bplus .main { order: 1; padding-bottom: 10px; }
+  .appShell.bplus .appShellActions { order: 2; }
+  .appShell.bplus .bplusNav { order: 3; }
   .bplusNav {
     position: static;
     left: auto;
@@ -797,40 +855,337 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 
-/* Desktop media library: one rail, one 1100px column, no floating phone bar. */
-@media (min-width: 1024px) and (min-height: 600px) {
-  .appShell.bplus .main {
-    padding-left: max(232px, calc((100% - 1100px) / 2));
-    padding-right: max(24px, calc((100% - 1100px) / 2));
+/* ── Desktop / tablet shell ────────────────────────────────────────────────────────────────────────────────
+   Phones keep the bottom bar; 768–1023px portrait gets an 84px icon rail; ≥1024px gets the 232px glass rail and a
+   ≤1240px content column. Both rails are columns of one shell grid, so the content column can never slide under
+   the navigation. */
+.bplusGreeting, .bplusRailFoot, .bplusHeaderAvatar { display: none; }
+.bplusGreetingDate { margin: 0 0 8px; color: var(--ui-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .2em; }
+.bplusGreetingTitle { margin: 0; font-size: 31px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; }
+.bplusHeaderCluster { display: flex; align-items: center; gap: 10px; }
+.bplusHeaderCluster .headerActions { order: 0; }
+.bplusTopSearch { display: none; }
+.bplusHeaderAvatar {
+  border: 0; cursor: pointer;
+  background: linear-gradient(150deg, #f0c97d, #c98a2e);
+  color: #3b2405; font-size: 15px; font-weight: 800;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .4);
+}
+.bplusRailInstall {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 16%, transparent);
+  border-radius: 16px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ui-accent) 14%, transparent), transparent);
+  color: var(--ui-text); text-align: left; cursor: pointer; font: inherit;
+}
+.bplusRailInstallIcon {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border-radius: 11px; background: var(--ui-accent); color: var(--ui-accent-ink, #fff);
+}
+.bplusRailInstallIcon svg { width: 17px; height: 17px; }
+.bplusRailInstallText b { display: block; font-size: 12px; font-weight: 700; }
+.bplusRailInstallText small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
+.bplusRailInstallGo {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 10px; margin-left: auto;
+  border-radius: 999px; background: var(--ui-accent); color: var(--ui-accent-ink, #fff);
+  font-size: 11px; font-weight: 700;
+}
+.bplusRailUser {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 8px 10px;
+  border: 0; border-radius: 14px; background: none;
+  color: var(--ui-text); text-align: left; cursor: pointer; font: inherit;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bplusRailUser:hover { background: var(--ui-raised); }
+}
+.bplusRailAvatar {
+  display: grid; place-items: center; width: 36px; height: 36px; flex: none;
+  border-radius: 12px;
+  background: linear-gradient(150deg, #f0c97d, #c98a2e);
+  color: #3b2405; font-size: 15px; font-weight: 800;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .4);
+}
+.bplusRailUserText b { display: block; font-size: 12.5px; font-weight: 700; }
+.bplusRailUserText small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
+.bplusRailChev { margin-left: auto; color: var(--ui-muted); font-size: 16px; }
+
+/* Tablet: an 84px icon rail, 2×2 platform tiles and three covers per row. */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px) {
+  .appShell.bplus {
+    --bplus-rail-width: 84px;
+    --bplus-rail-gap: 20px;
+    display: grid;
+    grid-template-columns: var(--bplus-rail-width) minmax(0, 1fr);
+    grid-template-rows: 80px minmax(0, 1fr) auto;
+    column-gap: var(--bplus-rail-gap);
+    padding: 20px 22px 18px;
   }
+  .appShell.bplus::before {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    margin: 0;
+    content: "";
+    border: 1px solid var(--ui-glass-border, rgb(255 255 255 / .55));
+    border-radius: 26px;
+    background: var(--ui-glass-tint-strong, rgb(255 252 245 / .88));
+    box-shadow: var(--ui-glass-shadow, 0 18px 40px rgb(62 48 20 / .16));
+    -webkit-backdrop-filter: blur(20px) saturate(130%);
+    backdrop-filter: blur(20px) saturate(130%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  html[data-glass="off"] .appShell.bplus::before { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .appShell.bplus .header,
-  .appShell.bplus .headerBar {
-    padding-left: max(232px, calc((100% - 1100px) / 2));
-    padding-right: max(24px, calc((100% - 1100px) / 2));
+  .appShell.bplus .headerBar { display: contents; }
+  .appShell.bplus .header::before { content: none; }
+  .appShell.bplus .brand {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    justify-content: center;
+    min-height: 0;
+    padding: 14px 20px 0;
+    background: none;
+    border: 0;
+    z-index: 1;
   }
-  .bplusNav {
-    top: calc(var(--safe-area-top, 0px) + 88px);
-    bottom: auto;
-    /* Sit in the gutter before the 1100px column: content left - rail width - 24px gap. Centring the rail on a
-       narrower 1400px box overlapped the column by 40px once the viewport passed ~1484px. */
-    left: max(16px, calc((100% - 1100px) / 2 - 190px - 24px));
-    width: 190px;
+  .appShell.bplus .brand > div { display: none; }
+  .appShell.bplus .bplusGreeting { grid-column: 2; grid-row: 1; align-self: start; display: block; padding: 14px 2px 0; }
+  .appShell.bplus .bplusGreetingDate { font-size: 9.5px; }
+  .appShell.bplus .bplusGreetingTitle { font-size: 23px; }
+  .appShell.bplus .bplusHeaderCluster { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin-top: 16px; }
+  .bplusHeaderAvatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; font-size: 14px; }
+  .appShell.bplus .main {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    padding: 0 0 32px;
+  }
+  .appShell.bplus .appShellActions { grid-column: 2; grid-row: 3; }
+  .appShell.bplus .bplusNav {
+    grid-column: 1;
+    grid-row: 2;
+    position: static;
+    inset: auto;
+    width: auto;
     grid-template-columns: 1fr;
-    gap: 6px;
+    align-content: start;
+    gap: 3px;
+    padding: 18px 6px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
     transform: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    z-index: 1;
   }
-  .bplusNavItem {
+  .appShell.bplus .bplusNavItem {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    min-height: 54px;
+    padding: 9px 0 7px;
+    border-radius: 15px;
+    font-size: 9px;
+  }
+  .appShell.bplus .bplusNavItem svg { width: 20px; height: 20px; }
+  .appShell.bplus .bplusRailFoot {
+    display: grid;
+    justify-items: center;
+    grid-column: 1;
+    grid-row: 3;
+    gap: 10px;
+    padding: 0 0 14px;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusRailInstall { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 14px; }
+  .appShell.bplus .bplusRailInstallText,
+  .appShell.bplus .bplusRailInstallGo,
+  .appShell.bplus .bplusRailUserText,
+  .appShell.bplus .bplusRailChev { display: none; }
+  .appShell.bplus .bplusRailUser { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .appShell.bplus .bplusRailAvatar { width: 40px; height: 40px; border-radius: 13px; font-size: 15px; }
+  .appShell.bplus .bplusHome,
+  .appShell.bplus .library,
+  .appShell.bplus .storePage { width: 100%; max-width: none; margin: 0; }
+  .appShell.bplus .bplusShelf {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .appShell.bplus .bplusShelf .bplusCover { width: 100%; flex: none; }
+  .bplusPlatformTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .bplusNewGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Tablet hero: shorter and narrower than the desktop stage, with a touch-sized play circle. */
+  .bplusCarouselViewport { border-radius: 26px; }
+  .bplusCarousel .bplusHero { min-height: 286px; padding: 28px 30px; padding-right: 230px; }
+  .bplusHeroTitle { font-size: 42px; }
+  .bplusHeroSub { margin-top: 10px; font-size: 12px; max-width: 32ch; }
+  .bplusHeroMeta { margin-top: 18px; font-size: 10.5px; }
+  .bplusHeroArt { width: 196px; height: 196px; right: 20px; bottom: 16px; font-size: 150px; }
+  .bplusPlay { width: 44px; height: 44px; right: 24px; bottom: 22px; font-size: 15px; }
+}
+
+/* Desktop: the 232px glass rail beside a ≤1240px content column, 40px apart, centred as one grid. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .appShell.bplus {
+    --bplus-rail-width: 232px;
+    --bplus-rail-gap: 40px;
+    display: grid;
+    grid-template-columns: var(--bplus-rail-width) minmax(0, 1240px);
+    grid-template-rows: 96px minmax(0, 1fr) auto;
+    column-gap: var(--bplus-rail-gap);
+    justify-content: center;
+    padding-inline: 32px;
+  }
+  .appShell.bplus::before {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    margin: 18px 0;
+    content: "";
+    border: 1px solid var(--ui-glass-border, rgb(255 255 255 / .55));
+    border-radius: 28px;
+    background: var(--ui-glass-tint-strong, rgb(255 252 245 / .88));
+    box-shadow: var(--ui-glass-shadow, 0 18px 40px rgb(62 48 20 / .16));
+    -webkit-backdrop-filter: blur(22px) saturate(130%);
+    backdrop-filter: blur(22px) saturate(130%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  html[data-glass="off"] .appShell.bplus::before { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .appShell.bplus .header,
+  .appShell.bplus .headerBar { display: contents; }
+  .appShell.bplus .header::before { content: none; }
+  .appShell.bplus .brand {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    min-height: 0;
+    padding: 40px 18px 0;
+    background: none;
+    border: 0;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusGreeting { grid-column: 2; grid-row: 1; align-self: start; display: block; padding: 26px 4px 0; }
+  .appShell.bplus .bplusHeaderCluster {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+    margin-top: 26px;
+    margin-right: var(--ui-scrollbar);
+  }
+  .appShell.bplus .bplusTopSearch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: clamp(200px, 22vw, 286px);
+    height: 44px;
+    padding: 0 12px 0 14px;
+    border: 1px solid var(--ui-border);
+    border-radius: 999px;
+    background: var(--ui-surface);
+    color: var(--ui-muted);
+    cursor: pointer;
+    box-shadow: var(--ui-shadow-1, 0 8px 22px rgb(31 45 38 / .08));
+  }
+  .appShell.bplus .bplusTopSearch svg { width: 17px; height: 17px; flex: none; }
+  .appShell.bplus .bplusTopSearch span {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    text-align: left;
+  }
+  .appShell.bplus .bplusTopSearch kbd {
+    flex: none;
+    padding: 3px 6px;
+    border: 1px solid var(--ui-border);
+    border-radius: 6px;
+    background: var(--ui-raised);
+    font-size: 9.5px;
+    font-family: inherit;
+  }
+  .appShell.bplus .headerActions .bplusSearchIcon { display: none; }
+  .bplusHeaderAvatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; }
+  .appShell.bplus .main {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    padding: 0 0 56px;
+  }
+  .appShell.bplus .appShellActions { grid-column: 2; grid-row: 3; }
+  .appShell.bplus .bplusNav {
+    grid-column: 1;
+    grid-row: 2;
+    position: static;
+    inset: auto;
+    width: auto;
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 4px;
+    padding: 24px 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusNavItem {
     grid-template-columns: 22px 1fr;
     justify-items: start;
     align-items: center;
-    gap: 10px;
-    min-height: 48px;
+    gap: 12px;
+    min-height: 46px;
     padding: 0 12px;
-    font-size: 13px;
+    border-radius: 14px;
+    font-size: 14px;
   }
-  .bplusHome, .library, .storePage { max-width: 1100px; margin-inline: auto; }
+  .appShell.bplus .bplusRailFoot {
+    display: grid;
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    gap: 10px;
+    padding: 0 12px 18px;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusHome,
+  .appShell.bplus .library,
+  .appShell.bplus .storePage { width: 100%; max-width: none; margin: 0; }
+  .appShell.bplus .bplusShelf {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .appShell.bplus .bplusShelf .bplusCover { width: 100%; flex: none; }
+  .bplusPlatformTiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .bplusPlatformTile { min-height: 128px; padding: 20px; border-radius: 24px; }
+  .bplusPlatformTile span { font-size: 21px; }
+  .bplusNewGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .bplusSearchGrid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  .bplusNewGrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  /* Desktop hero: a wide stage, a 68px title and a 338px cover, with room for the copy beside it. */
+  .bplusCarouselViewport { border-radius: 30px; }
+  .bplusCarousel .bplusHero { min-height: clamp(380px, 31vw, 452px); padding: 48px 52px; padding-right: clamp(300px, 32vw, 420px); }
+  .bplusHeroTitle { font-size: clamp(46px, 4.6vw, 68px); }
+  .bplusHeroSub { margin-top: 14px; font-size: 14.5px; line-height: 1.7; max-width: 38ch; }
+  .bplusHeroMeta { margin-top: 28px; font-size: 12px; }
+  .bplusHeroArt { width: clamp(220px, 26vw, 338px); height: clamp(220px, 26vw, 338px); right: 34px; bottom: 26px; font-size: clamp(180px, 20vw, 260px); }
+  .bplusPlay { width: 58px; height: 58px; right: 46px; bottom: 38px; font-size: 18px; }
+  .bplusCarouselDots { bottom: 18px; }
 }
 
 /* Phone controls keep a 44px hit box even where the visual chip is smaller. */
@@ -1042,7 +1397,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusCarouselViewport img { -webkit-user-drag: none; }
 
 /* Phone navigation is a real bottom bar, not a floating pill over the last card. */
-@media (max-width: 1023px) {
+@media (max-width: 767px) {
   .bplusNav {
     left: 0;
     right: 0;
@@ -1058,17 +1413,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   }
   .bplusNavItem { min-height: 54px; border-radius: 14px; }
   .appShell.bplus .main { padding-bottom: calc(92px + var(--safe-area-bottom, 0px)); }
-}
-
-@media (min-width: 1024px) and (min-height: 600px) {
-  .bplusNav {
-    right: auto;
-    bottom: auto;
-    width: 190px;
-    padding: 6px;
-    border: 1px solid var(--ui-glass-border, rgb(255 255 255 / .55));
-    border-radius: 24px;
-  }
 }
 
 /* The app bar already names the page: content starts at the same 12px rhythm as the cards below it. */

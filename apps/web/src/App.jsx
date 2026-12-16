@@ -43,6 +43,7 @@ import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
 import { Disclaimer } from './components/Disclaimer.jsx'
 import { useNativeBack } from './native-back.js'
+import { initialOf, readProfile } from './profile.js'
 import { keepTab, question } from './components/Sheet.jsx'
 import { RefreshablePane } from './components/RefreshablePane.jsx'
 import { SubPage } from './components/SubPage.jsx'
@@ -603,12 +604,28 @@ function RuntimeFrame({ route, nativeBackSignal, onBack, onCancelBack }) {
   </>
 }
 
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+/** The home greeting is a date and a time-of-day phrase; it never invents a streak or a score. */
+function greetingOf(date = new Date()) {
+  const hour = date.getHours()
+  if (hour < 6) return '夜深了'
+  if (hour < 12) return '早上好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+}
+
+function dateLabelOf(date = new Date()) {
+  return `${date.getMonth() + 1} 月 ${date.getDate()} 日 · ${WEEKDAYS[date.getDay()]}`
+}
+
 export default function App() {
   useEffect(() => installResponsiveContract(), [])
   const location = useLocation()
   const params = useParams()
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
+  const profile = readProfile()
   const routeType = location.pathname === '/stats'
     ? 'stats'
     : location.pathname === '/favorites'
@@ -1104,14 +1121,49 @@ export default function App() {
       <header className="header">
         <div className="headerBar">
           <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
-          <div className="headerActions" role="group" aria-label="快捷操作">
-            <Button className="headerAction" fill="none" onClick={() => navigate('/search')} aria-label="搜索游戏">
+          {homePage && <div className="bplusGreeting">
+            <p className="bplusGreetingDate">{dateLabelOf()}</p>
+            <p className="bplusGreetingTitle">{greetingOf()}，{profile.name}</p>
+          </div>}
+          <div className="bplusHeaderCluster">
+            <button type="button" className="bplusTopSearch" onClick={() => navigate('/search')} aria-label="搜索游戏">
               <SearchOutline />
-            </Button>
-            <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
+              <span>搜索游戏、厂商或存档</span>
+              <kbd>⌘ K</kbd>
+            </button>
+            <div className="headerActions" role="group" aria-label="快捷操作">
+              <Button className="headerAction bplusSearchIcon" fill="none" onClick={() => navigate('/search')} aria-label="搜索游戏">
+                <SearchOutline />
+              </Button>
+              <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
+            </div>
+            <button type="button" className="bplusHeaderAvatar" data-avatar={profile.avatar} onClick={() => navigate('/me')} aria-label="我的">
+              {initialOf(profile.name)}
+            </button>
           </div>
         </div>
       </header>
+      {shellPage && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : 'library'}
+        onSelect={(id) => {
+          if (id === 'home') navigate('/home', { replace: true })
+          else if (id === 'discover') navigate('/discover', { replace: true })
+          else if (id === 'library') navigate('/library/' + lastShelfTab.current, { replace: true })
+          else navigate('/me', { replace: true })
+        }} />}
+      {shellPage && <div className="bplusRailFoot">
+        <button type="button" className="bplusRailInstall" onClick={() => navigate('/downloads')}>
+          <span className="bplusRailInstallIcon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" /></svg>
+          </span>
+          <span className="bplusRailInstallText"><b>装到桌面</b><small>离线也能玩</small></span>
+          <span className="bplusRailInstallGo" aria-hidden="true">安装</span>
+        </button>
+        <button type="button" className="bplusRailUser" onClick={() => navigate('/me')}>
+          <span className="bplusRailAvatar" data-avatar={profile.avatar} aria-hidden="true">{initialOf(profile.name)}</span>
+          <span className="bplusRailUserText"><b>{profile.name}</b><small>游客 · 本机</small></span>
+          <span className="bplusRailChev" aria-hidden="true">›</span>
+        </button>
+      </div>}
       <main ref={mainRef} className="main" tabIndex={-1} onScroll={keepScroll}>
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
@@ -1130,13 +1182,6 @@ export default function App() {
           })}
           <Disclaimer active={Boolean(shellPage)} />
       </main>
-      {shellPage && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : profilePage ? 'me' : 'library'}
-        onSelect={(id) => {
-          if (id === 'home') navigate('/home', { replace: true })
-          else if (id === 'discover') navigate('/discover', { replace: true })
-          else if (id === 'library') navigate('/library/' + lastShelfTab.current, { replace: true })
-          else navigate('/me', { replace: true })
-        }} />}
       <div id={SHELL_ACTIONS_ID} className="appShellActions" />
     </div>
     {keyboardSystem && <Suspense fallback={subPageLoading('键盘')}><KeyboardSystemPage scheme={route.scheme} onOpen={openScheme} onBack={closeSubPage} /></Suspense>}
