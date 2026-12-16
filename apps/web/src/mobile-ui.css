@@ -254,7 +254,9 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .main {
   flex: 1 1 0;
   min-height: 0;
-  padding: 0 calc(var(--ui-column-right) - var(--ui-scrollbar)) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
+  /* A narrow window still owes the content a real right gutter: subtracting the scrollbar must never shrink it
+     below the phone gutter, or rows sit 6px from the edge on the left 16px on the right. */
+  padding: 0 max(var(--ui-gutter), calc(var(--ui-column-right) - var(--ui-scrollbar))) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
   overflow: hidden auto;
   overscroll-behavior: none;
   outline: none;

@@ -854,7 +854,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusCarouselViewport { position: relative; overflow: hidden; border-radius: 26px; box-shadow: 0 18px 36px rgb(5 24 30 / .22); }
 .bplusCarouselTrack { display: flex; will-change: transform; }
 .bplusCarousel .bplusHero { flex: 0 0 100%; min-width: 100%; border-radius: 0; box-shadow: none; }
-.bplusCarouselDots { position: absolute; right: 88px; bottom: 26px; z-index: 2; display: flex; align-items: center; gap: 6px; }
 
 /* Wide brand lockup: the tagline fills the space above the trim instead of leaving a bare gap. */
 @media (min-width: 1024px) and (min-height: 600px) {
@@ -1374,7 +1373,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     font-size: clamp(84px, 9vw, 110px);
   }
   .bplusPlay { display: none; }
-  .bplusCarouselDots { bottom: 8px; }
 }
 
 /* Phone controls keep a 44px hit box even where the visual chip is smaller. */
@@ -1384,18 +1382,20 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeGrid .storeCard .downloadButton { min-height: 44px; }
 .bplusGameDetailBar button { width: 44px; height: 44px; }
 
-/* Carousel: 44px dot targets on a scrim, plus desktop arrows. */
+/* Carousel dots float on the banner's bottom edge instead of taking a row under it. */
 .bplusCarouselDots {
-  position: static;
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 6px;
   display: flex;
   justify-content: center;
-  gap: 2px;
-  height: 44px;
-  margin-top: 4px;
+  gap: 0;
+  transform: translateX(-50%);
 }
-.bplusCarouselDots button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
-.bplusCarouselDots button::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 999px; background: var(--ui-border); }
-.bplusCarouselDots button.on::before { width: 22px; background: var(--ui-accent); }
+.bplusCarouselDots button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; }
+.bplusCarouselDots button::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 999px; background: rgb(255 255 255 / .34); transition: width var(--ui-motion-base) var(--ui-ease-standard), background var(--ui-motion-base) var(--ui-ease-standard); }
+.bplusCarouselDots button.on::before { width: 20px; background: #f7fff9; }
 .bplusCarouselDots button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 999px; }
 .bplusCarouselArrow {
   position: absolute;
