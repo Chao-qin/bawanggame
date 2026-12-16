@@ -22,8 +22,9 @@ import { ListView, SearchField, StatusBanner } from './ListView.jsx'
 import { PickerSelect } from './PickerSelect.jsx'
 import { Sheet } from './Sheet.jsx'
 
-/** A store's search and page, remembered, and the part of its catalogue they ask for. */
-function useStoreSearch(id, request) {
+/** A store's search and page, remembered, and the part of its catalogue they ask for. `onAdopt`: the store was opened
+ *  with a query from elsewhere (the search page), so its own filters must not narrow that search. */
+function useStoreSearch(id, request, onAdopt) {
   const [appliedQuery, setAppliedQuery] = useRemembered(`${id}.query`, '')
   const [query, setQuery] = useState(appliedQuery)
   const [page, setPage] = useRemembered(`${id}.page`, 1)
@@ -38,16 +39,22 @@ function useStoreSearch(id, request) {
   // The search page opens this store with its query: the request arrives while the tab is opening, or while it is already open.
   const latestSearch = useRef(search)
   latestSearch.current = search
+  const latestAdopt = useRef(onAdopt)
+  latestAdopt.current = onAdopt
   useEffect(() => {
+    const adopt = (query) => {
+      latestAdopt.current?.()
+      latestSearch.current(query || '')
+    }
     const take = (event) => {
       if (event.detail?.id !== id) return
       // The event and the waiting request are one ask: clear it so a later mount does not search again.
       takeStoreSearch(id)
-      latestSearch.current(event.detail.query || '')
+      adopt(event.detail.query)
     }
     globalThis.window?.addEventListener(STORE_SEARCH_EVENT, take)
     const waiting = takeStoreSearch(id)
-    if (waiting !== null) latestSearch.current(waiting)
+    if (waiting !== null) adopt(waiting)
     return () => globalThis.window?.removeEventListener(STORE_SEARCH_EVENT, take)
   }, [id])
   return { catalog, appliedQuery, query, setQuery, page, setPage, search }
@@ -270,7 +277,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher }) {
     if (query) params.set('query', query)
     if (category) params.set('category', category)
     return '/__52java/catalog?' + params
-  })
+  }, () => setCategory(''))
   const [busy, setBusy] = useState('')
   const [installed, setInstalled] = useState([])
   const [installedError, setInstalledError] = useState('')

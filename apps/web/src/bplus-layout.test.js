@@ -23,10 +23,16 @@ test('the store card button centres its label inside its own touch box', () => {
   assert.equal(rules(css, '.storeGrid .storeCard .downloadButton').map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px')
 })
 
-test('the profile page starts at the same distance as the cards inside it', () => {
-  const bplus = read('./bplus.css')
-  const settings = read('./components/settings-page.css')
-  const profile = rules(bplus, '.bplusProfile').map((rule) => declaration(rule, 'padding-top')).find(Boolean)
-  const gap = declaration(rules(settings, '.settingsPage')[0], 'gap')
-  assert.equal(profile, gap, 'the page inset and the gap between its cards must be one value')
+test('the profile page starts one card gap below the app bar', () => {
+  const profile = rules(read('./bplus.css'), '.bplusProfile').map((rule) => declaration(rule, 'padding-top')).find(Boolean)
+  // The design value in docs/superpowers/specs/2026-12-16-app-navigation-and-layout.md: content starts on the same
+  // 12px rhythm as the cards, and does not stick to the app bar.
+  assert.equal(profile, '12px')
+})
+
+test('search controls keep the 44px touch target everywhere', () => {
+  const css = read('./bplus.css')
+  for (const selector of ['.searchScopes button', '.searchRecent button', '.searchEmptyActions button', '.storeHeadSearch .storeSearchSubmit']) {
+    assert.equal(rules(css, selector).map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px', `${selector} must keep a 44px hit box`)
+  }
 })

@@ -62,19 +62,40 @@ export const STORE_SEARCH = Object.freeze({
   },
 })
 
-/** One store's answer as rows, without the entries that name no game. */
+/** One store's answer as rows, without the entries that name no game. `total` is null when the store does not say
+ *  how many it has; `pages` then says how far the list goes instead of pretending the first page is everything. */
 export function readStoreGames(id, body) {
   const source = STORE_SEARCH[id]
-  if (!source) return { games: [], total: null }
+  if (!source) return { games: [], total: null, pages: 1 }
   const games = source.read(body).filter((game) => game.id && game.name)
-  return { games, total: source.total(body) || games.length }
+  return { games, total: source.total(body), pages: Math.max(1, Number(body?.pages) || 1) }
+}
+
+/** Both stores' answers to one term. Each store fails on its own, so one broken catalogue never hides the other. */
+export async function askStores(term, { fetchImpl = onlineFetch, signal, shouldCancel = (error) => error?.name === 'AbortError' } = {}) {
+  const ask = async ([id, source]) => {
+    try {
+      const response = await fetchImpl(source.path(term), signal)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const { games, total, pages } = readStoreGames(id, await response.json())
+      return { id, label: source.label, games, total, pages, failed: false, cancelled: false }
+    } catch (error) {
+      // A query the player replaced is not a failure to show; one that timed out is.
+      return { id, label: source.label, games: [], total: null, pages: 1, failed: true, cancelled: shouldCancel(error) }
+    }
+  }
+  const groups = await Promise.all(Object.entries(STORE_SEARCH).map(ask))
+  return groups.filter((group) => !group.cancelled)
 }
 
 const STORE_PAUSE_MS = 350
+const STORE_TIMEOUT_MS = 12_000
 
-/** What both stores answer for this query: asked once per term, after a short pause, and abandoned when it changes. */
+/** What both stores answer for this query: asked once per term, after a short pause, abandoned when the term changes,
+ *  and given up on after `STORE_TIMEOUT_MS`. `retry` asks again. */
 export function useStoreSearch(query) {
   const term = String(query || '').trim()
+  const [tick, setTick] = useState(0)
   const [state, setState] = useState({ term: '', loading: false, offline: false, groups: [] })
   useEffect(() => {
     if (!term) {
@@ -86,32 +107,25 @@ export function useStoreSearch(query) {
       return undefined
     }
     let alive = true
+    let timedOut = false
     const controller = new AbortController()
-    const timer = setTimeout(() => {
+    const pause = setTimeout(() => {
       setState({ term, loading: true, offline: false, groups: [] })
-      const ask = async ([id, source]) => {
-        try {
-          const response = await onlineFetch(source.path(term), controller.signal)
-          if (!response.ok) throw new Error(`HTTP ${response.status}`)
-          const { games, total } = readStoreGames(id, await response.json())
-          return { id, label: source.label, games, total, failed: false }
-        } catch (error) {
-          // A query the user replaced is not a failure to show.
-          return { id, label: source.label, games: [], total: null, failed: error?.name !== 'AbortError', cancelled: error?.name === 'AbortError' }
-        }
-      }
-      Promise.all(Object.entries(STORE_SEARCH).map(ask)).then((groups) => {
-        if (!alive) return
-        setState({ term, loading: false, offline: false, groups: groups.filter((group) => !group.cancelled) })
-      })
+      const timeout = setTimeout(() => {
+        timedOut = true
+        controller.abort()
+      }, STORE_TIMEOUT_MS)
+      askStores(term, { signal: controller.signal, shouldCancel: (error) => error?.name === 'AbortError' && !timedOut })
+        .then((groups) => { if (alive) setState({ term, loading: false, offline: false, groups }) })
+        .finally(() => clearTimeout(timeout))
     }, STORE_PAUSE_MS)
     return () => {
       alive = false
-      clearTimeout(timer)
+      clearTimeout(pause)
       controller.abort()
     }
-  }, [term])
-  return state
+  }, [term, tick])
+  return { ...state, retry: () => setTick((value) => value + 1) }
 }
 
 export const STORE_SEARCH_EVENT = 'xiaochao:store-search'
