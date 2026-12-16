@@ -11,11 +11,23 @@ import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { gameMissing, groupMissing, installedGameKeys } from '../save-orphans.js'
 import { saveText } from '../local-backup.js'
 import { countSaveMeta, exportSaveMeta, getSaveMeta, importSaveMeta, setSaveMeta } from '../save-meta.js'
+import { useBPlusGames } from './BPlusHome.jsx'
+import { resolveGameForSave } from '../continue-playing.js'
 import { Text } from './Text.js'
 import { StateView } from './StateView.js'
 import './save-center.css'
 
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', mrp: '冒泡', html5: 'HTML5', libretro: '经典主机' }
+const secondsStamp = (at) => {
+  const date = new Date(at)
+  const now = new Date()
+  const two = (value) => String(value).padStart(2, '0')
+  const time = `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(date.getFullYear(), date.getMonth(), date.getDate())) / 86400000)
+  if (days === 0) return `今天 ${time}`
+  if (days === 1) return `昨天 ${time}`
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${time}`
+}
 const bytesText = (bytes) => {
   if (!bytes) return '—'
   if (bytes < 1024) return `${bytes} B`
@@ -48,6 +60,7 @@ export function SaveCenterPage({ deep = null }) {
   const [report, setReport] = useState(null)
   const [filter, setFilter] = useState('all')
   const [armed, setArmed] = useState('')
+  const games = useBPlusGames()
   const alarm = useRef(true)
   const file = useRef(null)
   useEffect(() => () => { alarm.current = false }, [])
@@ -290,14 +303,18 @@ export function SaveCenterPage({ deep = null }) {
       icon={<FolderOutline />}
       title={deep?.slot ? '这个存档不存在' : '还没有存档'}
       description={deep?.slot ? '它可能已被删除或属于另一台设备。' : '在游戏里保存一次进度，槽位就会出现在这里。'}
-    /> : groups.map((group) => <section className={`saveCenterGame${group.orphan ? ' isOrphan' : ''}`} key={`${group.platform}\n${group.gameKey}`}>
+    /> : groups.map((group) => {
+      const game = resolveGameForSave({ platform: group.platform, gameKey: group.gameKey }, games || [])
+      return <section className={`saveCenterGame${group.orphan ? ' isOrphan' : ''}`} key={`${group.platform}\n${group.gameKey}`}>
       <header className="saveCenterGameHead">
-        <div>
-          <Text as="a" href={`#/saves/${group.platform}/${encodeURIComponent(group.gameKey)}`} size="heading">{group.gameName || group.gameKey}</Text>
-          <Text as="a" href={`#/games/${group.platform}/${encodeURIComponent(group.gameKey)}`} size="meta" tone="accent">详情</Text>
-          <Text size="meta" tone="muted">{PLATFORM_LABEL[group.platform] || group.platform} · {group.rows.length} 槽{group.orphan ? ' · 游戏不在本机，存档仍可导出' : ''}</Text>
+        <span className="saveCenterGameArt" aria-hidden="true">
+          {game?.iconUrl ? <img src={game.iconUrl} alt="" loading="lazy" /> : <b>{Array.from(group.gameName || group.gameKey)[0]}</b>}
+        </span>
+        <div className="saveCenterGameId">
+          <a className="saveCenterGameName" href={`#/saves/${group.platform}/${encodeURIComponent(group.gameKey)}`}>{game?.name || group.gameName || group.gameKey}</a>
+          <small>{PLATFORM_LABEL[group.platform] || group.platform} · {group.rows.length} 个槽位{group.orphan ? ' · 游戏不在本机' : ''}</small>
         </div>
-        <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => run(`export-game:${group.gameKey}`, async () => {
+        <Button className="saveCenterGroupExport" size="small" fill="outline" disabled={Boolean(busy)} onClick={() => run(`export-game:${group.gameKey}`, async () => {
           await exportSlots(group.rows, savePackageFileName(Date.now()))
           setNotice(`已导出 ${group.rows.length} 个存档槽`)
         })}>
@@ -306,26 +323,28 @@ export function SaveCenterPage({ deep = null }) {
       </header>
       {group.rows.map((row) => <article className="saveCenterRow" key={`${row.platform}:${row.id}`}>
         <div className="saveCenterInfo">
-          <Text as="a" href={`#/saves/${row.platform}/${encodeURIComponent(row.gameKey)}/${encodeURIComponent(row.slot)}`} size="body" weight={700}>{row.slot}</Text>
-          <Text size="meta" tone="muted">
-            {(() => { const meta = getSaveMeta(row); return `${meta.starred ? '★ ' : ''}${meta.tag ? `${meta.tag} · ` : ''}` })()}{flashSaveStamp(row.at)}{row.kind === 'auto' ? ' · 自动备份' : ''} · {bytesText(row.bytes)} · {row.fileCount} 个文件
-          </Text>
+          <a className="saveCenterSlot" href={`#/saves/${row.platform}/${encodeURIComponent(row.gameKey)}/${encodeURIComponent(row.slot)}`}>
+            <b>{row.kind === 'auto' ? '自动备份' : '手动存档'}</b>
+            <span>{secondsStamp(row.at)}</span>
+            {(() => { const meta = getSaveMeta(row); return <>{meta.starred && <em aria-label="已收藏">★</em>}{meta.tag && <em className="saveCenterTag">{meta.tag}</em>}</> })()}
+          </a>
+          <small>{bytesText(row.bytes)} · {row.fileCount} 个文件{row.kind === 'auto' ? '' : ' · 手动保存'}</small>
         </div>
         <div className="saveCenterActions">
-          {row.capabilities?.includes('restore') && <Button size="small" disabled={Boolean(busy)} loading={busy === `restore:${row.id}`} onClick={() => restore(row)}>
+          {row.capabilities?.includes('restore') && <Button className="saveCenterRestore" size="small" disabled={Boolean(busy)} loading={busy === `restore:${row.id}`} onClick={() => restore(row)}>
             <Text as="span" size="meta">恢复</Text>
           </Button>}
-          {canCopy(row) && <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => copy(row)}>
+          {canCopy(row) && <Button className="saveCenterAction" size="small" fill="none" disabled={Boolean(busy)} onClick={() => copy(row)}>
             <Text as="span" size="meta">复制</Text>
           </Button>}
-          <Button size="small" fill="outline" disabled={Boolean(busy)} onClick={() => exportOne(row)}>
+          <Button className="saveCenterAction" size="small" fill="none" disabled={Boolean(busy)} onClick={() => exportOne(row)}>
             <Text as="span" size="meta">导出</Text>
           </Button>
-          <Button size="small" fill="outline" color={armed === row.id ? 'danger' : 'default'} disabled={Boolean(busy)} onClick={() => remove(row)}>
+          <Button className="saveCenterAction" size="small" fill="none" color={armed === row.id ? 'danger' : 'default'} disabled={Boolean(busy)} onClick={() => remove(row)}>
             <Text as="span" size="meta">{armed === row.id ? '确认删除' : '删除'}</Text>
           </Button>
         </div>
       </article>)}
-    </section>)}
+    </section>})}
   </div>
 }
