@@ -35,7 +35,6 @@ export function AnnualPage() {
   if (plays === null || rows === null) return <StateView state="loading" title="正在整理年报" />
   return <div className="settingsPage bplusAnnual">
     <SurfaceCard padding="md" className="annualHero">
-      <Text size="label" tone="accent">年度报告</Text>
       <h2>{year}</h2>
       <Text size="meta" tone="muted">来自这台设备的真实游玩记录，不上传，不估算时长。</Text>
       <div className="annualStats">

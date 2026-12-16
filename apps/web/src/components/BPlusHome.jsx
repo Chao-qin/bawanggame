@@ -1,4 +1,5 @@
 import { Toast } from 'antd-mobile'
+import useEmblaCarousel from 'embla-carousel-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { validArtwork } from '../artwork.js'
 import { fetchServerGames } from '../games.js'
@@ -9,7 +10,6 @@ import { FLASH_GAMES } from '../flash-games.js'
 import { j2meStorageId, resolveGameForSave } from '../continue-playing.js'
 import { prefersReducedMotion } from '../motion.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
-import { readProfile } from '../profile.js'
 import { DAILY_GOAL_MS, dateKey, dailyStreak, ensureDaily, gameDayKey, markDailyComplete, replaceDaily } from '../daily.js'
 import { playtimeFor } from '../playtime.js'
 import { buildDailyCard, saveShareCard } from '../share-card.js'
@@ -134,35 +134,38 @@ export function BPlusCover({ game, index = 0, onPlay }) {
   </button>
 }
 
-/** One banner: auto-advancing slides with dots, swipe and pause on hover/focus. */
+/** One banner: Embla owns touch/mouse dragging and snapping; the UI adds autoplay, dots and arrows. */
 function BPlusHeroCarousel({ slides, onPlay }) {
+  const count = slides.length
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: count > 1, align: 'start', duration: 24 })
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
-  const touchX = useRef(null)
-  const count = slides.length
   useEffect(() => {
-    if (index >= count) setIndex(0)
-  }, [count, index])
+    if (!emblaApi) return undefined
+    emblaApi.reInit({ loop: count > 1, align: 'start', duration: 24 })
+    const sync = () => setIndex(emblaApi.selectedScrollSnap())
+    emblaApi.on('select', sync)
+    emblaApi.on('reInit', sync)
+    sync()
+    return () => {
+      emblaApi.off('select', sync)
+      emblaApi.off('reInit', sync)
+    }
+  }, [emblaApi, count])
   useEffect(() => {
-    if (count < 2 || paused) return undefined
+    if (!emblaApi || count < 2 || paused) return undefined
     if (prefersReducedMotion(globalThis) || globalThis.document?.documentElement?.dataset.motion === 'reduce') return undefined
-    const timer = setTimeout(() => setIndex((current) => (current + 1) % count), 6000)
+    const timer = setTimeout(() => emblaApi.scrollNext(), 6000)
     return () => clearTimeout(timer)
-  }, [count, index, paused])
+  }, [emblaApi, count, paused, index])
   if (!count) return null
-  const move = (delta) => setIndex((current) => (current + delta + count) % count)
+  const goTo = (dot) => emblaApi?.scrollTo(dot)
   return <section className="bplusCarousel" aria-roledescription="carousel" aria-label="精选推荐"
     onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
     onFocusCapture={() => setPaused(true)} onBlurCapture={() => setPaused(false)}
-    onTouchStart={(event) => { touchX.current = event.touches[0]?.clientX ?? null }}
-    onTouchEnd={(event) => {
-      if (touchX.current == null) return
-      const delta = (event.changedTouches[0]?.clientX ?? touchX.current) - touchX.current
-      touchX.current = null
-      if (Math.abs(delta) > 40) move(delta < 0 ? 1 : -1)
-    }}>
-    <div className="bplusCarouselViewport">
-      <div className="bplusCarouselTrack" style={{ transform: `translateX(-${index * 100}%)` }}>
+    onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(false)} onPointerCancel={() => setPaused(false)}>
+    <div className="bplusCarouselViewport" ref={emblaRef}>
+      <div className="bplusCarouselTrack">
         {slides.map((slide) => <button key={slide.key} type="button" className={`bplusHero bplusSlide tone-${toneOf(slide.game)}`} onClick={() => onPlay?.(slide.game)}>
           <span className="bplusHeroChip">{slide.chip}</span>
           <span className="bplusHeroPlatform">{PLATFORM_LABEL[slide.game.kind] || slide.game.kind}</span>
@@ -174,18 +177,17 @@ function BPlusHeroCarousel({ slides, onPlay }) {
         </button>)}
       </div>
       {count > 1 && <>
-        <button type="button" className="bplusCarouselArrow prev" aria-label="上一张推荐" onClick={() => move(-1)}>‹</button>
-        <button type="button" className="bplusCarouselArrow next" aria-label="下一张推荐" onClick={() => move(1)}>›</button>
+        <button type="button" className="bplusCarouselArrow prev" aria-label="上一张推荐" onClick={() => emblaApi?.scrollPrev()}>‹</button>
+        <button type="button" className="bplusCarouselArrow next" aria-label="下一张推荐" onClick={() => emblaApi?.scrollNext()}>›</button>
       </>}
     </div>
-    {count > 1 && <div className="bplusCarouselDots">{slides.map((slide, dot) => <button key={slide.key} type="button" className={dot === index ? 'on' : ''} aria-label={`第 ${dot + 1} 张推荐`} aria-current={dot === index ? 'true' : undefined} onClick={() => setIndex(dot)} />)}</div>}
+    {count > 1 && <div className="bplusCarouselDots">{slides.map((slide, dot) => <button key={slide.key} type="button" className={dot === index ? 'on' : ''} aria-label={`第 ${dot + 1} 张推荐`} aria-current={dot === index ? 'true' : undefined} onClick={() => goTo(dot)} />)}</div>}
   </section>
 }
 
 /** B+ home: continue hero, daily pick, recommended cover shelf and the newest saves. */
-export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile }) {
+export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   const games = useBPlusGames()
-  const profile = readProfile()
   const [rows, setRows] = useState(null)
   const [dailyState, setDailyState] = useState(null)
   useEffect(() => {
@@ -251,16 +253,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary, onOpenProfile })
 
   return <div className="bplusHome">
     <div className="bplusPageHead">
-      <div>
-        <Text size="label" tone="accent">首页</Text>
-        <Text as="h1" size="display">今天玩点什么？</Text>
-      </div>
-      <div className="bplusHomeHeadActions">
-        <button type="button" className="bplusHomeProfile" onClick={onOpenProfile} aria-label={`打开${profile.name}的资料`}>
-          <span className={`bplusAvatar tone-${profile.avatar}`} aria-hidden="true">{initialOf(profile.name)}</span>
-        </button>
-        <button type="button" className="bplusRoundAction" onClick={onOpenLibrary} aria-label="打开游戏库">＋</button>
-      </div>
+      <Text as="h1" size="display">今天玩点什么？</Text>
     </div>
 
     {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : slides.length
@@ -328,7 +321,12 @@ export function BPlusDiscover({ onPlay, onOpenLibrary, onOpenPlatform }) {
     return out
   }, [games])
   return <div className="bplusHome bplusDiscover">
-    <div className="bplusPageHead"><div><Text size="label" tone="accent">发现</Text><Text as="h1" size="display">老游戏，新玩法</Text></div></div>
+    <div className="bplusPageHead">
+      <div className="bplusPageHeadText">
+        <Text as="h1" size="display">发现</Text>
+        <Text size="meta" tone="muted">老游戏，新玩法</Text>
+      </div>
+    </div>
     {weekly && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
     {games === null ? <div className="bplusSkeletonRow" /> : <section className="bplusSection">
       <header><h2>按平台浏览</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>

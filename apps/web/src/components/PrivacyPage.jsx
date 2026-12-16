@@ -7,7 +7,6 @@ import './settings-page.css'
 export function PrivacyPage() {
   return <div className="settingsPage">
     <SurfaceCard padding="md">
-      <Text size="label" tone="accent">隐私</Text>
       <Text as="h2" size="title">数据留在本机</Text>
       <Text size="meta" tone="muted">小潮霸王不需要账号。默认情况下，游戏、存档、游玩记录和设置都只保存在这台设备的浏览器里。</Text>
     </SurfaceCard>

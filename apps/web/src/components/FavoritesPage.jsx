@@ -16,7 +16,6 @@ export function FavoritesPage({ onPlay }) {
   const drop = (item) => { removeFavorite(item); setItems(listFavorites()) }
   return <div className="settingsPage">
     <SurfaceCard padding="md">
-      <Text size="label" tone="accent">收藏</Text>
       <Text as="h2" size="title">想玩的游戏</Text>
       <Text size="meta" tone="muted">在游戏详情点「想玩」就会出现在这里；只保存在本机，不影响存档。</Text>
     </SurfaceCard>

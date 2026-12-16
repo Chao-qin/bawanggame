@@ -40,7 +40,6 @@ export function StatsPage() {
   if (plays === null || rows === null) return <StateView state="loading" title="正在统计" />
   return <div className="settingsPage bplusStatsPage">
     <SurfaceCard padding="md">
-      <Text size="label" tone="accent">本机数据</Text>
       <Text as="h2" size="title">本机游玩概览</Text>
       <div className="bplusProfileStats">
         <div><b>{summary.opens}</b><span>打开次数</span></div>
