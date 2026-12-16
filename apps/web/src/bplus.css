@@ -149,6 +149,8 @@
 .bplusHeroMeta { display: block; margin-top: 34px; color: rgb(230 255 249 / .72); font-size: 12px; }
 .bplusHeroTitle { display: block; margin-top: 6px; font: 800 clamp(30px, 8vw, 44px)/1.05 var(--ui-display-font, system-ui); letter-spacing: -.035em; }
 .bplusHeroSub { display: block; margin-top: 8px; color: rgb(230 255 249 / .8); font-size: 12px; }
+.bplusHeroStats { display: none; }
+.bplusHeroStats b { margin-right: 2px; color: #fff; font-size: 13px; }
 .bplusPlay {
   position: absolute;
   right: 22px;
@@ -1104,12 +1106,14 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusNewGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Tablet hero: shorter and narrower than the desktop stage, with a touch-sized play circle. */
   .bplusCarouselViewport { border-radius: 22px; }
-  .bplusCarousel .bplusHero { min-height: 220px; padding: 20px 24px; padding-right: 180px; }
-  .bplusHeroTitle { font-size: 32px; }
-  .bplusHeroSub { margin-top: 6px; font-size: 11px; max-width: 32ch; }
-  .bplusHeroMeta { margin-top: 12px; font-size: 10px; }
-  .bplusHeroArt { width: 140px; height: 140px; right: 16px; bottom: 12px; font-size: 108px; }
-  .bplusPlay { width: 38px; height: 38px; right: 20px; bottom: 18px; font-size: 13px; }
+  .bplusCarousel .bplusHero { min-height: 190px; padding: 18px 22px; padding-right: 150px; }
+  .bplusHeroTitle { font-size: 30px; }
+  .bplusHeroSub { margin-top: 4px; font-size: 10.5px; max-width: 32ch; }
+  .bplusHeroMeta { margin-top: 9px; font-size: 10px; }
+  .bplusHeroStats { display: flex; align-items: center; gap: 10px; margin-top: 9px; color: rgb(230 255 249 / .58); font-size: 10px; }
+  .bplusHeroStats span + span::before { width: 3px; height: 3px; margin-right: 8px; border-radius: 999px; background: currentColor; content: ""; opacity: .5; }
+  .bplusHeroArt { width: 116px; height: 116px; right: 14px; bottom: 10px; font-size: 88px; }
+  .bplusPlay { width: 36px; height: 36px; right: 18px; bottom: 14px; font-size: 12px; }
 }
 
 /* Short tablets: six destinations plus the rail footer would collide at 600px; tighten the rows first. */
@@ -1280,12 +1284,14 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusSearchGrid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   /* Desktop hero: a wide stage, a 68px title and a 338px cover, with room for the copy beside it. */
   .bplusCarouselViewport { border-radius: 24px; }
-  .bplusCarousel .bplusHero { min-height: clamp(250px, 21vw, 310px); padding: 24px 34px; padding-right: clamp(200px, 22vw, 280px); }
-  .bplusHeroTitle { font-size: clamp(34px, 3.2vw, 46px); }
-  .bplusHeroSub { margin-top: 8px; font-size: 12.5px; line-height: 1.6; max-width: 38ch; }
-  .bplusHeroMeta { margin-top: 16px; font-size: 11px; }
-  .bplusHeroArt { width: clamp(140px, 16vw, 200px); height: clamp(140px, 16vw, 200px); right: 30px; bottom: 20px; font-size: clamp(110px, 13vw, 160px); }
-  .bplusPlay { width: 42px; height: 42px; right: 34px; bottom: 26px; font-size: 15px; }
+  .bplusCarousel .bplusHero { min-height: clamp(220px, 18vw, 260px); padding: 20px 30px; padding-right: clamp(180px, 20vw, 250px); }
+  .bplusHeroTitle { font-size: clamp(32px, 3vw, 40px); }
+  .bplusHeroSub { margin-top: 6px; font-size: 12px; line-height: 1.55; max-width: 40ch; }
+  .bplusHeroMeta { margin-top: 14px; font-size: 10.5px; }
+  .bplusHeroStats { display: flex; align-items: center; gap: 14px; margin-top: 12px; color: rgb(230 255 249 / .58); font-size: 11px; }
+  .bplusHeroStats span + span::before { width: 3px; height: 3px; margin-right: 10px; border-radius: 999px; background: currentColor; content: ""; opacity: .5; }
+  .bplusHeroArt { width: clamp(124px, 14vw, 170px); height: clamp(124px, 14vw, 170px); right: 28px; bottom: 18px; font-size: clamp(96px, 11vw, 130px); }
+  .bplusPlay { width: 40px; height: 40px; right: 32px; bottom: 22px; font-size: 14px; }
   .bplusCarouselDots { bottom: 8px; }
 }
 
