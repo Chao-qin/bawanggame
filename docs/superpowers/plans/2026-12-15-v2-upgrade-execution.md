@@ -243,3 +243,16 @@
 | #176 | 运行时设置逐页视觉验收 | 完成（390×844 / 844×390，四个页签） |
 | #173 | 账号范围决策 | 完成：游客优先 + 同步码（见 `2026-12-15-account-scope-decision.md`） |
 | #177 | 真机与公网 TURN 验证 | 阻塞：需要真实 Android/iPhone 与有公网 IP 的部署主机 |
+
+## Flash 共享 WS 中继兜底（2026-12-16）
+
+- `/__play` 同一 WebSocket 增加二进制媒体帧中继：房主发送 `1 字节 kind(1=JPEG) + 帧数据`，服务端只转发给已批准客人；单帧上限 256 KiB，带帧率/字节令牌桶与 guest 发送积压跳过。
+- 同一 socket 增加客人按键消息 `{ t: 'key', action, code }`，服务端校验角色/字段/60 事件每秒限流后转发给房主；WebRTC DataChannel 可用时仍走 DataChannel。
+- 房主在 WebRTC 失败、断线、5 秒未连接或浏览器无 `RTCPeerConnection` 时自动切换到 WS JPEG 画面 + WS 按键；WebRTC 恢复后切回并停止帧编码。WS 兜底只传画面与按键，不含声音，UI 明确提示。
+- 验证：
+  - `pnpm test:web`：649 pass / 0 fail。
+  - `pnpm --filter @xiaochao/server test`：164 pass（24 files）。
+  - `pnpm --filter @xiaochao/server typecheck`、`pnpm --filter @xiaochao/web build`：通过。
+  - 无头 Chrome（390×844）双页实测：房主禁用 `RTCPeerConnection` 后创建房间、客人加入审批，客人收到 `img.flashShareVideo`（blob JPEG 390×778），客人发送 `KeyX` 后房主显示「按下 KeyX」并收到松开；房主面板显示 WS 中继提示。
+  - 正常 WebRTC 路径回归：未禁用 `RTCPeerConnection` 时房主未出现 WS 中继提示，客人仍创建 `<video>` 并收到按键。
+- 残余风险：WS 兜底无音频；公网 TURN、真机 iOS/Android 仍属 #177。

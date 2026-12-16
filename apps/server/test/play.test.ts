@@ -24,7 +24,16 @@ describe('Flash /__play shared-control rooms', () => {
     clients.push(client)
     const messages: Parsed[] = []
     const waiters: Array<(message: Parsed) => void> = []
-    client.on('message', data => {
+    const binaries: Buffer[] = []
+    const binaryWaiters: Array<(data: Buffer) => void> = []
+    client.on('message', (data, binary) => {
+      if (binary) {
+        const payload = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer)
+        const waiter = binaryWaiters.shift()
+        if (waiter) waiter(payload)
+        else binaries.push(payload)
+        return
+      }
       const message = JSON.parse(data.toString())
       const waiter = waiters.shift()
       if (waiter) waiter(message)
@@ -34,11 +43,16 @@ describe('Flash /__play shared-control rooms', () => {
     client.on('open', () => { for (const payload of pending.splice(0)) client.send(payload) })
     return {
       client,
+      binaries,
       message: () => messages.length ? Promise.resolve(messages.shift()!) : new Promise<Parsed>(resolve => waiters.push(resolve)),
+      binary: () => binaries.length ? Promise.resolve(binaries.shift()!) : new Promise<Buffer>(resolve => binaryWaiters.push(resolve)),
       send: (message: object) => {
         const payload = JSON.stringify(message)
         if (client.readyState === WebSocket.OPEN) client.send(payload)
         else pending.push(payload)
+      },
+      sendBinary: (data: Buffer) => {
+        if (client.readyState === WebSocket.OPEN) client.send(data, { binary: true })
       },
     }
   }
@@ -183,6 +197,69 @@ describe('Flash /__play shared-control rooms', () => {
     await closed
     expect(host.client.readyState).toBe(WebSocket.CLOSED)
   }, 10000)
+
+  it('relays host WS media frames only to approved guests', async () => {
+    const started = await startApp()
+    app = started.instance
+    const host = socket(started.base, '/__play?mode=create&name=Host')
+    host.send({ t: 'auth', pass: '' })
+    const code = String((await host.message()).room)
+    await host.message()
+
+    const guest = socket(started.base, `/__play?mode=join&room=${code}&name=Guest`)
+    guest.send({ t: 'auth', pass: '' })
+    await guest.message()
+    const request = await host.message()
+    host.send({ t: 'approve', id: request.id })
+    await guest.message()
+    await host.message()
+    await guest.message()
+
+    const pending = socket(started.base, `/__play?mode=join&room=${code}&name=Pending`)
+    pending.send({ t: 'auth', pass: '' })
+    await pending.message()
+    await host.message()
+
+    const frame = Buffer.from([1, 0xff, 0xd8, 0xff])
+    host.sendBinary(frame)
+    expect(await guest.binary()).toEqual(frame)
+    expect(pending.binaries).toHaveLength(0)
+
+    guest.sendBinary(Buffer.from([1, 1, 2]))
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(host.binaries).toHaveLength(0)
+
+    host.sendBinary(Buffer.alloc(300 * 1024, 1))
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(guest.binaries).toHaveLength(0)
+  })
+
+  it('relays guest key messages over WS and drops malformed or host-side keys', async () => {
+    const started = await startApp()
+    app = started.instance
+    const host = socket(started.base, '/__play?mode=create&name=Host')
+    host.send({ t: 'auth', pass: '' })
+    const code = String((await host.message()).room)
+    await host.message()
+
+    const guest = socket(started.base, `/__play?mode=join&room=${code}&name=Guest`)
+    guest.send({ t: 'auth', pass: '' })
+    await guest.message()
+    const request = await host.message()
+    host.send({ t: 'approve', id: request.id })
+    const guestHi = await guest.message()
+    await host.message()
+    await guest.message()
+
+    guest.send({ t: 'key', action: 'down', code: 'KeyX' })
+    expect(await host.message()).toEqual({ t: 'key', from: guestHi.id, action: 'down', code: 'KeyX' })
+
+    guest.send({ t: 'key', action: 'press', code: 'KeyX' })
+    guest.send({ t: 'key', action: 'down', code: '' })
+    host.send({ t: 'key', action: 'down', code: 'KeyY' })
+    guest.send({ t: 'key', action: 'up', code: 'KeyX' })
+    expect(await host.message()).toEqual({ t: 'key', from: guestHi.id, action: 'up', code: 'KeyX' })
+  })
 })
 
 describe('J2ME /__bt lobby failures', () => {

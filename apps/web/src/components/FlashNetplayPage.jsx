@@ -2,7 +2,7 @@ import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { copyText } from '../clipboard.js'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
-import { acceptCandidate, acceptGuestOffer, keyMessage, loadFlashIceServers } from '../runtime/flash-share.js'
+import { acceptCandidate, acceptGuestOffer, FLASH_FRAME_VIDEO, keyMessage, loadFlashIceServers, parseFlashFrame } from '../runtime/flash-share.js'
 import { Chip } from './Chip.js'
 import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
@@ -34,9 +34,18 @@ export function FlashNetplayPage() {
   const guestChannel = useRef(null)
   const pendingIce = useRef([])
   const video = useRef(null)
+  const frameUrlRef = useRef(null)
   const [remote, setRemote] = useState(null)
+  const [frameUrl, setFrameUrl] = useState(null)
 
   useEffect(() => { meRef.current = me }, [me])
+
+  const clearFrame = () => {
+    const previous = frameUrlRef.current
+    frameUrlRef.current = null
+    setFrameUrl(null)
+    if (previous) URL.revokeObjectURL(previous)
+  }
 
   const close = () => {
     guestPc.current?.close()
@@ -44,6 +53,7 @@ export function FlashNetplayPage() {
     guestChannel.current = null
     pendingIce.current = []
     setRemote(null)
+    clearFrame()
     socket.current?.close()
     socket.current = null
     setStatus('idle')
@@ -51,7 +61,13 @@ export function FlashNetplayPage() {
     setPeers([])
     setRequests([])
   }
-  useEffect(() => () => { guestPc.current?.close(); socket.current?.close() }, [])
+  useEffect(() => () => {
+    guestPc.current?.close()
+    socket.current?.close()
+    const previous = frameUrlRef.current
+    frameUrlRef.current = null
+    if (previous) URL.revokeObjectURL(previous)
+  }, [])
 
   const send = (message) => {
     const ws = socket.current
@@ -65,9 +81,21 @@ export function FlashNetplayPage() {
     setStatus('connecting')
     try { localStorage.setItem('feplayname', name.trim()) } catch {}
     const ws = new WebSocket(flashPlayUrl({ mode, room: mode === 'join' ? room.trim().toLowerCase() : '', name: name.trim() }))
+    ws.binaryType = 'arraybuffer'
     socket.current = ws
     ws.onopen = () => send({ t: 'auth', pass, gameId: gameId.trim() })
     ws.onmessage = async (event) => {
+      if (event.data instanceof ArrayBuffer) {
+        if (meRef.current?.role !== 'guest') return
+        const frame = parseFlashFrame(event.data)
+        if (!frame || frame.kind !== FLASH_FRAME_VIDEO) return
+        const url = URL.createObjectURL(new Blob([frame.payload], { type: 'image/jpeg' }))
+        const previous = frameUrlRef.current
+        frameUrlRef.current = url
+        setFrameUrl(url)
+        if (previous) setTimeout(() => URL.revokeObjectURL(previous), 1000)
+        return
+      }
       const message = readPlayMessage(event.data)
       if (!message) return
       if (message.type === 'ready') {
@@ -127,6 +155,7 @@ export function FlashNetplayPage() {
 
   const isHost = me?.role === 'host'
   const isGuest = me?.role === 'guest'
+  const guestViewing = isGuest && (Boolean(remote) || Boolean(frameUrl))
   const otherPeers = peers.filter((peer) => peer.id !== me?.id)
 
   useEffect(() => {
@@ -136,25 +165,28 @@ export function FlashNetplayPage() {
   }, [remote])
 
   useEffect(() => {
-    if (!isGuest || !remote) return undefined
-    const channel = () => guestChannel.current?.current
+    if (!guestViewing) return undefined
+    const sendKey = (action, code) => {
+      const ch = guestChannel.current?.current
+      if (ch?.readyState === 'open') { ch.send(keyMessage(action, code)); return true }
+      const ws = socket.current
+      if (ws?.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ t: 'key', action, code })); return true }
+      return false
+    }
     const down = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return
-      const ch = channel()
-      if (ch?.readyState !== 'open') return
-      ch.send(keyMessage('down', event.code))
+      if (!sendKey('down', event.code)) return
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(event.code)) event.preventDefault()
     }
     const up = (event) => {
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return
-      const ch = channel()
-      if (ch?.readyState === 'open') ch.send(keyMessage('up', event.code))
+      sendKey('up', event.code)
     }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
-  }, [isGuest, remote])
+  }, [guestViewing])
   return <div className="settingsPage">
     <SurfaceCard padding="md">
       <Text as="h2" size="heading">{mode === 'create' ? '创建共享房间' : '加入共享房间'}</Text>
@@ -190,8 +222,10 @@ export function FlashNetplayPage() {
     {status === 'waiting' && <StateView state="loading" title="等待房主同意" description="房主同意后会自动进入房间。" />}
     {error && <StateView state="error" title="共享控制失败" description={error} />}
     {isGuest && status === 'ready' && <SurfaceCard padding="md">
-      {remote ? <video ref={video} className="flashShareVideo" autoPlay playsInline tabIndex={0} aria-label="房主画面" onClick={() => video.current?.play?.().catch(() => {})} /> : <Text size="meta" tone="muted">正在接收房主画面…</Text>}
-      <Text size="meta" tone="muted">{remote ? '按键会送进房主的游戏；点画面后可直接使用键盘。' : '房主同意并完成连接后，画面会自动出现。'}</Text>
+      {remote ? <video ref={video} className="flashShareVideo" autoPlay playsInline tabIndex={0} aria-label="房主画面" onClick={() => video.current?.play?.().catch(() => {})} />
+        : frameUrl ? <img src={frameUrl} className="flashShareVideo" alt="房主画面" />
+        : <Text size="meta" tone="muted">正在接收房主画面…</Text>}
+      <Text size="meta" tone="muted">{remote ? '按键会送进房主的游戏；点画面后可直接使用键盘。' : frameUrl ? '已通过 WS 中继接收画面；按键会送进房主的游戏。' : '房主同意并完成连接后，画面会自动出现。'}</Text>
     </SurfaceCard>}
     {status === 'ready' && <SurfaceCard padding="none">
       <ListRow title={isHost ? `房间 ${me?.room}` : '已进入房间'} subtitle={isHost ? (pass ? '需要密码' : '无密码') : `房主房间 ${me?.room}`} meta={isHost ? '房主' : '客人'} />
