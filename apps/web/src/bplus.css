@@ -859,6 +859,10 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
    Phones keep the bottom bar; 768–1023px portrait gets an 84px icon rail; ≥1024px gets the 232px glass rail and a
    ≤1240px content column. Both rails are columns of one shell grid, so the content column can never slide under
    the navigation. */
+/* The rail already carries 装到桌面 on tablet/desktop; the in-page card would only repeat it above the fold. */
+@media (min-width: 768px) {
+  .appShell.bplus .bplusInstallCard { display: none; }
+}
 .bplusGreeting, .bplusRailFoot, .bplusHeaderAvatar { display: none; }
 .bplusGreetingDate { margin: 0 0 8px; color: var(--ui-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .2em; }
 .bplusGreetingTitle { margin: 0; font-size: 31px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; }
@@ -1023,13 +1027,13 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusPlatformTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .bplusNewGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Tablet hero: shorter and narrower than the desktop stage, with a touch-sized play circle. */
-  .bplusCarouselViewport { border-radius: 26px; }
-  .bplusCarousel .bplusHero { min-height: 286px; padding: 28px 30px; padding-right: 230px; }
-  .bplusHeroTitle { font-size: 42px; }
-  .bplusHeroSub { margin-top: 10px; font-size: 12px; max-width: 32ch; }
-  .bplusHeroMeta { margin-top: 18px; font-size: 10.5px; }
-  .bplusHeroArt { width: 196px; height: 196px; right: 20px; bottom: 16px; font-size: 150px; }
-  .bplusPlay { width: 44px; height: 44px; right: 24px; bottom: 22px; font-size: 15px; }
+  .bplusCarouselViewport { border-radius: 24px; }
+  .bplusCarousel .bplusHero { min-height: 250px; padding: 24px 28px; padding-right: 200px; }
+  .bplusHeroTitle { font-size: 36px; }
+  .bplusHeroSub { margin-top: 8px; font-size: 11.5px; max-width: 32ch; }
+  .bplusHeroMeta { margin-top: 14px; font-size: 10px; }
+  .bplusHeroArt { width: 170px; height: 170px; right: 18px; bottom: 14px; font-size: 130px; }
+  .bplusPlay { width: 40px; height: 40px; right: 22px; bottom: 20px; font-size: 14px; }
 }
 
 /* Desktop: the 232px glass rail beside a ≤1240px content column, 40px apart, centred as one grid. */
@@ -1042,7 +1046,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     grid-template-rows: 96px minmax(0, 1fr) auto;
     column-gap: var(--bplus-rail-gap);
     justify-content: center;
-    padding-inline: 32px;
+    padding-inline: 48px;
   }
   .appShell.bplus::before {
     grid-column: 1;
@@ -1178,14 +1182,14 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusNewGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .bplusSearchGrid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   /* Desktop hero: a wide stage, a 68px title and a 338px cover, with room for the copy beside it. */
-  .bplusCarouselViewport { border-radius: 30px; }
-  .bplusCarousel .bplusHero { min-height: clamp(380px, 31vw, 452px); padding: 48px 52px; padding-right: clamp(300px, 32vw, 420px); }
-  .bplusHeroTitle { font-size: clamp(46px, 4.6vw, 68px); }
-  .bplusHeroSub { margin-top: 14px; font-size: 14.5px; line-height: 1.7; max-width: 38ch; }
-  .bplusHeroMeta { margin-top: 28px; font-size: 12px; }
-  .bplusHeroArt { width: clamp(220px, 26vw, 338px); height: clamp(220px, 26vw, 338px); right: 34px; bottom: 26px; font-size: clamp(180px, 20vw, 260px); }
-  .bplusPlay { width: 58px; height: 58px; right: 46px; bottom: 38px; font-size: 18px; }
-  .bplusCarouselDots { bottom: 18px; }
+  .bplusCarouselViewport { border-radius: 26px; }
+  .bplusCarousel .bplusHero { min-height: clamp(300px, 26vw, 380px); padding: 36px 44px; padding-right: clamp(250px, 26vw, 340px); }
+  .bplusHeroTitle { font-size: clamp(40px, 4vw, 56px); }
+  .bplusHeroSub { margin-top: 10px; font-size: 13px; line-height: 1.65; max-width: 38ch; }
+  .bplusHeroMeta { margin-top: 20px; font-size: 11.5px; }
+  .bplusHeroArt { width: clamp(180px, 20vw, 270px); height: clamp(180px, 20vw, 270px); right: 34px; bottom: 24px; font-size: clamp(150px, 16vw, 200px); }
+  .bplusPlay { width: 50px; height: 50px; right: 40px; bottom: 32px; font-size: 16px; }
+  .bplusCarouselDots { bottom: 12px; }
 }
 
 /* Phone controls keep a 44px hit box even where the visual chip is smaller. */
