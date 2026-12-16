@@ -1152,7 +1152,7 @@ export default function App() {
     <div className={"appShell bplus" + (subPageOpen ? ' has-subpage' : '')} hidden={!shellPage && !subPageOpen}>
       <header className="header">
         <div className="headerBar">
-          <div className="brand"><BrandMark /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
+          <div className="brand"><BrandMark tile /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
           {homePage && <div className="bplusGreeting">
             <p className="bplusGreetingDate">{dateLabelOf()}</p>
             <p className="bplusGreetingTitle">{greetingOf()}，{profile.name}</p>
