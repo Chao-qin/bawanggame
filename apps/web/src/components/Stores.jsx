@@ -6,6 +6,7 @@ import { readBlob, withIdleWatch } from '../idle.js'
 import { duplicateMessage, hasLocalJars, localJarName, useLocalFlash, useOnlineCatalog } from '../lobby-data.js'
 import { addFromUrl, fillArtwork, list as listLocalFlash } from '../localFlash.js'
 import { flashStoreCode } from '../share-links.js'
+import { STORE_SEARCH_EVENT, takeStoreSearch } from '../global-search.js'
 import { installJar } from '../game-install.js'
 import { downloads } from '../downloads.js'
 import { percentOf } from '../DownloadTray.jsx'
@@ -17,7 +18,7 @@ import { useRefresher } from '../refresher.js'
 import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
 import { StoreGameEntry } from './GameEntry.jsx'
-import { ListHeading, ListView, SearchField, StatusBanner } from './ListView.jsx'
+import { ListView, SearchField, StatusBanner } from './ListView.jsx'
 import { PickerSelect } from './PickerSelect.jsx'
 import { Sheet } from './Sheet.jsx'
 
@@ -34,6 +35,21 @@ function useStoreSearch(id, request) {
     setQuery(value)
     setAppliedQuery(next)
   }
+  // The search page opens this store with its query: the request arrives while the tab is opening, or while it is already open.
+  const latestSearch = useRef(search)
+  latestSearch.current = search
+  useEffect(() => {
+    const take = (event) => {
+      if (event.detail?.id !== id) return
+      // The event and the waiting request are one ask: clear it so a later mount does not search again.
+      takeStoreSearch(id)
+      latestSearch.current(event.detail.query || '')
+    }
+    globalThis.window?.addEventListener(STORE_SEARCH_EVENT, take)
+    const waiting = takeStoreSearch(id)
+    if (waiting !== null) latestSearch.current(waiting)
+    return () => globalThis.window?.removeEventListener(STORE_SEARCH_EVENT, take)
+  }, [id])
   return { catalog, appliedQuery, query, setQuery, page, setPage, search }
 }
 
@@ -47,17 +63,26 @@ function StorePage({ id, text, refresher, store, installed, filters, filterKey =
   const count = catalog.offline ? '' : catalog.loading ? '加载中' : catalog.error && !catalog.games.length ? '加载失败'
     : total != null ? `共 ${total.toLocaleString()} 款` : `共 ${pages} 页`
   return <section className="storePage">
-    <ListHeading title={TAB_NAMES[id]} text={text} count={count}>
-      <div className="storeActions">
-        {actions}
-        {!catalog.offline && <Button size="small" fill="outline" onClick={refresh}>刷新</Button>}
+    <header className="storeHead">
+      <div className="storeHeadRow">
+        <div className="storeHeadTitle">
+          <h2>{TAB_NAMES[id]}</h2>
+          {count && <span className="storeHeadCount" role="status">{count}</span>}
+        </div>
+        <div className="storeHeadActions">
+          {actions}
+          {!catalog.offline && <Button size="small" fill="outline" onClick={refresh}>刷新</Button>}
+        </div>
       </div>
-    </ListHeading>
-    {!catalog.offline && <form className="toolbar storeFilters" onSubmit={(event) => { event.preventDefault(); search(query) }}>
-      <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onSearch={search} onClear={() => search('')} />
-      <Button size="small" fill="outline" type="submit">搜索</Button>
-      {filters}
-    </form>}
+      {text && <p className="storeHeadNote">{text}</p>}
+      {!catalog.offline && <form className="storeHeadSearch" onSubmit={(event) => { event.preventDefault(); search(query) }}>
+        <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onSearch={search} onClear={() => search('')} />
+        <div className="storeSearchRow">
+          {filters}
+          <Button className="storeSearchSubmit" size="small" fill="outline" type="submit">搜索</Button>
+        </div>
+      </form>}
+    </header>
     {installed.error && <StatusBanner tone="error" onRetry={installed.refresh}>{installed.error}</StatusBanner>}
     {message && <StatusBanner tone={message.failed ? 'error' : 'success'}>{message.text}</StatusBanner>}
     <ListView grid="storeGrid" loading={catalog.loading} error={catalog.error} offline={catalog.offline} onRetry={catalog.refresh}
