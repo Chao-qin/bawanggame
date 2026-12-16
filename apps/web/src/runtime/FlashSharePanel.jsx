@@ -2,7 +2,16 @@ import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
-import { acceptAnswer, acceptCandidate, canShareFlash, captureRuffleStream, createHostPeer, loadFlashIceServers } from './flash-share.js'
+import {
+  acceptAnswer,
+  acceptCandidate,
+  canRelayFlash,
+  canShareFlash,
+  captureRuffleStream,
+  createHostPeer,
+  loadFlashIceServers,
+  startRuffleFrameRelay,
+} from './flash-share.js'
 import { waitForAudioTrack } from './flash-audio.js'
 import './flash-share.css'
 
@@ -10,8 +19,11 @@ const savedName = () => {
   try { return localStorage.getItem('feplayname') || '' } catch { return '' }
 }
 
+const RTC_FALLBACK_TIMEOUT_MS = 5000
+
 /** Host side of Flash shared control: a small in-game panel that opens a room, approves guests and streams the
- *  Ruffle canvas over one peer connection per guest. Guest keys arrive on a DataChannel and are replayed as keyboard. */
+ *  Ruffle canvas over one peer connection per guest. If WebRTC cannot connect, the same room socket relays JPEG
+ *  frames and guest keys as a fallback (video + input; audio remains WebRTC-only). */
 export function FlashSharePanel({ game, playerElement, audioStream }) {
   const [status, setStatus] = useState('idle')
   const [room, setRoom] = useState('')
@@ -19,13 +31,21 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
   const [requests, setRequests] = useState([])
   const [lastKey, setLastKey] = useState('')
   const [error, setError] = useState('')
+  const [wsRelay, setWsRelay] = useState(false)
   const socket = useRef(null)
   const links = useRef(new Map())
   const stream = useRef(null)
+  const relayRef = useRef(null)
+  const relayStarting = useRef(false)
+  const relaySeq = useRef(0)
 
   const send = (message) => {
     const ws = socket.current
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message))
+  }
+  const sendBinary = (bytes) => {
+    const ws = socket.current
+    if (ws?.readyState === WebSocket.OPEN && ws.bufferedAmount < 512 * 1024) ws.send(bytes)
   }
   const signal = (payload, to) => send({ t: 'sig', to, payload })
 
@@ -37,9 +57,59 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
     setLastKey(`${key.action === 'down' ? '按下' : '松开'} ${key.code}`)
   }
 
+  const stopRelayCapture = () => {
+    relaySeq.current += 1
+    relayRef.current?.stop?.()
+    relayRef.current = null
+    relayStarting.current = false
+    setWsRelay(false)
+  }
+
+  const syncRelayCapture = () => {
+    const active = [...links.current.values()].some((link) => link.relay)
+    if (!active) { stopRelayCapture(); return }
+    setWsRelay(true)
+    if (relayRef.current || relayStarting.current) return
+    relayStarting.current = true
+    const seq = relaySeq.current
+    startRuffleFrameRelay(playerElement, { send: sendBinary })
+      .then((handle) => {
+        if (seq !== relaySeq.current) { handle.stop(); return }
+        relayRef.current = handle
+      })
+      .catch((why) => {
+        if (seq !== relaySeq.current) return
+        relayStarting.current = false
+        setWsRelay(false)
+        setError(why?.message || '无法通过 WS 中继画面')
+      })
+      .finally(() => {
+        if (seq === relaySeq.current) relayStarting.current = false
+      })
+  }
+
+  const setLinkRelay = (link, on) => {
+    if (!link) return
+    link.relay = on
+    syncRelayCapture()
+  }
+
+  const dropLink = (id) => {
+    const link = links.current.get(id)
+    if (!link) return
+    links.current.delete(id)
+    if (link.fallbackTimer) clearTimeout(link.fallbackTimer)
+    try { link.close?.() } catch {}
+    syncRelayCapture()
+  }
+
   const closePeers = () => {
-    for (const peer of links.current.values()) { try { peer.close() } catch {} }
+    for (const link of links.current.values()) {
+      if (link.fallbackTimer) clearTimeout(link.fallbackTimer)
+      try { link.close?.() } catch {}
+    }
     links.current.clear()
+    stopRelayCapture()
     if (stream.current?.__xiaochaoFrameTimer) clearInterval(stream.current.__xiaochaoFrameTimer)
     stream.current?.getTracks?.().forEach((track) => track.stop())
     stream.current = null
@@ -57,9 +127,24 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
   }
   useEffect(() => () => { socket.current?.close(); closePeers() }, [])
 
+  const handleLinkState = (id, state) => {
+    const link = links.current.get(id)
+    if (!link) return
+    if (state === 'connected') {
+      link.connected = true
+      if (link.fallbackTimer) { clearTimeout(link.fallbackTimer); link.fallbackTimer = null }
+      if (link.relay) setLinkRelay(link, false)
+      return
+    }
+    if (state === 'failed' || state === 'disconnected') {
+      link.connected = false
+      setLinkRelay(link, true)
+    }
+  }
+
   const start = async () => {
     await loadFlashIceServers()
-    if (!canShareFlash(playerElement)) { setError('游戏画面还没有准备好，稍后再试'); return }
+    if (!canShareFlash(playerElement) && !canRelayFlash(playerElement)) { setError('游戏画面还没有准备好，稍后再试'); return }
     setError('')
     setStatus('connecting')
     const ws = new WebSocket(flashPlayUrl({ mode: 'create', name: savedName() || 'Host' }))
@@ -82,12 +167,13 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
       if (message.type === 'peers') {
         setPeers(message.list)
         const present = new Set(message.list.map((peer) => peer.id))
-        for (const [id, peer] of links.current) if (!present.has(id)) { try { peer.close() } catch {}; links.current.delete(id) }
+        for (const id of [...links.current.keys()]) if (!present.has(id)) dropLink(id)
         return
       }
+      if (message.type === 'key') { inject({ action: message.action, code: message.code }); return }
       if (message.type === 'signal') {
         const peer = links.current.get(message.from)
-        if (!peer) return
+        if (!peer?.pc) return
         try {
           if (message.payload?.type === 'answer') await acceptAnswer(peer.pc, message.payload.sdp)
           if (message.payload?.type === 'candidate') await acceptCandidate(peer.pc, message.payload.candidate)
@@ -107,21 +193,39 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
     send({ t: 'approve', id: request.id })
     setRequests((list) => list.filter((item) => item.id !== request.id))
     try {
-      // TURN credentials are short-lived: refresh them for each newly approved guest instead of reusing the ones
-      // fetched when the room was created.
-      await loadFlashIceServers()
-      stream.current ||= await captureRuffleStream(playerElement)
-      await waitForAudioTrack(audioStream)
-      const link = await createHostPeer({
-        stream: stream.current,
-        audioStream,
-        guestId: request.id,
-        send: signal,
-        onKey: inject,
-        onState: (state) => { if (state === 'closed' || state === 'failed') { links.current.delete(request.id) } },
-      })
+      let link = null
+      if (canShareFlash(playerElement)) {
+        try {
+          // TURN credentials are short-lived: refresh them for each newly approved guest instead of reusing the ones
+          // fetched when the room was created.
+          await loadFlashIceServers()
+          stream.current ||= await captureRuffleStream(playerElement)
+          await waitForAudioTrack(audioStream)
+          link = await createHostPeer({
+            stream: stream.current,
+            audioStream,
+            guestId: request.id,
+            send: signal,
+            onKey: inject,
+            onState: (state) => handleLinkState(request.id, state),
+          })
+        } catch { /* WebRTC could not start for this guest; the WS relay below still shares the picture */ }
+      }
+      if (!link) {
+        if (!canRelayFlash(playerElement)) { setError('游戏画面还没有准备好，稍后再试'); return }
+        link = { pc: null, channel: null, start: async () => {}, close: () => {}, relay: true }
+      }
       links.current.set(request.id, link)
-      await link.start()
+      if (!link.pc) { setLinkRelay(link, true); return }
+      link.fallbackTimer = setTimeout(() => {
+        if (links.current.get(request.id) === link && !link.connected) setLinkRelay(link, true)
+      }, RTC_FALLBACK_TIMEOUT_MS)
+      try {
+        await link.start()
+      } catch {
+        if (canRelayFlash(playerElement)) setLinkRelay(link, true)
+        else throw new Error('WebRTC 连接失败')
+      }
     } catch (why) {
       setError(why?.message || '无法开始分享画面')
     }
@@ -134,8 +238,7 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
 
   const kick = (peer) => {
     send({ t: 'kick', id: peer.id })
-    const link = links.current.get(peer.id)
-    if (link) { try { link.close() } catch {}; links.current.delete(peer.id) }
+    dropLink(peer.id)
     setPeers((list) => list.filter((item) => item.id !== peer.id))
   }
 
@@ -162,6 +265,7 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
       <Button size="mini" fill="outline" color="danger" onClick={() => kick(peer)}>移出</Button>
     </div>)}
     <p className="flashShareHint">客人画面来自这台设备；客人按键会进入这个游戏</p>
+    {wsRelay && <p className="flashShareHint" role="status">WebRTC 未连通，已切换 WS 中继（画面不含声音）</p>}
     {lastKey && <p className="flashShareKey" role="status">{lastKey}</p>}
   </section>
 }

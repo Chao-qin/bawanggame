@@ -21,6 +21,72 @@ export async function loadFlashIceServers(fetchImpl = (...args) => fetch(...args
 }
 
 export const FLASH_CHANNEL = CHANNEL
+export const FLASH_FRAME_VIDEO = 1
+const FRAME_HEADER_BYTES = 1
+
+/** Binary WS frame payload: one kind byte followed by the JPEG bytes. */
+export function flashFrameMessage(bytes, kind = FLASH_FRAME_VIDEO) {
+  const payload = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  const message = new Uint8Array(FRAME_HEADER_BYTES + payload.length)
+  message[0] = kind
+  message.set(payload, FRAME_HEADER_BYTES)
+  return message
+}
+
+export function parseFlashFrame(raw) {
+  let bytes
+  if (raw instanceof ArrayBuffer) bytes = new Uint8Array(raw)
+  else if (ArrayBuffer.isView(raw)) bytes = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+  else return null
+  if (bytes.length <= FRAME_HEADER_BYTES || bytes[0] !== FLASH_FRAME_VIDEO) return null
+  return { kind: bytes[0], payload: bytes.subarray(FRAME_HEADER_BYTES) }
+}
+
+/** The WS fallback only needs a readable Ruffle canvas, not WebRTC capture support. */
+export function canRelayFlash(playerElement) {
+  return Boolean(ruffleCanvas(playerElement))
+}
+
+/** Encodes the Ruffle canvas as JPEG frames over the room WebSocket when WebRTC cannot connect. */
+export async function startRuffleFrameRelay(playerElement, { send, fps = 12, maxWidth = 640, quality = 0.55, tries = 20, delay = 250 } = {}) {
+  let canvas = null
+  for (let attempt = 0; attempt < tries && !canvas; attempt += 1) {
+    canvas = ruffleCanvas(playerElement)
+    if (!canvas) await new Promise((resolve) => setTimeout(resolve, delay))
+  }
+  if (!canvas) throw new Error('游戏画面还没有准备好，稍后再试')
+  const mirror = document.createElement('canvas')
+  const width = canvas.width || 640
+  const height = canvas.height || 480
+  const scale = Math.min(1, maxWidth / width)
+  mirror.width = Math.max(1, Math.round(width * scale))
+  mirror.height = Math.max(1, Math.round(height * scale))
+  const context = mirror.getContext('2d')
+  if (!context) throw new Error('无法读取游戏画面')
+  let stopped = false
+  let busy = false
+  const rate = Number.isFinite(fps) && fps > 0 ? fps : 12
+  const tick = async () => {
+    if (stopped || busy) return
+    busy = true
+    try {
+      context.drawImage(canvas, 0, 0, mirror.width, mirror.height)
+      const blob = await new Promise((resolve) => mirror.toBlob(resolve, 'image/jpeg', quality))
+      if (stopped || !blob) return
+      const bytes = new Uint8Array(await blob.arrayBuffer())
+      if (!stopped && bytes.length) send(flashFrameMessage(bytes))
+    } catch { /* the movie can rebuild or leave mid-frame */ } finally { busy = false }
+  }
+  const timer = setInterval(() => { void tick() }, Math.max(16, Math.round(1000 / rate)))
+  void tick()
+  return {
+    stop() {
+      if (stopped) return
+      stopped = true
+      clearInterval(timer)
+    },
+  }
+}
 
 export function ruffleCanvas(playerElement) {
   try { return playerElement?.shadowRoot?.querySelector('canvas') || null } catch { return null }

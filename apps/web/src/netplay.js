@@ -64,6 +64,11 @@ export function readPlayMessage(message) {
   if (value.t === 'joinreq') return { type: 'joinreq', id: String(value.id || ''), name: String(value.name || '') }
   if (value.t === 'wait') return { type: 'wait' }
   if (value.t === 'sig') return { type: 'signal', from: String(value.from || ''), payload: value.payload }
+  if (value.t === 'key') {
+    if (value.action !== 'down' && value.action !== 'up') return null
+    if (typeof value.code !== 'string' || !value.code || value.code.length > 40) return null
+    return { type: 'key', from: String(value.from || ''), action: value.action, code: value.code }
+  }
   if (value.t === 'err') return { type: 'error', message: PLAY_ERRORS[value.msg] || '联机服务返回了一个错误' }
   return { type: value.t || 'unknown' }
 }

@@ -101,6 +101,9 @@ export function createWebSocketRuntime() {
     pending: Map<string, { ws: WebSocket; id: string; name: string }>
     lastActiveAt: number
     timer: ReturnType<typeof setTimeout> | null
+    mediaTokens: number
+    mediaRefilledAt: number
+    lastMediaAt: number
   }
   const playRooms = new Map<string, PlayRoom>()
   const MAX_GUESTS = 3
@@ -108,6 +111,13 @@ export function createWebSocketRuntime() {
   const playTtlEnv = Number(process.env.PLAY_TTL_MS)
   const PLAY_TTL_MS = Number.isFinite(playTtlEnv) && playTtlEnv >= 100 ? playTtlEnv : 30 * 60 * 1000
   const PLAY_MAX_MESSAGE = 64 * 1024
+  const PLAY_MAX_FRAME = 256 * 1024
+  const PLAY_MEDIA_BYTES_PER_SECOND = 1536 * 1024
+  const PLAY_MEDIA_BURST = 2 * 1024 * 1024
+  const PLAY_MEDIA_MIN_INTERVAL = 20
+  const PLAY_GUEST_BUFFER_LIMIT = 512 * 1024
+  const PLAY_KEY_BURST = 120
+  const PLAY_KEY_RATE = 60
   const PLAY_CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 
   function playCode() {
@@ -122,6 +132,30 @@ export function createWebSocketRuntime() {
     if (peer?.ws?.readyState === WebSocket.OPEN) peer.ws.send(JSON.stringify(message))
   }
   const playHash = (pass: string) => crypto.createHash('sha256').update(String(pass)).digest('hex')
+
+  function playAllowMedia(room: PlayRoom, bytes: number) {
+    const now = Date.now()
+    if (now - room.lastMediaAt < PLAY_MEDIA_MIN_INTERVAL) return false
+    const elapsed = Math.max(0, now - room.mediaRefilledAt)
+    room.mediaTokens = Math.min(PLAY_MEDIA_BURST, room.mediaTokens + (elapsed * PLAY_MEDIA_BYTES_PER_SECOND) / 1000)
+    room.mediaRefilledAt = now
+    if (room.mediaTokens < bytes) return false
+    room.mediaTokens -= bytes
+    room.lastMediaAt = now
+    return true
+  }
+
+  /** Forwards a host's opaque binary WS media frame (1 kind byte + payload) to approved guests. */
+  function playRelayMedia(room: PlayRoom, sender: PlayPeer, raw: Buffer) {
+    if (playRooms.get(room.code) !== room) return
+    if (sender.role !== 'host' || raw.length <= 1 || raw.length > PLAY_MAX_FRAME || raw[0] !== 1) return
+    if (!playAllowMedia(room, raw.length)) return
+    for (const guest of room.guests.values()) {
+      if (guest.ws.readyState !== WebSocket.OPEN) continue
+      if (guest.ws.bufferedAmount > PLAY_GUEST_BUFFER_LIMIT) continue
+      guest.ws.send(raw, { binary: true })
+    }
+  }
 
   function playPeers(room: PlayRoom) {
     const list = [
@@ -175,6 +209,8 @@ export function createWebSocketRuntime() {
     let peer: PlayPeer | null = null
     let authed = false
     let closed = false
+    let keyTokens = PLAY_KEY_BURST
+    let keyRefilledAt = Date.now()
 
     const fail = (msg: string) => { playSend({ ws }, { t: 'err', msg }); try { ws.close() } catch {} }
 
@@ -186,7 +222,10 @@ export function createWebSocketRuntime() {
       if (mode === 'create') {
         const code = requested && /^[a-z0-9]{6}$/.test(requested) ? requested : playCode()
         if (playRooms.has(code)) return fail('full')
-        room = { code, pass: pass ? playHash(pass) : null, gameId, host: null, guests: new Map(), pending: new Map(), lastActiveAt: Date.now(), timer: null }
+        room = {
+          code, pass: pass ? playHash(pass) : null, gameId, host: null, guests: new Map(), pending: new Map(),
+          lastActiveAt: Date.now(), timer: null, mediaTokens: PLAY_MEDIA_BURST, mediaRefilledAt: Date.now(), lastMediaAt: 0,
+        }
         playRooms.set(code, room)
         peer = { ws, id: crypto.randomBytes(6).toString('hex'), name, role: 'host', room: code }
         room.host = peer
@@ -221,7 +260,14 @@ export function createWebSocketRuntime() {
     }
 
     const onMessage = (raw: Buffer, binary: boolean) => {
-      if (binary || raw.length > PLAY_MAX_MESSAGE) return ws.close()
+      if (binary) {
+        if (room && playRooms.get(room.code) === room && peer?.role === 'host') {
+          playTouch(room)
+          playRelayMedia(room, peer, raw)
+        }
+        return
+      }
+      if (raw.length > PLAY_MAX_MESSAGE) return ws.close()
       let message: any
       try { message = JSON.parse(raw.toString()) } catch { return ws.close() }
       if (!message || typeof message !== 'object' || Array.isArray(message)) return ws.close()
@@ -233,6 +279,19 @@ export function createWebSocketRuntime() {
       if (!room) return
       playTouch(room)
       if (message.t === 'approve') { approve(message); return }
+      if (message.t === 'key') {
+        const sender = peer ?? [...room.guests.values()].find((guest) => guest.ws === ws) ?? null
+        if (!sender || sender.role !== 'guest' || !room.host) return
+        if (message.action !== 'down' && message.action !== 'up') return
+        if (typeof message.code !== 'string' || !message.code || message.code.length > 40) return
+        const now = Date.now()
+        keyTokens = Math.min(PLAY_KEY_BURST, keyTokens + ((now - keyRefilledAt) * PLAY_KEY_RATE) / 1000)
+        keyRefilledAt = now
+        if (keyTokens < 1) return
+        keyTokens -= 1
+        playSend(room.host, { t: 'key', from: sender.id, action: message.action, code: message.code })
+        return
+      }
       if (message.t === 'reject') {
         if (peer?.role !== 'host') return
         const pending = room.pending.get(String(message.id))
