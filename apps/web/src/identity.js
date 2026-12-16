@@ -1,5 +1,6 @@
 // The player's local identity: a stable device-scoped id plus the editable profile. No account, no password; the id is
 // what ties posts, saves and sync together on this device.
+import { readAccount } from './account.js'
 import { readProfile, writeProfile } from './profile.js'
 
 export const IDENTITY_KEY = 'xiaochao.identity.v1'
@@ -26,13 +27,19 @@ function readStored(storage) {
 
 /** `{ id, joinedAt }`, created once per browser and then kept forever (a cleared site starts a new identity). */
 export function readIdentity(storage = globalThis.localStorage) {
+  // A registered device account is the identity: its id is what posts and saves point at.
+  const account = readAccount(storage)
+  if (account?.user?.id) {
+    const profile = readProfile(storage)
+    return { id: account.user.id, joinedAt: account.user.created_at || new Date().toISOString(), ...profile, registered: true }
+  }
   const stored = readStored(storage)
   const id = typeof stored?.id === 'string' && ID_PATTERN.test(stored.id) ? stored.id : randomId()
   const joinedAt = typeof stored?.joinedAt === 'string' ? stored.joinedAt : new Date().toISOString()
   if (!stored || stored.id !== id || stored.joinedAt !== joinedAt) {
     try { storage?.setItem(IDENTITY_KEY, JSON.stringify({ id, joinedAt })) } catch {}
   }
-  return { id, joinedAt, ...readProfile(storage) }
+  return { id, joinedAt, ...readProfile(storage), registered: false }
 }
 
 /** The author block the 游戏圈 API needs. */

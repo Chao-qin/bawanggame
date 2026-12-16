@@ -58,6 +58,7 @@
 .uiBadge--info { border-color: color-mix(in srgb, var(--ui-accent) 30%, var(--ui-border)); color: var(--ui-accent); }
 
 .uiListRow {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -70,6 +71,31 @@
 .uiListRowBody { display: grid; flex: 1; gap: 1px; min-width: 0; }
 .uiListRowMeta { flex: none; }
 .uiListRowActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+/* A row whose only action is its chevron is clickable as a whole: the chevron button stretches over the row, so the
+   target is the row (and the ripple covers it) instead of a 40px arrow at the end. */
+.uiListRowActions .bplusRowChevron:only-child {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ui-muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.uiListRowActions .bplusRowChevron:only-child:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .uiListRowActions .bplusRowChevron:only-child:hover { background: color-mix(in srgb, var(--ui-accent) 7%, transparent); }
+}
 
 /* A state is a short line of text, not a half-screen poster: an empty list should leave room for the page. */
 .uiState {

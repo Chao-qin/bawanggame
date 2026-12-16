@@ -801,28 +801,55 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .player.bplusPlayer { background: var(--ui-background); }
 
 /* B+ discover platform tiles: the design's 2-up platform browser. */
-.bplusPlatformTiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.bplusPlatformTile {
+/* Platform browser: one wrapping bar of pills with a colour dot and a count, instead of five gradient blocks. */
+.bplusPlatformBar {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: 2px;
-  min-height: 86px;
-  padding: 14px;
-  border: 0;
-  border-radius: 18px;
-  background: linear-gradient(145deg, #0d5b5b, #063033);
-  color: #f4fffc;
-  text-align: left;
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.bplusPlatformTile span { font-size: 17px; font-weight: 800; }
-.bplusPlatformTile small { color: rgb(244 255 252 / .68); font-size: 11px; }
-.bplusPlatformTile.tone-coral { background: linear-gradient(145deg, #d9552f, #451b14); }
-.bplusPlatformTile.tone-violet { background: linear-gradient(145deg, #7d49c7, #241338); }
-.bplusPlatformTile.tone-lime { background: linear-gradient(145deg, #719d38, #1c2a12); }
-.bplusPlatformTile.tone-rose { background: linear-gradient(145deg, #c84478, #361020); }
-.bplusPlatformTile.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.bplusPlatformChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px 0 11px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color var(--ui-motion-base) var(--ui-ease-standard), background var(--ui-motion-base) var(--ui-ease-standard);
+}
+.bplusPlatformChip i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 3px;
+  background: #0d5b5b;
+}
+.bplusPlatformChip i.is-html5 { background: #d9552f; }
+.bplusPlatformChip i.is-libretro { background: #7d49c7; }
+.bplusPlatformChip i.is-j2me { background: #719d38; }
+.bplusPlatformChip i.is-maopao { background: #c84478; }
+.bplusPlatformChip i.is-local-revival { background: #c79a3e; }
+.bplusPlatformChip small {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.bplusPlatformChip:active { background: var(--ui-raised); }
+@media (hover: hover) and (pointer: fine) {
+  .bplusPlatformChip:hover { border-color: color-mix(in srgb, var(--ui-accent) 34%, var(--ui-border)); }
+}
 .bplusNewGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
 .bplusNewGrid .bplusCover { width: 100%; flex: none; }
 @media (max-width: 420px) { .bplusNewGrid { gap: 12px 8px; } }

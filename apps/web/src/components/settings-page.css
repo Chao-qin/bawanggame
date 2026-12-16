@@ -108,12 +108,102 @@
 
 .settingsPage .uiListRow { padding-inline: 16px; }
 
+/* Profile edit: the preview is the identity card, the form keeps the choices in two labelled groups. */
+.profileEdit {
+  display: grid;
+  gap: 14px;
+  max-width: 980px;
+}
+@media (min-width: 900px) {
+  .profileEdit { grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
+}
+.profileEditCard {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 26px 20px 18px;
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  background: var(--ui-surface);
+  text-align: center;
+}
+@media (min-width: 900px) {
+  .profileEditCard { position: sticky; top: 12px; }
+}
+.profileEditName { margin-top: 8px; font-size: 20px; font-weight: 850; letter-spacing: -.02em; }
+.profileEditSince { color: var(--ui-muted); font-size: 11.5px; }
+.profileEditAvatarName {
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.profileEditId {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 10px;
+  border: 1px dashed var(--ui-border);
+  border-radius: 12px;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.profileEditId b { color: var(--ui-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
+.profileEditId button {
+  margin-left: auto;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.profileEditBody { display: grid; gap: 12px; min-width: 0; }
+.profileEditSection {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background: var(--ui-surface);
+}
+.profileEditSection h2 { margin: 0; font-size: 13px; font-weight: 800; }
+.profileEditField { display: grid; gap: 6px; }
+.profileEditField > span { color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+.profileEditField input {
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+.profileEditField input:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.profileEditField em { justify-self: end; color: var(--ui-muted); font-size: 11px; font-style: normal; }
+.profileEditActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+.profileEditActions .adm-button { min-height: 44px; }
+
 /* Avatar picker: the mascots themselves, not their names. */
 .avatarGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 14px;
+}
+@media (max-width: 560px) {
+  .avatarGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .avatarPick {
   display: grid;

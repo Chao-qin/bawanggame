@@ -13,6 +13,14 @@ export const AVATARS = [
   { id: 'astro', label: '太空猫' },
   { id: 'turtle', label: '乌龟' },
   { id: 'ghost', label: '小幽灵' },
+  { id: 'witch', label: '小魔女' },
+  { id: 'fox', label: '小狐狸' },
+  { id: 'bunny', label: '兔兔' },
+  { id: 'fairy', label: '花精灵' },
+  { id: 'star', label: '星星' },
+  { id: 'mermaid', label: '人鱼' },
+  { id: 'deer', label: '小鹿' },
+  { id: 'angel', label: '小天使' },
 ]
 const LEGACY_AVATARS = ['teal', 'coral', 'violet', 'lime', 'rose', 'amber']
 

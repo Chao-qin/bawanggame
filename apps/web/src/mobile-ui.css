@@ -547,9 +547,10 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .adm-button { transition: transform var(--ui-motion-fast) var(--ui-ease-standard), filter var(--ui-motion-base) var(--ui-ease-standard), opacity var(--ui-motion-base) var(--ui-ease-standard); }
 .adm-button:not(.adm-button-disabled):active { transform: scale(.97); filter: brightness(.95); }
 .adm-button-disabled { opacity: .5; filter: saturate(.55); }
-:is(.appShell, .subPage) .adm-button-primary.adm-button-disabled {
+.adm-button.adm-button-primary.adm-button-disabled {
   background: var(--ui-raised);
   color: var(--ui-muted);
+  border: 1px solid var(--ui-border);
   filter: none;
   opacity: 1;
 }

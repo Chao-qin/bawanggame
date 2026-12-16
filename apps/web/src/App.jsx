@@ -20,6 +20,7 @@ import { SchemeContext, useSchemeSession } from './runtime/scheme-session.js'
 import { useKeypadPrefs, useRuntimeOrientation, useViewportOrientation } from './runtime/RuntimeKeypad.jsx'
 import { BPlusDiscover, BPlusHome } from './components/BPlusHome.jsx'
 import { CirclePage } from './components/CirclePage.jsx'
+import { needsOnboarding, Welcome } from './components/Welcome.jsx'
 import { BPlusSearch } from './components/BPlusSearch.jsx'
 import { requestStoreSearch } from './global-search.js'
 import { BPlusGameDetail } from './components/BPlusGameDetail.jsx'
@@ -654,6 +655,7 @@ export default function App() {
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
   const profile = readProfile()
+  const [welcome, setWelcome] = useState(() => needsOnboarding())
   useEffect(() => {
     const onKeyDown = (event) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
@@ -1266,5 +1268,6 @@ export default function App() {
     {searchPage && <BPlusSearch onPlay={startGame} onBack={closeSubPage}
             onOpenStore={(id, query) => { requestStoreSearch(id, query); navigate('/library/' + id) }} />}
     {gameDetailPage && <BPlusGameDetail game={route.game} onPlay={startGame} onBack={closeSubPage} onOpenSaves={() => navigate('/saves')} />}
+    {welcome && <Welcome onDone={() => setWelcome(false)} />}
   </RouteBoundary>
 }
