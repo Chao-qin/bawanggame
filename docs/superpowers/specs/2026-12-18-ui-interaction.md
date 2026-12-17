@@ -55,6 +55,7 @@
 - 波纹只在控件自己的盒子里：宿主在动画期间加 `uiRippleHost`（`overflow: hidden`），超出盒子的部分一律裁掉。控件的**视觉形状由子元素承担**时（游戏卡、封面），宿主自己必须声明同样的 `border-radius`（卡片用 `--art-radius`），否则波纹会在圆角外的透明角里留一块方形的色。
 - 底栏两端格子要把圆角对齐栏面的 20px，否则波纹会填进栏面圆角切掉的那块角。
 - 内容故意长在盒子外的控件（凸出的游戏库按钮）不进波纹：它用 `data-ripple="off"` 换成自身的缩放反馈。
+- 全屏遮罩/蒙层不是控件：antd-mobile 的 `.adm-mask-aria-button` 直接跳过；覆盖（近）整个视口的宿主也按背景处理，避免点击蒙层时在壳层外的留白里画出巨大波纹。
 - 按下时给宿主加 `uiRippleHost`（`position: relative; overflow: hidden`），插入一个从指针位置扩散的 `.uiRipple`，动画结束或 620ms 兜底后移除，宿主类一并移除，避免长期裁剪绝对定位子元素。
 - **减少动态**（系统设置或设置页「减少」）：插入 `.uiRippleStatic` 整块着色 150ms，不做扩散动画。
 - 几何与命中规则可测：`rippleGeometry(rect, x, y)`、`rippleHostOf(target)`。

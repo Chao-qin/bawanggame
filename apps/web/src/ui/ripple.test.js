@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { rippleGeometry, rippleHostOf } from './ripple.js'
+import { isViewportOverlay, rippleGeometry, rippleHostOf } from './ripple.js'
 
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 
@@ -35,9 +35,28 @@ test('the host is the closest control and disabled controls are skipped', () => 
 })
 
 test('a control that leaves its own box opts out of the clipped ripple', () => {
-  const off = { tag: 'button', disabled: false, getAttribute: () => null, closest: (sel) => (sel === '[data-ripple="off"]' ? {} : null) }
+  const off = { tag: 'button', disabled: false, getAttribute: () => null, closest: (sel) => (sel.includes('[data-ripple="off"]') ? {} : null) }
   const target = { closest: (sel) => (sel.includes('button') ? off : null) }
   assert.equal(rippleHostOf(target), null)
+})
+
+test('an antd mask backdrop is not a ripple host', () => {
+  const mask = {
+    tag: 'div',
+    disabled: false,
+    getAttribute: () => null,
+    closest: (sel) => (sel.includes('.adm-mask-aria-button') ? mask : null),
+  }
+  const target = { closest: (sel) => (sel.includes('[role="button"]') ? mask : null) }
+  assert.equal(rippleHostOf(target), null)
+})
+
+test('a host that covers the viewport is treated as a backdrop', () => {
+  assert.equal(isViewportOverlay({ width: 390, height: 844 }, { width: 390, height: 844 }), true)
+  assert.equal(isViewportOverlay({ width: 360, height: 700 }, { width: 390, height: 844 }), false)
+  assert.equal(isViewportOverlay({ width: 1200, height: 240 }, { width: 1200, height: 800 }), false)
+  assert.equal(isViewportOverlay(null, { width: 390, height: 844 }), false)
+  assert.equal(isViewportOverlay({ width: 390, height: 844 }, null), false)
 })
 
 test('press feedback is tokenised and the reduced-motion tint is defined', () => {

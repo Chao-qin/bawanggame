@@ -3,6 +3,11 @@ import { prefersReducedMotion } from '../motion.js'
 // Android-style press feedback for every control, installed once. Delegation keeps components from each re-implementing
 // a pressed state; the host element only gains `uiRippleHost` for the life of the animation (it sets overflow: hidden).
 const HOSTS = 'button, [role="button"], .adm-button, a[data-ripple]'
+// antd-mobile draws an invisible full-viewport `role="button"` inside every mask so screen readers and pointers can
+// dismiss a popup. It is a backdrop, not a control: pressing it must not paint a ripple across the page behind the
+// sheet. Other backdrops get the same treatment from isViewportOverlay().
+const BACKDROPS = '[data-ripple="off"], .adm-mask-aria-button'
+const OVERLAY_RATIO = 0.95
 const LIFETIME = 620
 
 export function rippleHostOf(target) {
@@ -10,9 +15,17 @@ export function rippleHostOf(target) {
   if (!host) return null
   // A control whose content leaves its own box (the raised 游戏库 disc) cannot clip the ripple; it draws its own
   // pressed state instead.
-  if (host.closest?.('[data-ripple="off"]')) return null
+  if (host.closest?.(BACKDROPS)) return null
   if (host.disabled || host.getAttribute?.('aria-disabled') === 'true') return null
   return host
+}
+
+/** A host that covers (nearly) the whole viewport is a backdrop or a full-bleed surface, never a button to ripple. */
+export function isViewportOverlay(rect, viewport) {
+  const width = viewport?.width || 0
+  const height = viewport?.height || 0
+  if (!rect || !width || !height) return false
+  return rect.width >= width * OVERLAY_RATIO && rect.height >= height * OVERLAY_RATIO
 }
 
 /** Centre and diameter of the ripple for a press at (x, y) inside `rect`; exposed so the geometry is testable. */
@@ -48,6 +61,9 @@ export function installRipple(win = globalThis.window) {
     if (!host || !host.isConnected) return
     const rect = host.getBoundingClientRect()
     if (!rect.width || !rect.height) return
+    // A backdrop can reach here as a plain `button` (our own overlays) or through a mask; pressing the page behind a
+    // popup should dismiss it without painting an expanding circle out to the viewport edges.
+    if (isViewportOverlay(rect, { width: win.innerWidth, height: win.innerHeight })) return
     // Reduced motion keeps the feedback but drops the expanding circle: a short static tint answers the press.
     if (reducedMotion(win)) {
       const flash = doc.createElement('span')
