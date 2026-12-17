@@ -202,6 +202,7 @@ function BPlusHeroCarousel({ slides, onPlay, stats }) {
     <div className="bplusCarouselViewport" ref={emblaRef}>
       <div className="bplusCarouselTrack">
         {slides.map((slide, position) => <button key={slide.key} type="button" tabIndex={position === index ? 0 : -1} className={`bplusHero bplusSlide tone-${toneOf(slide.game)}`} onClick={() => onPlay?.(slide.game)}>
+          {slide.game.iconUrl && <span className="bplusHeroBackdrop" aria-hidden="true"><img src={slide.game.iconUrl} alt="" /></span>}
           <span className="bplusHeroBody">
             <span className="bplusHeroChips">
               <span className="bplusHeroChip">{slide.chip}</span>
