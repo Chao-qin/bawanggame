@@ -118,14 +118,61 @@ async function readCatalog(path, signal) {
   return data
 }
 
+/** What identifies a game across two catalogue pages: both stores provide one of these on every entry. */
+const gameKeyOf = (game) => String(game?.id ?? game?.code ?? game?.file ?? '')
+
+/** Entries that can be rendered, with duplicates inside one page dropped. An entry with no key cannot be compared. */
+function usableGames(list) {
+  const seen = new Set()
+  return (Array.isArray(list) ? list : []).filter((game) => {
+    if (!game || typeof game !== 'object') return false
+    const key = gameKeyOf(game)
+    if (!key) return true
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+// The pages a store has shown so far. Leaving the lobby (a game, 设置, 公告) unmounts the store; this snapshot brings the
+// same list back, so the remembered scroll position is restored against the same height instead of the first chunk.
+const CATALOG_MEMORY = 'xiaochao.catalog.v1:'
+
+function readCatalogMemory(base) {
+  if (!globalThis.sessionStorage) return null
+  try {
+    const saved = JSON.parse(globalThis.sessionStorage.getItem(CATALOG_MEMORY + base) || 'null')
+    if (!saved || saved.base !== base) return null
+    const games = usableGames(saved.games)
+    if (!games.length) return null
+    return {
+      base,
+      games,
+      page: Math.max(1, Number(saved.page) || 1),
+      pages: Math.max(1, Number(saved.pages) || 1),
+      total: saved.total ?? null,
+    }
+  } catch { return null }
+}
+
+function writeCatalogMemory(snapshot) {
+  if (!globalThis.sessionStorage) return
+  try { globalThis.sessionStorage.setItem(CATALOG_MEMORY + snapshot.base, JSON.stringify(snapshot)) } catch {}
+}
+
 /**
  * An online store's catalogue as an infinite list. Page 1 replaces the list; later pages append and keep the games that
  * already loaded. A page change (search/filter) resets; a refresh rereads page 1. `loadMore(true)` retries the last
- * failed page. One request is in flight at a time, with a short cooldown against a burst of sentinel callbacks.
+ * failed page. One request is in flight at a time; the sentinel already debounces a burst of triggers.
  */
 export function useInfiniteCatalog(base) {
   const online = onlineAvailable()
-  const [state, setState] = useState(() => ({ base, games: [], page: 0, pages: 1, total: null, loading: online, loadingMore: false, error: null, moreError: null }))
+  const [state, setState] = useState(() => {
+    const saved = online ? readCatalogMemory(base) : null
+    return saved
+      ? { ...saved, loading: false, loadingMore: false, error: null, moreError: null }
+      : { base, games: [], page: 0, pages: 1, total: null, loading: online, loadingMore: false, error: null, moreError: null }
+  })
   const [tick, setTick] = useState(0)
   const force = useRef(false)
   const generation = useRef(0)
@@ -134,7 +181,9 @@ export function useInfiniteCatalog(base) {
   const stateRef = useRef(state)
   stateRef.current = state
   const busy = useRef(false)
-  const lastLoad = useRef(0)
+  // A store that has just been left is already in memory: the first effect must not replace it with page 1.
+  const restored = useRef(state.games.length > 0)
+  const baseRef = useRef(base)
   const { wait, settle } = useWaiters()
 
   useEffect(() => {
@@ -143,9 +192,18 @@ export function useInfiniteCatalog(base) {
     pageController.current?.abort()
     moreController.current?.abort()
     busy.current = false
-    lastLoad.current = 0
+    if (baseRef.current !== base) {
+      baseRef.current = base
+      // A pull-to-refresh for the old search must not keep spinning.
+      settle(false)
+    }
     if (!online) {
       setState({ base, games: [], page: 0, pages: 1, total: null, loading: false, loadingMore: false, error: null, moreError: null })
+      settle(false)
+      return undefined
+    }
+    if (restored.current) {
+      restored.current = false
       return undefined
     }
     const same = stateRef.current.base === base
@@ -166,7 +224,7 @@ export function useInfiniteCatalog(base) {
     Promise.race([readCatalog(url, controller.signal), timeout])
       .then((data) => {
         if (gen !== generation.current) return
-        setState({ base, games: data.games || [], page: Number(data.page) || 1, pages: Math.max(1, Number(data.pages) || 1), total: data.total ?? null, loading: false, loadingMore: false, error: null, moreError: null })
+        setState({ base, games: usableGames(data.games), page: Number(data.page) || 1, pages: Math.max(1, Number(data.pages) || 1), total: data.total ?? null, loading: false, loadingMore: false, error: null, moreError: null })
         settle(true)
       })
       .catch((error) => {
@@ -182,14 +240,20 @@ export function useInfiniteCatalog(base) {
     }
   }, [online, base, tick])
 
+  // Leaving the store while a refresh is in flight must release its spinner too.
+  useEffect(() => () => settle(false), [settle])
+
+  // Keep the shown pages for the next visit; only a settled list is worth remembering.
+  useEffect(() => {
+    if (!online || state.loading || state.page < 1 || !state.games.length) return
+    writeCatalogMemory({ base, games: state.games, page: state.page, pages: state.pages, total: state.total })
+  }, [online, base, state.games, state.page, state.pages, state.total, state.loading])
+
   const loadMore = useCallback((retry = false) => {
     const current = stateRef.current
     if (!online || current.loading || current.loadingMore || busy.current) return
     if (!retry && current.moreError) return
     if (!(current.page > 0 && current.page < current.pages)) return
-    const now = Date.now()
-    if (!retry && now - lastLoad.current < 280) return
-    lastLoad.current = now
     busy.current = true
     const gen = generation.current
     const next = current.page + 1
@@ -208,13 +272,22 @@ export function useInfiniteCatalog(base) {
       .then((data) => {
         if (gen !== generation.current) return
         setState((value) => {
-          const seen = new Set(value.games.map((game) => String(game.id ?? game.code ?? '')))
-          const fresh = (data.games || []).filter((game) => !seen.has(String(game.id ?? game.code ?? '')))
+          const seen = new Set(value.games.map(gameKeyOf))
+          const fresh = usableGames(data.games).filter((game) => {
+            const key = gameKeyOf(game)
+            return !key || !seen.has(key)
+          })
+          const reportedPage = Number(data.page) || next
+          // A page that reports the page it was asked for or adds nothing is not progress: stop, instead of asking the
+          // same page again whenever the sentinel comes back into view.
+          if (!fresh.length || reportedPage <= value.page) {
+            return { ...value, pages: Math.max(1, value.page), loadingMore: false, moreError: null }
+          }
           return {
             ...value,
             games: [...value.games, ...fresh],
-            page: Number(data.page) || next,
-            pages: Math.max(1, Number(data.pages) || value.pages),
+            page: reportedPage,
+            pages: Math.max(reportedPage, Number(data.pages) || value.pages),
             total: data.total ?? value.total,
             loadingMore: false,
             moreError: null,

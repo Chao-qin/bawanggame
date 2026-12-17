@@ -284,7 +284,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   )
   const games = useMemo(() => filterGames(all, query), [all, query])
   const searching = query.trim()
-  const paging = useInfiniteItems(games, `${kind}|${searching}`)
+  const paging = useInfiniteItems(games, `${kind}|${searching}`, searching ? '' : `library:${kind}`)
 
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
@@ -361,7 +361,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       <ListView loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
         items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={`${kind}|${searching}`}
         hasMore={firstReady && paging.hasMore} loadingMore={firstReady && paging.loadingMore} onLoadMore={paging.loadMore}
-        endText={games.length ? `已显示全部 ${games.length} 款` : '没有更多了'}
+        endText={`已显示全部 ${games.length} 款`}
         empty={searching
           ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
           : installable

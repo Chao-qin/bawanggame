@@ -909,6 +909,9 @@ export default function App() {
     if (lobbyTab && lobbyTab !== 'flash-store' && lobbyTab !== 'store') lastShelfTab.current = lobbyTab
   }, [lobbyTab])
   const scrolls = useRef({})
+  // Set while a restored offset is still being re-applied to a list whose first paint is shorter than its data.
+  const pendingRestore = useRef(null)
+  const cancelRestore = useRef(() => {})
   // Home, discover and me share the same scroll container with the library tabs, so each shell page keeps its own place.
   const scrollKey = lobbyTab || (homePage ? 'home' : discoverPage ? 'discover' : circlePage ? 'circle' : profilePage ? 'me' : null)
   useLayoutEffect(() => {
@@ -917,16 +920,51 @@ export default function App() {
       mainRef.current.blur()
       return undefined
     }
-    const restore = () => { mainRef.current.scrollTop = scrolls.current[scrollKey] || 0 }
+    const main = mainRef.current
+    const target = scrolls.current[scrollKey] || 0
+    let frame = 0
+    let timer = 0
+    let tries = 0
+    let stopped = false
+    const stop = () => { stopped = true; clearTimeout(timer); cancelAnimationFrame(frame) }
+    const cancel = () => {
+      if (pendingRestore.current === scrollKey) pendingRestore.current = null
+      stop()
+    }
+    const restore = () => {
+      if (stopped) return
+      main.scrollTop = target
+      // A list that fills from the network or local storage is shorter on its first paint; the browser clamps that
+      // first write. Try again for a moment so leaving a game does not land on the first chunk.
+      if (target > 0 && Math.abs(main.scrollTop - target) > 1 && tries < 30) {
+        tries += 1
+        timer = setTimeout(restore, 60)
+      } else if (pendingRestore.current === scrollKey) {
+        pendingRestore.current = null
+      }
+    }
+    if (target > 0) pendingRestore.current = scrollKey
     restore()
-    // A WebView can clamp the first write before the newly shown pane has its height; the next frame has it.
-    const frame = requestAnimationFrame(restore)
+    frame = requestAnimationFrame(restore)
+    main.addEventListener('pointerdown', cancel, { passive: true, once: true })
+    main.addEventListener('wheel', cancel, { passive: true, once: true })
+    main.addEventListener('touchstart', cancel, { passive: true, once: true })
+    main.addEventListener('keydown', cancel, { once: true })
+    cancelRestore.current = cancel
     // The page scrolls in here, not in the body: without the focus, page and arrow keys would scroll nothing.
-    if (!document.activeElement || document.activeElement === document.body) mainRef.current.focus({ preventScroll: true })
-    return () => cancelAnimationFrame(frame)
+    if (!document.activeElement || document.activeElement === document.body) main.focus({ preventScroll: true })
+    return () => {
+      stop()
+      if (pendingRestore.current === scrollKey) pendingRestore.current = null
+      if (cancelRestore.current === cancel) cancelRestore.current = () => {}
+      main.removeEventListener('pointerdown', cancel)
+      main.removeEventListener('wheel', cancel)
+      main.removeEventListener('touchstart', cancel)
+      main.removeEventListener('keydown', cancel)
+    }
   }, [scrollKey])
   const keepScroll = (event) => {
-    if (event.target === mainRef.current && mainRef.current.clientHeight && scrollKey) scrolls.current[scrollKey] = mainRef.current.scrollTop
+    if (event.target === mainRef.current && mainRef.current.clientHeight && scrollKey && pendingRestore.current !== scrollKey) scrolls.current[scrollKey] = mainRef.current.scrollTop
   }
 
   useEffect(() => {
@@ -1118,7 +1156,8 @@ export default function App() {
   // The scroll events that follow a flick can still be in flight when a tap leaves the page. Reading the container
   // at the moment of leaving keeps the page's place, which the tab or the game returns to.
   const rememberLobbyScroll = useCallback(() => {
-    if (lobbyTab && mainRef.current) scrolls.current[lobbyTab] = mainRef.current.scrollTop
+    // While a restored offset is still being re-applied, the container holds a clamped value, not the player's place.
+    if (lobbyTab && mainRef.current && pendingRestore.current !== lobbyTab) scrolls.current[lobbyTab] = mainRef.current.scrollTop
   }, [lobbyTab])
 
   // Tabs replace rather than push: a back gesture leaves the lobby instead of walking through every tab visited.
@@ -1126,6 +1165,7 @@ export default function App() {
     rememberLobbyScroll()
     // Tapping the tab already on screen returns it to the top, as a native tab bar does.
     if (id === tab && route.type === 'library' && mainRef.current) {
+      cancelRestore.current()
       scrolls.current[id] = 0
       mainRef.current.scrollTo({ top: 0, behavior: scrollBehavior() })
       return
