@@ -22,8 +22,11 @@ function HomeIcon(props) {
 
 function StoreIcon(props) {
   return <svg {...iconProps} {...props}>
-    <path d="M4 10.5h16v9.2H4zM3.5 10.5 5.4 4h13.2l1.9 6.5a2.7 2.7 0 0 1-4.6 1.9 2.7 2.7 0 0 1-3.9 0 2.7 2.7 0 0 1-3.9 0 2.7 2.7 0 0 1-4.6-1.9z" />
-    <path d="M8 19.7v-4.8h4v4.8" />
+    <path d="M6.5 8.5h11l1.2 11H5.3z" />
+    <path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" />
+    <path d="M9 13.5v3M7.5 15h3" />
+    <circle cx="15.2" cy="14.5" r=".7" fill="currentColor" stroke="none" />
+    <circle cx="16.8" cy="16" r=".7" fill="currentColor" stroke="none" />
   </svg>
 }
 
