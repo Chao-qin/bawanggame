@@ -111,6 +111,14 @@ function startCatalogue() {
   for (const kind of ['j2me', 'maopao', 'html5', 'libretro']) {
     fetchServerGames(kind).then((list) => mergeGames(list)).catch(() => {})
   }
+  onlineFetch('/__flash/catalog?page=1').then(async (response) => {
+    if (!response.ok) throw new Error(`Flash catalog HTTP ${response.status}`)
+    const body = await response.json()
+    mergeGames((body.games || []).filter((game) => game?.code && game?.name).map((game) => ({
+      kind: 'flash', file: game.code, name: game.name, vendor: 'Flash 商城', desc: '经典 Flash 小游戏',
+      size: Number(game.size) || 0, iconUrl: game.coverUrl || null, local: false, storeCode: game.code,
+    })))
+  }).catch(() => {})
   void mergeLocalGames()
   globalThis.window?.addEventListener?.('xiaochao:local-change', () => { void mergeLocalGames() })
 }
@@ -258,7 +266,22 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
     return game ? { row: null, game } : null
   }, [games, rows])
 
-  const recommended = useMemo(() => (games || []).filter((game) => game !== hero?.game).slice(0, 8), [games, hero])
+  const recommended = useMemo(() => {
+    const platformOrder = ['flash', 'j2me', 'maopao', 'html5', 'libretro']
+    const selected = []
+    const seen = new Set([hero?.game && `${hero.game.kind}:${hero.game.file}`].filter(Boolean))
+    for (const kind of platformOrder) {
+      let added = 0
+      for (const game of games || []) {
+        const key = `${game.kind}:${game.file}`
+        if (game.kind !== kind || seen.has(key)) continue
+        seen.add(key)
+        selected.push(game)
+        if (++added === 3) break
+      }
+    }
+    return selected
+  }, [games, hero])
   useEffect(() => { if (games?.length) setDailyState(ensureDaily(games)) }, [games])
   const dailyGame = useMemo(() => {
     if (!dailyState?.pickedKey) return games?.[0] || null
