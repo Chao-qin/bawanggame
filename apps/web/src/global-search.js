@@ -87,7 +87,9 @@ export async function askStores(term, { fetchImpl = onlineFetch, signal, deadlin
     try {
       const response = await withDeadline(Promise.resolve(fetchImpl(source.path(term), signal)), deadlineMs)
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const { games, total, pages } = readStoreGames(id, await response.json())
+      const body = await response.json()
+      if (!Array.isArray(body?.games)) throw new Error('Invalid catalogue response')
+      const { games, total, pages } = readStoreGames(id, body)
       return { id, label: source.label, games, total, pages, failed: false, cancelled: false }
     } catch (error) {
       // A query the player replaced is not a failure to show; one that timed out is.
@@ -98,6 +100,19 @@ export async function askStores(term, { fetchImpl = onlineFetch, signal, deadlin
   return groups.filter((group) => !group.cancelled)
 }
 
+/** A first page can establish an exact total, a lower bound, or no result yet. */
+export function deriveStoreSummary({ term, loading, offline, groups }, query) {
+  const pending = Boolean(query && (term !== query || loading))
+  const unavailable = !pending && offline
+  const answers = pending || unavailable ? [] : groups
+  const failed = answers.some((group) => group.failed)
+  const count = answers.reduce((sum, group) => sum + (group.failed ? 0 : group.total ?? group.games.length), 0)
+  const known = answers.length === Object.keys(STORE_SEARCH).length && !failed
+    && answers.every((group) => group.total != null || group.pages === 1)
+  const label = known ? String(count) : count > 0 ? count + '+' : '—'
+  return { pending, offline: unavailable, failed, count, known, label }
+}
+
 const STORE_PAUSE_MS = 350
 const STORE_TIMEOUT_MS = 12_000
 
@@ -106,13 +121,23 @@ const STORE_TIMEOUT_MS = 12_000
 export function useStoreSearch(query) {
   const term = String(query || '').trim()
   const [tick, setTick] = useState(0)
+  const [connected, setConnected] = useState(() => globalThis.navigator?.onLine !== false)
+  useEffect(() => {
+    const update = () => setConnected(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
   const [state, setState] = useState({ term: '', loading: false, offline: false, groups: [] })
   useEffect(() => {
     if (!term) {
       setState({ term: '', loading: false, offline: false, groups: [] })
       return undefined
     }
-    if (!onlineAvailable()) {
+    if (!connected || !onlineAvailable()) {
       setState({ term, loading: false, offline: true, groups: [] })
       return undefined
     }
@@ -128,8 +153,11 @@ export function useStoreSearch(query) {
       clearTimeout(pause)
       controller.abort()
     }
-  }, [term, tick])
-  return { ...state, retry: () => setTick((value) => value + 1) }
+  }, [term, tick, connected])
+  return { ...state, retry: () => {
+    setState({ term, loading: true, offline: false, groups: [] })
+    setTick((value) => value + 1)
+  } }
 }
 
 export const STORE_SEARCH_EVENT = 'xiaochao:store-search'

@@ -52,12 +52,12 @@ export function BPlusGameDetail({ game, onPlay, onBack, onOpenSaves }) {
       <Text size="meta" tone="muted">{[game.vendor, game.size ? sizeText(game.size) : '', game.local ? '本机' : '在线'].filter(Boolean).join(' · ')}</Text>
       <div className="bplusDetailActions">
         <Button color="primary" onClick={() => onPlay?.(game)}>{rows?.length ? '继续游戏' : '开始游戏'}</Button>
-        <Button fill="outline" onClick={() => setFavorite(toggleFavorite(game))}>{favorite ? '已收藏' : '想玩'}</Button>
+        <Button fill="outline" aria-pressed={favorite} onClick={() => setFavorite(toggleFavorite(game))}>{favorite ? '已收藏' : '想玩'}</Button>
         <Button fill="outline" onClick={onOpenSaves}>存档中心</Button>
       </div>
     </div>
-    <div className="bplusDetailTabs" role="tablist" aria-label="详情分栏">
-      {[['intro', '简介'], ['saves', `存档${rows?.length ? ` (${rows.length})` : ''}`], ['notes', '笔记'], ['ops', '操作']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'isActive' : ''} onClick={() => setTab(id)}>{label}</button>)}
+    <div className="bplusDetailTabs" role="group" aria-label="详情分栏">
+      {[['intro', '简介'], ['saves', `存档${rows?.length ? ` (${rows.length})` : ''}`], ['notes', '笔记'], ['ops', '操作']].map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? 'isActive' : ''} onClick={() => setTab(id)}>{label}</button>)}
     </div>
 
     {tab === 'intro' && <section className="bplusDetailSection">

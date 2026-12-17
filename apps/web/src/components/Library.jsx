@@ -6,7 +6,7 @@ import { copyText, copyTextDeferred } from '../clipboard.js'
 import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
 import { bundledFlashWithoutCopies } from '../flash-games.js'
 import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
-import { filterGames } from '../list.js'
+import { filterGames, PAGE_SIZE } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { copyShareLink, warmShortLink } from '../short-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
@@ -60,6 +60,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const server = useServerGames(kind)
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
   const local = useLocalJars(kind === 'j2me', localVersion)
+  const [consoleFilter, setConsoleFilter] = useState('all')
   const [query, setQuery] = useRemembered(`${kind}.query`, '')
   const [busy, setBusy] = useState(false)
   const [recent, setRecent] = useState([])
@@ -282,9 +283,13 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games),
     [kind, server.games, javaGames, localFlash.games],
   )
-  const games = useMemo(() => filterGames(all, query), [all, query])
+  const games = useMemo(() => {
+    const matches = filterGames(all, query)
+    return kind === 'libretro' && consoleFilter !== 'all' ? matches.filter((game) => game.system === consoleFilter) : matches
+  }, [all, query, kind, consoleFilter])
   const searching = query.trim()
-  const paging = useInfiniteItems(games, `${kind}|${searching}`)
+  const listKey = `${kind}|${searching}|${consoleFilter}`
+  const paging = useInfiniteItems(games, listKey)
 
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
@@ -333,9 +338,6 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
 
   return (
     <section className="library">
-      {!kind.endsWith('-store') && kind !== 'store' && <Text size="meta" tone="muted" className="libraryCounts">
-        {all.length} 款游戏 · {new Set(all.map((game) => game.kind)).size || '—'} 个平台 · {saveCount ?? '—'} 个存档
-      </Text>}
       <nav className="libraryQuickLinks" aria-label="更多">
         <a href="#/settings">设置</a>
         <a href="#/me">我的</a>
@@ -346,7 +348,12 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       </nav>
       <div className="libraryToolbar">
         <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
-        {installable && <div className="libraryToolbarActions">
+        <div className="libraryToolbarMeta">
+          <Text size="meta" tone="muted" className="libraryCounts" role="status">
+            {firstReady ? `${games.length} 款` : '正在读取游戏…'}
+            {saveCount > 0 && !searching ? ` · ${saveCount} 个存档` : ''}
+          </Text>
+          {installable && <div className="libraryToolbarActions">
           <Button size="small" fill="outline" disabled={busy || !localGames.length} onClick={backupLocalGames}>备份</Button>
           <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple data-library={kind} onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
@@ -355,13 +362,25 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
             if (selectMode) exitSelection()
             else setSelectMode(true)
           }}>{selectMode ? '取消' : '卸载'}</Button>
-        </div>}
+          </div>}
+        </div>
       </div>
+      {kind === 'libretro' && <div className="consoleCatalogue">
+        <div className="settingsChips" role="group" aria-label="经典主机类型">
+          {[['all', '全部'], ['nes', 'NES'], ['gb', 'GB'], ['gbc', 'GBC'], ['gba', 'GBA']].map(([id, label]) =>
+            <button key={id} type="button" className="uiChip" aria-pressed={consoleFilter === id} onClick={() => setConsoleFilter(id)}>{label}</button>)}
+        </div>
+        <nav aria-label="开放游戏目录">
+          <a href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Homebrew Hub</a>
+          <a href="https://github.com/gbadev-org/games" target="_blank" rel="noopener noreferrer">GBA Dev 目录</a>
+          <a href="/libretro-games/CREDITS.md" target="_blank" rel="noopener noreferrer">卡带来源与许可</a>
+        </nav>
+      </div>}
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
-      <ListView loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
-        items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={`${kind}|${searching}`}
+      <ListView grid={firstReady && paging.total <= 3 ? 'gameGrid libraryCompactGrid' : 'gameGrid'} loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
+        items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={listKey}
         hasMore={firstReady && paging.hasMore} loadingMore={firstReady && paging.loadingMore} onLoadMore={paging.loadMore}
-        endText={games.length ? `已显示全部 ${games.length} 款` : '没有更多了'}
+        endText={games.length > PAGE_SIZE ? `已显示全部 ${games.length} 款` : ''}
         empty={searching
           ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
           : installable

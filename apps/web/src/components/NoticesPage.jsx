@@ -20,9 +20,9 @@ export function NoticesPage() {
   if (!notices.entries.length) return <StateView state="empty" icon={<BrandMark />} title="还没有公告" description="维护和版本通知会出现在这里。" />
   return <div className="settingsPage">
     <div className="noticeFilterRow">
-      <div className="noticeFilters" role="tablist" aria-label="公告筛选">
-        <button type="button" role="tab" aria-selected={filter === 'all'} className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>全部</button>
-        <button type="button" role="tab" aria-selected={filter === 'unread'} className={filter === 'unread' ? 'on' : ''} onClick={() => setFilter('unread')}>未读 {unread ? `(${unread})` : ''}</button>
+      <div className="noticeFilters" role="group" aria-label="公告筛选">
+        <button type="button" aria-pressed={filter === 'all'} className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>全部</button>
+        <button type="button" aria-pressed={filter === 'unread'} className={filter === 'unread' ? 'on' : ''} onClick={() => setFilter('unread')}>未读 {unread ? `(${unread})` : ''}</button>
       </div>
       {unread > 0 && <Button size="mini" fill="none" onClick={notices.markAllRead}>全部已读</Button>}
     </div>

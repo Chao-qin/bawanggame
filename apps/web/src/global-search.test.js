@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { askStores, matchScore, readStoreGames, requestStoreSearch, searchGames, STORE_SEARCH, STORE_SEARCH_EVENT, takeStoreSearch } from './global-search.js'
+import { askStores, deriveStoreSummary, matchScore, readStoreGames, requestStoreSearch, searchGames, STORE_SEARCH, STORE_SEARCH_EVENT, takeStoreSearch } from './global-search.js'
 
 const game = (name, extra = {}) => ({ kind: 'flash', file: `${name}.swf`, name, vendor: '', desc: '', local: false, ...extra })
 
@@ -102,4 +102,29 @@ test('a store tab takes the waiting query once, and hears about it when already 
     delete globalThis.CustomEvent
     delete globalThis.window
   }
+})
+test('a pending or offline search keeps the store count unknown and discards stale answers', () => {
+  const groups = [{ games: [{ id: 'abc' }], total: 17, pages: 2 }]
+  const stale = deriveStoreSummary({ term: 'old', groups }, 'new')
+  const offline = deriveStoreSummary({ term: 'new', offline: true, groups }, 'new')
+  assert.deepEqual(stale, { pending: true, offline: false, failed: false, count: 0, known: false, label: '—' })
+  assert.deepEqual(offline, { pending: false, offline: true, failed: false, count: 0, known: false, label: '—' })
+})
+
+test('both empty answers are exact and one failed catalogue preserves the known lower bound', () => {
+  const empty = { games: [], total: null, pages: 1 }
+  const known = deriveStoreSummary({ term: 'q', groups: [empty, empty] }, 'q')
+  assert.equal(known.label, '0')
+  assert.equal(known.known, true)
+  const partial = deriveStoreSummary({
+    term: 'q', groups: [{ games: [{ id: 'x' }], total: null, pages: 2 }, { ...empty, failed: true }],
+  }, 'q')
+  assert.equal(partial.label, '1+')
+  assert.equal(partial.known, false)
+  assert.equal(partial.failed, true)
+})
+
+test('a 200 response without a catalogue is a failure instead of an empty answer', async () => {
+  const response = { ok: true, json: async () => ({ error: 'not_a_catalogue' }) }
+  assert.ok((await askStores('游戏', { fetchImpl: async () => response })).every((group) => group.failed))
 })

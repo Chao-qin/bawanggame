@@ -105,7 +105,7 @@ function catalogPage(path, page) {
 function catalogReason(error) {
   const aborted = error?.aborted || /abort/i.test(String(error?.name)) || /连接超时/.test(String(error?.message))
   if (aborted) return '连接超时'
-  if (/目录格式/.test(String(error?.message || ''))) return '目录格式不正确'
+  if (/^目录/.test(String(error?.message || ''))) return error.message
   return /^HTTP/.test(error?.message || '') ? error.message : readable(error, '网络不可用')
 }
 
@@ -114,14 +114,16 @@ async function readCatalog(path, signal) {
   if (!response.ok) throw new Error('HTTP ' + response.status)
   const data = await response.json()
   // A proxy or a stale static file can answer with an object; an object has no games to append.
-  if (!data || !Array.isArray(data.games)) throw new Error('目录格式不正确')
+  if (!Array.isArray(data?.games) || data.games.some((game) => !(game?.id || game?.code))) {
+    throw new Error('目录格式不正确')
+  }
   return data
 }
 
 /**
  * An online store's catalogue as an infinite list. Page 1 replaces the list; later pages append and keep the games that
  * already loaded. A page change (search/filter) resets; a refresh rereads page 1. `loadMore(true)` retries the last
- * failed page. One request is in flight at a time, with a short cooldown against a burst of sentinel callbacks.
+ * failed page. A single in-flight request absorbs repeated sentinel callbacks.
  */
 export function useInfiniteCatalog(base) {
   const online = onlineAvailable()
@@ -129,23 +131,19 @@ export function useInfiniteCatalog(base) {
   const [tick, setTick] = useState(0)
   const force = useRef(false)
   const generation = useRef(0)
-  const pageController = useRef(null)
   const moreController = useRef(null)
   const stateRef = useRef(state)
   stateRef.current = state
   const busy = useRef(false)
-  const lastLoad = useRef(0)
   const { wait, settle } = useWaiters()
 
   useEffect(() => {
     generation.current += 1
     const gen = generation.current
-    pageController.current?.abort()
-    moreController.current?.abort()
     busy.current = false
-    lastLoad.current = 0
     if (!online) {
       setState({ base, games: [], page: 0, pages: 1, total: null, loading: false, loadingMore: false, error: null, moreError: null })
+      settle(false)
       return undefined
     }
     const same = stateRef.current.base === base
@@ -153,7 +151,6 @@ export function useInfiniteCatalog(base) {
       ? { ...current, loading: true, error: null, moreError: null, loadingMore: false }
       : { base, games: [], page: 0, pages: 1, total: null, loading: true, loadingMore: false, error: null, moreError: null })
     const controller = new AbortController()
-    pageController.current = controller
     let timer = 0
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
@@ -179,17 +176,16 @@ export function useInfiniteCatalog(base) {
       if (gen === generation.current) generation.current += 1
       clearTimeout(timer)
       controller.abort()
+      moreController.current?.abort()
     }
   }, [online, base, tick])
+  useEffect(() => () => settle(false), [settle])
 
   const loadMore = useCallback((retry = false) => {
     const current = stateRef.current
-    if (!online || current.loading || current.loadingMore || busy.current) return
+    if (!online || current.base !== base || current.loading || current.error || current.loadingMore || busy.current) return
     if (!retry && current.moreError) return
     if (!(current.page > 0 && current.page < current.pages)) return
-    const now = Date.now()
-    if (!retry && now - lastLoad.current < 280) return
-    lastLoad.current = now
     busy.current = true
     const gen = generation.current
     const next = current.page + 1
@@ -200,16 +196,24 @@ export function useInfiniteCatalog(base) {
     let timer = 0
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
-        controller.abort()
         reject(new Error('连接超时'))
+        controller.abort()
       }, CATALOG_TIMEOUT_MS)
     })
+    const clear = () => clearTimeout(timer)
+    controller.signal.addEventListener('abort', clear, { once: true })
     Promise.race([readCatalog(catalogPage(base, next), controller.signal), timeout])
       .then((data) => {
         if (gen !== generation.current) return
+        if (data.page != null && Number(data.page) !== next) throw new Error('目录返回了错误的页码')
         setState((value) => {
           const seen = new Set(value.games.map((game) => String(game.id ?? game.code ?? '')))
-          const fresh = (data.games || []).filter((game) => !seen.has(String(game.id ?? game.code ?? '')))
+          const fresh = data.games.filter((game) => {
+            const id = String(game.id ?? game.code)
+            if (seen.has(id)) return false
+            seen.add(id)
+            return true
+          })
           return {
             ...value,
             games: [...value.games, ...fresh],
@@ -226,7 +230,8 @@ export function useInfiniteCatalog(base) {
         setState((value) => ({ ...value, loadingMore: false, moreError: `加载更多失败（${catalogReason(error)}）` }))
       })
       .finally(() => {
-        clearTimeout(timer)
+        clear()
+        controller.signal.removeEventListener('abort', clear)
         if (gen === generation.current) busy.current = false
       })
   }, [base, online])

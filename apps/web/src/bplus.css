@@ -904,16 +904,20 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusHeroLoading { min-height: 220px; background: linear-gradient(90deg, var(--ui-raised), var(--ui-surface), var(--ui-raised)); background-size: 200% 100%; animation: bplusShimmer var(--ui-motion-loop) var(--ui-ease-constant) infinite; }
 
 /* B+ banner carousel: one slide at a time, dots and swipe, auto-advance unless paused or reduced motion. */
-.bplusCarousel { position: relative; border-radius: 26px; }
+.bplusCarousel { position: relative; border-radius: 26px; --recommendation-height: clamp(208px, 53vw, 228px); }
+@media (min-width: 768px) { .bplusCarousel { --recommendation-height: 216px; } }
+@media (min-width: 1024px) and (min-height: 600px) { .bplusCarousel { --recommendation-height: clamp(228px, 18vw, 264px); } }
 .bplusCarouselViewport {
   position: relative;
   overflow: hidden;
-  max-height: 340px; /* one editorial strip, never a full screen even if an ancestor tries to stretch the track */
+  block-size: var(--recommendation-height);
   border-radius: 26px;
   box-shadow: 0 18px 36px rgb(5 24 30 / .22);
 }
-.bplusCarouselTrack { display: flex; will-change: transform; }
-.bplusCarousel .bplusHero { flex: 0 0 100%; min-width: 100%; border-radius: 0; box-shadow: none; }
+.bplusCarouselTrack { display: flex; block-size: 100%; will-change: transform; }
+.bplusCarousel .bplusHero { flex: 0 0 100%; block-size: 100%; min-height: 0; min-width: 100%; border-radius: 0; box-shadow: none; }
+.bplusCarousel .bplusHeroTitle,
+.bplusCarousel .bplusHeroSub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 
 /* Wide brand lockup: the tagline fills the space above the trim instead of leaving a bare gap. */
 @media (min-width: 1024px) and (min-height: 600px) {
@@ -1010,7 +1014,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 /* A portrait poster fills the tile: cropping beats letterboxing a poster that already carries its own title. */
 /* Phones keep the card compact: the art sits inside the banner instead of bleeding past its rounded corner. */
 @media (max-width: 767px) {
-  .bplusCarousel .bplusHero { min-height: 0; gap: 14px; padding: 18px; }
+  .bplusCarousel .bplusHero { min-height: 0; gap: 12px; padding: 16px 16px 42px; }
   .bplusHeroBody { gap: 6px; }
   .bplusHeroTitle { font-size: 27px; }
   .bplusHeroSub { font-size: 11px; }
@@ -1243,7 +1247,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusNewGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Tablet hero: shorter and narrower than the desktop stage, with a touch-sized play circle. */
   .bplusCarouselViewport { border-radius: 22px; }
-  .bplusCarousel .bplusHero { min-height: 190px; gap: 20px; padding: 20px 22px; }
+  .bplusCarousel .bplusHero { min-height: 0; gap: 20px; padding: 20px 22px 48px; }
   .bplusHeroBody { gap: 7px; }
   .bplusHeroTitle { font-size: 30px; }
   .bplusHeroSub { font-size: 10.5px; max-width: 32ch; }
@@ -1425,7 +1429,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusSearchGrid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   /* Desktop hero: a wide stage, a 68px title and a 338px cover, with room for the copy beside it. */
   .bplusCarouselViewport { border-radius: 24px; }
-  .bplusCarousel .bplusHero { grid-template-columns: minmax(0, 1fr) auto auto; min-height: clamp(220px, 18vw, 260px); gap: 32px; padding: 24px 30px; padding-right: 64px; }
+  .bplusCarousel .bplusHero { grid-template-columns: minmax(0, 1fr) auto auto; min-height: 0; gap: 32px; padding: 20px 30px 44px; padding-right: 64px; }
   .bplusHeroBody { gap: 9px; }
   .bplusHeroTitle { font-size: clamp(32px, 3vw, 40px); }
   .bplusHeroSub { font-size: 12px; line-height: 1.55; max-width: 40ch; }
@@ -1450,13 +1454,13 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   position: absolute;
   z-index: 3;
   left: 50%;
-  bottom: 6px;
+  bottom: 0;
   display: flex;
   justify-content: center;
   gap: 0;
   transform: translateX(-50%);
 }
-.bplusCarouselDots button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: transparent; }
+.bplusCarouselDots button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
 .bplusCarouselDots button::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 999px; background: rgb(255 255 255 / .34); transition: width var(--ui-motion-base) var(--ui-ease-standard), background var(--ui-motion-base) var(--ui-ease-standard); }
 .bplusCarouselDots button.on::before { width: 20px; background: #f7fff9; }
 .bplusCarouselDots button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 999px; }
@@ -1643,7 +1647,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusProfileSide .adm-button { min-width: 44px; min-height: 44px; color: var(--ui-accent); font-weight: 700; }
 
 /* The carousel follows the finger; vertical swipes still scroll the page. */
-.bplusCarouselViewport { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.bplusCarouselViewport { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .bplusCarouselViewport img { -webkit-user-drag: none; }
 
 /* Phone navigation is a real bottom bar, not a floating pill over the last card. */
@@ -1801,3 +1805,51 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 @media (max-width: 767px) {
   .appShell.bplus.has-subpage { display: none; }
 }
+
+.storeReturnSearch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+  padding-inline: var(--ui-space-2);
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-accent);
+  font: inherit;
+  font-weight: 650;
+}
+.storeReturnSearch:active { background: var(--ui-accent-soft); }
+.searchStoreGo { display: inline-grid; place-items: center; }
+
+.libraryToolbarMeta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; }
+.libraryToolbarMeta > .libraryCounts { margin: 0 4px; padding: 8px 0; }
+.libraryToolbarMeta .libraryToolbarActions { margin-inline-start: auto; gap: 4px; }
+.libraryToolbarMeta .libraryToolbarActions > * { min-width: 44px; }
+.libraryToolbarMeta .libraryToolbarActions .adm-button-fill-outline { border-color: transparent; color: var(--ui-text); }
+.library .libraryCompactGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 8px; }
+.library .libraryCompactGrid .card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 12px;
+  min-height: 76px;
+  padding: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  text-align: start;
+}
+.library .libraryCompactGrid .card .gameArtwork { width: 56px; max-width: 100%; border-radius: 10px; box-shadow: none; }
+.library .libraryCompactGrid .card .gameEntryInfo { padding: 0; min-width: 0; }
+.library .libraryCompactGrid .cardSelected { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+@media (min-width: 360px) and (max-width: 479px) {
+  .library .gameGrid:not(.libraryCompactGrid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.consoleCatalogue { display: grid; gap: 4px; margin: 0 0 12px; }
+.consoleCatalogue .uiChip { min-height: 44px; }
+.consoleCatalogue .uiChip[aria-pressed="true"] { background: var(--ui-accent); color: var(--ui-accent-ink); }
+.consoleCatalogue nav { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.consoleCatalogue nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-accent); font-size: 12px; }

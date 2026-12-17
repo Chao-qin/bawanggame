@@ -13,6 +13,10 @@ import {
   startRuffleFrameRelay,
 } from './flash-share.js'
 import { waitForAudioTrack } from './flash-audio.js'
+import { useNativeBack } from '../native-back.js'
+import { copyText } from '../clipboard.js'
+import { serviceOrigin } from '../service-origin.js'
+import { readProfile } from '../profile.js'
 import './flash-share.css'
 
 const savedName = () => {
@@ -32,6 +36,8 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
   const [lastKey, setLastKey] = useState('')
   const [error, setError] = useState('')
   const [wsRelay, setWsRelay] = useState(false)
+  const [inviteNotice, setInviteNotice] = useState('')
+  const startTimer = useRef(0)
   const socket = useRef(null)
   const links = useRef(new Map())
   const stream = useRef(null)
@@ -116,16 +122,29 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
   }
   const stop = () => {
     send({ t: 'bye' })
-    socket.current?.close()
+    const ws = socket.current
     socket.current = null
+    ws?.close()
+    clearTimeout(startTimer.current)
     closePeers()
     setStatus('idle')
     setRoom('')
+    setInviteNotice('')
+    setError('')
+    setWsRelay(false)
     setPeers([])
     setRequests([])
     setLastKey('')
   }
-  useEffect(() => () => { socket.current?.close(); closePeers() }, [])
+  useEffect(() => () => {
+    clearTimeout(startTimer.current)
+    const ws = socket.current
+    socket.current = null
+    ws?.close()
+    closePeers()
+  }, [])
+
+  useNativeBack(status !== 'idle', stop, { escape: true })
 
   const handleLinkState = (id, state) => {
     const link = links.current.get(id)
@@ -142,13 +161,29 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
     }
   }
 
-  const start = async () => {
-    await loadFlashIceServers()
-    if (!canShareFlash(playerElement) && !canRelayFlash(playerElement)) { setError('游戏画面还没有准备好，稍后再试'); return }
+  const start = () => {
+    if (socket.current) return
+    if (!canShareFlash(playerElement) && !canRelayFlash(playerElement)) {
+      setError('游戏画面还没有准备好，稍后再试。')
+      setStatus('error')
+      return
+    }
     setError('')
     setStatus('connecting')
-    const ws = new WebSocket(flashPlayUrl({ mode: 'create', name: savedName() || 'Host' }))
+    let ws
+    try { ws = new WebSocket(flashPlayUrl({ mode: 'create', name: savedName() || readProfile().name })) } catch {
+      setError('无法打开共享连接。')
+      setStatus('error')
+      return
+    }
     socket.current = ws
+    const fail = (problem) => {
+      if (socket.current !== ws) return
+      stop()
+      setError(problem)
+      setStatus('error')
+    }
+    startTimer.current = setTimeout(() => fail('创建房间超时，请检查网络。'), 12_000)
     // Data-plane play does not cross this socket. A minute ping keeps the room alive for long sessions; the server
     // refreshes its 30-minute TTL on any authenticated message.
     const keepAlive = setInterval(() => {
@@ -156,9 +191,11 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
     }, 60 * 1000)
     ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', pass: '', gameId: game.file }))
     ws.onmessage = async (event) => {
+      if (socket.current !== ws) return
       const message = readPlayMessage(event.data)
       if (!message) return
       if (message.type === 'ready' && message.role === 'host') {
+        clearTimeout(startTimer.current)
         setRoom(message.room)
         setStatus('sharing')
         return
@@ -180,12 +217,23 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
         } catch { /* the guest may have left mid-negotiation */ }
         return
       }
-      if (message.type === 'error') { setError(message.message); setStatus('error'); ws.close() }
+      if (message.type === 'error') fail(message.message)
     }
-    ws.onerror = () => { setError('共享控制服务连接失败'); setStatus('error') }
+    ws.onerror = () => fail('共享服务连接失败，请检查网络。')
     ws.onclose = () => {
       clearInterval(keepAlive)
-      if (socket.current === ws) { socket.current = null; setStatus((value) => (value === 'error' ? value : 'idle')) }
+      fail('房间连接已断开。你可以重新创建房间。')
+    }
+  }
+
+  const copyInvite = async () => {
+    try {
+      const url = new URL('/', serviceOrigin() || window.location.origin)
+      url.hash = '/flash-room?room=' + encodeURIComponent(room)
+      await copyText(url.href)
+      setInviteNotice('邀请链接已复制')
+    } catch {
+      setInviteNotice('复制失败，请手动把房间号发给朋友。')
     }
   }
 
@@ -245,13 +293,15 @@ export function FlashSharePanel({ game, playerElement, audioStream }) {
   if (status === 'idle') {
     return <button type="button" className="flashShareStart" onClick={start} aria-label="共享联机">共享</button>
   }
-  return <section className="flashSharePanel" role="dialog" aria-label="共享联机">
+  return <section className="flashSharePanel" role="region" aria-label="共享联机">
     <header>
       <strong>共享联机</strong>
       <Button size="mini" fill="outline" onClick={stop}>结束</Button>
     </header>
     {status === 'connecting' && <p>正在创建房间…</p>}
-    {room && <p className="flashShareRoom">房间号 <b>{room}</b></p>}
+    {room && <div className="flashShareRoom"><span>房间号 <b>{room}</b></span><Button size="small" fill="outline" onClick={copyInvite}>复制邀请</Button></div>}
+    {inviteNotice && <p className="flashShareHint" role="status">{inviteNotice}</p>}
+    {status === 'error' && <Button color="primary" size="small" onClick={start}>重新创建</Button>}
     {error && <p className="flashShareError" role="alert">{error}</p>}
     {requests.map((request) => <div className="flashShareRequest" key={request.id}>
       <span>{request.name} 请求加入</span>

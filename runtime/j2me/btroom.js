@@ -155,6 +155,12 @@ var BtRoom = (function () {
   }
 
   function ask(r, error, attempt) {
+    if (!r) {
+      try {
+        var saved = JSON.parse(sessionStorage.getItem('xiaochao.java-room-handoff') || 'null');
+        if (saved && saved.expiresAt > Date.now() && (saved.mode === 'join' || saved.mode === 'near')) r = saved;
+      } catch (e) {}
+    }
     if (r) {
       mode = r.mode;
       form.name = r.name || form.name;
@@ -188,6 +194,13 @@ var BtRoom = (function () {
     render();
     done.attempt({ mode: mode, room: mode === "near" ? "" : f.room, pass: mode === "near" ? "" : f.pass, net: mode === "create" ? f.net : "auto", name: form.name }).then(function () {
       remember(form.name);
+      try {
+        var key = 'xiaochao.java-room-handoff';
+        if (sessionStorage.getItem(key)) {
+          sessionStorage.removeItem(key);
+          window.parent.dispatchEvent(new Event('xiaochao:java-room-joined'));
+        }
+      } catch (e) {}
       busy = false;
       close(true);
     }, function (msg) {

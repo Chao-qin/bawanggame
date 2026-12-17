@@ -6,6 +6,7 @@ import { createRuntimeSession, loadClassicInOrder, loadStyle } from './loadScrip
 import { cleanupRuntimeArtifacts } from './cleanup.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { claimRuntimeDocument, RUNTIME_ALREADY_BOOTED } from './runtime-boot.js'
+import { serviceOrigin } from '../service-origin.js'
 import { downloads } from '../downloads.js'
 import { runtimeInputBridge } from './RuntimeKeypad.jsx'
 import { useRuntimeHost } from './use-runtime-host.js'
@@ -114,6 +115,7 @@ export function J2MEPlayer({ game, onExit, onReady }) {
           if (!alive || !session.active) throw new Error('运行时已退出')
         }
         await Promise.all(styles.map((src) => loadStyle(src, session)))
+        window.__XIAOCHAO_SERVICE_ORIGIN__ = serviceOrigin()
         await loadClassicInOrder(scripts, session, (done, total) => {
           if (alive) setProgress({ done, total })
         })

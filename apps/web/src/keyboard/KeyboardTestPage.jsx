@@ -46,14 +46,13 @@ export function KeyboardTestPage() {
         <span className="keyboardLayoutCount">{layout.keys.length} 个按键</span>
       </header>
 
-      <div className="keyboardCategoryTabs" role="tablist" aria-label="键盘类别">
+      <div className="keyboardCategoryTabs" role="group" aria-label="键盘类别">
         {categories.map((item) => (
           <button
             key={item.id}
             id={`keyboard-category-${item.id}`}
             type="button"
-            role="tab"
-            aria-selected={category === item.id}
+            aria-pressed={category === item.id}
             className={category === item.id ? 'keyboardCategoryActive' : ''}
             onClick={() => selectCategory(item.id)}
           >

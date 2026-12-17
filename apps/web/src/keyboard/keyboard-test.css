@@ -43,7 +43,7 @@
   font-size: 13px;
   cursor: pointer;
 }
-.keyboardCategoryTabs button[aria-selected="true"] {
+.keyboardCategoryTabs button[aria-pressed="true"] {
   background: var(--ui-accent-soft);
   color: var(--ui-accent);
 }

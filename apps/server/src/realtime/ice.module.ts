@@ -53,7 +53,7 @@ export function iceServersFromEnv(env: NodeJS.ProcessEnv = process.env, now = Da
 class IceController {
   @All('__ice')
   ice(@Res() res: ServerResponse) {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' })
     res.end(JSON.stringify({ iceServers: iceServersFromEnv() }))
   }
 }

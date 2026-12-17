@@ -9,7 +9,7 @@
   background: var(--ui-raised);
 }
 .loginTabs button {
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   border-radius: 10px;
   background: none;
@@ -26,7 +26,7 @@
 
 .loginForm { display: grid; gap: 14px; }
 .loginField { position: relative; display: grid; gap: 6px; }
-.loginField > span { color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+.loginField > label { color: var(--ui-muted); font-size: 12px; font-weight: 700; }
 .loginField input {
   width: 100%;
   min-height: 48px;
@@ -94,3 +94,7 @@
 .loginFacts b { font-size: 13px; font-weight: 780; }
 .loginFacts small { color: var(--ui-muted); font-size: 11.5px; line-height: 1.5; }
 .loginActions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.loginPage { max-width: 520px; margin-inline: auto; }
+.loginIntro h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.loginIntro p { margin: 6px 0 0; color: var(--ui-muted); font-size: 14px; line-height: 1.5; }

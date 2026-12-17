@@ -23,12 +23,12 @@ const bytesText = (bytes) => {
 function SettingRow({ title, hint, label, children }) {
   return <div className="settingsRow">
     <div className="settingsRowText"><b>{title}</b>{hint && <small>{hint}</small>}</div>
-    <div className="settingsChoice" role="radiogroup" aria-label={label || title}>{children}</div>
+    <div className="settingsChoice" role="group" aria-label={label || title}>{children}</div>
   </div>
 }
 
 function Choice({ checked, disabled = false, onClick, children }) {
-  return <button type="button" role="radio" aria-checked={checked} className={checked ? 'isOn' : ''}
+  return <button type="button" aria-pressed={checked} className={checked ? 'isOn' : ''}
     disabled={disabled} onClick={onClick}>{children}</button>
 }
 
@@ -101,11 +101,11 @@ export function SettingsPage({ onOpenSaves, onOpenProfile, onOpenBackup, onOpenP
     </section>
 
     <SurfaceCard padding="none" className="settingsLinks">
-      <ListRow title="存档中心" subtitle="查看、导出、导入三套存档" actions={<button type="button" className="settingsChevron" aria-label="打开存档中心" onClick={onOpenSaves}>›</button>} />
-      <ListRow title="备份与恢复" subtitle="本机备份包、导入预览与云备份状态" actions={<button type="button" className="settingsChevron" aria-label="打开备份与恢复" onClick={onOpenBackup}>›</button>} />
-      <ListRow title="我的 / 设备" subtitle="本机玩家、存储和设备信息" actions={<button type="button" className="settingsChevron" aria-label="打开我的与设备" onClick={onOpenProfile}>›</button>} />
-      <ListRow title="隐私说明" subtitle="本机数据、匿名统计与第三方资源" actions={<button type="button" className="settingsChevron" aria-label="打开隐私说明" onClick={onOpenPrivacy}>›</button>} />
-      <ListRow title="关于与更新" subtitle="版本、构建与开源许可" actions={<button type="button" className="settingsChevron" aria-label="打开关于与更新" onClick={onOpenAbout}>›</button>} />
+      <ListRow as="button" type="button" className="settingsLink" title="存档中心" subtitle="查看、导出、导入三套存档" onClick={onOpenSaves} actions={<span className="settingsChevron" aria-hidden="true">›</span>} />
+      <ListRow as="button" type="button" className="settingsLink" title="备份与恢复" subtitle="本机备份包、导入预览与云备份状态" onClick={onOpenBackup} actions={<span className="settingsChevron" aria-hidden="true">›</span>} />
+      <ListRow as="button" type="button" className="settingsLink" title="我的 / 设备" subtitle="本机玩家、存储和设备信息" onClick={onOpenProfile} actions={<span className="settingsChevron" aria-hidden="true">›</span>} />
+      <ListRow as="button" type="button" className="settingsLink" title="隐私说明" subtitle="本机数据、匿名统计与第三方资源" onClick={onOpenPrivacy} actions={<span className="settingsChevron" aria-hidden="true">›</span>} />
+      <ListRow as="button" type="button" className="settingsLink" title="关于与更新" subtitle="版本、构建与开源许可" onClick={onOpenAbout} actions={<span className="settingsChevron" aria-hidden="true">›</span>} />
       <ListRow title="本机存储" subtitle={storage ? `已用 ${bytesText(storage.usage)} / 可用 ${bytesText(storage.quota)}` : '读取中…'} meta="存档随站点数据清除" />
     </SurfaceCard>
 

@@ -6,6 +6,30 @@
       "system": "nes",
       "core": "fceumm",
       "description": "V2 的 libretro 合同测试卡带：方向键/A 改变计数，计数写入电池存档。"
+    },
+    {
+      "file": "dmg-acid2.gb",
+      "name": "Acid2 显示测试",
+      "system": "gb",
+      "core": "mgba",
+      "developer": "Matt Currie",
+      "description": "Game Boy 单色显示测试卡带。"
+    },
+    {
+      "file": "cgb-acid2.gbc",
+      "name": "Acid2 彩色显示测试",
+      "system": "gbc",
+      "core": "mgba",
+      "developer": "Matt Currie",
+      "description": "Game Boy Color 的背景和图层显示测试卡带。"
+    },
+    {
+      "file": "stripes.gba",
+      "name": "Stripes 显示测试",
+      "system": "gba",
+      "core": "mgba",
+      "developer": "jsmolka",
+      "description": "Game Boy Advance 显示条纹和扫描线的测试卡带。"
     }
   ]
 }

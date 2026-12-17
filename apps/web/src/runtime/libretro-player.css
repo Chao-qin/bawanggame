@@ -12,12 +12,3 @@
   display: block;
   background: #05080d;
 }
-.libretroError,
-.libretroFailure {
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  color: var(--ui-danger, #ff7b7b);
-  text-align: center;
-  font-size: var(--ui-font-meta-size, 12px);
-}

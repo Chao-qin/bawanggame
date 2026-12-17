@@ -3,8 +3,10 @@ import { useEffect, useRef } from 'react'
 import { useNativeBack } from '../native-back.js'
 import { usePopupOpen } from '../popup-open.js'
 
-const FOCUSABLE = 'button, input, select, textarea, [tabindex="0"]'
-const reachable = (node) => !node.disabled && node.offsetParent !== null && !(node.type === 'radio' && !node.checked)
+const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
+const reachable = (node) => node.tabIndex >= 0 && !node.matches(':disabled, [aria-disabled="true"]')
+  && Boolean(node.getClientRects().length) && !node.closest('[inert], [hidden], [aria-hidden="true"]')
+  && getComputedStyle(node).visibility === 'visible'
 
 /** Whether something is being asked (use-confirm.js): the question has the focus and Tab, and gives them back itself. */
 export const question = { open: false }
@@ -23,9 +25,13 @@ export function focusPage(preferred) {
 
 /** Keeps Tab inside `box`, whichever of its elements has the focus. */
 export function keepTab(event, box) {
-  if (event.key !== 'Tab' || !box) return
+  if (event.key !== 'Tab' || event.defaultPrevented || !box) return
   const nodes = [...box.querySelectorAll(FOCUSABLE)].filter(reachable)
   const at = document.activeElement
+  // A nested picker or selection popup handles its own keyboard navigation.
+  const activePopup = at?.closest('.adm-popup, .adm-center-popup')
+  if (activePopup && !box.contains(at) && activePopup !== box.closest('.adm-popup, .adm-center-popup')) return
+  if (!nodes.length) { event.preventDefault(); box.focus({ preventScroll: true }); return }
   const edge = event.shiftKey ? nodes[0] : nodes[nodes.length - 1]
   if (box.contains(at) && at !== edge && !(event.shiftKey && at === box)) return
   event.preventDefault()

@@ -1,3 +1,5 @@
+import { serviceOrigin } from '../service-origin.js'
+
 // WebRTC data plane for Flash shared control. The host captures the Ruffle canvas and sends one peer connection per
 // approved guest; the first DataChannel carries keyboard events from that guest into the one running movie.
 const CHANNEL = 'xiaochao-keys'
@@ -12,7 +14,7 @@ export function flashIceServers() {
 /** Reads the deployment's STUN/TURN list from the app origin; a failed request keeps the default STUN. */
 export async function loadFlashIceServers(fetchImpl = (...args) => fetch(...args)) {
   try {
-    const response = await fetchImpl('/__ice', { headers: { accept: 'application/json' } })
+    const response = await fetchImpl(serviceOrigin() + '/__ice', { headers: { accept: 'application/json' } })
     if (!response.ok) return flashIceServers()
     const body = await response.json()
     if (Array.isArray(body?.iceServers) && body.iceServers.length) globalThis.__XIAOCHAO_ICE_SERVERS__ = body.iceServers
@@ -170,11 +172,16 @@ export async function acceptGuestOffer({ sdp, send, onStream, onState }) {
     if (event.candidate) send({ type: 'candidate', candidate: event.candidate.toJSON() })
   }
   pc.onconnectionstatechange = () => onState?.(pc.connectionState)
-  await pc.setRemoteDescription(sdp)
-  const answer = await pc.createAnswer()
-  await pc.setLocalDescription(answer)
-  send({ type: 'answer', sdp: pc.localDescription })
-  return { pc, channel, close: () => pc.close() }
+  try {
+    await pc.setRemoteDescription(sdp)
+    const answer = await pc.createAnswer()
+    await pc.setLocalDescription(answer)
+    send({ type: 'answer', sdp: pc.localDescription })
+    return { pc, channel, close: () => pc.close() }
+  } catch (error) {
+    pc.close()
+    throw error
+  }
 }
 
 export async function acceptAnswer(pc, sdp) {

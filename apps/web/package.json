@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@emulatorjs/core-fceumm": "4.2.3",
+    "@emulatorjs/core-mgba": "4.2.3",
     "@emulatorjs/emulatorjs": "4.2.3",
     "@ruffle-rs/ruffle": "0.8.0",
     "antd-mobile": "5.43.0",

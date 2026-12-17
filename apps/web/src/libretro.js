@@ -6,7 +6,7 @@ export const LIBRETRO_AT_PREFIX = 'xiaochao.libretro.at.'
 
 export function libretroFile(file) {
   if (typeof file !== 'string' || !file || file.startsWith('/') || file.includes('\\') || file.includes('..')) return null
-  if (!/^[\w.-]+\.(nes|fds|unf|sfc|smc|gb|gbc|gba|md|gen|sms|gg)$/i.test(file)) return null
+  if (!/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(file)) return null
   return file
 }
 

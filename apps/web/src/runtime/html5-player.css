@@ -12,13 +12,6 @@
   display: block;
   background: #0b1119;
 }
-.html5StageError {
-  place-items: center;
-  color: var(--ui-muted);
-  font-size: var(--ui-font-body-size, 15px);
-  padding: 24px;
-  text-align: center;
-}
 .html5Notice {
   position: absolute;
   inset-inline: 12px;

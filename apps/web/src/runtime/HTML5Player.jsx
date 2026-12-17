@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { html5FileUrl, html5Sandbox, html5SaveKey, readHtml5Message, readHtml5Save, writeHtml5Save, HTML5_APP_SOURCE } from '../html5.js'
+import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { isEmbeddedHost } from '../online.js'
 import './html5-player.css'
 
@@ -10,6 +11,7 @@ const storage = () => { try { return window.localStorage } catch { return null }
 export function HTML5Player({ game, onExit }) {
   const frame = useRef(null)
   const [status, setStatus] = useState('loading')
+  const [attempt, setAttempt] = useState(0)
   const [notice, setNotice] = useState('')
   const [origin, setOrigin] = useState('')
   const [originKnown, setOriginKnown] = useState(false)
@@ -17,13 +19,18 @@ export function HTML5Player({ game, onExit }) {
 
   useEffect(() => {
     let alive = true
+    const controller = new AbortController()
     // The APK has no /__html5 route: its games are same-origin assets and the sandbox provides isolation.
     if (isEmbeddedHost()) { setOriginKnown(true); return () => { alive = false } }
-    fetch('/__html5', { method: 'HEAD' })
+    const timeout = setTimeout(() => controller.abort(), 8_000)
+    fetch('/__html5', { method: 'HEAD', signal: controller.signal })
       .then((response) => { if (alive) setOrigin(response.headers.get('x-html5-origin') || '') })
       .catch(() => {})
-      .finally(() => { if (alive) setOriginKnown(true) })
-    return () => { alive = false }
+      .finally(() => {
+        clearTimeout(timeout)
+        if (alive) setOriginKnown(true)
+      })
+    return () => { alive = false; clearTimeout(timeout); controller.abort() }
   }, [game.file])
 
   useEffect(() => {
@@ -51,18 +58,29 @@ export function HTML5Player({ game, onExit }) {
     return () => window.removeEventListener('message', receive)
   }, [game.file, onExit, src])
 
-  if (!originKnown) return <div className="html5Stage html5StageError" role="status">正在确认游戏来源…</div>
-  if (!src) return <div className="html5Stage html5StageError" role="alert">这个 HTML5 游戏的入口无效。</div>
+  useEffect(() => {
+    if (!src || status !== 'loading') return undefined
+    const timeout = setTimeout(() => setStatus('failed'), 25_000)
+    return () => clearTimeout(timeout)
+  }, [src, status, attempt])
+
+  if (!originKnown) return <RuntimeLoading label="正在确认游戏来源…" />
+  if (!src) return <RuntimeFailure message="这个 HTML5 游戏的入口无效。" onAction={null} onLeave={onExit} />
+  const retry = () => { setStatus('loading'); setAttempt((value) => value + 1) }
   return <div className="html5Stage" data-status={status}>
-    <iframe
+    {status !== 'failed' && <iframe
+      key={attempt}
       ref={frame}
       className="html5Frame"
       title={game.name || 'HTML5 游戏'}
       src={src}
       sandbox={html5Sandbox(origin, window.location.origin)}
       allow="gamepad; fullscreen"
-      onLoad={() => setStatus('loaded')}
-    />
+      onLoad={() => setStatus((current) => current === 'loading' ? 'loaded' : current)}
+      onError={() => setStatus('failed')}
+    />}
+    {status === 'loading' && <RuntimeLoading label="正在打开游戏…" />}
+    {status === 'failed' && <RuntimeFailure message="游戏窗口未能加载，请检查网络后重试。" onAction={retry} onLeave={onExit} />}
     {notice && <p className="html5Notice" role="alert">{notice}</p>}
   </div>
 }

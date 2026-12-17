@@ -68,3 +68,10 @@
 }
 .welcomeSkip:active { color: var(--ui-text); }
 .welcomeError { margin: 0; color: var(--ui-danger); font-size: 12.5px; }
+
+
+.welcomeChoiceCard { max-width: min(400px, 100%); }
+.welcomeChoiceCard:focus { outline: none; }
+.welcomeChoices { display: grid; gap: 10px; margin-top: 18px; }
+.welcomeChoices > .adm-button, .welcomeChoices > .welcomeSkip { min-height: 44px; }
+.welcomeChoices > .welcomeSkip { justify-self: center; }

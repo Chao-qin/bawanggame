@@ -3,7 +3,7 @@ import { ArrowsAltOutline, LeftOutline, SearchOutline, SetOutline, ShrinkOutline
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { prefetchServerGames } from './lobby-data.js'
-import { refreshAccount } from './account.js'
+import { ACCOUNT_CHANGE_EVENT, ACCOUNT_KEY, readAccount, refreshAccount } from './account.js'
 import { LoginPage } from './components/LoginPage.jsx'
 import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
 import { MrpPlayer } from './runtime/MrpPlayer.jsx'
@@ -139,6 +139,8 @@ function exitFullscreen() {
 
 function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const [confirming, setConfirming] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [fullscreenProblem, setFullscreenProblem] = useState('')
   // A save slot was read: a frame reloads its document (the slot is applied at start), the Flash player remounts.
   const [runtimeEpoch, setRuntimeEpoch] = useState(0)
   useEffect(() => {
@@ -195,6 +197,12 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const lastNativeBackSignal = useRef(nativeBackSignal)
   const runtimeCleanupRef = useRef(noopCleanup)
   const exitStartedRef = useRef(false)
+  const exitOpener = useRef(null)
+  const requestBack = useCallback(() => {
+    if (exitStartedRef.current) return
+    exitOpener.current = document.activeElement === document.body ? null : document.activeElement
+    setConfirming(true)
+  }, [])
   const settingsReady = game.kind === 'j2me' && runtimeReadyFor === game.file
   const onToolbarPointerDown = (event) => {
     if (!toolbarCollapsed || event.button !== 0) return
@@ -332,7 +340,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     lastNativeBackSignal.current = nativeBackSignal
     if (exitStartedRef.current) return
     if (closeOverlay()) onCancelBack?.()
-    else setConfirming(true)
+    else requestBack()
   }, [nativeBackSignal])
   useEffect(() => () => {
     runtimeCleanupRef.current()
@@ -353,6 +361,11 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
     // Once leaving has begun (saves are being written) it cannot be taken back.
     if (exitStartedRef.current) return
     setConfirming(false)
+    const target = exitOpener.current
+    requestAnimationFrame(() => {
+      if (target?.isConnected) target.focus({ preventScroll: true })
+      else focusGame()
+    })
     onCancelBack?.()
   }
   useNativeBack(confirming, stay, { escape: true })
@@ -368,10 +381,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       window.removeEventListener('keydown', tab)
     }
   }, [confirming])
-  const requestBack = useCallback(() => {
-    if (!exitStartedRef.current) setConfirming(true)
-  }, [])
   const toggleFullscreen = async () => {
+    setFullscreenProblem('')
     // The app already has the whole screen. The WebView's own fullscreen would move the page into another view and
     // reset the activity's orientation on the way in and out, so there only the layout changes.
     if (isEmbeddedHost()) return applyFullscreenRef.current(!isFullscreen)
@@ -382,7 +393,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         // fullscreen root so the software orientation fallback can rotate it.
         const fullscreenRoot = document.getElementById('root')
         const request = fullscreenRoot?.requestFullscreen || fullscreenRoot?.webkitRequestFullscreen
-        if (!request) return
+        if (!request) { setFullscreenProblem('此浏览器不支持游戏全屏。'); return }
         try {
           await request.call(fullscreenRoot, { navigationUI: 'hide' })
         } catch (_) {
@@ -391,7 +402,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
           await request.call(fullscreenRoot)
         }
       }
-    } catch (_) {}
+    } catch (_) { setFullscreenProblem('暂时无法切换全屏，请再试一次。') }
   }
   // Ruffle only reads the keyboard while it has the focus, and gives none to keys sent to it: whatever took the focus on
   // the way (a toolbar button, a sheet) hands it back.
@@ -402,6 +413,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const exit = async () => {
     if (exitStartedRef.current) return
     exitStartedRef.current = true
+    setLeaving(true)
+    exitBox.current?.focus({ preventScroll: true })
     if (game.kind === 'j2me' && window.myflushAll) {
       let timer
       try {
@@ -433,6 +446,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
       <div className={toolbarCollapsed ? 'runtimeToolbar runtimeToolbarCollapsed' : 'runtimeToolbar'} role="toolbar" aria-label="游戏控制"
         style={toolbarCollapsed ? { top: `clamp(calc(var(--safe-area-top, 0px) + 22px), ${toolbarDock.y * 100}%, calc(100% - var(--safe-area-bottom, 0px) - 22px))`, left: toolbarDock.side === 'left' ? 'var(--safe-area-left, 0px)' : 'auto', right: toolbarDock.side === 'right' ? 'var(--safe-area-right, 0px)' : 'auto' } : undefined}
         data-dock={toolbarCollapsed ? toolbarDock.side : undefined}
+        inert={confirming ? '' : undefined}
         onClick={(event) => {
         event.stopPropagation()
         // Not for a button pressed with the keyboard, which keeps its place in the toolbar.
@@ -449,7 +463,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
           </svg>
         </button>
           {!toolbarCollapsed && <div className="runtimeToolbarContent">
-          <Button className="runtimeToolbarButton runtimeToolbarBack" onClick={requestBack} aria-label="返回大厅" title="返回大厅"><LeftOutline aria-hidden="true" /></Button>
+          <Button className="runtimeToolbarButton runtimeToolbarBack" onClick={requestBack} aria-haspopup="dialog" aria-label="返回大厅" title="返回大厅"><LeftOutline aria-hidden="true" /></Button>
           <strong className="runtimeGame" title={game.name || game.file}>{game.name || game.file}</strong>
           <span className="runtimeToolbarSpacer" />
           {keypadFamily && <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={() => updateKeypadPrefs({ visible: !keypadPrefs.visible })} aria-pressed={keypadPrefs.visible} aria-label={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'} title={keypadPrefs.visible ? '隐藏屏幕键盘' : '显示屏幕键盘'}><KeyboardIcon off={!keypadPrefs.visible} /></Button>}
@@ -457,9 +471,9 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
           <Button className="runtimeToolbarButton runtimeToolbarIconButton" onClick={toggleFullscreen} aria-label={isFullscreen ? '退出全屏' : '进入全屏'} title={isFullscreen ? '退出全屏' : '进入全屏'}>{isFullscreen ? <ShrinkOutline aria-hidden="true" /> : <ArrowsAltOutline aria-hidden="true" />}</Button>
         </div>}
       </div>
-      <div ref={stageRef} className="playerStage">
+      <div ref={stageRef} className="playerStage" inert={confirming ? '' : undefined}>
         {/* A game's own 退出游戏 is the player's decision: it leaves at once. The toolbar's back asks first. */}
-        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={requestBack} onCleanupReady={registerRuntimeCleanup} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer key={`flash:${runtimeEpoch}`} game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : game.kind === 'html5' ? <HTML5Player game={game} onExit={onBack} /> : game.kind === 'libretro' ? <LibretroPlayer game={game} /> : <MrpPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} />}
+        {game.kind === 'local-revival' ? <LocalRevivalPlayer onExit={onBack} onCleanupReady={registerRuntimeCleanup} covered={overlayOpen} /> : game.kind === 'j2me' ? <J2MEPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} /> : game.kind === 'flash' ? <FlashPlayer key={`flash:${runtimeEpoch}`} game={game} covered={overlayOpen} screenPlace={screenPlace} onCleanupReady={registerRuntimeCleanup} onExit={onBack} /> : game.kind === 'html5' ? <HTML5Player key={game.file} game={game} onExit={onBack} /> : game.kind === 'libretro' ? <LibretroPlayer key={game.file} game={game} onExit={onBack} /> : <MrpPlayer game={game} onExit={onBack} onReady={() => setRuntimeReadyFor(game.file)} />}
         {adjustingScreen && <ScreenAdjuster place={screenPlace} error={screen.error} onPreview={setScreenDraft} onDone={finishAdjusting}
           box={() => playerRef.current?.querySelector('#display-container, .flashRuffleHost')}
           onSave={(place) => {
@@ -467,7 +481,8 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
             setScreenDraft(null)
           }} />}
       </div>
-      <div className="keypadLayer" />
+      <div className="keypadLayer" inert={confirming ? '' : undefined} />
+      {fullscreenProblem && <div className="runtimeToolbarNotice" role="status">{fullscreenProblem}</div>}
       <div className="runtime-overlay-root" />
       {/* While closed it keeps the last tab, so the content does not blank out during the closing slide. */}
       {hasSettings && <RuntimeSettingsSheet visible={Boolean(sheetTab)} tab={sheetTab || lastSheetTab} onTabChange={openSheet} onClose={closeSheet}
@@ -477,13 +492,13 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
         <RuntimeCapture container={popupContainer} />
       </>}
       {confirming && (
-        <div ref={exitBox} className="exitConfirm" role="dialog" aria-modal="true" aria-label="退出当前游戏？">
+        <div ref={exitBox} className="exitConfirm" role="dialog" aria-modal="true" aria-label="退出当前游戏？" tabIndex={-1}>
           <div className="exitBox">
             <strong>退出当前游戏？</strong>
-            <span>当前游戏进度可能尚未保存。</span>
+            <span role={leaving ? 'status' : undefined}>{leaving ? '正在处理存档并退出…' : '当前游戏进度可能尚未保存。'}</span>
             <div>
-              <Button className="optionButton" onClick={stay}>继续游戏</Button>
-              <Button className="optionButton optionDanger" color="danger" fill="outline" onClick={exit}>退出游戏</Button>
+              <Button className="optionButton" disabled={leaving} onClick={stay}>继续游戏</Button>
+              <Button className="optionButton optionDanger" color="danger" fill="outline" disabled={leaving} loading={leaving} onClick={exit}>退出游戏</Button>
             </div>
           </div>
         </div>
@@ -660,13 +675,38 @@ export default function App() {
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
   const profile = readProfile()
-  // A stored session is checked once per launch; a rejected token is dropped, and the account's name/avatar become
-  // the local profile so another device shows the same player after logging in.
+  const [account, setAccount] = useState(readAccount)
+  const updateAccountDisplay = useCallback(() => setAccount(readAccount()), [])
+  // A failed session refresh also updates the rail while the user stays on the current page.
   useEffect(() => {
     let alive = true
-    refreshAccount().then((user) => { if (alive && user) writeProfile({ name: user.name, avatar: user.avatar }) })
-    return () => { alive = false }
-  }, [])
+    const storageChanged = (event) => { if (event.key === ACCOUNT_KEY || event.key === null) updateAccountDisplay() }
+    window.addEventListener(ACCOUNT_CHANGE_EVENT, updateAccountDisplay)
+    window.addEventListener('storage', storageChanged)
+    refreshAccount().then((user) => {
+      if (!alive) return
+      if (user) writeProfile({ name: user.name, avatar: user.avatar })
+      updateAccountDisplay()
+    })
+    return () => {
+      alive = false
+      window.removeEventListener(ACCOUNT_CHANGE_EVENT, updateAccountDisplay)
+      window.removeEventListener('storage', storageChanged)
+    }
+  }, [updateAccountDisplay])
+
+  // Only the history entry that opened this store can restore its search. The handoff lives in memory.
+  const searchHandoff = useRef(null)
+  const handoff = searchHandoff.current
+  const fromSearch = handoff?.to === location.pathname && location.state?.searchFrom === handoff.from
+  const searchResume = location.pathname === '/search' && handoff?.from === location.key ? handoff.resume : null
+  useLayoutEffect(() => { if (!fromSearch) searchHandoff.current = null }, [fromSearch, location.key])
+  const openStoreFromSearch = (id, term, resume) => {
+    const to = '/library/' + id
+    searchHandoff.current = { from: location.key, to, resume }
+    requestStoreSearch(id, term)
+    navigate(to, { state: { searchFrom: location.key } })
+  }
   const [welcome, setWelcome] = useState(() => needsOnboarding())
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -903,6 +943,7 @@ export default function App() {
   const tidePage = route.type === 'tide'
   const searchPage = route.type === 'search'
   const gameDetailPage = route.type === 'game-detail'
+  const onboardingShown = welcome && ['home', 'library'].includes(route.type)
   const shellPage = Boolean(lobbyTab) || homePage || discoverPage || circlePage || profilePage
   // Deep pages mount outside the shell. On desktop/tablet the shell stays behind them for the rail; on phones it
   // is hidden and the page is the whole screen.
@@ -1295,7 +1336,7 @@ export default function App() {
     // A cold deep link has no stack: synthesize the page it belongs above instead of the remembered store tab.
     const parent = route.type === 'search' || route.type === 'game-detail' ? '/home'
       : route.type === 'saves' ? '/me'
-      : ['settings', 'device', 'backup', 'notices', 'downloads', 'stats', 'profile', 'favorites', 'achievements', 'annual', 'collections', 'tide', 'about', 'privacy', 'keyboard', 'admin'].includes(route.type) ? '/me'
+      : ['login', 'settings', 'device', 'backup', 'notices', 'downloads', 'stats', 'profile', 'favorites', 'achievements', 'annual', 'collections', 'tide', 'about', 'privacy', 'keyboard', 'admin'].includes(route.type) ? '/me'
       : routePath(route.scheme ? { type: 'keyboard' } : routeForLibrary(tab))
     navigate(parent, { replace: true })
   }, [navigate, route.scheme, route.type, tab])
@@ -1307,7 +1348,8 @@ export default function App() {
     if (savesDeep.slot) navigate(base, { replace: true })
     else navigate('/saves', { replace: true })
   }, [closeSubPage, navigate, savesDeep])
-  const subPageLoading = (title) => <SubPage title={title} onBack={closeSubPage}><StatusBanner tone="loading">加载中</StatusBanner></SubPage>
+  const pageLoading = <StatusBanner tone="loading">正在加载页面…</StatusBanner>
+  const subPageLoading = (title) => <SubPage title={title} onBack={closeSubPage}>{pageLoading}</SubPage>
   // Refresh again when leaving the admin page, where notices may have just been published.
   const notices = useUpdateNotices(!adminPage)
   const [noticeCenterOpen, setNoticeCenterOpen] = useState(false)
@@ -1315,7 +1357,7 @@ export default function App() {
   useEffect(() => { if (!shellPage) setNoticeCenterOpen(false) }, [shellPage])
 
   return <RouteBoundary>
-    <div className={"appShell bplus" + (subPageOpen ? ' has-subpage' : '')} hidden={!shellPage && !subPageOpen}>
+    <div className={"appShell bplus" + (subPageOpen ? ' has-subpage' : '')} hidden={!shellPage && !subPageOpen} inert={onboardingShown ? '' : undefined}>
       <header className="header">
         <div className="headerBar">
           <div className="brand"><BrandMark tile /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
@@ -1361,17 +1403,20 @@ export default function App() {
         </button>
         <button type="button" className="bplusRailUser" aria-label={`${profile.name} · 我的`} onClick={() => navigate('/me')}>
           <PlayerAvatar id={profile.avatar} size={36} className="bplusRailAvatar" />
-          <span className="bplusRailUserText"><b>{profile.name}</b><small>游客 · 本机</small></span>
+          <span className="bplusRailUserText"><b>{profile.name}</b><small>{account ? (account.user.username ? '@' + account.user.username : '已登录') : '游客 · 本机存档'}</small></span>
           <span className="bplusRailChev" aria-hidden="true">›</span>
         </button>
       </div>}
-      <main ref={mainRef} className="main" tabIndex={-1} onScroll={keepScroll}>
+      <main ref={mainRef} className="main" tabIndex={-1} inert={subPageOpen ? '' : undefined} onScroll={keepScroll}>
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
           {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
           {circlePage && <CirclePage />}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 
+          {fromSearch && <button className="storeReturnSearch" type="button" onClick={closeSubPage}>
+            <LeftOutline aria-hidden="true" /> 返回搜索
+          </button>}
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             <div className="bplusPlatformTabs">
               {TABS.filter(({ id }) => !STORE_TABS.has(id)).map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机' })[id] || label}</button>)}
@@ -1393,17 +1438,17 @@ export default function App() {
     </div>
     {keyboardSystem && <Suspense fallback={subPageLoading('键盘')}><KeyboardSystemPage scheme={route.scheme} onOpen={openScheme} onBack={closeSubPage} /></Suspense>}
     {adminPage && <Suspense fallback={subPageLoading('公告管理')}><AdminPage onBack={closeSubPage} /></Suspense>}
-    {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
-    {savesPage && <SubPage title={savesDeep?.slot || '存档中心'} onBack={closeSaves}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage deep={savesDeep} /></Suspense></SubPage>}
-    {settingsPage && <SubPage title="设置" onBack={closeSubPage}><Suspense fallback={subPageLoading('设置')}><SettingsPage onOpenSaves={() => navigate('/saves')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} onOpenPrivacy={() => navigate('/privacy')} onOpenAbout={() => navigate('/about')} /></Suspense></SubPage>}
-    {loginPage && <SubPage title="账号与登录" onBack={closeSubPage}><Suspense fallback={subPageLoading('账号与登录')}><LoginPage onBack={closeSubPage} onDone={closeSubPage} /></Suspense></SubPage>}
-    {devicePage && <SubPage title="设备详情" onBack={closeSubPage}><Suspense fallback={subPageLoading('设备详情')}><DevicePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} /></Suspense></SubPage>}
-    {gamesPage && <SubPage title="游戏详情" onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/saves', { replace: true }) }}><Suspense fallback={subPageLoading('游戏详情')}><GameDetailPage platform={route.platform} gameKey={route.gameKey} onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
-    {backupPage && <SubPage title="备份与恢复" onBack={closeSubPage}><Suspense fallback={subPageLoading('备份与恢复')}><BackupPage onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
-    {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={subPageLoading('公告')}><NoticesPage /></Suspense></SubPage>}
-    {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={subPageLoading('下载中心')}><DownloadsPage /></Suspense></SubPage>}
-    {netplayPage && <SubPage title="联机大厅" onBack={closeSubPage}><Suspense fallback={subPageLoading('联机大厅')}><NetplayPage /></Suspense></SubPage>}
-    {flashRoomPage && <SubPage title="Flash 共享" onBack={closeSubPage}><Suspense fallback={subPageLoading('Flash 共享')}><FlashNetplayPage /></Suspense></SubPage>}
+    {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={pageLoading}><KeyboardTestPage /></Suspense></SubPage>}
+    {savesPage && <SubPage title={savesDeep?.slot || '存档中心'} onBack={closeSaves}><Suspense fallback={pageLoading}><SaveCenterPage deep={savesDeep} /></Suspense></SubPage>}
+    {settingsPage && <SubPage title="设置" onBack={closeSubPage}><Suspense fallback={pageLoading}><SettingsPage onOpenSaves={() => navigate('/saves')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} onOpenPrivacy={() => navigate('/privacy')} onOpenAbout={() => navigate('/about')} /></Suspense></SubPage>}
+    {loginPage && <SubPage title="账号与登录" onBack={closeSubPage}><Suspense fallback={pageLoading}><LoginPage onBack={closeSubPage} onDone={closeSubPage} initialMode={query.get('mode')} /></Suspense></SubPage>}
+    {devicePage && <SubPage title="设备详情" onBack={closeSubPage}><Suspense fallback={pageLoading}><DevicePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} /></Suspense></SubPage>}
+    {gamesPage && <SubPage title="游戏详情" onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/saves', { replace: true }) }}><Suspense fallback={pageLoading}><GameDetailPage platform={route.platform} gameKey={route.gameKey} onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
+    {backupPage && <SubPage title="备份与恢复" onBack={closeSubPage}><Suspense fallback={pageLoading}><BackupPage onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
+    {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={pageLoading}><NoticesPage /></Suspense></SubPage>}
+    {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={pageLoading}><DownloadsPage /></Suspense></SubPage>}
+    {netplayPage && <SubPage title="联机大厅" onBack={closeSubPage}><Suspense fallback={pageLoading}><NetplayPage onOpenGames={() => navigate('/library/j2me', { replace: true })} /></Suspense></SubPage>}
+    {flashRoomPage && <SubPage title="Flash 共享" onBack={closeSubPage}><Suspense fallback={pageLoading}><FlashNetplayPage key={location.key} invite={query.get('room') || ''} onOpenGames={() => navigate('/library/flash')} /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
@@ -1411,18 +1456,20 @@ export default function App() {
     {/* A framed runtime carries its own ball inside the frame, where it can stay in the letterbox around the game
         picture. The lobby's ball would sit on top of the frame as a second ball over the emulator. */}
     {!directGate && !(playing && FRAME_RUNTIME_KINDS.has(route.game.kind)) && <DownloadTray />}
-    {statsPage && <SubPage title="游戏统计" onBack={closeSubPage}><Suspense fallback={subPageLoading('游戏统计')}><StatsPage /></Suspense></SubPage>}
-    {profileEditPage && <SubPage title="编辑资料" onBack={closeSubPage}><Suspense fallback={subPageLoading('编辑资料')}><ProfileEditPage onBack={closeSubPage} /></Suspense></SubPage>}
-    {favoritesPage && <SubPage title="收藏与想玩" onBack={closeSubPage}><Suspense fallback={subPageLoading('收藏与想玩')}><FavoritesPage onPlay={startGame} /></Suspense></SubPage>}
-    {achievementsPage && <SubPage title="成就" onBack={closeSubPage}><Suspense fallback={subPageLoading('成就')}><AchievementsPage onOpenStats={() => navigate('/stats')} /></Suspense></SubPage>}
-    {annualPage && <SubPage title="游戏年报" onBack={closeSubPage}><Suspense fallback={subPageLoading('游戏年报')}><AnnualPage /></Suspense></SubPage>}
-    {tidePage && <SubPage title="潮汐值与贴纸" onBack={closeSubPage}><Suspense fallback={subPageLoading('潮汐值')}><TidePage /></Suspense></SubPage>}
-    {collectionsPage && <SubPage title={route.id ? '合集' : '合集'} onBack={() => { if (route.id) navigate('/collections', { replace: true }); else closeSubPage() }}><Suspense fallback={subPageLoading('合集')}><CollectionsPage id={route.id} onPlay={startGame} onOpen={(value) => navigate(`/collections/${value}`)} onBackToList={() => navigate('/collections', { replace: true })} /></Suspense></SubPage>}
-    {aboutPage && <SubPage title="关于" onBack={closeSubPage}><Suspense fallback={subPageLoading('关于')}><AboutPage onOpenPrivacy={() => navigate('/privacy')} /></Suspense></SubPage>}
-    {privacyPage && <SubPage title="隐私说明" onBack={closeSubPage}><Suspense fallback={subPageLoading('隐私说明')}><PrivacyPage /></Suspense></SubPage>}
-    {searchPage && <BPlusSearch onPlay={startGame} onBack={closeSubPage}
-            onOpenStore={(id, query) => { requestStoreSearch(id, query); navigate('/library/' + id) }} />}
+    {statsPage && <SubPage title="游戏统计" onBack={closeSubPage}><Suspense fallback={pageLoading}><StatsPage /></Suspense></SubPage>}
+    {profileEditPage && <SubPage title="编辑资料" onBack={closeSubPage}><Suspense fallback={pageLoading}><ProfileEditPage onBack={closeSubPage} /></Suspense></SubPage>}
+    {favoritesPage && <SubPage title="收藏与想玩" onBack={closeSubPage}><Suspense fallback={pageLoading}><FavoritesPage onPlay={startGame} /></Suspense></SubPage>}
+    {achievementsPage && <SubPage title="成就" onBack={closeSubPage}><Suspense fallback={pageLoading}><AchievementsPage onOpenStats={() => navigate('/stats')} /></Suspense></SubPage>}
+    {annualPage && <SubPage title="游戏年报" onBack={closeSubPage}><Suspense fallback={pageLoading}><AnnualPage /></Suspense></SubPage>}
+    {tidePage && <SubPage title="潮汐值与贴纸" onBack={closeSubPage}><Suspense fallback={pageLoading}><TidePage /></Suspense></SubPage>}
+    {collectionsPage && <SubPage title={route.id ? '合集' : '合集'} onBack={() => { if (route.id) navigate('/collections', { replace: true }); else closeSubPage() }}><Suspense fallback={pageLoading}><CollectionsPage id={route.id} onPlay={startGame} onOpen={(value) => navigate(`/collections/${value}`)} onBackToList={() => navigate('/collections', { replace: true })} /></Suspense></SubPage>}
+    {aboutPage && <SubPage title="关于" onBack={closeSubPage}><Suspense fallback={pageLoading}><AboutPage onOpenPrivacy={() => navigate('/privacy')} /></Suspense></SubPage>}
+    {privacyPage && <SubPage title="隐私说明" onBack={closeSubPage}><Suspense fallback={pageLoading}><PrivacyPage /></Suspense></SubPage>}
+    {searchPage && <BPlusSearch key={location.key} onPlay={startGame} onBack={closeSubPage} resume={searchResume} onOpenStore={openStoreFromSearch} />}
     {gameDetailPage && <BPlusGameDetail game={route.game} onPlay={startGame} onBack={closeSubPage} onOpenSaves={() => navigate('/saves')} />}
-    {welcome && <Welcome onDone={() => setWelcome(false)} />}
+    {onboardingShown && <Welcome onDone={() => setWelcome(false)} onAccount={(mode) => {
+      setWelcome(false)
+      navigate('/login?mode=' + mode)
+    }} />}
   </RouteBoundary>
 }

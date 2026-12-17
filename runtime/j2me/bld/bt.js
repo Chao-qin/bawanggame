@@ -5,7 +5,8 @@
 
   var P = "com/sun/bt/Bt.";
   var query = new URLSearchParams(location.search);
-  var URL_ = config.btProxy || (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/__bt";
+  var serviceOrigin = window.__XIAOCHAO_SERVICE_ORIGIN__ || location.origin;
+  var URL_ = config.btProxy || serviceOrigin.replace(/^http/, "ws") + "/__bt";
   var room = query.has("room") ? {
     mode: !query.get("room") ? "near" : query.get("mode") === "create" ? "create" : "join",
     room: query.get("room") || "",

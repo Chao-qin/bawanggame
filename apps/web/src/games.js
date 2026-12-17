@@ -38,7 +38,7 @@ function normalizeLibretro(game) {
     kind: 'libretro',
     file: game.file,
     name: game.name || game.file,
-    vendor: '',
+    vendor: game.developer || '',
     desc: game.description || '',
     size: Number(game.size) || 0,
     iconUrl: null,

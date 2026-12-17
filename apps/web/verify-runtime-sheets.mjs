@@ -111,6 +111,11 @@ try {
   }
   await send('Page.enable')
   await send('Runtime.enable')
+  // This exercise starts after onboarding. DOM clicks could open the sheet behind the welcome dialog,
+  // but the simulated finger would still correctly land on that dialog.
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "try { localStorage.setItem('xiaochao.onboarded.v1', '1') } catch {}",
+  })
   await send('Emulation.setDeviceMetricsOverride', TOUCH)
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
 
@@ -210,7 +215,7 @@ try {
   })()`)
   await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop = 100; true`)
   // A turned sheet scrolls down when the finger moves right: the screen's rightward drag is the turned sheet's
-// scroll-down drag. Portrait: up.
+  // scroll-down drag. Portrait: up.
   if (LANDSCAPE) await drag(point.x, point.y, 220, 0)
   else await drag(point.x, point.y, 0, -220)
   const scrolled = await evaluate(`document.querySelector('.runtimeSettingsTabs > .adm-tabs-content').scrollTop`)

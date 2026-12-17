@@ -65,8 +65,10 @@
     if (event.data.type === 'save-now') { sendSave(); sendState() }
   })
   window.EJS_player = '#game'
-  window.EJS_core = 'nes'
-  window.EJS_gameUrl = '/libretro-games/' + encodeURIComponent(game)
+  window.EJS_core = /\.(gb|gbc|gba)$/i.test(game) ? 'mgba' : 'nes'
+  if (/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(game) && !game.includes('..')) {
+    window.EJS_gameUrl = '/libretro-games/' + encodeURIComponent(game)
+  }
   window.EJS_pathtodata = '/emulatorjs/data/'
   window.EJS_startOnLoaded = true
   window.EJS_language = 'zh-CN'

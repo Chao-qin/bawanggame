@@ -157,17 +157,26 @@ function BPlusHeroCarousel({ slides, onPlay, stats }) {
   const count = slides.length
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: count > 1, align: 'start', duration: 24 })
   const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const paused = hovered || focused || dragging
   useEffect(() => {
     if (!emblaApi) return undefined
     emblaApi.reInit({ loop: count > 1, align: 'start', duration: 24 })
     const sync = () => setIndex(emblaApi.selectedScrollSnap())
     emblaApi.on('select', sync)
     emblaApi.on('reInit', sync)
+    const startDrag = () => setDragging(true)
+    const stopDrag = () => setDragging(false)
+    emblaApi.on('pointerDown', startDrag)
+    emblaApi.on('pointerUp', stopDrag)
     sync()
     return () => {
       emblaApi.off('select', sync)
       emblaApi.off('reInit', sync)
+      emblaApi.off('pointerDown', startDrag)
+      emblaApi.off('pointerUp', stopDrag)
     }
   }, [emblaApi, count])
   useEffect(() => {
@@ -177,14 +186,20 @@ function BPlusHeroCarousel({ slides, onPlay, stats }) {
     return () => clearTimeout(timer)
   }, [emblaApi, count, paused, index])
   if (!count) return null
-  const goTo = (dot) => emblaApi?.scrollTo(dot)
+  const goTo = (dot) => emblaApi?.scrollTo(dot, prefersReducedMotion(globalThis) || document.documentElement.dataset.motion === 'reduce')
   return <section className="bplusCarousel" aria-roledescription="carousel" aria-label="精选推荐"
-    onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-    onFocusCapture={() => setPaused(true)} onBlurCapture={() => setPaused(false)}
-    onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(false)} onPointerCancel={() => setPaused(false)}>
+    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+    onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}
+    onPointerCancel={() => setDragging(false)}
+    onKeyDown={(event) => {
+      if (count < 2 || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+      event.preventDefault()
+      const direction = event.key === 'ArrowLeft' ? -1 : 1
+      goTo((index + direction + count) % count)
+    }}>
     <div className="bplusCarouselViewport" ref={emblaRef}>
       <div className="bplusCarouselTrack">
-        {slides.map((slide) => <button key={slide.key} type="button" className={`bplusHero bplusSlide tone-${toneOf(slide.game)}`} onClick={() => onPlay?.(slide.game)}>
+        {slides.map((slide, position) => <button key={slide.key} type="button" tabIndex={position === index ? 0 : -1} className={`bplusHero bplusSlide tone-${toneOf(slide.game)}`} onClick={() => onPlay?.(slide.game)}>
           <span className="bplusHeroBody">
             <span className="bplusHeroChips">
               <span className="bplusHeroChip">{slide.chip}</span>

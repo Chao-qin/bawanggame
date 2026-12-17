@@ -62,10 +62,8 @@ function ListMore({ hasMore, loading, error, onLoadMore, onRetry, endText = '没
     if (!node) return undefined
     let timer = 0
     const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return
-      // A quick scroll can produce several callbacks; one request at a time is enough. The data hook also holds an
-      // in-flight guard and its own short cooldown.
       clearTimeout(timer)
+      if (!entries.at(-1)?.isIntersecting) return
       timer = setTimeout(() => latest.current?.(), 120)
     }, { rootMargin: '0px 0px 320px 0px', threshold: 0.01 })
     observer.observe(node)
@@ -74,9 +72,10 @@ function ListMore({ hasMore, loading, error, onLoadMore, onRetry, endText = '没
 
   if (loading) return <div className="listMore" role="status"><DotLoading /><span>正在加载…</span></div>
   if (error) return <div className="listMore listMore-error" role="alert"><span>{error}</span><Button size="small" fill="outline" onClick={onRetry}>重试</Button></div>
-  if (!hasMore) return <div className="listMore listMore-end" role="status">{endText}</div>
-  if (!supported) return <div className="listMore"><Button size="small" fill="outline" onClick={onLoadMore}>加载更多</Button></div>
-  return <div ref={sentinel} className="listMoreSentinel" aria-hidden="true" />
+  if (!hasMore) return endText ? <div className="listMore listMore-end" role="status">{endText}</div> : null
+  return <div className="listMore" ref={sentinel}>
+    <Button size="small" fill="outline" onClick={onLoadMore}>加载更多</Button>
+  </div>
 }
 
 /** Local lists reveal another PAGE_SIZE at a time. The first render after a new search starts at one chunk; the short

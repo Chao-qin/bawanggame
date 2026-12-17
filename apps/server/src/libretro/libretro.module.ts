@@ -4,7 +4,7 @@ import type { ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { LIBRETRO_ROOT } from '../common/project-paths.js'
 
-type LibretroGame = { file: string; name: string; system: string; core: string; description: string; size: number }
+type LibretroGame = { file: string; name: string; system: string; core: string; description: string; developer: string; size: number }
 
 /** The/__libretro catalogue lists only ROMs named by `catalog.json`. */
 class LibretroService {
@@ -14,7 +14,7 @@ class LibretroService {
     const games: LibretroGame[] = []
     for (const entry of catalog.games || []) {
       const file = typeof entry.file === 'string' ? entry.file : ''
-      if (!file || file.includes('..') || file.startsWith('/') || !/\.(nes|fds|unf|sfc|smc|gb|gbc|gba|md|gen|sms|gg)$/i.test(file)) continue
+      if (file.includes('..') || !/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(file)) continue
       try {
         const bytes = await fs.readFile(join(LIBRETRO_ROOT, file))
         games.push({
@@ -23,6 +23,7 @@ class LibretroService {
           system: typeof entry.system === 'string' ? entry.system.slice(0, 20) : 'nes',
           core: typeof entry.core === 'string' ? entry.core.slice(0, 20) : 'nes',
           description: typeof entry.description === 'string' ? entry.description.slice(0, 200) : '',
+          developer: typeof entry.developer === 'string' ? entry.developer.slice(0, 80) : '',
           size: bytes.byteLength,
         })
       } catch { /* the catalogue names a file that is not present */ }

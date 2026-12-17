@@ -403,3 +403,24 @@
 .saveCompare > div { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 4px 0; }
 .saveCompare > div > span:first-child { color: var(--ui-muted); }
 .saveCompare > div:first-child { color: var(--ui-muted); font-size: 11px; }
+
+
+.settingsLink {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.settingsLink:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -3px; }
+.settingsLink:active { background: var(--ui-accent-soft); }
+@media (hover: hover) and (pointer: fine) {
+  .settingsLink:hover { background: var(--ui-raised); }
+}
+.downloadPageActions .adm-button { min-height: 44px; }
+
+.netplayForm, .netplayForm fieldset { display: grid; gap: 12px; }
+.netplayForm fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.netplayActions > .adm-button { min-height: 44px; }

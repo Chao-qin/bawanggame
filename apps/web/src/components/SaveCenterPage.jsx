@@ -239,8 +239,8 @@ export function SaveCenterPage({ deep = null }) {
       </div>}
       <Text tone="muted">导出包会保留每个槽位里的多个文件；导入前会先比较时间，旧包不会覆盖更新的进度。</Text>
       {orphanCount > 0 && <Text size="meta" tone="warning">有 {orphanCount} 个槽位的游戏已不在本机：仍可导出、删除或恢复到同一游戏的新安装。</Text>}
-      <div className="saveTabs" role="tablist" aria-label="存档筛选">
-        {[['all', '全部'], ['auto', '自动'], ['manual', '手动'], ['orphan', `游戏不在本机${orphanCount ? ` (${orphanCount})` : ''}`]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'isActive' : ''} onClick={() => setFilter(id)}>{label}</button>)}
+      <div className="saveTabs" role="group" aria-label="存档筛选">
+        {[['all', '全部'], ['auto', '自动'], ['manual', '手动'], ['orphan', `游戏不在本机${orphanCount ? ` (${orphanCount})` : ''}`]].map(([id, label]) => <button key={id} type="button" aria-pressed={filter === id} className={filter === id ? 'isActive' : ''} onClick={() => setFilter(id)}>{label}</button>)}
       </div>
     </section>
 

@@ -1,15 +1,16 @@
+import { serviceSocketUrl } from './service-origin.js'
+
 // J2ME netplay lobby client. The data plane stays the existing /__bt WebSocket; this module only builds the lobby URL
 // and normalizes the room messages so the page can show who is in the room.
 export const NETPLAY_MODES = ['create', 'join', 'near']
 export const NETPLAY_NETS = ['auto', 'p2p', 'turn']
 
 export function netplayUrl({ mode = 'near', room = '', pass = '', name = '', net = 'auto', addr = '', location = globalThis.location } = {}) {
-  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const query = new URLSearchParams({ mode, name, net })
   if (room) query.set('room', room)
   if (pass) query.set('pass', pass)
   if (addr) query.set('addr', addr)
-  return `${protocol}//${location.host}/__bt?${query}`
+  return serviceSocketUrl('/__bt', query, location)
 }
 
 export function roomCode(random = Math.random) {
@@ -40,10 +41,9 @@ export function readNetplayMessage(message) {
 // Flash shared control (/__play). The host streams the game and approves who may send keys; this module only builds
 // the signaling URL and normalizes server messages, the media/input data plane rides on the same socket later.
 export function flashPlayUrl({ mode = 'create', room = '', name = '', location = globalThis.location } = {}) {
-  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const query = new URLSearchParams({ mode, name })
   if (room) query.set('room', room)
-  return `${protocol}//${location.host}/__play?${query}`
+  return serviceSocketUrl('/__play', query, location)
 }
 
 const PLAY_ERRORS = {

@@ -159,6 +159,9 @@ importers:
       '@emulatorjs/core-fceumm':
         specifier: 4.2.3
         version: 4.2.3
+      '@emulatorjs/core-mgba':
+        specifier: 4.2.3
+        version: 4.2.3
       '@emulatorjs/emulatorjs':
         specifier: 4.2.3
         version: 4.2.3
@@ -7097,7 +7100,6 @@ snapshots:
       - debug
       - supports-color
       - utf-8-validate
-    optional: true
 
   '@emulatorjs/core-mupen64plus_next@4.2.3':
     dependencies:

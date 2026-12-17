@@ -129,4 +129,4 @@
 }
 .listMore-end::before,
 .listMore-end::after { content: ""; flex: 1; height: 1px; background: var(--ui-border); }
-.listMoreSentinel { width: 100%; height: 1px; }
+.listMore .adm-button { min-height: 44px; }
