@@ -401,7 +401,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     return out
   }, [games])
   return <div className="bplusHome bplusDiscover">
-    <h1 className="uiVisuallyHidden">发现</h1>
+    <h1 className="uiVisuallyHidden">游戏商城</h1>
     {weekly && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
     <div className="bplusSection bplusDiscoverStore">
       <div className="bplusDiscoverStoreTabs" role="group" aria-label="商城平台">

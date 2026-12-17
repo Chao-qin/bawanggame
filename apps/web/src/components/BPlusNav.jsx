@@ -20,10 +20,10 @@ function HomeIcon(props) {
   </svg>
 }
 
-function CompassIcon(props) {
+function StoreIcon(props) {
   return <svg {...iconProps} {...props}>
-    <circle cx="12" cy="12" r="8.4" />
-    <path d="M15.4 8.6 13.3 13.3 8.6 15.4l2.1-4.7z" />
+    <path d="M4 10.5h16v9.2H4zM3.5 10.5 5.4 4h13.2l1.9 6.5a2.7 2.7 0 0 1-4.6 1.9 2.7 2.7 0 0 1-3.9 0 2.7 2.7 0 0 1-3.9 0 2.7 2.7 0 0 1-4.6-1.9z" />
+    <path d="M8 19.7v-4.8h4v4.8" />
   </svg>
 }
 
@@ -63,7 +63,7 @@ function SaveIcon(props) {
 
 const ITEMS = [
   { id: 'home', label: '首页', Icon: HomeIcon },
-  { id: 'discover', label: '发现', Icon: CompassIcon },
+  { id: 'discover', label: '游戏商城', Icon: StoreIcon },
   { id: 'library', label: '游戏库', Icon: GamepadIcon },
   { id: 'circle', label: '游戏圈', Icon: CircleIcon },
   { id: 'me', label: '我的', Icon: UserIcon },
