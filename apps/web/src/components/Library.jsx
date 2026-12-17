@@ -289,7 +289,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }, [all, query, kind, consoleFilter])
   const searching = query.trim()
   const listKey = `${kind}|${searching}|${consoleFilter}`
-  const paging = useInfiniteItems(games, listKey)
+  const paging = useInfiniteItems(games, listKey, searching || consoleFilter !== 'all' ? '' : `library:${kind}`)
 
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])

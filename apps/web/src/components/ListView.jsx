@@ -51,13 +51,13 @@ function ListSkeleton({ grid }) {
 
 /** The bottom of an infinite list: a sentinel that asks for the next chunk as it comes into view. A failed chunk stays
  *  below the games that did load and can be retried without losing them; the last chunk ends with a quiet line. */
-function ListMore({ hasMore, loading, error, onLoadMore, onRetry, endText = '没有更多了' }) {
+function ListMore({ hasMore, loading, error, paused = false, onLoadMore, onRetry, endText = '没有更多了' }) {
   const sentinel = useRef(null)
   const latest = useRef(onLoadMore)
   latest.current = onLoadMore
   const supported = typeof IntersectionObserver !== 'undefined'
   useEffect(() => {
-    if (!supported || !hasMore || loading || error) return undefined
+    if (!supported || !hasMore || loading || error || paused) return undefined
     const node = sentinel.current
     if (!node) return undefined
     let timer = 0
@@ -68,7 +68,7 @@ function ListMore({ hasMore, loading, error, onLoadMore, onRetry, endText = '没
     }, { rootMargin: '0px 0px 320px 0px', threshold: 0.01 })
     observer.observe(node)
     return () => { clearTimeout(timer); observer.disconnect() }
-  }, [supported, hasMore, loading, error])
+  }, [supported, hasMore, loading, error, paused])
 
   if (loading) return <div className="listMore" role="status"><DotLoading /><span>正在加载…</span></div>
   if (error) return <div className="listMore listMore-error" role="alert"><span>{error}</span><Button size="small" fill="outline" onClick={onRetry}>重试</Button></div>
@@ -78,10 +78,28 @@ function ListMore({ hasMore, loading, error, onLoadMore, onRetry, endText = '没
   </div>
 }
 
+// How many items of a list are on screen. It survives leaving the lobby (a game, 设置, 公告) so the list comes back
+// with the same chunks instead of rebuilding from the first one; it is a quantity, not a page selector.
+const REVEAL_MEMORY = 'xiaochao.listReveal.v1:'
+
+function readReveal(key, size) {
+  if (!key) return size
+  try {
+    const value = Number(globalThis.sessionStorage?.getItem(REVEAL_MEMORY + key))
+    return Number.isFinite(value) && value >= size ? value : size
+  } catch { return size }
+}
+
+function writeReveal(key, shown) {
+  if (!key) return
+  try { globalThis.sessionStorage?.setItem(REVEAL_MEMORY + key, String(shown)) } catch {}
+}
+
 /** Local lists reveal another PAGE_SIZE at a time. The first render after a new search starts at one chunk; the short
- *  pause makes the bottom loader readable and absorbs a burst of triggers from a fast flick. */
-export function useInfiniteItems(items, resetKey, size = PAGE_SIZE) {
-  const [state, setState] = useState({ key: resetKey, shown: size })
+ *  pause makes the bottom loader readable and absorbs a burst of triggers from a fast flick. `memoryKey`: where the
+ *  revealed count of this list is kept between visits; leave it empty for lists a search should always start over. */
+export function useInfiniteItems(items, resetKey, memoryKey = '', size = PAGE_SIZE) {
+  const [state, setState] = useState(() => ({ key: resetKey, shown: readReveal(memoryKey, size) }))
   const [loading, setLoading] = useState(false)
   const timer = useRef(0)
   const busy = useRef(false)
@@ -95,6 +113,7 @@ export function useInfiniteItems(items, resetKey, size = PAGE_SIZE) {
     setState({ key: resetKey, shown: size })
   }, [resetKey, size, state.key])
   useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => { writeReveal(memoryKey, shown) }, [memoryKey, shown])
 
   const hasMore = shown < items.length
   const loadMore = useCallback(() => {
@@ -111,7 +130,7 @@ export function useInfiniteItems(items, resetKey, size = PAGE_SIZE) {
     }, 160)
   }, [items.length, resetKey, shown, size])
 
-  return { items: items.slice(0, shown), total: items.length, hasMore, loadingMore: loading, loadMore, resetKey }
+  return { items: items.slice(0, shown), total: items.length, hasMore, loadingMore: loading, loadMore }
 }
 
 /**
@@ -122,18 +141,27 @@ export function useInfiniteItems(items, resetKey, size = PAGE_SIZE) {
 export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, items, total = items.length, empty, resetKey = '', hasMore = false, loadingMore = false, moreError = null, onLoadMore, onRetryMore, endText, children }) {
   const root = useRef(null)
   const shownReset = useRef(resetKey)
+  // A search or filter resets the list; while the list travels back to its top the sentinel would still be on screen at
+  // the old bottom and ask for the next chunk of the new list. Hold it until the scroll has settled.
+  const [resetting, setResetting] = useState(false)
+  const resetTimer = useRef(0)
   useLayoutEffect(() => {
-    if (shownReset.current === resetKey) return
+    if (shownReset.current === resetKey) return undefined
     shownReset.current = resetKey
+    setResetting(true)
+    clearTimeout(resetTimer.current)
+    resetTimer.current = setTimeout(() => setResetting(false), 400)
     const node = root.current
     const main = node?.closest('.main')
-    if (!node || !main) return
+    if (!node || !main) return () => clearTimeout(resetTimer.current)
     const top = node.getBoundingClientRect().top - main.getBoundingClientRect().top
     // A new search or filter comes back with a motion, the way a native list does, instead of snapping under the finger.
     if (top < parseFloat(getComputedStyle(node).scrollMarginTop)) {
       node.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
     }
+    return () => clearTimeout(resetTimer.current)
   }, [resetKey])
+  useEffect(() => () => clearTimeout(resetTimer.current), [])
 
   const status = listStatus({ offline, loading, error, shown: items.length, total })
   return <div ref={root} className="listView" aria-busy={loading || loadingMore || undefined}>
@@ -143,6 +171,6 @@ export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, 
     {status === 'offline' && <ListState kind="offline" title="当前环境无法访问在线商城" hint="请更新到最新安装包后重试。" />}
     {status === 'empty' && <ListState kind="empty" {...empty} />}
     {status === 'ready' && <div className={grid}>{items.map(children)}</div>}
-    {status === 'ready' && <ListMore hasMore={hasMore} loading={loadingMore} error={moreError} onLoadMore={onLoadMore} onRetry={onRetryMore} endText={endText} />}
+    {status === 'ready' && <ListMore hasMore={hasMore} loading={loadingMore} error={moreError} paused={resetting} onLoadMore={onLoadMore} onRetry={onRetryMore} endText={endText} />}
   </div>
 }
