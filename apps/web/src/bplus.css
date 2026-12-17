@@ -108,6 +108,7 @@
 
 .bplusHero {
   position: relative;
+  touch-action: manipulation;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -447,15 +448,12 @@
   color: var(--ui-muted);
   font-size: 10px;
 }
+.bplusNavIcon { display: grid; place-items: center; }
 .bplusNavItem svg { width: 22px; height: 22px; }
 .bplusNavGroup, .bplusNavExtra { display: none; }
-.bplusNavItem.isActive { background: color-mix(in srgb, var(--ui-accent) 18%, transparent); color: var(--ui-accent); font-weight: 800; }
-.appShell.bplus .bplusNavItem.isActive {
-  background: linear-gradient(135deg, #0d6b5f, #075048);
-  color: #f2fffb;
-  box-shadow: 0 10px 22px rgb(7 80 72 / .26), inset 0 1px 0 rgb(255 255 255 / .18);
-}
-.appShell.bplus .bplusNavItem.isActive svg { color: var(--mint, #8fe3cf); }
+/* The current destination is a colour change, not a slab: the bar keeps one surface, and only 游戏库 carries the
+   raised disc. */
+.bplusNavItem.isActive { color: var(--ui-accent); font-weight: 800; }
 html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ui-surface); }
 
 @media (max-width: 420px) {
@@ -1634,7 +1632,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusProfileSide .adm-button { min-width: 44px; min-height: 44px; color: var(--ui-accent); font-weight: 700; }
 
 /* The carousel follows the finger; vertical swipes still scroll the page. */
-.bplusCarouselViewport { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.bplusCarouselViewport { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .bplusCarouselViewport img { -webkit-user-drag: none; }
 
 /* Phone navigation is a real bottom bar, not a floating pill over the last card. */
@@ -1645,19 +1643,29 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .headerAction svg { width: 18px; height: 18px; }
   .appShell.bplus .bplusHeaderAvatar { width: 36px; height: 36px; }
   .appShell.bplus .bplusHeaderCluster { gap: 6px; }
-  /* The current destination is a filled disc rather than a tinted slab: it reads as "you are here". */
-  .appShell.bplus .bplusNavItem.isActive {
-    background: transparent;
-    color: var(--ui-accent);
-    box-shadow: none;
-  }
-  .appShell.bplus .bplusNavItem.isActive svg {
-    box-sizing: content-box;
-    padding: 7px;
+  /* 游戏库 is the bar's one raised button: the disc leaves the bar, the label stays on the bar's baseline. The
+     item's top padding reproduces the icon+gap it would have had, so its label lines up with the other four. */
+  .appShell.bplus .bplusNavItem.isCenter { position: relative; padding-top: 31px; }
+  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon {
+    position: absolute;
+    z-index: 1;
+    top: -26px;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
     border-radius: 50%;
+    transform: translateX(-50%);
     background: var(--ui-accent);
     color: var(--ui-accent-ink);
-    box-shadow: 0 8px 18px color-mix(in srgb, var(--ui-accent) 38%, transparent);
+    box-shadow: 0 12px 24px color-mix(in srgb, var(--ui-accent) 38%, transparent);
+  }
+  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 26px; height: 26px; }
+  .appShell.bplus .bplusNavItem.isCenter.isActive .bplusNavIcon {
+    box-shadow:
+      0 12px 24px color-mix(in srgb, var(--ui-accent) 38%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--ui-accent) 24%, transparent);
   }
   .appShell.bplus .bplusNavItem { border-radius: 14px; }
   .bplusNav {
@@ -1674,7 +1682,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     border-radius: 20px 20px 0 0;
   }
   .bplusNavItem { min-height: 54px; border-radius: 14px; }
-  .appShell.bplus .main { padding-bottom: calc(92px + var(--safe-area-bottom, 0px)); }
+  .appShell.bplus .main { padding-bottom: calc(112px + var(--safe-area-bottom, 0px)); }
 }
 
 /* The app bar already names the page: content starts at the same 12px rhythm as the cards below it. */
@@ -1700,7 +1708,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     padding: 2px 0 4px;
     -webkit-mask-image: none;
     mask-image: none;
-    touch-action: auto;
+    touch-action: manipulation;
   }
   .bplusPlatforms button { min-height: 40px; padding: 0 11px; }
 }

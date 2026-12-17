@@ -23,36 +23,70 @@ export function hasLocalJars() {
   return typeof window !== 'undefined' && window.LocalJars && typeof window.LocalJars.list === 'function'
 }
 
+/* A platform's list is read once per session: switching tabs then paints the games immediately instead of flashing
+   the skeleton at every tab, and a 刷新 replaces the cached copy. The maps live at module scope, not in the hook,
+   because each tab mounts its own Library. */
+const serverLists = new Map()
+const serverReads = new Map()
+
+function readServerGames(kind, { force = false } = {}) {
+  const source = SERVER_LISTS[kind]
+  if (!source) return Promise.resolve([])
+  if (!force && serverLists.has(kind)) return Promise.resolve(serverLists.get(kind))
+  if (!force && serverReads.has(kind)) return serverReads.get(kind)
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), source.timeout)
+  const read = fetchServerGames(kind, controller.signal)
+    .then((games) => {
+      serverLists.set(kind, games)
+      return games
+    })
+    .finally(() => {
+      clearTimeout(timeout)
+      // A forced read may have replaced this one already; only the entry still in the map may go.
+      if (serverReads.get(kind) === read) serverReads.delete(kind)
+    })
+  serverReads.set(kind, read)
+  return read
+}
+
+/** Reads every platform's list in the background so the first tap on a tab has data. Failures stay silent: the tab
+ *  itself reports them when the player opens it. */
+export function prefetchServerGames() {
+  for (const kind of Object.keys(SERVER_LISTS)) readServerGames(kind).catch(() => {})
+}
+
 /** The server's games of one library tab; the Flash tab has none. */
 export function useServerGames(kind) {
   const source = SERVER_LISTS[kind]
-  const [state, setState] = useState({ loading: !!source, error: null, games: [] })
+  const [state, setState] = useState(() => {
+    const cached = source && serverLists.get(kind)
+    return { loading: !!source && !cached, error: null, games: cached || [] }
+  })
   const [tick, setTick] = useState(0)
   const { wait, settle } = useWaiters()
   useEffect(() => {
     if (!source) return undefined
+    // Cached on mount: show it and skip the read. A refresh (tick) always reads again.
+    if (tick === 0 && serverLists.has(kind)) {
+      setState({ loading: false, error: null, games: serverLists.get(kind) })
+      return undefined
+    }
     let alive = true
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), source.timeout)
     setState((current) => ({ ...current, loading: true, error: null }))
-    fetchServerGames(kind, controller.signal)
+    readServerGames(kind, { force: tick > 0 })
       .then((games) => {
         if (!alive) return
         setState({ loading: false, error: null, games })
         settle(true)
       })
       .catch((e) => {
-        const reason = controller.signal.aborted ? '连接超时' : /^HTTP/.test(e.message) ? e.message : readable(e, '网络不可用')
         if (!alive) return
-        setState((current) => ({ ...current, loading: false, error: `服务器游戏列表加载失败（${reason}）` }))
+        const reason = e?.aborted || /abort/i.test(String(e?.name)) ? '连接超时' : /^HTTP/.test(e.message) ? e.message : readable(e, '网络不可用')
+        setState((current) => ({ loading: false, error: `服务器游戏列表加载失败（${reason}）` }))
         settle(false)
       })
-      .finally(() => clearTimeout(timeout))
-    return () => {
-      alive = false
-      clearTimeout(timeout)
-      controller.abort()
-    }
+    return () => { alive = false }
   }, [source, kind, tick])
   const refresh = () => {
     if (!source) return Promise.resolve(true)

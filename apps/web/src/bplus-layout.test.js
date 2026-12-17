@@ -103,3 +103,18 @@ test('search controls keep the 44px touch target everywhere', () => {
     assert.equal(rules(css, selector).map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px', `${selector} must keep a 44px hit box`)
   }
 })
+
+test('the middle tab is the only one raised above the bar', () => {
+  const css = read('./bplus.css')
+  const disc = rules(css, '.appShell.bplus .bplusNavItem.isCenter .bplusNavIcon').find((rule) => /border-radius:\s*50%/.test(rule))
+  assert.ok(disc, 'missing the raised 游戏库 disc')
+  assert.equal(declaration(disc, 'position'), 'absolute')
+  assert.equal(declaration(disc, 'background'), 'var(--ui-accent)')
+  // It leaves the bar instead of sitting inside it.
+  assert.ok(Number.parseFloat(declaration(disc, 'top')) < 0)
+  // One raised button, not a second style for every destination, and no slab under the current one.
+  assert.equal(rules(css, '.appShell.bplus .bplusNavItem.isActive').length, 0)
+  assert.doesNotMatch(css, /linear-gradient\(135deg, #0d6b5f/)
+  // The label keeps the other four labels' baseline.
+  assert.equal(rules(css, '.appShell.bplus .bplusNavItem.isCenter').map((rule) => declaration(rule, 'padding-top')).find(Boolean), '31px')
+})

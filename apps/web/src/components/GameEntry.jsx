@@ -16,7 +16,7 @@ export function GameArtwork({ src, name, className = '' }) {
   const [failed, setFailed] = useState(null)
   return <span className={`gameArtwork ${className}`} aria-hidden="true">
     {src && src !== failed
-      ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
+      ? <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(src)} />
       : initialFor(name)}
   </span>
 }

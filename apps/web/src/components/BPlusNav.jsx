@@ -36,15 +36,17 @@ const EXTRAS = [
 /** B+ primary navigation: four destinations, glass bar, one active mint item. */
 export function BPlusNav({ active = 'home', onSelect }) {
   return <nav className="bplusNav" aria-label="主导航">
-    {ITEMS.map(({ id, label, Icon }) => <button key={id} type="button" className={'bplusNavItem' + (active === id ? ' isActive' : '')}
+    {ITEMS.map(({ id, label, Icon }) => <button key={id} type="button"
+      className={'bplusNavItem' + (active === id ? ' isActive' : '') + (id === 'library' ? ' isCenter' : '')}
       aria-current={active === id ? 'page' : undefined} onClick={() => onSelect?.(id)}>
-      <Icon aria-hidden="true" />
-      <span>{label}</span>
+      {/* The icon sits in its own box so the library can lift its disc above the bar (see bplus.css). */}
+      <span className="bplusNavIcon"><Icon aria-hidden="true" /></span>
+      <span className="bplusNavLabel">{label}</span>
     </button>)}
     <span className="bplusNavGroup" aria-hidden="true">你的</span>
     {EXTRAS.map(({ id, label, Icon }) => <button key={id} type="button" className={"bplusNavItem bplusNavExtra" + (active === id ? ' isActive' : '')} aria-current={active === id ? 'page' : undefined} onClick={() => onSelect?.(id)}>
-      <Icon aria-hidden="true" />
-      <span>{label}</span>
+      <span className="bplusNavIcon"><Icon aria-hidden="true" /></span>
+      <span className="bplusNavLabel">{label}</span>
     </button>)}
   </nav>
 }
