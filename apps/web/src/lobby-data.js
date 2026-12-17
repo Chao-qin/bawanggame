@@ -98,7 +98,7 @@ export function useServerGames(kind) {
 }
 
 /** The catalogue request for a given page. The store paths already carry the query/category. */
-function catalogPage(path, page) {
+export function catalogPage(path, page) {
   return path + (path.includes('?') ? '&' : '?') + 'page=' + page
 }
 
@@ -121,10 +121,10 @@ async function readCatalog(path, signal) {
 }
 
 /** What identifies a game across two catalogue pages: both stores provide one of these on every entry. */
-const gameKeyOf = (game) => String(game?.id ?? game?.code ?? game?.file ?? '')
+export const gameKeyOf = (game) => String(game?.id ?? game?.code ?? game?.file ?? '')
 
 /** Entries that can be rendered, with duplicates inside one page dropped. An entry with no key cannot be compared. */
-function usableGames(list) {
+export function usableGames(list) {
   const seen = new Set()
   return (Array.isArray(list) ? list : []).filter((game) => {
     if (!game || typeof game !== 'object') return false
@@ -160,6 +160,12 @@ function readCatalogMemory(base) {
 function writeCatalogMemory(snapshot) {
   if (!globalThis.sessionStorage) return
   try { globalThis.sessionStorage.setItem(CATALOG_MEMORY + snapshot.base, JSON.stringify(snapshot)) } catch {}
+}
+
+/** The snapshot worth keeping for `base`, or null when the list still belongs to another query. */
+export function catalogSnapshot(state, base) {
+  if (state.base !== base || state.loading || state.page < 1 || !state.games.length) return null
+  return { base, games: state.games, page: state.page, pages: state.pages, total: state.total }
 }
 
 /**
@@ -218,11 +224,39 @@ export function useInfiniteCatalog(base) {
       }, CATALOG_TIMEOUT_MS)
     })
     const url = catalogPage(base, 1) + (force.current ? '&refresh=1' : '')
+    const refreshing = force.current
     force.current = false
     Promise.race([readCatalog(url, controller.signal), timeout])
       .then((data) => {
         if (gen !== generation.current) return
-        setState({ base, games: usableGames(data.games), page: Number(data.page) || 1, pages: Math.max(1, Number(data.pages) || 1), total: data.total ?? null, loading: false, loadingMore: false, error: null, moreError: null })
+        if (refreshing && stateRef.current.base === base && stateRef.current.games.length) {
+          // A refresh re-reads page 1 and updates those entries in place. The pages already on screen stay, so the
+          // player keeps their chunks and their position instead of being sent back to the first one.
+          setState((current) => {
+            const fresh = usableGames(data.games)
+            const updated = new Map(fresh.map((game) => [gameKeyOf(game), game]))
+            const known = new Set(current.games.map(gameKeyOf))
+            const games = current.games.map((game) => updated.get(gameKeyOf(game)) || game)
+            const added = fresh.filter((game) => {
+              const key = gameKeyOf(game)
+              return !key || !known.has(key)
+            })
+            const pages = Math.max(1, Number(data.pages) || current.pages)
+            return {
+              ...current,
+              games: added.length ? [...added, ...games] : games,
+              page: Math.min(current.page, pages),
+              pages,
+              total: data.total ?? current.total,
+              loading: false,
+              loadingMore: false,
+              error: null,
+              moreError: null,
+            }
+          })
+        } else {
+          setState({ base, games: usableGames(data.games), page: Number(data.page) || 1, pages: Math.max(1, Number(data.pages) || 1), total: data.total ?? null, loading: false, loadingMore: false, error: null, moreError: null })
+        }
         settle(true)
       })
       .catch((error) => {
@@ -243,11 +277,19 @@ export function useInfiniteCatalog(base) {
   // Leaving the store while a refresh is in flight must release its spinner too.
   useEffect(() => () => settle(false), [settle])
 
-  // Keep the shown pages for the next visit; only a settled list is worth remembering.
+  // A mount that restored a snapshot has no page-1 effect cleanup; abort the chunk request it may start on the way out.
+  useEffect(() => () => {
+    generation.current += 1
+    pageController.current?.abort()
+    moreController.current?.abort()
+  }, [])
+
+  // Keep the shown pages for the next visit; only a settled list that belongs to this query is worth remembering.
   useEffect(() => {
-    if (!online || state.loading || state.page < 1 || !state.games.length) return
-    writeCatalogMemory({ base, games: state.games, page: state.page, pages: state.pages, total: state.total })
-  }, [online, base, state.games, state.page, state.pages, state.total, state.loading])
+    if (!online) return
+    const snapshot = catalogSnapshot(state, base)
+    if (snapshot) writeCatalogMemory(snapshot)
+  }, [online, base, state])
 
   const loadMore = useCallback((retry = false) => {
     const current = stateRef.current
