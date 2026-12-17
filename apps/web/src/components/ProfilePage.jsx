@@ -29,6 +29,7 @@ export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenD
   const [error, setError] = useState('')
   const profile = readProfile()
   const account = readAccount()
+  const username = account?.user?.username || ''
   const identity = readIdentity()
   const identityInfo = identityMeta(identity)
   useEffect(() => {
@@ -46,19 +47,19 @@ export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenD
     <SurfaceCard className="bplusProfileCard" padding="md">
       <div className="bplusProfileTop">
         <PlayerAvatar id={profile.avatar} size={58} className="bplusAvatarArt" />
-        <span className="bplusProfileName"><Text as="strong" size="title">{profile.name}</Text><Text size="meta" tone="muted">{identityInfo.joined} · 本机身份</Text></span>
+        <span className="bplusProfileName"><Text as="strong" size="title">{profile.name}</Text><Text size="meta" tone="muted">{identityInfo.joined} · {account ? (username ? '账号身份' : '账号身份 · 待设置用户名') : '本机身份'}</Text></span>
         <span className="bplusProfileSide">
           <span className="bplusSyncBadge">{cloudBackupAvailable() ? '同步码可用' : '仅本机'}</span>
           <Button size="mini" fill="none" onClick={onEditProfile}>编辑</Button>
         </span>
       </div>
       <div className="bplusIdentityRow">
-        <span>本机 ID <b>{identityInfo.shortId}</b></span>
+        <span>{account ? '账号 ID' : '本机 ID'} <b>{identityInfo.shortId}</b></span>
         <button type="button" onClick={async () => {
-          try { await copyText(identity.id); Toast.show({ content: '本机 ID 已复制' }) }
+          try { await copyText(identity.id); Toast.show({ content: account ? '账号 ID 已复制' : '本机 ID 已复制' }) }
           catch { Toast.show({ content: '无法复制' }) }
         }}>复制</button>
-        <small>{account ? `已登录 @${account.user.username}，换设备登录同一账号` : '未登录：换设备用同步码恢复本机存档'}</small>
+        <small>{account ? (username ? `已登录 @${username}，换设备登录同一账号` : '已登录旧账号，去账号页设置用户名和密码') : '未登录：换设备用同步码恢复本机存档'}</small>
       </div>
       <div className="bplusProfileStats">
         <div><b>{rows === null ? '—' : rows.length}</b><span>存档</span></div>
@@ -85,7 +86,7 @@ export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenD
 
     <Text size="meta" tone="muted" className="bplusGroupLabel">同步与设备</Text>
     <SurfaceCard padding="none">
-      <ListRow title="账号" subtitle={account ? `@${account.user.username} · 换设备登录同一账号` : '用户名 + 密码，换设备登录同一个账号'}
+      <ListRow title="账号" subtitle={account ? (username ? `@${username} · 换设备登录同一账号` : '旧账号 · 设置用户名后可换设备登录') : '用户名 + 密码，换设备登录同一个账号'}
         meta={account ? '已登录' : '未登录'} actions={chevron('打开账号与登录', onOpenLogin)} />
       {cloudBackupAvailable() && <ListRow title="同步码云备份" subtitle="换设备用同步码恢复 · 最近 3 份，90 天有效"
         meta={rows === null ? '' : '可用'} actions={chevron('打开备份与恢复', onOpenBackup)} />}
