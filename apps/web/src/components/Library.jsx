@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { copyText, copyTextDeferred } from '../clipboard.js'
 import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
-import { bundledFlashWithoutCopies } from '../flash-games.js'
+import { FLASH_GAMES, bundledFlashWithoutCopies } from '../flash-games.js'
 import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
 import { filterGames, PAGE_SIZE } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { copyShareLink, warmShortLink } from '../short-links.js'
-import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
+import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars } from '../lobby-data.js'
 import { backupFileName, exportGames, importGames, saveText } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
@@ -56,8 +56,6 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDe
 /** One game type's library. `active`: its tab is the one on screen (a tab that was opened stays mounted). `localVersion`
  *  changes when any page installs or removes a game, which this page reports with `onLocalChange`. */
 export function Library({ kind, active, localVersion, onLocalChange, onPlay, onOpenStore, refresher }) {
-  // 三个 hook 无条件调用，保证 hooks 顺序稳定；未命中的运行时返回空列表
-  const server = useServerGames(kind)
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
   const local = useLocalJars(kind === 'j2me', localVersion)
   const [consoleFilter, setConsoleFilter] = useState('all')
@@ -72,7 +70,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const [notice, setNotice] = useState(null)
   const [saveCount, setSaveCount] = useState(null)
   const confirm = useConfirm(active)
-  const loading = server.loading || local.loading || localFlash.loading
+  const loading = local.loading || localFlash.loading
   const savePlatform = SAVE_PLATFORM[kind]
   useEffect(() => {
     let alive = true
@@ -80,38 +78,37 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     createSaveLibraryCatalog().list({ platform: savePlatform }).then((list) => { if (alive) setSaveCount(list.length) }).catch(() => { if (alive) setSaveCount(null) })
     return () => { alive = false }
   }, [savePlatform, localVersion])
-  // First paint waits for every source (local copies + server list) and then shows the merged list in one go:
-  // rendering the local games first and letting the server's games merge in afterwards reads as a flash.
+  // First paint waits for the device-owned records before showing the library in one go.
   const [firstReady, setFirstReady] = useState(() => !loading)
   useEffect(() => {
     if (firstReady || loading) return
     setFirstReady(true)
   }, [firstReady, loading])
-  const failed = [server, local, localFlash].filter((source) => source.error)
+  const failed = [local, localFlash].filter((source) => source.error)
   const settled = useRef(false)
   const shareRun = useRef(0)
   if (!loading) settled.current = true
   const javaGames = useMemo(() => {
     if (kind !== 'j2me') return []
     const groups = new Map()
-    for (const game of [...local.games, ...server.games]) {
+    for (const game of local.games) {
       const identity = window.LocalJars?.identity?.(game) || gameKey(game)
       const group = groups.get(identity)
       if (!group) groups.set(identity, { ...game, identity, localFiles: game.local ? [game.file] : [] })
       else if (game.local) group.localFiles.push(game.file)
     }
     return [...groups.values()]
-  }, [kind, local.games, server.games])
+  }, [kind, local.games])
   const installable = Boolean(INSTALL_FILES[kind])
   const localGames = kind === 'flash' ? localFlash.games : javaGames.filter((game) => game.local)
   const historySources = useMemo(() => {
     const entries = new Map()
-    for (const game of [...local.games, ...server.games]) {
+    for (const game of local.games) {
       const key = `${game.kind}:${game.local ? 'local' : 'server'}:${game.file}`
       if (!entries.has(key)) entries.set(key, game)
     }
     return entries
-  }, [local.games, server.games])
+  }, [local.games])
   // Play history only records what was opened; the game itself comes from this tab's library, which says where it
   // lives (a browser-installed JAR is not on the server). Records of other tabs and of games no longer in the library
   // (uninstalled, or older records the library cannot place) are left out instead of opening a game that fails to load.
@@ -141,7 +138,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   useEffect(refreshHistory, [kind])
   async function refresh() {
     refreshHistory()
-    const results = await Promise.all([server, local, localFlash].map((source) => source.refresh()))
+    const results = await Promise.all([local, localFlash].map((source) => source.refresh()))
     return results.every(Boolean)
   }
   useRefresher(refresher, kind, refresh)
@@ -188,7 +185,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     if (removing) return
     if (!selectMode) {
       if (game.kind === 'j2me') {
-        const original = (game.local ? local.games : server.games).find((entry) => entry.file === game.file)
+        const original = (game.local ? local.games : FLASH_GAMES).find((entry) => entry.file === game.file)
         const identity = original && window.LocalJars?.identity?.(original)
         game = javaGames.find((entry) => entry.identity === identity) || game
       }
@@ -280,8 +277,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
 
   const all = useMemo(
-    () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games),
-    [kind, server.games, javaGames, localFlash.games],
+    () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games) : kind === 'j2me' ? javaGames : []),
+    [kind, javaGames, localFlash.games],
   )
   const games = useMemo(() => {
     const matches = filterGames(all, query)
