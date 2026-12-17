@@ -3,6 +3,7 @@ import { reportError } from '../error-reporting.js'
 import { before, RUNTIME_NAMES } from '../names.js'
 import { readable } from '../readable.js'
 import { createRuntimeSession, loadClassic } from './loadScript.js'
+import { flashFontOptions } from './flash-fonts.js'
 import { observeResize } from './observe-resize.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
@@ -227,9 +228,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           // not reliably readable after a frame is composited.
           preferredRenderer: 'canvas',
           contextMenu: 'off',
-          // Use browser device-font rendering for Flash text. Forcing every SWF font slot to the bundled Noto Sans
-          // fallback changes glyph widths and baselines, so text can visibly drift inside the SWF's original fields.
-          // The browser's font fallback keeps the movie's requested font metrics instead of replacing them globally.
+          // Keep browser fallback by default. Only verified movies override this at load time.
           deviceFontRenderer: 'canvas',
         }
         if (!window.RufflePlayer.newest) await loadClassic('/ruffle/ruffle.js', session)
@@ -267,7 +266,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           ensureActive()
           // Play from data with a stable virtual movie URL. A blob: URL has a random id each launch, and Ruffle keys
           // the game's own shared objects by that URL: the game would start with a fresh, empty save area every time.
-          await loading.ruffle().load({ data, swfFileName: localFlashName(game.file) })
+          await loading.ruffle().load({ data, swfFileName: localFlashName(game.file), ...flashFontOptions(record.sha256) })
         } else {
           await loading.ruffle().load('/flash/' + encodeURIComponent(game.file))
         }
