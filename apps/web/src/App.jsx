@@ -56,7 +56,7 @@ import { RefreshablePane } from './components/RefreshablePane.jsx'
 import { SubPage } from './components/SubPage.jsx'
 import { TAB_NAMES } from './names.js'
 import { cleanupRuntimeArtifacts } from './runtime/cleanup.js'
-import { scrollBehavior } from './motion.js'
+import { prefersReducedMotion, scrollBehavior } from './motion.js'
 import { installResponsiveContract } from './responsive.js'
 import { isEmbeddedHost } from './online.js'
 import { requestOrientation } from './orientation.js'
@@ -847,6 +847,22 @@ export default function App() {
 
   // The tabs stay mounted once they were opened, in one scroll container: each has its own place in it.
   const lobbyTab = route.type === 'library' ? tab : null
+  // A tab change slides the incoming pane in from the side it came from, so switching reads as a transition rather
+  // than a cut. Direct manipulation is separate (see the swipe effect): this is the entrance the release leaves.
+  const tabIndex = lobbyTab ? TABS.findIndex((item) => item.id === lobbyTab) : -1
+  const previousTabIndex = useRef(-1)
+  useEffect(() => {
+    const from = previousTabIndex.current
+    previousTabIndex.current = tabIndex
+    if (tabIndex < 0 || from < 0 || from === tabIndex || prefersReducedMotion()) return
+    const pane = mainRef.current?.querySelector('.pane:not([hidden])')
+    if (!pane?.animate) return
+    const direction = tabIndex > from ? 1 : -1
+    pane.animate([
+      { opacity: 0.35, transform: `translateX(${direction * 22}px)` },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+  }, [tabIndex])
   // Reading the other platforms in the background makes a tab switch paint games, not a skeleton. Idle, so the
   // visible tab's own list always goes first.
   const libraryOpen = Boolean(lobbyTab)
@@ -1124,13 +1140,40 @@ export default function App() {
       const node = target instanceof Element ? target : target?.parentElement
       return Boolean(node?.closest?.('input, textarea, select, .bplusPlatformTabs, .bplusPlatformStores, [data-no-swipe]'))
     }
-    const begin = (x, y) => { start = { x, y } }
-    const moved = (x, y) => { if (start && Math.abs(y - start.y) > 48) start = null }
+    const currentPane = () => mainRef.current?.querySelector('.pane:not([hidden])')
+    const shift = (px) => {
+      const pane = currentPane()
+      if (!pane) return
+      pane.style.transition = 'none'
+      pane.style.transform = px ? `translateX(${px}px)` : ''
+    }
+    const settle = () => {
+      const pane = currentPane()
+      if (!pane) return
+      if (prefersReducedMotion()) { pane.style.transition = ''; pane.style.transform = ''; return }
+      pane.style.transition = 'transform var(--ui-motion-fast) var(--ui-ease-standard)'
+      pane.style.transform = ''
+      globalThis.setTimeout(() => { pane.style.transition = '' }, 160)
+    }
+    const begin = (x, y) => { start = { x, y, dragging: false } }
+    const moved = (x, y) => {
+      if (!start) return
+      const dx = x - start.x
+      const dy = y - start.y
+      if (Math.abs(dy) > 48) { start = null; settle(); return }
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+        start.dragging = true
+        // Follow the finger with resistance: the next tab is one release away, not a cut.
+        shift(Math.max(-44, Math.min(44, dx * 0.32)))
+      }
+    }
     const finish = (x, y) => {
       if (!start) return
       const dx = x - start.x
       const dy = y - start.y
+      const dragging = start.dragging
       start = null
+      if (dragging) settle()
       if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.5) return
       const index = TABS.findIndex((item) => item.id === tab)
       const next = TABS[index + (dx < 0 ? 1 : -1)]
@@ -1165,7 +1208,7 @@ export default function App() {
       event.preventDefault()
       event.stopPropagation()
     }
-    const onCancel = () => { start = null }
+    const onCancel = () => { if (start?.dragging) settle(); start = null }
     el.addEventListener('touchstart', onTouchStart, { passive: true })
     el.addEventListener('touchmove', onTouchMove, { passive: true })
     el.addEventListener('touchend', onTouchEnd, { passive: true })
