@@ -54,9 +54,8 @@
   gap: 6px;
 }
 @media (max-width: 560px) {
-  /* Eight columns at phone widths leave less than a 44px cell: the fixed-size avatar spills over the tile border and
-     the row stops reading as a grid. Four columns match the profile editor. */
-  .loginAvatars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* Phones get six per row (16 avatars -> 6 + 6 + 4); the profile editor uses the same count. */
+  .loginAvatars { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 .loginAvatars .avatarPick { padding: 4px; border-radius: 12px; }
 
