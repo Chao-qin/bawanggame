@@ -209,6 +209,68 @@
 }
 .circleCommentBox input:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
 
+/* Give the community a calmer editorial rhythm and a clear place to start. */
+.circlePage { gap: 22px; max-width: 1440px; }
+.circleHead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 112px;
+  padding: 24px 28px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 18%, var(--ui-border));
+  border-radius: 24px;
+  background: linear-gradient(112deg, color-mix(in srgb, var(--ui-accent) 9%, var(--ui-surface)), var(--ui-surface) 62%);
+}
+.circleHead::after {
+  position: absolute;
+  top: -74px;
+  right: 5%;
+  width: 220px;
+  height: 220px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 17%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 24px color-mix(in srgb, var(--ui-accent) 4%, transparent), 0 0 0 48px color-mix(in srgb, var(--ui-accent) 3%, transparent);
+  content: '';
+  pointer-events: none;
+}
+.circleHead > div { position: relative; z-index: 1; }
+.circleHead h1 { font-size: clamp(24px, 2.2vw, 32px); }
+.circleHead p { margin-top: 7px; font-size: 14px; }
+.circleLayout { gap: 20px; }
+.circleMain { gap: 16px; }
+.circleComposer, .circlePost, .circleSideCard {
+  border-color: color-mix(in srgb, var(--ui-border) 78%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--ui-text) 4%, transparent);
+}
+.circleComposer { gap: 12px; padding: 18px; border-radius: 22px; }
+.circleComposerTop { gap: 12px; }
+.circleComposerTop b, .circlePostWho b { font-size: 14px; }
+.circleComposer textarea { min-height: 92px; resize: vertical; border-radius: 16px; }
+.circleComposer textarea:focus-visible { outline-offset: 2px; }
+.circleComposerFoot { gap: 12px; }
+.circleFeed { gap: 14px; }
+.circlePost { gap: 12px; padding: 18px 20px; border-radius: 20px; }
+.circlePostText { font-size: 14px; line-height: 1.75; }
+.circleSide { gap: 16px; }
+.circleSideCard { gap: 12px; padding: 18px; border-radius: 20px; }
+.circleSideCard h2 { padding-bottom: 9px; border-bottom: 1px solid var(--ui-border); font-size: 14px; }
+.circleSideGame { gap: 12px; padding: 8px; }
+.circleSideGame img, .circleSideGame > span:first-child { width: 44px; height: 44px; border-radius: 13px; }
+.circleSideGame b { font-size: 13px; }
+.circleSideGame small { font-size: 11px; }
+.circleRules { gap: 9px; padding-left: 18px; font-size: 12.5px; }
+
+@media (max-width: 640px) {
+  .circlePage { gap: 14px; }
+  .circleHead { min-height: auto; padding: 18px; border-radius: 18px; }
+  .circleHead p { font-size: 12px; }
+  .circleComposer { padding: 14px; border-radius: 18px; }
+  .circleComposerFoot { flex-wrap: wrap; }
+  .circleComposerFoot .selectAnchor { max-width: min(190px, 55vw); }
+  .circlePost { padding: 14px; border-radius: 16px; }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .circleAction:hover { color: var(--ui-text); background: var(--ui-raised); border-color: var(--ui-border); }
   .circleAction.isOn:hover { color: var(--ui-accent); background: var(--ui-accent-soft); border-color: transparent; }
