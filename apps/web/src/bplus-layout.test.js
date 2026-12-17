@@ -104,17 +104,20 @@ test('search controls keep the 44px touch target everywhere', () => {
   }
 })
 
-test('the middle tab is the only one raised above the bar', () => {
+test('the phone bar is icons only, and only 游戏库 is raised above it', () => {
   const css = read('./bplus.css')
   const disc = rules(css, '.appShell.bplus .bplusNavItem.isCenter .bplusNavIcon').find((rule) => /border-radius:\s*50%/.test(rule))
   assert.ok(disc, 'missing the raised 游戏库 disc')
   assert.equal(declaration(disc, 'position'), 'absolute')
   assert.equal(declaration(disc, 'background'), 'var(--ui-accent)')
+  assert.equal(declaration(disc, 'width'), '52px')
   // It leaves the bar instead of sitting inside it.
   assert.ok(Number.parseFloat(declaration(disc, 'top')) < 0)
   // One raised button, not a second style for every destination, and no slab under the current one.
   assert.equal(rules(css, '.appShell.bplus .bplusNavItem.isActive').length, 0)
   assert.doesNotMatch(css, /linear-gradient\(135deg, #0d6b5f/)
-  // The label keeps the other four labels' baseline.
-  assert.equal(rules(css, '.appShell.bplus .bplusNavItem.isCenter').map((rule) => declaration(rule, 'padding-top')).find(Boolean), '31px')
+  // No captions on phones; the drawn icons carry the bar at 25px/1.9.
+  assert.equal(rules(css, '.appShell.bplus .bplusNavItem .bplusNavLabel').map((rule) => declaration(rule, 'display')).find(Boolean), 'none')
+  // The rail's own 18/20px rules come first in the file; the phone rule is the one that matters here.
+  assert.match(css, /@media \(max-width: 767px\)[\s\S]*?\.appShell\.bplus \.bplusNavItem svg \{ width: 25px; height: 25px; stroke-width: 1\.9; \}/)
 })
