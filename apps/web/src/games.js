@@ -63,5 +63,8 @@ export async function fetchServerGames(kind, signal) {
   if (!source) return []
   const response = await fetch(source.url(), { signal })
   if (!response.ok) throw new Error('HTTP ' + response.status)
-  return (await response.json()).map(source.normalize)
+  const list = await response.json()
+  // A proxy or a stale static file can answer with an object; a list page must never spread that as games.
+  if (!Array.isArray(list)) throw new Error('目录格式不正确')
+  return list.map(source.normalize)
 }
