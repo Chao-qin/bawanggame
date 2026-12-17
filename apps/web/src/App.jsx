@@ -2,6 +2,7 @@ import { Button } from 'antd-mobile'
 import { ArrowsAltOutline, LeftOutline, SearchOutline, SetOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { prefetchServerGames } from './lobby-data.js'
 import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
 import { MrpPlayer } from './runtime/MrpPlayer.jsx'
 import { LocalRevivalPlayer } from './runtime/LocalRevivalPlayer.jsx'
@@ -836,6 +837,16 @@ export default function App() {
 
   // The tabs stay mounted once they were opened, in one scroll container: each has its own place in it.
   const lobbyTab = route.type === 'library' ? tab : null
+  // Reading the other platforms in the background makes a tab switch paint games, not a skeleton. Idle, so the
+  // visible tab's own list always goes first.
+  const libraryOpen = Boolean(lobbyTab)
+  useEffect(() => {
+    if (!libraryOpen) return undefined
+    const idle = globalThis.requestIdleCallback || ((run) => globalThis.setTimeout(run, 300))
+    const cancel = globalThis.cancelIdleCallback || globalThis.clearTimeout
+    const handle = idle(() => prefetchServerGames())
+    return () => cancel(handle)
+  }, [libraryOpen])
   const homePage = route.type === 'home'
   const discoverPage = route.type === 'discover'
   const circlePage = route.type === 'circle'

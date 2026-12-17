@@ -178,6 +178,12 @@ body {
   text-size-adjust: none;
   touch-action: manipulation;
 }
+/* 控件是“点”的，不是“缩放”的面：轮播、胶囊栏这类容器会声明自己的 touch-action，浏览器按最近的声明取交集，
+   底部按钮因此有机会重新拿回双击缩放。控件本身再声明一次 manipulation，把双击缩放关死（游戏画面/键盘各自
+   声明的 none 取交集后仍是 none，不受影响）。 */
+:where(button, [role="button"], a[href], summary) {
+  touch-action: manipulation;
+}
 /* 根容器和运行时外壳再显式声明一次：user-select 不继承，只写在 html/body 上时，个别内核（夸克/UC 系）
    的子树仍可能按 auto 处理。输入控件在下方单独放行。 */
 #root,
