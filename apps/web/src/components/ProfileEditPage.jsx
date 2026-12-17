@@ -2,7 +2,7 @@ import { Button, Toast } from 'antd-mobile'
 import { useState } from 'react'
 import { copyText } from '../clipboard.js'
 import { identityMeta, readIdentity } from '../identity.js'
-import { readAccount, registerAccount, updateAccount } from '../account.js'
+import { readAccount, updateAccount } from '../account.js'
 import { AVATARS, NAME_MAX, normalizeName, readProfile, writeProfile } from '../profile.js'
 import { AVATAR_GROUPS, avatarLabel, PlayerAvatar } from './PlayerAvatar.jsx'
 import { Text } from './Text.js'
@@ -24,10 +24,16 @@ export function ProfileEditPage({ onBack }) {
     if (!clean) { setError('昵称不能为空。'); return }
     setError('')
     setSaved(writeProfile({ name: clean, avatar }))
-    // The local profile is saved immediately; the account update is best-effort so offline editing still works.
+    // The local profile is saved immediately. Logged-in players also sync it; guests keep it on this device and can
+    // log in later without losing the edit.
     const account = readAccount()
-    ;(account ? updateAccount({ name: clean, avatar }) : registerAccount({ name: clean, avatar }))
-      .then(() => Toast.show({ content: account ? '资料已同步' : '已创建本机账号' }))
+    if (!account) {
+      Toast.show({ content: '已保存在本机；登录后可同步' })
+      onBack?.()
+      return
+    }
+    updateAccount({ name: clean, avatar })
+      .then(() => Toast.show({ content: '资料已同步' }))
       .catch((why) => Toast.show({ content: why.message }))
       .finally(() => onBack?.())
   }

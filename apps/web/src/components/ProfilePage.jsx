@@ -5,6 +5,7 @@ import { cloudBackupAvailable } from '../cloud-backup.js'
 import { isEmbeddedHost } from '../online.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { APK_DOWNLOAD_URL } from '../updates.js'
+import { readAccount } from '../account.js'
 import { readProfile } from '../profile.js'
 import { identityMeta, readIdentity } from '../identity.js'
 import { copyText } from '../clipboard.js'
@@ -22,11 +23,12 @@ const canDownloadApp = () => !(globalThis.matchMedia?.('(display-mode: standalon
 const chevron = (label, onClick) => <Button size="small" fill="none" className="bplusRowChevron" aria-label={label} onClick={onClick}>›</Button>
 
 /** L1 我的: local-only profile, then three clear groups — games, sync/devices, app settings. */
-export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats, onEditProfile, onOpenAbout, onOpenPrivacy, onOpenFavorites, onOpenAchievements, onOpenAnnual, onOpenCollections, onOpenTide }) {
+export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenDevice, onOpenBackup, onOpenDownloads, onOpenKeyboard, onOpenNotices, onOpenNetplay, onOpenFlashRoom, onOpenStats, onEditProfile, onOpenLogin, onOpenAbout, onOpenPrivacy, onOpenFavorites, onOpenAchievements, onOpenAnnual, onOpenCollections, onOpenTide }) {
   const [rows, setRows] = useState(null)
   const [storage, setStorage] = useState(null)
   const [error, setError] = useState('')
   const profile = readProfile()
+  const account = readAccount()
   const identity = readIdentity()
   const identityInfo = identityMeta(identity)
   useEffect(() => {
@@ -56,7 +58,7 @@ export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenD
           try { await copyText(identity.id); Toast.show({ content: '本机 ID 已复制' }) }
           catch { Toast.show({ content: '无法复制' }) }
         }}>复制</button>
-        <small>换设备用同步码恢复，不需要账号</small>
+        <small>{account ? `已登录 @${account.user.username}，换设备登录同一账号` : '未登录：换设备用同步码恢复本机存档'}</small>
       </div>
       <div className="bplusProfileStats">
         <div><b>{rows === null ? '—' : rows.length}</b><span>存档</span></div>
@@ -83,6 +85,8 @@ export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenD
 
     <Text size="meta" tone="muted" className="bplusGroupLabel">同步与设备</Text>
     <SurfaceCard padding="none">
+      <ListRow title="账号" subtitle={account ? `@${account.user.username} · 换设备登录同一账号` : '用户名 + 密码，换设备登录同一个账号'}
+        meta={account ? '已登录' : '未登录'} actions={chevron('打开账号与登录', onOpenLogin)} />
       {cloudBackupAvailable() && <ListRow title="同步码云备份" subtitle="换设备用同步码恢复 · 最近 3 份，90 天有效"
         meta={rows === null ? '' : '可用'} actions={chevron('打开备份与恢复', onOpenBackup)} />}
       <ListRow title="设备" subtitle={deviceLabel()} meta="本机" actions={chevron('打开设备详情', onOpenDevice)} />

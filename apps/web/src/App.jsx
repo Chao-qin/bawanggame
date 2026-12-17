@@ -3,6 +3,8 @@ import { ArrowsAltOutline, LeftOutline, SearchOutline, SetOutline, ShrinkOutline
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { prefetchServerGames } from './lobby-data.js'
+import { refreshAccount } from './account.js'
+import { LoginPage } from './components/LoginPage.jsx'
 import { J2MEPlayer } from './runtime/J2MEPlayer.jsx'
 import { MrpPlayer } from './runtime/MrpPlayer.jsx'
 import { LocalRevivalPlayer } from './runtime/LocalRevivalPlayer.jsx'
@@ -48,7 +50,7 @@ import { StatusBanner } from './components/ListView.jsx'
 import { FlashStore, JavaStore } from './components/Stores.jsx'
 import { Disclaimer } from './components/Disclaimer.jsx'
 import { useNativeBack } from './native-back.js'
-import { readProfile } from './profile.js'
+import { readProfile, writeProfile } from './profile.js'
 import { PlayerAvatar } from './components/PlayerAvatar.jsx'
 import { installApp } from './install-app.js'
 import { keepTab, question } from './components/Sheet.jsx'
@@ -658,6 +660,13 @@ export default function App() {
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
   const profile = readProfile()
+  // A stored session is checked once per launch; a rejected token is dropped, and the account's name/avatar become
+  // the local profile so another device shows the same player after logging in.
+  useEffect(() => {
+    let alive = true
+    refreshAccount().then((user) => { if (alive && user) writeProfile({ name: user.name, avatar: user.avatar }) })
+    return () => { alive = false }
+  }, [])
   const [welcome, setWelcome] = useState(() => needsOnboarding())
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -694,6 +703,8 @@ export default function App() {
       ? 'discover'
     : location.pathname === '/circle'
       ? 'circle'
+    : location.pathname === '/login'
+      ? 'login'
     : /^\/saves(\/|$)/.test(location.pathname)
     ? 'saves'
     : /^\/game\//.test(location.pathname)
@@ -788,6 +799,8 @@ export default function App() {
                 ? { type: 'me' }
                 : routeType === 'device'
                   ? { type: 'device' }
+                : routeType === 'login'
+                  ? { type: 'login' }
                 : routeType === 'notices'
                   ? { type: 'notices' }
                   : routeType === 'downloads'
@@ -807,6 +820,7 @@ export default function App() {
   const settingsPage = route.type === 'settings'
   const profilePage = route.type === 'me'
   const devicePage = route.type === 'device'
+  const loginPage = route.type === 'login'
   const gamesPage = route.type === 'games'
   const backupPage = route.type === 'backup'
   const noticesPage = route.type === 'notices'
@@ -894,7 +908,7 @@ export default function App() {
   // is hidden and the page is the whole screen.
   const subPageOpen = Boolean(savesPage || settingsPage || downloadsPage || backupPage || noticesPage || netplayPage ||
     flashRoomPage || statsPage || profileEditPage || favoritesPage || achievementsPage || annualPage || tidePage ||
-    collectionsPage || aboutPage || privacyPage || devicePage || gamesPage || keyboardSystem || keyboardTest || adminPage)
+    collectionsPage || aboutPage || privacyPage || devicePage || loginPage || gamesPage || keyboardSystem || keyboardTest || adminPage)
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
   // 游戏库 returns to the last shelf, never to a store tab left open behind it.
@@ -1356,7 +1370,7 @@ export default function App() {
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
           {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
           {circlePage && <CirclePage />}
-          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
+          {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             <div className="bplusPlatformTabs">
@@ -1382,6 +1396,7 @@ export default function App() {
     {keyboardTest && <SubPage title="键盘测试" onBack={closeSubPage}><Suspense fallback={null}><KeyboardTestPage /></Suspense></SubPage>}
     {savesPage && <SubPage title={savesDeep?.slot || '存档中心'} onBack={closeSaves}><Suspense fallback={subPageLoading('存档中心')}><SaveCenterPage deep={savesDeep} /></Suspense></SubPage>}
     {settingsPage && <SubPage title="设置" onBack={closeSubPage}><Suspense fallback={subPageLoading('设置')}><SettingsPage onOpenSaves={() => navigate('/saves')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} onOpenPrivacy={() => navigate('/privacy')} onOpenAbout={() => navigate('/about')} /></Suspense></SubPage>}
+    {loginPage && <SubPage title="账号与登录" onBack={closeSubPage}><Suspense fallback={subPageLoading('账号与登录')}><LoginPage onBack={closeSubPage} onDone={closeSubPage} /></Suspense></SubPage>}
     {devicePage && <SubPage title="设备详情" onBack={closeSubPage}><Suspense fallback={subPageLoading('设备详情')}><DevicePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenProfile={() => navigate('/me')} onOpenBackup={() => navigate('/backup')} /></Suspense></SubPage>}
     {gamesPage && <SubPage title="游戏详情" onBack={() => { if (window.history.state?.idx > 0) navigate(-1); else navigate('/saves', { replace: true }) }}><Suspense fallback={subPageLoading('游戏详情')}><GameDetailPage platform={route.platform} gameKey={route.gameKey} onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
     {backupPage && <SubPage title="备份与恢复" onBack={closeSubPage}><Suspense fallback={subPageLoading('备份与恢复')}><BackupPage onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
