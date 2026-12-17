@@ -1005,6 +1005,8 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 /* A portrait poster fills the tile: cropping beats letterboxing a poster that already carries its own title. */
 /* Phones keep the card compact: the art sits inside the banner instead of bleeding past its rounded corner. */
 @media (max-width: 767px) {
+  /* The horizontal shelf clips vertical overflow too. Reserve paint room for the lifted cover and its hover shadow. */
+  .bplusShelf { margin-block: -10px -12px; padding-block: 12px 20px; }
   .bplusCarousel .bplusHero { min-height: 0; gap: 12px; padding: 16px 16px 42px; }
   .bplusHeroBody { gap: 6px; }
   .bplusHeroTitle { font-size: 27px; }
