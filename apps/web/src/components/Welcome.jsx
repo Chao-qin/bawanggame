@@ -58,7 +58,7 @@ export function Welcome({ onDone }) {
         <span><b>小潮霸王</b><small>老游戏，正当潮</small></span>
       </div>
       <h1>给自己起个名字</h1>
-      <p className="welcomeLead">昵称和头像会用在游戏圈和存档里。用户名 + 密码用来在换设备时登录同一个账号。</p>
+      <p className="welcomeLead">取个名字，选个头像。换设备也能接着玩。</p>
 
       <label className="welcomeField">
         <span>昵称</span>
