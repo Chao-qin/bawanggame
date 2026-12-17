@@ -246,50 +246,56 @@ export function BackupPage({ onOpenSaves }) {
   }
 
   const total = (rows || []).reduce((sum, row) => sum + (Number(row.bytes) || 0), 0)
-  return <div className="settingsPage">
-    <SurfaceCard padding="md">
-      <Text size="label" tone="accent">本机备份</Text>
-      <Text as="h2" size="title">本机备份包</Text>
-      <Text size="meta" tone="muted">一个文件包含所有运行时的存档槽；导入前会显示将要覆盖的槽位，并保留回滚快照。</Text>
-      <Text size="meta" tone="muted">{rows === null ? '正在统计…' : `${rows.length} 个槽位 · ${total < 1024 * 1024 ? `${Math.max(1, Math.round(total / 1024))} KB` : `${(total / 1024 / 1024).toFixed(1)} MB`}${lastBackup ? ` · 上次备份 ${flashSaveStamp(lastBackup)}` : ''}`}</Text>
+  return <div className="settingsPage backupPage">
+    <SurfaceCard padding="md" className="backupPanel">
+      <div className="backupHead">
+        <Text size="label" tone="accent">本机备份</Text>
+        <Text as="h2" size="title">本机备份包</Text>
+      </div>
+      <Text size="meta" tone="muted" className="backupCopy">一个文件包含所有运行时的存档槽；导入前会显示将要覆盖的槽位，并保留回滚快照。</Text>
+      <Text size="meta" tone="muted" className="backupStats">{rows === null ? '正在统计…' : `${rows.length} 个槽位 · ${total < 1024 * 1024 ? `${Math.max(1, Math.round(total / 1024))} KB` : `${(total / 1024 / 1024).toFixed(1)} MB`}${lastBackup ? ` · 上次备份 ${flashSaveStamp(lastBackup)}` : ''}`}</Text>
       <div className="backupActions">
         <Button color="primary" loading={busy === 'export'} disabled={Boolean(busy) || !rows?.length} onClick={exportAll}>导出备份包</Button>
         <Button fill="outline" loading={busy === 'read'} disabled={Boolean(busy)} onClick={() => file.current?.click()}>导入备份包</Button>
-        <button type="button" className="backupTextLink" disabled={Boolean(busy)} onClick={onOpenSaves}>打开存档中心</button>
+        <button type="button" className="backupTextLink" disabled={Boolean(busy)} onClick={onOpenSaves}>打开存档中心<span aria-hidden="true">›</span></button>
       </div>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={readFile} />
     </SurfaceCard>
 
-    {cloudBackupAvailable() && <SurfaceCard padding="md">
-      <Text size="label" tone="accent">云备份</Text>
-      <Text as="h2" size="heading">同步码云备份</Text>
-      <Text size="meta" tone="muted">生成一个同步码，在另一台设备输入即可取回备份。同步码就是唯一钥匙，请妥善保存；云端保留最近 3 份，90 天后自动清理。</Text>
+    {cloudBackupAvailable() && <SurfaceCard padding="md" className="backupPanel">
+      <div className="backupHead">
+        <Text size="label" tone="accent">云备份</Text>
+        <Text as="h2" size="title">同步码云备份</Text>
+      </div>
+      <Text size="meta" tone="muted" className="backupCopy">生成一个同步码，在另一台设备输入即可取回备份。同步码就是唯一钥匙，请妥善保存；云端保留最近 3 份，90 天后自动清理。</Text>
       {!syncCode ? <>
-        <Text size="meta" tone="muted">不需要邮箱或密码。新设备输入旧同步码即可连接已有备份。</Text>
+        <Text size="meta" tone="muted" className="backupCopy">不需要邮箱或密码。新设备输入旧同步码即可连接已有备份。</Text>
         {cloudError && <Text className="saveCenterError" role="alert" tone="danger">{cloudError}</Text>}
-        <div className="settingsChips">
-          <Button color="primary" loading={cloudBusy === 'create'} disabled={Boolean(cloudBusy)} onClick={createCloud}>生成同步码</Button>
+        <div className="backupPrimaryAction">
+          <Button block color="primary" loading={cloudBusy === 'create'} disabled={Boolean(cloudBusy)} onClick={createCloud}>生成同步码</Button>
         </div>
-        <label className="cloudCodeField">
-          <Text size="meta" tone="muted">已有同步码</Text>
-          <input className="cloudCodeInput" value={codeInput} onChange={(event) => setCodeInput(event.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" spellCheck={false} />
-        </label>
-        <div className="settingsChips">
-          <Button fill="outline" loading={cloudBusy === 'connect'} disabled={Boolean(cloudBusy) || !codeInput.trim()} onClick={connectCloud}>连接</Button>
+        <div className="cloudJoin">
+          <label className="cloudCodeField">
+            <Text size="meta" tone="muted">已有同步码</Text>
+            <input className="cloudCodeInput" value={codeInput} onChange={(event) => setCodeInput(event.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" spellCheck={false} />
+          </label>
+          <Button className="cloudJoinButton" fill="outline" loading={cloudBusy === 'connect'} disabled={Boolean(cloudBusy) || !codeInput.trim()} onClick={connectCloud}>连接</Button>
         </div>
       </> : <>
         <Text size="meta" tone="muted">当前同步码</Text>
         <Text as="code" className="cloudCode">{formatSyncCode(syncCode)}</Text>
-        <div className="settingsChips">
+        <div className="backupPrimaryAction">
+          <Button block color="primary" loading={cloudBusy === 'upload'} disabled={Boolean(cloudBusy) || !rows?.length} onClick={uploadCloud}>上传当前存档</Button>
+        </div>
+        <div className="backupActionRow">
           <Button fill="outline" onClick={copyCloudCode}>复制同步码</Button>
-          <Button color="primary" loading={cloudBusy === 'upload'} disabled={Boolean(cloudBusy) || !rows?.length} onClick={uploadCloud}>上传当前存档</Button>
           <Button fill="outline" disabled={Boolean(cloudBusy)} onClick={disconnectCloud}>断开</Button>
         </div>
         {cloud === null ? (cloudError ? <div className="cloudLoadError" role="alert">
           <Text size="meta" tone="danger">{cloudError}</Text>
-          <div className="settingsChips">
-            <Button size="mini" fill="outline" disabled={Boolean(cloudBusy)} onClick={refreshCloud}>重试</Button>
-            <Button size="mini" fill="outline" color="danger" onClick={disconnectCloud}>清除同步码</Button>
+          <div className="backupActionRow">
+            <Button fill="outline" disabled={Boolean(cloudBusy)} onClick={refreshCloud}>重试</Button>
+            <Button fill="outline" color="danger" onClick={disconnectCloud}>清除同步码</Button>
           </div>
         </div> : <Text size="meta" tone="muted">正在读取云端备份…</Text>) : cloud.length === 0 ? <Text size="meta" tone="muted">云端还没有备份</Text> : cloud.map((backup) => <ListRow key={backup.id} title={backup.name}
           subtitle={`${flashSaveStamp(backup.at)} · ${Math.max(1, Math.round(backup.bytes / 1024))} KB · ${backup.slots} 个槽位`} meta="云端"
@@ -297,8 +303,8 @@ export function BackupPage({ onOpenSaves }) {
             <Button size="mini" fill="outline" loading={cloudBusy === `restore:${backup.id}`} disabled={Boolean(cloudBusy)} onClick={() => restoreCloud(backup)}>恢复</Button>
             <Button size="mini" fill="outline" color="danger" loading={cloudBusy === `remove:${backup.id}`} disabled={Boolean(cloudBusy)} onClick={() => removeCloud(backup)}>{cloudArmed === backup.id ? '确认删除' : '删除'}</Button>
           </span>} />)}
-        <div className="settingsChips">
-          <Button size="mini" fill="outline" color="danger" loading={cloudBusy === 'delete'} disabled={Boolean(cloudBusy)} onClick={deleteCloud}>{cloudArmed === 'account' ? '确认删除云端全部' : '删除云端并断开'}</Button>
+        <div className="backupDangerRow">
+          <Button size="small" fill="none" color="danger" loading={cloudBusy === 'delete'} disabled={Boolean(cloudBusy)} onClick={deleteCloud}>{cloudArmed === 'account' ? '确认删除云端全部' : '删除云端并断开'}</Button>
         </div>
       </>}
       {cloudError && cloud !== null && <Text className="saveCenterError" role="alert" tone="danger">{cloudError}</Text>}
@@ -313,10 +319,10 @@ export function BackupPage({ onOpenSaves }) {
         </span>} />
     </SurfaceCard>}
 
-    {preview && <SurfaceCard padding="md">
-      <Text as="h3" size="heading">导入预览</Text>
-      <Text size="meta" tone="muted">将导入 {preview.plan.apply.length} 个，跳过 {preview.plan.skip.length} 个（本地更新或跨游戏）。</Text>
-      <div className="settingsChips">
+    {preview && <SurfaceCard padding="md" className="backupPanel">
+      <Text as="h3" size="title">导入预览</Text>
+      <Text size="meta" tone="muted" className="backupCopy">将导入 {preview.plan.apply.length} 个，跳过 {preview.plan.skip.length} 个（本地更新或跨游戏）。</Text>
+      <div className="backupActionRow">
         <Button color="primary" loading={busy === 'import'} disabled={Boolean(busy) || !preview.plan.apply.length} onClick={confirmImport}>确认导入</Button>
         <Button fill="outline" disabled={Boolean(busy)} onClick={() => setPreview(null)}>取消</Button>
       </div>
