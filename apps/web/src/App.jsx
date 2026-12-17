@@ -1240,7 +1240,7 @@ export default function App() {
     let swallowClick = false
     const blocked = (target) => {
       const node = target instanceof Element ? target : target?.parentElement
-      return Boolean(node?.closest?.('input, textarea, select, .bplusPlatformTabs, .bplusDiscoverStoreTabs, [data-no-swipe]'))
+      return Boolean(node?.closest?.('input, textarea, select, .bplusPlatformTabs, .bplusDiscoverStoreTabs, .bplusDiscoverSwiper, [data-no-swipe]'))
     }
     const currentPane = () => mainRef.current?.querySelector('.pane:not([hidden])')
     const shift = (px) => {
@@ -1408,7 +1408,7 @@ export default function App() {
   useEffect(() => { if (!shellPage) setNoticeCenterOpen(false) }, [shellPage])
 
   return <RouteBoundary>
-    <div className={"appShell bplus" + (subPageOpen ? ' has-subpage' : '')} hidden={!shellPage && !subPageOpen} inert={onboardingShown ? '' : undefined}>
+    <div className={"appShell bplus" + (subPageOpen ? ' has-subpage' : '') + (discoverPage ? ' is-discover-page' : '')} hidden={!shellPage && !subPageOpen} inert={onboardingShown ? '' : undefined}>
       <header className="header">
         <div className="headerBar">
           <div className="brand"><BrandMark tile /><div><h1><BrandWordmark /></h1><p className="brandTagline">老游戏，正当潮</p></div></div>
