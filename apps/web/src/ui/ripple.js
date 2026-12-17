@@ -4,7 +4,7 @@ import { prefersReducedMotion } from '../motion.js'
 // a pressed state; the host element only gains `data-ripple-host` for the life of the animation (it sets
 // overflow: hidden). A data attribute, not a class: React owns className and rewrites it when a control becomes the
 // active tab mid-press, which used to drop the clipping class and let the ripple paint across the page.
-const HOSTS = 'button, [role="button"], .adm-button, a[data-ripple]'
+const HOSTS = 'button, [role="button"], .adm-button, a[data-ripple], [data-ripple-target]'
 // antd-mobile draws an invisible full-viewport `role="button"` inside every mask so screen readers and pointers can
 // dismiss a popup. It is a backdrop, not a control: pressing it must not paint a ripple across the page behind the
 // sheet. Other backdrops get the same treatment from isViewportOverlay().
@@ -15,8 +15,8 @@ const LIFETIME = 620
 export function rippleHostOf(target) {
   const host = target?.closest?.(HOSTS)
   if (!host) return null
-  // A control whose content leaves its own box (the raised 游戏库 disc) cannot clip the ripple; it draws its own
-  // pressed state instead.
+  // The raised 游戏库 disc opts its icon into the ripple directly so clipping stays on the visual control, not its
+  // full-width navigation cell.
   if (host.closest?.(BACKDROPS)) return null
   if (host.disabled || host.getAttribute?.('aria-disabled') === 'true') return null
   return host

@@ -128,5 +128,5 @@ class FlashController {
   }
 }
 
-@Module({ controllers: [FlashController], providers: [FlashService] })
+@Module({ controllers: [FlashController], providers: [FlashService], exports: [FlashService] })
 export class FlashModule {}

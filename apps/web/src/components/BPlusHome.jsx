@@ -247,11 +247,22 @@ function BPlusHeroCarousel({ slides, onPlay, stats }) {
 /** B+ home: continue hero, daily pick, recommended cover shelf and the newest saves. */
 export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   const games = useBPlusGames()
+  const [recommendationState, setRecommendationState] = useState({ loading: true, games: [] })
   const [rows, setRows] = useState(null)
   const [dailyState, setDailyState] = useState(null)
   useEffect(() => {
     let alive = true
     createSaveLibraryCatalog().list().then((list) => { if (alive) setRows(list || []) }).catch(() => { if (alive) setRows([]) })
+    return () => { alive = false }
+  }, [])
+  useEffect(() => {
+    let alive = true
+    onlineFetch('/__recommendations').then(async (response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const body = await response.json()
+      if (!Array.isArray(body?.games)) throw new Error('推荐目录格式不正确')
+      if (alive) setRecommendationState({ loading: false, games: body.games })
+    }).catch(() => { if (alive) setRecommendationState({ loading: false, games: [], error: true }) })
     return () => { alive = false }
   }, [])
 
@@ -266,22 +277,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
     return game ? { row: null, game } : null
   }, [games, rows])
 
-  const recommended = useMemo(() => {
-    const platformOrder = ['flash', 'j2me', 'maopao', 'html5', 'libretro']
-    const selected = []
-    const seen = new Set([hero?.game && `${hero.game.kind}:${hero.game.file}`].filter(Boolean))
-    for (const kind of platformOrder) {
-      let added = 0
-      for (const game of games || []) {
-        const key = `${game.kind}:${game.file}`
-        if (game.kind !== kind || seen.has(key)) continue
-        seen.add(key)
-        selected.push(game)
-        if (++added === 3) break
-      }
-    }
-    return selected
-  }, [games, hero])
+  const recommended = recommendationState.games
   useEffect(() => { if (games?.length) setDailyState(ensureDaily(games)) }, [games])
   const dailyGame = useMemo(() => {
     if (!dailyState?.pickedKey) return games?.[0] || null
@@ -379,9 +375,9 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 
     <section className="bplusSection">
       <header><h2>为你推荐</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>
-      {games === null ? <div className="bplusSkeletonRow" aria-label="正在加载推荐" /> : recommended.length
+      {recommendationState.loading ? <div className="bplusSkeletonRow" aria-label="正在加载推荐" /> : recommended.length
         ? <div className="bplusShelf">{recommended.map((game, index) => <BPlusCover key={`${game.kind}:${game.file}`} game={game} index={index} onPlay={onPlay} />)}</div>
-        : <Text size="meta" tone="muted">游戏库现在还是空的。</Text>}
+        : <Text size="meta" tone="muted">{recommendationState.error ? '精选游戏暂时无法加载，请稍后再试。' : '暂时没有精选游戏。'}</Text>}
     </section>
 
     <section className="bplusSection">
@@ -419,7 +415,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
         const body = await response.json()
         const found = (body.games || []).find((item) => aliases.some((alias) => normalize(item.name).includes(normalize(alias))))
         if (!found?.code) return null
-        return { aliases, chip, game: { kind: 'flash', file: found.code, name: found.name, iconUrl: found.coverUrl || null, desc: '重温经典 Flash 游戏', local: false, storeCode: found.code } }
+        return { aliases, chip, game: { kind: 'flash', file: found.code, name: found.name, iconUrl: found.coverUrl || null, desc: '重温经典 Flash 游戏', local: false, src: 'flash', storeCode: found.code } }
       } catch { return null }
     })).then((results) => { if (active) setFeaturedFlash(results.filter(Boolean)) })
     return () => { active = false }

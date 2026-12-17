@@ -1337,6 +1337,12 @@ export default function App() {
     rememberLobbyScroll()
     const gameTab = { j2me: 'j2me', maopao: 'maopao', flash: 'flash', 'local-revival': 'flash', html5: 'html5', libretro: 'libretro' }[game.kind]
     const next = routeForGame(game, gameTab || tab)
+    // Online store cards need the direct-play resolver to download and install their source before a runtime mounts.
+    // Marking an uninstalled remote game as an in-app entry skips that gate and makes Flash try `/flash/<store-code>`.
+    if (game.local !== true && game.src) {
+      navigate(routePath(next))
+      return
+    }
     navigate(routePath(next), { state: { xiaochaoGameEntry: true, originTab: tab } })
   }
 

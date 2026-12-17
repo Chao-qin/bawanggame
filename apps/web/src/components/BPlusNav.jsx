@@ -101,11 +101,10 @@ export function BPlusNav({ active = 'home', onSelect }) {
     </svg>}
     {ITEMS.map(({ id, label, Icon }) => <button key={id} type="button"
       className={'bplusNavItem' + (active === id ? ' isActive' : '') + (id === 'library' ? ' isCenter' : '')}
-      data-ripple={id === 'library' ? 'off' : undefined}
       aria-label={label}
       aria-current={active === id ? 'page' : undefined} onClick={() => onSelect?.(id)}>
       {/* The icon sits in its own box so the library can lift its disc above the bar (see bplus.css). */}
-      <span className="bplusNavIcon"><Icon aria-hidden="true" /></span>
+      <span className="bplusNavIcon" data-ripple-target={id === 'library' ? '' : undefined}><Icon aria-hidden="true" /></span>
       <span className="bplusNavLabel">{label}</span>
     </button>)}
     <span className="bplusNavGroup" aria-hidden="true">你的</span>

@@ -1819,8 +1819,8 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     box-shadow: none;
   }
   .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 20px; height: 20px; }
-  .appShell.bplus .bplusNavItem.isCenter.isActive { background: var(--ui-accent); color: var(--ui-accent-ink); }
-  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon { transform: scale(.94); }
+  .appShell.bplus .bplusNavItem.isCenter.isActive { background: rgb(255 255 255 / .64); color: var(--ui-accent); }
+  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon { transform: translate(-50%, -50%); filter: none; }
   html[data-glass="off"] .appShell.bplus .bplusNav { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .appShell.bplus .main { padding-bottom: calc(112px + max(var(--safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px))); }
 }
@@ -1951,4 +1951,24 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusDiscover .storeGrid .storeCard .storeCardBody { gap: 10px; padding: 8px; }
   .bplusDiscover .storeGrid .storeCard .gameArtwork,
   .bplusDiscover .storeGrid .storeCard .flashCover { width: 46px; height: 46px; }
+}
+
+/* The home recommendations are an async online shelf. Keep the same swipe behavior at every viewport width. */
+.appShell.bplus .bplusShelf {
+  display: flex;
+  grid-template-columns: none;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 12px 2px 20px;
+  margin: -10px -2px -12px;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+.appShell.bplus .bplusShelf .bplusCover { flex: 0 0 clamp(136px, 17vw, 176px); width: clamp(136px, 17vw, 176px); }
+@media (max-width: 767px) {
+  .appShell.bplus .bplusShelf { gap: 12px; }
+  .appShell.bplus .bplusShelf .bplusCover { flex-basis: clamp(136px, 40vw, 168px); width: clamp(136px, 40vw, 168px); }
 }

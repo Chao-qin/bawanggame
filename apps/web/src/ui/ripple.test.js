@@ -34,6 +34,13 @@ test('the host is the closest control and disabled controls are skipped', () => 
   assert.equal(rippleHostOf({ closest: () => null }), null)
 })
 
+test('a positioned tab icon can host its own contained ripple inside a raised control', () => {
+  const icon = { disabled: false, getAttribute: () => null }
+  const button = { disabled: false, getAttribute: () => null }
+  const target = { closest: (selector) => selector.includes('[data-ripple-target]') ? icon : button }
+  assert.equal(rippleHostOf(target), icon)
+})
+
 test('a control that leaves its own box opts out of the clipped ripple', () => {
   const off = { tag: 'button', disabled: false, getAttribute: () => null, closest: (sel) => (sel.includes('[data-ripple="off"]') ? {} : null) }
   const target = { closest: (sel) => (sel.includes('button') ? off : null) }

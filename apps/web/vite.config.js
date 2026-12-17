@@ -24,6 +24,7 @@ const proxyTargets = [
   '/__libretro',
   '/__52java',
   '/__flash',
+  '/__recommendations',
   '/ruffle',
   '/flash',
   '/dasong',

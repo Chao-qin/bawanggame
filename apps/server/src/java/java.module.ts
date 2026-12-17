@@ -183,5 +183,5 @@ class JavaController {
   }
 }
 
-@Module({ controllers: [JavaController], providers: [JavaService] })
+@Module({ controllers: [JavaController], providers: [JavaService], exports: [JavaService] })
 export class JavaModule {}

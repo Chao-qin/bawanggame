@@ -374,7 +374,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         </nav>
       </div>}
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
-      <ListView grid={firstReady && paging.total <= 3 ? 'gameGrid libraryCompactGrid' : 'gameGrid'} loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
+      <ListView grid="gameGrid libraryCompactGrid" loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
         items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={listKey}
         hasMore={firstReady && paging.hasMore} loadingMore={firstReady && paging.loadingMore} onLoadMore={paging.loadMore}
         endText={games.length > PAGE_SIZE ? `已显示全部 ${games.length} 款` : ''}
