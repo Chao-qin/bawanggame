@@ -7,41 +7,66 @@
 }
 .appShell.bplus .brandTagline { display: none; }
 
-.bplusPlatforms {
-  position: sticky;
-  scroll-snap-type: x proximity;
-  top: 0;
-  z-index: 5;
+/* Type switching is a tab row, not a second row of chips: the five game types share one baseline rule, and the two
+   stores sit under it as their own quiet group. The bar scrolls with the page — no sticky layer to repaint (which
+   ghosted the whole row when a tab's list changed height). */
+.bplusPlatforms { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; }
+.bplusPlatformTabs {
   display: flex;
-  gap: 8px;
+  gap: 2px;
   overflow-x: auto;
-  margin: 8px 0 12px;
-  padding: 6px 0 10px;
-  background: linear-gradient(var(--ui-background) 72%, transparent);
+  border-bottom: 1px solid var(--ui-border);
   scrollbar-width: none;
-  touch-action: pan-x;
-  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 26px), transparent 100%);
-  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 26px), transparent 100%);
+  touch-action: manipulation;
 }
-.bplusPlatforms button { scroll-snap-align: start; }
-.bplusPlatforms::-webkit-scrollbar { display: none; }
-.bplusPlatforms button {
+.bplusPlatformTabs::-webkit-scrollbar { display: none; }
+.bplusPlatformTabs button {
+  position: relative;
   flex: 0 0 auto;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--ui-border);
-  border-radius: 999px;
-  background: var(--ui-surface);
+  min-height: 44px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: none;
   color: var(--ui-muted);
-  font: 700 12px/1 var(--ui-display-font, system-ui);
+  font: 700 13px/1 var(--ui-display-font, system-ui);
   white-space: nowrap;
 }
-.bplusPlatforms button:active { border-color: var(--ui-accent); background: var(--ui-raised); }
-.bplusPlatforms button.isActive {
-  border-color: transparent;
-  background: var(--ui-text);
-  color: var(--ui-background);
+.bplusPlatformTabs button:active { background: color-mix(in srgb, var(--ui-accent) 9%, transparent); color: var(--ui-text); }
+.bplusPlatformTabs button.isActive { color: var(--ui-text); }
+.bplusPlatformTabs button.isActive::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ui-accent);
 }
+/* Stores are destinations, not platforms: a quiet text row under the rule instead of a second set of chips. */
+.bplusPlatformStores { display: flex; align-items: center; gap: 14px; }
+.bplusPlatformStores button {
+  position: relative;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font: 600 11.5px/1 var(--ui-display-font, system-ui);
+  text-decoration: underline;
+  text-decoration-color: var(--ui-border);
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+.bplusPlatformStores button + button::before {
+  content: "·";
+  position: absolute;
+  left: -9px;
+  color: var(--ui-border);
+}
+.bplusPlatformStores button:active { color: var(--ui-text); }
+.bplusPlatformStores button.isActive { color: var(--ui-accent); text-decoration-color: var(--ui-accent); }
 
 /* The shell's grid/flex display must never beat the hidden attribute: subpages mount outside it, and a hidden
    shell that still occupies 100dvh pushes them below the viewport (the blank #/saves screen). */
@@ -1061,6 +1086,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   background: none;
   cursor: pointer;
 }
+/* The button is the avatar: the drawing scales to it instead of overflowing a smaller box (a 40px drawing in a 36px
+   button was clipped from the top-left and read as off-centre). */
+.bplusHeaderAvatar .playerAvatar { width: 100%; height: 100%; }
 .bplusRailInstall {
   display: flex; align-items: center; gap: 10px;
   width: 100%; padding: 12px;
@@ -1153,7 +1181,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .bplusGreetingDate { font-size: 9.5px; }
   .appShell.bplus .bplusGreetingTitle { font-size: 23px; }
   .appShell.bplus .bplusHeaderCluster { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin-top: 16px; }
-  .bplusHeaderAvatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; font-size: 14px; }
+  .bplusHeaderAvatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 14px; }
   .appShell.bplus .main {
     grid-column: 2;
     grid-row: 2 / 4;
@@ -1216,7 +1244,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .bplusRailUserText,
   .appShell.bplus .bplusRailChev { display: none; }
   .appShell.bplus .bplusRailUser { width: 44px; height: 44px; padding: 0; justify-content: center; }
-  .appShell.bplus .bplusRailAvatar { width: 40px; height: 40px; border-radius: 13px; font-size: 15px; }
+  .appShell.bplus .bplusRailAvatar { width: 40px; height: 40px; border-radius: 50%; font-size: 15px; }
   .appShell.bplus .bplusHome,
   .appShell.bplus .library,
   .appShell.bplus .storePage { width: 100%; max-width: none; margin: 0; }
@@ -1339,7 +1367,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     font-family: inherit;
   }
   .appShell.bplus .headerActions .bplusSearchIcon { display: none; }
-  .bplusHeaderAvatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; }
+  .bplusHeaderAvatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
   .appShell.bplus .main {
     grid-column: 2;
     grid-row: 2 / 4;
@@ -1428,7 +1456,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 /* Phone controls keep a 44px hit box even where the visual chip is smaller. */
-.bplusPlatforms button { min-height: 44px; }
+.bplusPlatformTabs button { min-height: 44px; }
 .saveTabs button { min-height: 44px; }
 .uiChip { min-height: 44px; padding: 8px 14px; }
 .storeGrid .storeCard .downloadButton { min-height: 44px; }
@@ -1660,7 +1688,15 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     background: var(--ui-accent);
     color: var(--ui-accent-ink);
     box-shadow: 0 12px 24px color-mix(in srgb, var(--ui-accent) 38%, transparent);
+    transition: transform var(--ui-motion-fast) var(--ui-ease-standard), filter var(--ui-motion-fast) var(--ui-ease-standard);
   }
+  /* Its press answer lives here instead of in the ripple (see ui/ripple.js): the disc sits outside the button box,
+     so a clipped ripple would hide half of it. */
+  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon {
+    transform: translateX(-50%) scale(.94);
+    filter: brightness(.92);
+  }
+  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavLabel { color: var(--ui-accent); }
   .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 26px; height: 26px; }
   .appShell.bplus .bplusNavItem.isCenter.isActive .bplusNavIcon {
     box-shadow:
@@ -1699,18 +1735,10 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .libraryToolbarActions { justify-content: flex-end; }
 }
 
-/* On phones every platform is visible; stores wrap to a second line instead of hiding off-screen. */
+/* On phones the five types fit one row; a narrower window scrolls the row instead of wrapping it into two. */
 @media (max-width: 1023px) {
-  .bplusPlatforms {
-    position: static;
-    flex-wrap: wrap;
-    overflow: visible;
-    padding: 2px 0 4px;
-    -webkit-mask-image: none;
-    mask-image: none;
-    touch-action: manipulation;
-  }
-  .bplusPlatforms button { min-height: 40px; padding: 0 11px; }
+  .bplusPlatformTabs { -webkit-mask-image: none; mask-image: none; }
+  .bplusPlatformTabs button { padding: 0 11px; }
 }
 
 /* The visible page title is the app bar; keep one real heading for assistive technology. */

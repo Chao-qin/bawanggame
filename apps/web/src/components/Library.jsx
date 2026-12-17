@@ -22,7 +22,6 @@ import { useConfirm } from './use-confirm.js'
 import { GameArtwork, LibraryGameEntry, placeLabel } from './GameEntry.jsx'
 import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
 import { Text } from './Text.js'
-import { ContinuePlaying } from './ContinuePlaying.jsx'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 
 const HISTORY_ROW_SIZE = 12
@@ -330,7 +329,6 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       {!kind.endsWith('-store') && kind !== 'store' && <Text size="meta" tone="muted" className="libraryCounts">
         {all.length} 款游戏 · {new Set(all.map((game) => game.kind)).size || '—'} 个平台 · {saveCount ?? '—'} 个存档
       </Text>}
-      <ContinuePlaying kind={kind} games={all} onPlay={handlePlay} onOpenSaves={() => { window.location.hash = '#/saves' }} />
       <nav className="libraryQuickLinks" aria-label="更多">
         <a href="#/settings">设置</a>
         <a href="#/me">我的</a>

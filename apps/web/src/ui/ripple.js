@@ -8,6 +8,9 @@ const LIFETIME = 620
 export function rippleHostOf(target) {
   const host = target?.closest?.(HOSTS)
   if (!host) return null
+  // A control whose content leaves its own box (the raised 游戏库 disc) cannot clip the ripple; it draws its own
+  // pressed state instead.
+  if (host.closest?.('[data-ripple="off"]')) return null
   if (host.disabled || host.getAttribute?.('aria-disabled') === 'true') return null
   return host
 }

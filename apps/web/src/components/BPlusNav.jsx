@@ -38,6 +38,7 @@ export function BPlusNav({ active = 'home', onSelect }) {
   return <nav className="bplusNav" aria-label="主导航">
     {ITEMS.map(({ id, label, Icon }) => <button key={id} type="button"
       className={'bplusNavItem' + (active === id ? ' isActive' : '') + (id === 'library' ? ' isCenter' : '')}
+      data-ripple={id === 'library' ? 'off' : undefined}
       aria-current={active === id ? 'page' : undefined} onClick={() => onSelect?.(id)}>
       {/* The icon sits in its own box so the library can lift its disc above the bar (see bplus.css). */}
       <span className="bplusNavIcon"><Icon aria-hidden="true" /></span>
