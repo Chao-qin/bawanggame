@@ -136,7 +136,7 @@ export function useBPlusGames() {
 }
 
 export function BPlusCover({ game, index = 0, onPlay }) {
-  return <button type="button" className={`bplusCover tone-${toneOf(game)}`} onClick={() => onPlay?.(game)} title={game.name}>
+  return <button type="button" data-ripple="off" className={`bplusCover tone-${toneOf(game)}`} onClick={() => onPlay?.(game)} title={game.name}>
     <span className="bplusCoverArt" aria-hidden="true">
       {game.iconUrl ? <img src={game.iconUrl} alt="" loading="lazy" draggable={false} /> : <b>{initialOf(game)}</b>}
     </span>
