@@ -56,4 +56,3 @@ export function SelectPopover({ open, title, groups, value, onPick, onClose, mod
     </div>)}
   </div>
 }
-
