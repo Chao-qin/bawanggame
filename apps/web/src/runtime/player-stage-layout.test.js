@@ -5,11 +5,13 @@ import { fileURLToPath } from 'node:url'
 
 const css = readFileSync(fileURLToPath(new URL('../mobile-ui.css', import.meta.url)), 'utf8')
 
-test('the expanded landscape toolbar keeps its row above the stage', () => {
+test('the landscape stage keeps the full player instead of reserving a toolbar row', () => {
   assert.match(css, /body\.viewport-landscape \.player \.playerStage \{\s*inset: var\(--safe-area-top, 0px\)/)
-  assert.match(css, /@media \(min-width: 768px\) \{\s*body\.viewport-landscape:not\(\.fullscreen-active\) \.player \.playerStage \{ top: var\(--runtime-toolbar-row\); \}/)
+  assert.doesNotMatch(css, /body\.viewport-landscape[^{]*\.player \.playerStage \{[^}]*runtime-toolbar-row/)
 })
 
-test('a collapsed landscape toolbar gives its row back to the stage', () => {
-  assert.match(css, /body\.viewport-landscape:not\(\.fullscreen-active\) \.player\.runtimePlayerToolbarCollapsed \.playerStage \{ top: var\(--safe-area-top, 0px\); \}/)
+test('the landscape toolbar floats as a translucent blurred bar', () => {
+  assert.match(css, /background: color-mix\(in srgb, var\(--ui-surface\) 52%, transparent\)/)
+  assert.match(css, /-webkit-backdrop-filter: blur\(18px\) saturate\(150%\)/)
+  assert.match(css, /backdrop-filter: blur\(18px\) saturate\(150%\)/)
 })

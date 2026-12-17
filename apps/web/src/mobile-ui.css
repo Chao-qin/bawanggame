@@ -1038,24 +1038,25 @@ body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
   transform: translateX(-50%);
 }
 
-/* Desktop and tablet landscape: the toolbar is a real bar above the stage instead of a floating pill over the game's
-   own HUD. The stage gives up the row, exactly like an upright phone. Fullscreen keeps the overlay. */
+/* Desktop and tablet landscape: the toolbar floats over the stage as a translucent glass bar instead of reserving a
+   row above the game. It is out of flow, so the stage keeps the whole player and the game runs under the blur. */
 @media (min-width: 768px) {
-  body.viewport-landscape:not(.fullscreen-active) .player .playerStage { top: var(--runtime-toolbar-row); }
-  /* The row above the stage exists for the expanded toolbar. Collapsed, the toolbar floats at the stage's side, so the
-     stage takes the row back instead of leaving a bare strip over the game. */
-  body.viewport-landscape:not(.fullscreen-active) .player.runtimePlayerToolbarCollapsed .playerStage { top: var(--safe-area-top, 0px); }
   body.viewport-landscape:not(.fullscreen-active) .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
     position: absolute;
     z-index: 220;
-    top: 0;
+    top: var(--safe-area-top, 0px);
     left: 0;
     right: 0;
     width: auto;
     max-width: none;
     transform: none;
     border-width: 0 0 1px;
+    border-color: color-mix(in srgb, var(--ui-text) 10%, transparent);
     border-radius: 0 0 18px 18px;
+    background: color-mix(in srgb, var(--ui-surface) 52%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--ui-text) 10%, transparent);
     padding: 8px 16px;
   }
   body.viewport-landscape:not(.fullscreen-active) .player .runtimeToolbarContent { flex: 1 1 auto; }
