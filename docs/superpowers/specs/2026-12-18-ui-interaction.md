@@ -14,7 +14,7 @@
 
 轮播 banner 上点一下、滑一下都不能把页面放大。三道闸门同时保留，缺一不可：
 
-- `<meta viewport>` 的 `maximum-scale=1, user-scalable=no`（Android / iOS 基础）；
+- `<meta viewport>` 的 `maximum-scale=1, user-scalable=no`（Android / iOS 基础）——但**不能只靠它**，Chrome 桌面（触控板）和 iOS 都会忽略；
 - `touch-action: manipulation`：写在 html/body，也写在 `button` / `[role=button]` / `a[href]` 上，并单独覆盖 `.bplusCarouselViewport`（它原本是 `pan-y`，会把双击缩放交还给浏览器）；
 - `index.html` 的内联脚本：`gesturestart/change/end` 拦 iOS 双指捏合；`ctrl + wheel` 拦桌面触控板的捏合；非输入控件的 `dblclick` 一律 `preventDefault`。
 - 轮播和卡片里的 `<img>` 带 `draggable="false"`，拖动 banner 不会拖出浏览器自带的图片残影。
@@ -80,3 +80,4 @@
 - 当前位置不再用整块深色底：选中态只改颜色（accent + 加粗），圆盘是「游戏库」这个入口本身的形态，与选中状态无关。
 - 圆盘在栏内用绝对定位，标签用 `padding-top: 31px` 对齐其余四项的基线；`main` 底部留白按 112px 计，圆盘不会挡住最后一张卡片。
 - 这条规则只在 `max-width: 767px` 生效；平板/桌面是左栏，没有凸出圆盘。
+- 圆盘在按钮盒子之外，波纹宿主会把按钮裁成盒子大小，按下去会切掉圆盘上半截：这个按钮带 `data-ripple="off"` 退出波纹，按下反馈改为圆盘 `scale(.94)` + 轻微压暗；其余四个仍然是波纹。

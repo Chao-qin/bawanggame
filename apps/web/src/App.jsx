@@ -83,6 +83,8 @@ const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', Flas
   .map(([id, Icon]) => ({ id, label: TAB_NAMES[id], Icon }))
 
 const TAB_IDS = new Set(TABS.map((item) => item.id))
+// Stores are a different kind of destination from the five game types; the bar keeps them as their own group.
+const STORE_TABS = new Set(['store', 'flash-store'])
 const GAME_KINDS = new Set(['j2me', 'maopao', 'local-revival', 'flash', 'html5', 'libretro'])
 const FRAME_RUNTIME_KINDS = new Set(['j2me', 'maopao'])
 export const RUNTIME_EXIT_MESSAGE = 'xiaochao:runtime-exit'
@@ -918,7 +920,7 @@ export default function App() {
   useEffect(() => {
     if (route.type !== 'library') return undefined
     const frame = requestAnimationFrame(() => {
-      const bar = document.querySelector('.bplusPlatforms')
+      const bar = document.querySelector('.bplusPlatformTabs')
       const active = bar?.querySelector('button[aria-current="page"]')
       if (!bar || !active) return
       const barRect = bar.getBoundingClientRect()
@@ -1235,7 +1237,12 @@ export default function App() {
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
-            {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机', 'flash-store': 'Flash 商城', store: 'Java 商城' })[id] || label}</button>)}
+            <div className="bplusPlatformTabs">
+              {TABS.filter(({ id }) => !STORE_TABS.has(id)).map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机' })[id] || label}</button>)}
+            </div>
+            <div className="bplusPlatformStores">
+              {TABS.filter(({ id }) => STORE_TABS.has(id)).map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{label}</button>)}
+            </div>
           </nav>}
           {!adminPage && <UpdateNotices notices={notices} popups={Boolean(shellPage) && !showNoticeCenter} />}
           {lobbyTab && TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {

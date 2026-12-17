@@ -34,6 +34,12 @@ test('the host is the closest control and disabled controls are skipped', () => 
   assert.equal(rippleHostOf({ closest: () => null }), null)
 })
 
+test('a control that leaves its own box opts out of the clipped ripple', () => {
+  const off = { tag: 'button', disabled: false, getAttribute: () => null, closest: (sel) => (sel === '[data-ripple="off"]' ? {} : null) }
+  const target = { closest: (sel) => (sel.includes('button') ? off : null) }
+  assert.equal(rippleHostOf(target), null)
+})
+
 test('press feedback is tokenised and the reduced-motion tint is defined', () => {
   const css = read('../mobile-ui.css')
   assert.match(css, /--ui-press-scale:\s*\.97/)
