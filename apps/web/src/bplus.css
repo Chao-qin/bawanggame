@@ -446,6 +446,9 @@
 .libraryCounts { display: block; margin: 0 2px 10px; }
 .library .sectionHeading h2 { font-size: 22px; letter-spacing: -.03em; }
 .library .search { background: var(--ui-surface); }
+/* antd-mobile already exposes focus on the SearchBar input box. The shared input focus ring would otherwise add a
+   second rectangular frame inside the rounded search field. */
+.library .search .adm-input-element:focus-visible { outline: none; box-shadow: none; }
 
 .bplusNav {
   position: fixed;

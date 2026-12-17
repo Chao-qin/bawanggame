@@ -126,3 +126,10 @@ test('the phone bar is icons only, with an unfilled 游戏库 icon in the drawn 
   // The rail's own 18/20px rules come first in the file; the phone rule is the one that matters here.
   assert.match(css, /@media \(max-width: 767px\)[\s\S]*?\.appShell\.bplus \.bplusNavItem svg \{ width: 25px; height: 25px; stroke-width: 1\.9; \}/)
 })
+
+test('the library SearchBar keeps one focus frame on its rounded input box', () => {
+  const css = read('./bplus.css')
+  const inputFocus = rules(css, '.library .search .adm-input-element:focus-visible').find((rule) => /outline:\s*none/.test(rule))
+  assert.ok(inputFocus, 'the nested SearchBar input must not draw a second focus outline')
+  assert.equal(declaration(inputFocus, 'box-shadow'), 'none')
+})
