@@ -1,6 +1,5 @@
 import { Button, Toast } from 'antd-mobile'
 import { useState } from 'react'
-import { copyText } from '../clipboard.js'
 import { identityMeta, readIdentity } from '../identity.js'
 import { readAccount, updateAccount } from '../account.js'
 import { AVATARS, NAME_MAX, normalizeName, readProfile, writeProfile } from '../profile.js'
@@ -12,8 +11,9 @@ import '../bplus.css'
 /** Edit the player's name and avatar. Saved in this browser (and on the account when registered). */
 export function ProfileEditPage({ onBack }) {
   const [saved, setSaved] = useState(readProfile)
-  const identity = readIdentity()
-  const meta = identityMeta(identity)
+  const meta = identityMeta(readIdentity())
+  const account = readAccount()
+  const username = account?.user?.username || ''
   const [name, setName] = useState(saved.name)
   const [avatar, setAvatar] = useState(saved.avatar)
   const [error, setError] = useState('')
@@ -41,16 +41,7 @@ export function ProfileEditPage({ onBack }) {
     <aside className="profileEditCard">
       <PlayerAvatar id={avatar} size={96} label={avatarLabel(avatar)} />
       <b className="profileEditName">{clean || saved.name}</b>
-      <small className="profileEditSince">{meta.joined} · 本机身份</small>
-      <span className="profileEditAvatarName">头像 · {avatarLabel(avatar)}</span>
-      <div className="profileEditId">
-        <span>本机 ID</span>
-        <b>{meta.shortId}</b>
-        <button type="button" onClick={async () => {
-          try { await copyText(identity.id); Toast.show({ content: '本机 ID 已复制' }) }
-          catch { Toast.show({ content: '无法复制' }) }
-        }}>复制</button>
-      </div>
+      <small className="profileEditSince">{username ? `@${username} · ${meta.joined}` : meta.joined}</small>
     </aside>
 
     <section className="profileEditBody">
