@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
 import { before, RUNTIME_NAMES } from '../names.js'
 import { readable } from '../readable.js'
-import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
+import { createRuntimeSession, loadClassic } from './loadScript.js'
 import { observeResize } from './observe-resize.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
@@ -114,8 +114,6 @@ function guardVirtualKeyboard(player, covered) {
     root.removeEventListener('focusin', onFocusIn, true)
   }
 }
-
-const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'japaneseGothicMono', 'japaneseMincho']
 
 /** `covered`: a sheet or question is open over the game and has the keyboard. `screenPlace`: the 画面方案 (screen-place.js). */
 export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit }) {
@@ -229,11 +227,10 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           // not reliably readable after a frame is composited.
           preferredRenderer: 'canvas',
           contextMenu: 'off',
-          // Ruffle 自带的默认字体只有拉丁字形，使用设备字体（_sans、宋体等）的中文文本会整段不显示。
-          // 附带中文字体并把默认字体都指向它；未知字体名在 Ruffle 里回退到 _sans，同样用这份字体。
-          // 不改用 deviceFontRenderer: 'canvas'：Ruffle 在该模式下不应用 defaultFonts，_sans 仍无中文。
-          fontSources: [versioned('/ruffle/fonts/NotoSansSC-Regular-subset.otf')],
-          defaultFonts: Object.fromEntries(DEFAULT_FONT_SLOTS.map((slot) => [slot, ['Noto Sans SC']])),
+          // Use browser device-font rendering for Flash text. Forcing every SWF font slot to the bundled Noto Sans
+          // fallback changes glyph widths and baselines, so text can visibly drift inside the SWF's original fields.
+          // The browser's font fallback keeps the movie's requested font metrics instead of replacing them globally.
+          deviceFontRenderer: 'canvas',
         }
         if (!window.RufflePlayer.newest) await loadClassic('/ruffle/ruffle.js', session)
         ensureActive()

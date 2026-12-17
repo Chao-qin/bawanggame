@@ -283,7 +283,6 @@
 .bplusSection > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .bplusSection h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
 .bplusSection > header button { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; color: var(--ui-muted); font-size: 12px; }
-.bplusDiscoverStoreHint { color: var(--ui-muted); font-size: 11px; }
 .bplusDiscoverStoreTabs { display: flex; gap: 6px; margin-bottom: 12px; }
 .bplusDiscoverStoreTabs button {
   min-height: 44px;

@@ -18,6 +18,7 @@ import { Text } from './Text.js'
 import { InstallGuideCard } from './InstallGuideCard.jsx'
 import { WeeklyChallengeCard } from './WeeklyChallengeCard.jsx'
 import { FlashStore, JavaStore } from './Stores.jsx'
+import { RefreshablePane } from './RefreshablePane.jsx'
 import '../bplus.css'
 
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 'HTML5', libretro: '经典主机', 'local-revival': 'MRP' }
@@ -402,18 +403,19 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
   return <div className="bplusHome bplusDiscover">
     <h1 className="uiVisuallyHidden">发现</h1>
     {weekly && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
-    <section className="bplusSection bplusDiscoverStore">
-      <header><h2>商城</h2><span className="bplusDiscoverStoreHint">在线目录 · 加入本机</span></header>
-      <div className="bplusDiscoverStoreTabs" role="tablist" aria-label="商城平台">
-        <button type="button" role="tab" aria-selected={storeTab === 'flash-store'} className={storeTab === 'flash-store' ? 'isActive' : ''} onClick={() => setStoreTab('flash-store')}>Flash 商城</button>
-        <button type="button" role="tab" aria-selected={storeTab === 'store'} className={storeTab === 'store' ? 'isActive' : ''} onClick={() => setStoreTab('store')}>Java 商城</button>
+    <div className="bplusSection bplusDiscoverStore">
+      <div className="bplusDiscoverStoreTabs" role="group" aria-label="商城平台">
+        <button type="button" aria-pressed={storeTab === 'flash-store'} className={storeTab === 'flash-store' ? 'isActive' : ''} onClick={() => setStoreTab('flash-store')}>Flash 商城</button>
+        <button type="button" aria-pressed={storeTab === 'store'} className={storeTab === 'store' ? 'isActive' : ''} onClick={() => setStoreTab('store')}>Java 商城</button>
       </div>
-      <div className="bplusDiscoverStorePane">
-        {storeTab === 'flash-store'
-          ? <FlashStore active localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} />
-          : <JavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} />}
-      </div>
-    </section>
+      <RefreshablePane hidden={false} onRefresh={() => refresher?.current?.[storeTab]?.() ?? true}>
+        <div className="bplusDiscoverStorePane">
+          {storeTab === 'flash-store'
+            ? <FlashStore active localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} />
+            : <JavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} />}
+        </div>
+      </RefreshablePane>
+    </div>
     {games === null ? <div className="bplusSkeletonRow" /> : <section className="bplusSection">
       <header><h2>按平台浏览</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>
       <div className="bplusPlatformBar">
