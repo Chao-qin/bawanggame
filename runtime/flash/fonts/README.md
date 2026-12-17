@@ -1,6 +1,6 @@
 # Flash 设备字体
 
-`NotoSansSC-Regular-subset.otf` 是 Ruffle 渲染 Flash 设备字体（`_sans`、`_serif`、`_typewriter` 以及宋体、微软雅黑等未嵌入的字体）时使用的中文字体。Ruffle 自带的默认字体只有拉丁字形，没有这份字体时，使用设备字体的中文文本不显示。
+构建时从 `NotoSansSC-Regular-subset.otf` 生成 `compact-sc.otf`，将每 1000 单位的上升和下降度量调整为 800 和 -200，保留字形与字宽。内置和导入的 SWF 共用 Ruffle 的 `embedded` 设备字体渲染模式，仅将 `_sans` 映射到 Noto Sans SC。游戏内嵌字形不做修改。
 
 - 来源：[notofonts/noto-cjk](https://github.com/notofonts/noto-cjk) `Sans/SubsetOTF/SC/NotoSansSC-Regular.otf`
 - 许可：SIL Open Font License 1.1，见 `LICENSE`

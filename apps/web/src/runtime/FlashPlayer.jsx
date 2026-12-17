@@ -228,8 +228,8 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           // not reliably readable after a frame is composited.
           preferredRenderer: 'canvas',
           contextMenu: 'off',
-          // Keep browser fallback by default. Only verified movies override this at load time.
-          deviceFontRenderer: 'canvas',
+          // Apply the same device font metrics to bundled and imported movies.
+          ...flashFontOptions(),
         }
         if (!window.RufflePlayer.newest) await loadClassic('/ruffle/ruffle.js', session)
         ensureActive()
@@ -266,7 +266,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           ensureActive()
           // Play from data with a stable virtual movie URL. A blob: URL has a random id each launch, and Ruffle keys
           // the game's own shared objects by that URL: the game would start with a fresh, empty save area every time.
-          await loading.ruffle().load({ data, swfFileName: localFlashName(game.file), ...flashFontOptions(record.sha256) })
+          await loading.ruffle().load({ data, swfFileName: localFlashName(game.file) })
         } else {
           await loading.ruffle().load('/flash/' + encodeURIComponent(game.file))
         }

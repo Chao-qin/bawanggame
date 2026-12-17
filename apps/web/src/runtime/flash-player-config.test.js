@@ -1,22 +1,18 @@
-import { flashFontOptions } from './flash-fonts.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { flashFontOptions } from './flash-fonts.js'
 
-const source = readFileSync(new URL('./FlashPlayer.jsx', import.meta.url), 'utf8')
-
-test('Flash uses device font rendering instead of replacing every SWF font slot', () => {
-  assert.match(source, /deviceFontRenderer:\s*'canvas'/)
-  assert.doesNotMatch(source, /defaultFonts:/)
-  assert.doesNotMatch(source, /fontSources:/)
-})
-
-test('only the verified 魔域 2.3 SWF uses compact Chinese metrics', () => {
-  assert.match(source, /\.\.\.flashFontOptions\(record\.sha256\)/)
-  assert.deepEqual(flashFontOptions(), {})
-  assert.deepEqual(flashFontOptions('0'.repeat(64)), {})
-  const options = flashFontOptions('37a18f01da531639810eeaddf4c8214513a02a983ac920a29652487a93566bdd')
+test('Flash uses compact device metrics only for the sans fallback', () => {
+  const options = flashFontOptions()
   assert.equal(options.deviceFontRenderer, 'embedded')
   assert.deepEqual(options.defaultFonts, { sans: ['Noto Sans SC'] })
+  assert.equal(options.fontSources.length, 1)
   assert.match(options.fontSources[0], /^\/ruffle\/fonts\/compact-sc\.otf\?v=.+/)
+})
+
+test('bundled and imported movies share the player font configuration', () => {
+  const source = readFileSync(new URL('./FlashPlayer.jsx', import.meta.url), 'utf8')
+  assert.match(source, /preferredRenderer: 'canvas'[^}]*\.\.\.flashFontOptions\(\)/)
+  assert.doesNotMatch(source, /record\.sha256|deviceFontRenderer:/)
 })

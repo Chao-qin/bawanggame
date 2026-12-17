@@ -71,7 +71,7 @@ fs.copyFileSync(
   path.join(flashDest, 'gold-miner-NOTICE.md'),
 )
 
-// Use compact line metrics for the 12px NPC labels in 魔域 2.3.
+// Use compact line metrics for fixed-height Flash device text fields.
 // Keep the original outlines, advances and source font intact.
 const font = fs.readFileSync(path.join(fontRoot, 'NotoSansSC-Regular-subset.otf'))
 const tables = new Map()
