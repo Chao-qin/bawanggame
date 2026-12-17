@@ -59,11 +59,20 @@ test('a host that covers the viewport is treated as a backdrop', () => {
   assert.equal(isViewportOverlay({ width: 390, height: 844 }, null), false)
 })
 
+test('the host marker survives React rewriting className', () => {
+  const source = read('./ripple.js')
+  assert.match(source, /setAttribute\('data-ripple-host', ''\)/)
+  assert.match(source, /removeAttribute\('data-ripple-host'\)/)
+  // A className added imperatively is dropped when a tab becomes active mid-press, which let the ripple escape its
+  // control and paint at the page origin.
+  assert.doesNotMatch(source, /classList\.add\('uiRippleHost'\)/)
+})
+
 test('press feedback is tokenised and the reduced-motion tint is defined', () => {
   const css = read('../mobile-ui.css')
   assert.match(css, /--ui-press-scale:\s*\.97/)
   assert.match(css, /--ui-ripple-alpha:\s*\.22/)
-  assert.match(css, /\.uiRippleHost \{ position: relative; overflow: hidden; contain: paint; \}/)
+  assert.match(css, /\[data-ripple-host\] \{ position: relative; overflow: hidden; contain: paint; \}/)
   assert.match(css, /@keyframes uiRippleIn/)
   assert.match(css, /\.uiRippleStatic \{/)
 })

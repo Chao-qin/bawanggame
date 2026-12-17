@@ -1,7 +1,9 @@
 import { prefersReducedMotion } from '../motion.js'
 
 // Android-style press feedback for every control, installed once. Delegation keeps components from each re-implementing
-// a pressed state; the host element only gains `uiRippleHost` for the life of the animation (it sets overflow: hidden).
+// a pressed state; the host element only gains `data-ripple-host` for the life of the animation (it sets
+// overflow: hidden). A data attribute, not a class: React owns className and rewrites it when a control becomes the
+// active tab mid-press, which used to drop the clipping class and let the ripple paint across the page.
 const HOSTS = 'button, [role="button"], .adm-button, a[data-ripple]'
 // antd-mobile draws an invisible full-viewport `role="button"` inside every mask so screen readers and pointers can
 // dismiss a popup. It is a backdrop, not a control: pressing it must not paint a ripple across the page behind the
@@ -52,7 +54,7 @@ export function installRipple(win = globalThis.window) {
     if (!record) return
     live.delete(host)
     record.span.remove()
-    if (!record.again) host.classList.remove('uiRippleHost')
+    if (!record.again) host.removeAttribute('data-ripple-host')
   }
 
   const onDown = (event) => {
@@ -68,9 +70,9 @@ export function installRipple(win = globalThis.window) {
     if (reducedMotion(win)) {
       const flash = doc.createElement('span')
       flash.className = 'uiRipple uiRippleStatic'
-      host.classList.add('uiRippleHost')
+      host.setAttribute('data-ripple-host', '')
       host.appendChild(flash)
-      win.setTimeout(() => { flash.remove(); host.classList.remove('uiRippleHost') }, 150)
+      win.setTimeout(() => { flash.remove(); host.removeAttribute('data-ripple-host') }, 150)
       return
     }
     const { size, left, top } = rippleGeometry(rect, event.clientX, event.clientY)
@@ -80,7 +82,7 @@ export function installRipple(win = globalThis.window) {
     span.style.height = `${size}px`
     span.style.left = `${left}px`
     span.style.top = `${top}px`
-    host.classList.add('uiRippleHost')
+    host.setAttribute('data-ripple-host', '')
     host.appendChild(span)
     // A second press inside the same host replaces the old ripple but keeps the class until the last one ends.
     const previous = live.get(host)
