@@ -3,6 +3,7 @@ import useEmblaCarousel from 'embla-carousel-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { validArtwork } from '../artwork.js'
 import { fetchServerGames } from '../games.js'
+import { onlineFetch } from '../online.js'
 import { hasLocalJars } from '../lobby-data.js'
 import { list as listLocalFlash } from '../localFlash.js'
 import { shownText } from '../names.js'
@@ -377,6 +378,29 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay, onOpenLibrary, onOpenPlatform }) {
   const [storeTab, setStoreTab] = useState(initialStore === 'store' ? 'store' : 'flash-store')
   const games = useBPlusGames()
+  const [featuredFlash, setFeaturedFlash] = useState([])
+  useEffect(() => {
+    let active = true
+    const featured = [
+      { aliases: ['魔域2.3', '魔域23'], chip: '经典推荐' },
+      { aliases: ['黄金矿工'], chip: '休闲必玩' },
+      { aliases: ['炎龙传说二', '炎龙传说2'], chip: '动作精选' },
+      { aliases: ['闪客快打3中文版', '闪客快打3中文'], chip: '中文经典' },
+    ]
+    const normalize = (name) => String(name || '').replace(/[\s·]/g, '').toLowerCase()
+    Promise.all(featured.map(async ({ aliases, chip }) => {
+      const query = aliases[0]
+      try {
+        const response = await onlineFetch(`/__flash/catalog?${new URLSearchParams({ query, page: '1' })}`)
+        if (!response.ok) return null
+        const body = await response.json()
+        const found = (body.games || []).find((item) => aliases.some((alias) => normalize(item.name).includes(normalize(alias))))
+        if (!found?.code) return null
+        return { aliases, chip, game: { kind: 'flash', file: found.code, name: found.name, iconUrl: found.coverUrl || null, desc: '重温经典 Flash 游戏', local: false, storeCode: found.code } }
+      } catch { return null }
+    })).then((results) => { if (active) setFeaturedFlash(results.filter(Boolean)) })
+    return () => { active = false }
+  }, [])
   useEffect(() => {
     if (initialStore === 'store' || initialStore === 'flash-store') setStoreTab(initialStore)
   }, [initialStore])
@@ -389,19 +413,16 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     return [...map.entries()].filter(([, list]) => list.length)
   }, [games])
   const discoverSlides = useMemo(() => {
-    const wanted = [
-      { aliases: ['魔域2.3', '魔域23'], chip: '经典推荐' },
-      { aliases: ['黄金矿工'], chip: '休闲必玩' },
-      { aliases: ['炎龙传说二', '炎龙传说2'], chip: '动作精选' },
-      { aliases: ['闪客快打3中文版', '闪客快打3中文'], chip: '中文经典' },
-    ]
     const normalize = (name) => String(name || '').replace(/[\s·]/g, '').toLowerCase()
-    return wanted.flatMap(({ aliases, chip }) => {
-      const game = (games || []).find((item) => aliases.some((alias) => normalize(item.name).includes(normalize(alias))))
-      if (!game) return []
-      return [{ key: `${game.kind}:${game.file}`, chip, game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '再来一局，重温经典。' }]
-    })
-  }, [games])
+    const local = [
+      ['魔域2.3', '魔域23'], ['黄金矿工'], ['炎龙传说二', '炎龙传说2'], ['闪客快打3中文版', '闪客快打3中文'],
+    ].map((aliases) => (games || []).find((item) => aliases.some((alias) => normalize(item.name).includes(normalize(alias)))))
+    const requested = featuredFlash.length
+      ? featuredFlash.map((entry) => local.find((game) => game && entry.aliases.some((alias) => normalize(game.name).includes(normalize(alias)))) || entry.game)
+      : local.filter(Boolean)
+    const chips = ['经典推荐', '休闲必玩', '动作精选', '中文经典']
+    return requested.slice(0, 4).map((game, index) => ({ key: `${game.kind}:${game.file}`, chip: chips[index], game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '再来一局，重温经典。' }))
+  }, [games, featuredFlash])
   return <div className="bplusHome bplusDiscover">
     <h1 className="uiVisuallyHidden">游戏商城</h1>
     {discoverSlides.length > 0 && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}

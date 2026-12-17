@@ -903,7 +903,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   overflow: hidden;
   block-size: var(--recommendation-height);
   border-radius: 26px;
-  box-shadow: 0 18px 36px rgb(5 24 30 / .22);
+  box-shadow: none;
 }
 .bplusCarouselTrack { display: flex; block-size: 100%; will-change: transform; }
 .bplusCarousel .bplusHero { flex: 0 0 100%; block-size: 100%; min-height: 0; min-width: 100%; border-radius: 0; box-shadow: none; }
