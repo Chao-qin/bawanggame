@@ -1849,3 +1849,32 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .library .libraryCompactGrid .card:hover .gameArtwork { box-shadow: var(--ui-shadow-1, 0 4px 10px rgb(31 45 38 / .16)); }
   .library .libraryCompactGrid .card:hover { border-color: var(--ui-accent); background: var(--ui-raised); }
 }
+
+/* Discovery catalog overrides follow shared and responsive card rules. */
+.bplusDiscover .bplusHero { min-height: 250px; border-radius: 24px; }
+.bplusDiscover .bplusHeroTitle { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bplusDiscover .bplusDiscoverStore { margin-top: 28px; }
+.bplusDiscover .bplusDiscoverStorePane { overflow: hidden; border: 1px solid var(--ui-border); border-radius: 22px; background: var(--ui-surface); }
+.bplusDiscover .bplusDiscoverStorePane .storePage { padding: 20px; }
+.bplusDiscover .storeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; }
+.bplusDiscover .storeGrid .storeCard.adm-card { min-width: 0; border: 1px solid transparent; border-radius: 15px; background: transparent; }
+.bplusDiscover .storeGrid .storeCard .storeCardBody { display: flex; min-width: 0; min-height: 76px; flex-direction: row; align-items: center; gap: 12px; padding: 9px 10px; }
+.bplusDiscover .storeGrid .storeCard .gameArtwork,
+.bplusDiscover .storeGrid .storeCard .flashCover { flex: none; width: 52px; height: 52px; aspect-ratio: 1; border-radius: 13px; font-size: 20px; }
+.bplusDiscover .storeGrid .storeInfo { flex: 1 1 auto; min-width: 0; gap: 3px; padding: 0; }
+.bplusDiscover .storeGrid .storeInfoTitle,
+.bplusDiscover .storeGrid .storeInfoMeta { display: block; overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; }
+.bplusDiscover .storeGrid .storeInfoTitle { font-size: 13px; line-height: 1.4; }
+.bplusDiscover .storeGrid .storeInfoMeta { color: var(--ui-muted); font-size: 11px; }
+.bplusDiscover .storeGrid .storeCard .downloadButton { flex: none; margin: 0; }
+.bplusDiscover .storeGrid .skeletonCard { min-height: 76px; }
+.bplusDiscover .storeGrid .skeletonCard > .skeletonArtwork { width: 52px; height: 52px; aspect-ratio: 1; }
+@media (hover: hover) and (pointer: fine) { .bplusDiscover .storeGrid .storeCard:hover { border-color: var(--ui-border); background: var(--ui-raised); } }
+@media (max-width: 640px) {
+  .bplusDiscover .bplusHero { min-height: 220px; }
+  .bplusDiscover .bplusDiscoverStorePane .storePage { padding: 12px; }
+  .bplusDiscover .storeGrid { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .bplusDiscover .storeGrid .storeCard .storeCardBody { gap: 10px; padding: 8px; }
+  .bplusDiscover .storeGrid .storeCard .gameArtwork,
+  .bplusDiscover .storeGrid .storeCard .flashCover { width: 46px; height: 46px; }
+}
