@@ -1,0 +1,82 @@
+.loginPage { display: grid; gap: 16px; padding: 8px 0 24px; }
+.loginTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-raised);
+}
+.loginTabs button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+}
+.loginTabs button.isOn {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 4px 12px rgb(62 48 20 / .10);
+}
+
+.loginForm { display: grid; gap: 14px; }
+.loginField { position: relative; display: grid; gap: 6px; }
+.loginField > span { color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+.loginField input {
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+.loginField input:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+
+.loginAvatarRow { display: grid; gap: 8px; }
+.loginAvatarRow > span { color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+.loginAvatars {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 560px) {
+  .loginAvatars { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+.loginAvatars .avatarPick { padding: 4px; border-radius: 12px; }
+
+.loginError { margin: 0; color: var(--ui-danger); font-size: 12.5px; }
+.loginSwitch { margin: 0; color: var(--ui-muted); font-size: 12.5px; text-align: center; }
+.loginSwitch button {
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ui-accent);
+  font: inherit;
+  font-weight: 700;
+}
+
+.loginAccount {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+}
+.loginAccount div { display: grid; gap: 2px; min-width: 0; }
+.loginAccount b { font-size: 18px; font-weight: 800; }
+.loginAccount small { color: var(--ui-muted); font-size: 12px; }
+.loginNote { margin: 0; color: var(--ui-muted); font-size: 12.5px; line-height: 1.6; }
+.loginActions { display: flex; justify-content: flex-end; gap: 8px; }

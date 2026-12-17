@@ -1,6 +1,7 @@
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeAtomic } from '../reporting/report-store.js'
+import { normalizeRecord } from './account.js'
 import type { AccountRecord } from './account.js'
 
 const FILE = 'accounts.json'
@@ -21,7 +22,9 @@ export class AccountStore {
     }
     const parsed: unknown = JSON.parse(content)
     if (!Array.isArray(parsed)) throw new Error(`${FILE} is not an array`)
-    return this.accounts = parsed as AccountRecord[]
+    // Records written before usernames existed keep their session token; normalizing here means every caller sees
+    // the same shape (and the next write persists it).
+    return this.accounts = parsed.map((item) => normalizeRecord(item as Partial<AccountRecord>))
   }
 
   list(): Promise<AccountRecord[]> {

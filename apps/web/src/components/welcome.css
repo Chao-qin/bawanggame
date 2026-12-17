@@ -55,6 +55,7 @@
   font-weight: 750;
 }
 .welcomeActions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.welcomeSkips { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 .welcomeSkip {
   min-height: 44px;
   padding: 0 8px;
@@ -66,3 +67,4 @@
   cursor: pointer;
 }
 .welcomeSkip:active { color: var(--ui-text); }
+.welcomeError { margin: 0; color: var(--ui-danger); font-size: 12.5px; }
