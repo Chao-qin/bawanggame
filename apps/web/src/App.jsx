@@ -994,7 +994,7 @@ export default function App() {
     }
     if (target > 0) pendingRestore.current = scrollKey
     restore()
-    frame = requestAnimationFrame(restore)
+    if (!timer) frame = requestAnimationFrame(restore)
     main.addEventListener('pointerdown', cancel, { passive: true, once: true })
     main.addEventListener('wheel', cancel, { passive: true, once: true })
     main.addEventListener('touchstart', cancel, { passive: true, once: true })

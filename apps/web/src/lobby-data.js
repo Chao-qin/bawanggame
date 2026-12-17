@@ -274,13 +274,9 @@ export function useInfiniteCatalog(base) {
   }, [online, base, tick])
   useEffect(() => () => settle(false), [settle])
 
-  // Leaving the store while a refresh is in flight must release its spinner too.
-  useEffect(() => () => settle(false), [settle])
-
   // A mount that restored a snapshot has no page-1 effect cleanup; abort the chunk request it may start on the way out.
   useEffect(() => () => {
     generation.current += 1
-    pageController.current?.abort()
     moreController.current?.abort()
   }, [])
 
