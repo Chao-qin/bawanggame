@@ -1673,35 +1673,49 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .bplusHeaderCluster { gap: 6px; }
   /* 游戏库 is the bar's one raised button: the disc leaves the bar, the label stays on the bar's baseline. The
      item's top padding reproduces the icon+gap it would have had, so its label lines up with the other four. */
-  .appShell.bplus .bplusNavItem.isCenter { position: relative; padding-top: 31px; }
+  .appShell.bplus .bplusNavItem.isCenter { position: relative; }
+  /* 游戏库 is the bar's one raised tab: paper, a hairline and the accent glyph — not a solid green disc. A ring of
+     the page colour cuts the bar's edge behind it, so the tab grows out of the bar. */
   .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon {
     position: absolute;
     z-index: 1;
-    top: -26px;
+    top: -24px;
     left: 50%;
     display: grid;
     place-items: center;
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
     transform: translateX(-50%);
     background: var(--ui-accent);
     color: var(--ui-accent-ink);
-    box-shadow: 0 12px 24px color-mix(in srgb, var(--ui-accent) 38%, transparent);
-    transition: transform var(--ui-motion-fast) var(--ui-ease-standard), filter var(--ui-motion-fast) var(--ui-ease-standard);
+    box-shadow: 0 10px 20px color-mix(in srgb, var(--ui-accent) 34%, transparent);
+    transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
   }
-  /* Its press answer lives here instead of in the ripple (see ui/ripple.js): the disc sits outside the button box,
-     so a clipped ripple would hide half of it. */
-  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon {
-    transform: translateX(-50%) scale(.94);
-    filter: brightness(.92);
+  /* A cream ring cuts the bar's own edge behind the disc, so the tab grows out of the bar instead of floating over it.
+     It lives on the item, not on the disc: a negative-z child paints over its parent's background. */
+  .appShell.bplus .bplusNavItem.isCenter::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    top: -28px;
+    left: 50%;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    background: var(--ui-background);
+    pointer-events: none;
   }
-  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavLabel { color: var(--ui-accent); }
   .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 26px; height: 26px; }
   .appShell.bplus .bplusNavItem.isCenter.isActive .bplusNavIcon {
     box-shadow:
-      0 12px 24px color-mix(in srgb, var(--ui-accent) 38%, transparent),
-      0 0 0 4px color-mix(in srgb, var(--ui-accent) 24%, transparent);
+      0 10px 20px color-mix(in srgb, var(--ui-accent) 34%, transparent),
+      0 0 0 2px color-mix(in srgb, var(--ui-accent) 34%, transparent);
+  }
+  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon {
+    transform: translateX(-50%) scale(.94);
+    filter: brightness(.96);
   }
   .appShell.bplus .bplusNavItem { border-radius: 14px; }
   .bplusNav {
@@ -1717,7 +1731,20 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     border-bottom: 0;
     border-radius: 20px 20px 0 0;
   }
-  .bplusNavItem { min-height: 54px; border-radius: 14px; }
+  /* Icons only: the five glyphs carry the bar, so they get the full 56px row and one more pixel of stroke. */
+  .appShell.bplus .bplusNavItem { min-height: 56px; padding: 0; }
+  .appShell.bplus .bplusNavItem .bplusNavLabel { display: none; }
+  .appShell.bplus .bplusNavItem svg { width: 25px; height: 25px; stroke-width: 1.9; }
+  .appShell.bplus .bplusNavItem.isActive:not(.isCenter)::after {
+    content: "";
+    position: absolute;
+    bottom: 7px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--ui-accent);
+  }
+  .bplusNavItem { min-height: 56px; border-radius: 14px; }
   .appShell.bplus .main { padding-bottom: calc(112px + var(--safe-area-bottom, 0px)); }
 }
 

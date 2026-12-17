@@ -1103,6 +1103,83 @@ export default function App() {
     writeText('xiaochao-tab', id)
   }
 
+  // Swipe across the library to move to the next/previous platform, the way a pager works. The tab row itself only
+  // slides when the destinations do not fit; this gesture is what "sliding between tabs" means on the content.
+  // Touch events, not pointer events: once the browser claims a horizontal pan it stops sending pointermove, while
+  // touchmove/touchend keep arriving. A mouse drag is the same gesture for desktop.
+  useEffect(() => {
+    if (!lobbyTab || !mainRef.current) return undefined
+    const el = mainRef.current
+    let start = null
+    let swallowClick = false
+    const blocked = (target) => {
+      const node = target instanceof Element ? target : target?.parentElement
+      return Boolean(node?.closest?.('input, textarea, select, .bplusPlatformTabs, .bplusPlatformStores, [data-no-swipe]'))
+    }
+    const begin = (x, y) => { start = { x, y } }
+    const moved = (x, y) => { if (start && Math.abs(y - start.y) > 48) start = null }
+    const finish = (x, y) => {
+      if (!start) return
+      const dx = x - start.x
+      const dy = y - start.y
+      start = null
+      if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+      const index = TABS.findIndex((item) => item.id === tab)
+      const next = TABS[index + (dx < 0 ? 1 : -1)]
+      if (!next) return
+      // The click that ends the gesture would otherwise open the card under the finger.
+      swallowClick = true
+      switchTab(next.id)
+    }
+    const onTouchStart = (event) => {
+      const touch = event.touches[0]
+      if (event.touches.length !== 1 || blocked(event.target) || !touch) { start = null; return }
+      begin(touch.clientX, touch.clientY)
+    }
+    const onTouchMove = (event) => {
+      const touch = event.touches[0]
+      if (touch) moved(touch.clientX, touch.clientY)
+    }
+    const onTouchEnd = (event) => {
+      const touch = event.changedTouches[0]
+      if (touch) finish(touch.clientX, touch.clientY)
+    }
+    const onPointerDown = (event) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return
+      if (blocked(event.target)) { start = null; return }
+      begin(event.clientX, event.clientY)
+    }
+    const onPointerMove = (event) => { if (event.pointerType === 'mouse') moved(event.clientX, event.clientY) }
+    const onPointerUp = (event) => { if (event.pointerType === 'mouse') finish(event.clientX, event.clientY) }
+    const onClick = (event) => {
+      if (!swallowClick) return
+      swallowClick = false
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    const onCancel = () => { start = null }
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchmove', onTouchMove, { passive: true })
+    el.addEventListener('touchend', onTouchEnd, { passive: true })
+    el.addEventListener('touchcancel', onCancel, { passive: true })
+    el.addEventListener('pointerdown', onPointerDown, { passive: true })
+    el.addEventListener('pointermove', onPointerMove, { passive: true })
+    el.addEventListener('pointerup', onPointerUp, { passive: true })
+    // No pointercancel here: Chrome cancels the pointer stream as soon as it claims the horizontal pan, while the
+    // touch events keep arriving with the real end point.
+    el.addEventListener('click', onClick, true)
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
+      el.removeEventListener('touchend', onTouchEnd)
+      el.removeEventListener('touchcancel', onCancel)
+      el.removeEventListener('pointerdown', onPointerDown)
+      el.removeEventListener('pointermove', onPointerMove)
+      el.removeEventListener('pointerup', onPointerUp)
+      el.removeEventListener('click', onClick, true)
+    }
+  }, [lobbyTab, tab])
+
   function startGame(game) {
     rememberLobbyScroll()
     const gameTab = { j2me: 'j2me', maopao: 'maopao', flash: 'flash', 'local-revival': 'flash', html5: 'html5', libretro: 'libretro' }[game.kind]

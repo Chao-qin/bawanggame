@@ -79,6 +79,13 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     createSaveLibraryCatalog().list({ platform: savePlatform }).then((list) => { if (alive) setSaveCount(list.length) }).catch(() => { if (alive) setSaveCount(null) })
     return () => { alive = false }
   }, [savePlatform, localVersion])
+  // First paint waits for every source (local copies + server list) and then shows the merged list in one go:
+  // rendering the local games first and letting the server's games merge in afterwards reads as a flash.
+  const [firstReady, setFirstReady] = useState(() => !loading)
+  useEffect(() => {
+    if (firstReady || loading) return
+    setFirstReady(true)
+  }, [firstReady, loading])
   const failed = [server, local, localFlash].filter((source) => source.error)
   const settled = useRef(false)
   const shareRun = useRef(0)
@@ -351,8 +358,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         </div>}
       </div>
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
-      <ListView loading={loading} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
-        items={paging.items} total={all.length} pager={paging.pager}
+      <ListView loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
+        items={firstReady ? paging.items : []} total={firstReady ? all.length : 0} pager={paging.pager}
         empty={searching
           ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
           : installable

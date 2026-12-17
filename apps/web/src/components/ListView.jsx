@@ -1,6 +1,6 @@
 import { Button, DotLoading, SearchBar } from 'antd-mobile'
 import { ExclamationTriangleOutline, GlobalOutline, LeftOutline, RightOutline } from 'antd-mobile-icons'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { BrandMark } from '../brand/Brand.jsx'
 import { scrollBehavior } from '../motion.js'
 import { useRemembered } from '../remembered.js'
@@ -87,14 +87,6 @@ export function usePaging(items, resetKey, name) {
  */
 export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, items, total = items.length, empty, pager, children }) {
   const root = useRef(null)
-  // A cached list paints before the browser can paint a placeholder; a list that arrives within a few frames must not
-  // flash a grid of grey cards first. Only a read that is actually slow gets the skeleton.
-  const [showSkeleton, setShowSkeleton] = useState(false)
-  useEffect(() => {
-    if (!loading) { setShowSkeleton(false); return undefined }
-    const timer = setTimeout(() => setShowSkeleton(true), 180)
-    return () => clearTimeout(timer)
-  }, [loading])
   const position = `${pager.resetKey}|${pager.page}`
   const shownPosition = useRef(position)
   useLayoutEffect(() => {
@@ -117,7 +109,7 @@ export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, 
   const status = listStatus({ offline, loading, error, shown: items.length, total })
   return <div ref={root} className="listView" aria-busy={loading || undefined}>
     {error && status !== 'error' && <StatusBanner tone="error" onRetry={onRetry}>{error}</StatusBanner>}
-    {status === 'loading' && showSkeleton && <ListSkeleton grid={grid} />}
+    {status === 'loading' && <ListSkeleton grid={grid} />}
     {status === 'error' && <ListState kind="error" title="加载失败" hint={error} action={{ label: '重试', onClick: onRetry }} />}
     {status === 'offline' && <ListState kind="offline" title="当前环境无法访问在线商城" hint="请更新到最新安装包后重试。" />}
     {status === 'empty' && <ListState kind="empty" {...empty} />}
