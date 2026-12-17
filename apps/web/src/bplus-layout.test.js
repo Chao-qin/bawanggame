@@ -104,15 +104,19 @@ test('search controls keep the 44px touch target everywhere', () => {
   }
 })
 
-test('the phone bar is icons only, and only 游戏库 is raised above it', () => {
+test('the phone bar is icons only, with the 游戏库 button in a drawn cradle', () => {
   const css = read('./bplus.css')
   const disc = rules(css, '.appShell.bplus .bplusNavItem.isCenter .bplusNavIcon').find((rule) => /border-radius:\s*50%/.test(rule))
-  assert.ok(disc, 'missing the raised 游戏库 disc')
+  assert.ok(disc, 'missing the raised 游戏库 button')
   assert.equal(declaration(disc, 'position'), 'absolute')
   assert.equal(declaration(disc, 'background'), 'var(--ui-accent)')
   assert.equal(declaration(disc, 'width'), '52px')
-  // It leaves the bar instead of sitting inside it.
-  assert.ok(Number.parseFloat(declaration(disc, 'top')) < 0)
+  // Centred on the cradle, 12px inside the bar's top edge.
+  assert.equal(declaration(disc, 'top'), '12px')
+  assert.equal(declaration(disc, 'transform'), 'translate(-50%, -50%)')
+  // The silhouette and its bay are drawn above the content (the notch must not show the page scrolling through).
+  assert.match(css, /\.bplusNavShape path \{[\s\S]*?fill: var\(--ui-surface\);/)
+  assert.match(css, /\.bplusNavBay \{ display: block; fill: var\(--ui-background\); \}/)
   // One raised button, not a second style for every destination, and no slab under the current one.
   assert.equal(rules(css, '.appShell.bplus .bplusNavItem.isActive').length, 0)
   assert.doesNotMatch(css, /linear-gradient\(135deg, #0d6b5f/)

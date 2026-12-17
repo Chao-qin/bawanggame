@@ -475,6 +475,7 @@
 }
 .bplusNavIcon { display: grid; place-items: center; }
 .bplusNavItem svg { width: 22px; height: 22px; }
+.bplusNavShape { display: none; }
 .bplusNavGroup, .bplusNavExtra { display: none; }
 /* The current destination is a colour change, not a slab: the bar keeps one surface, and only 游戏库 carries the
    raised disc. */
@@ -1673,48 +1674,70 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .bplusHeaderCluster { gap: 6px; }
   /* 游戏库 is the bar's one raised button: the disc leaves the bar, the label stays on the bar's baseline. The
      item's top padding reproduces the icon+gap it would have had, so its label lines up with the other four. */
-  .appShell.bplus .bplusNavItem.isCenter { position: relative; }
-  /* 游戏库 is the bar's one raised tab: paper, a hairline and the accent glyph — not a solid green disc. A ring of
-     the page colour cuts the bar's edge behind it, so the tab grows out of the bar. */
+  /* The bar is a drawn silhouette (BPlusNav → nav-shape.js): the top edge dips into a cradle around the 游戏库
+     button, and the 1px rim follows that curve. No second surface, no fake ring. */
+  .appShell.bplus .bplusNav {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    height: calc(64px + var(--safe-area-bottom, 0px));
+    padding: 0 8px var(--safe-area-bottom, 0px);
+    box-sizing: border-box;
+    overflow: visible;
+  }
+  .bplusNavShape {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 64px;
+    pointer-events: none;
+    filter: drop-shadow(0 -2px 6px rgb(62 48 20 / .10));
+  }
+  .bplusNavBay { display: none; }
+  .bplusNavBay { display: block; fill: var(--ui-background); }
+  .bplusNavShape path {
+    fill: var(--ui-surface);
+    stroke: var(--ui-border);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  /* The strip below the drawn 64px bar covers the bottom safe area. */
+  .appShell.bplus .bplusNav::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--safe-area-bottom, 0px);
+    background: var(--ui-surface);
+  }
+  .appShell.bplus .bplusNavItem { position: relative; z-index: 1; }
+  /* The 游戏库 button sits in the cradle: centre 12px below the bar's top edge, 26px radius. */
+  .appShell.bplus .bplusNavItem.isCenter { position: static; }
   .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon {
     position: absolute;
     z-index: 1;
-    top: -24px;
+    top: 12px;
     left: 50%;
     display: grid;
     place-items: center;
     width: 52px;
     height: 52px;
     border-radius: 50%;
-    transform: translateX(-50%);
+    transform: translate(-50%, -50%);
     background: var(--ui-accent);
     color: var(--ui-accent-ink);
-    box-shadow: 0 10px 20px color-mix(in srgb, var(--ui-accent) 34%, transparent);
+    box-shadow: 0 8px 16px rgb(62 48 20 / .18);
     transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
   }
-  /* A cream ring cuts the bar's own edge behind the disc, so the tab grows out of the bar instead of floating over it.
-     It lives on the item, not on the disc: a negative-z child paints over its parent's background. */
-  .appShell.bplus .bplusNavItem.isCenter::before {
-    content: "";
-    position: absolute;
-    z-index: 0;
-    top: -28px;
-    left: 50%;
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    transform: translateX(-50%);
-    background: var(--ui-background);
-    pointer-events: none;
-  }
   .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 26px; height: 26px; }
-  .appShell.bplus .bplusNavItem.isCenter.isActive .bplusNavIcon {
-    box-shadow:
-      0 10px 20px color-mix(in srgb, var(--ui-accent) 34%, transparent),
-      0 0 0 2px color-mix(in srgb, var(--ui-accent) 34%, transparent);
-  }
   .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon {
-    transform: translateX(-50%) scale(.94);
+    transform: translate(-50%, -50%) scale(.94);
     filter: brightness(.96);
   }
   .appShell.bplus .bplusNavItem { border-radius: 14px; }
@@ -1724,7 +1747,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     bottom: 0;
     width: 100%;
     max-width: none;
-    padding: 4px 8px calc(4px + var(--safe-area-bottom, 0px));
     transform: none;
     border-left: 0;
     border-right: 0;
@@ -1732,7 +1754,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     border-radius: 20px 20px 0 0;
   }
   /* Icons only: the five glyphs carry the bar, so they get the full 56px row and one more pixel of stroke. */
-  .appShell.bplus .bplusNavItem { min-height: 56px; padding: 0; }
+  .appShell.bplus .bplusNavItem { min-height: 64px; padding: 0; }
   .appShell.bplus .bplusNavItem .bplusNavLabel { display: none; }
   .appShell.bplus .bplusNavItem svg { width: 25px; height: 25px; stroke-width: 1.9; }
   .appShell.bplus .bplusNavItem.isActive:not(.isCenter)::after {
@@ -1744,7 +1766,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     border-radius: 50%;
     background: var(--ui-accent);
   }
-  .bplusNavItem { min-height: 56px; border-radius: 14px; }
+  .bplusNavItem { min-height: 64px; border-radius: 14px; }
   .appShell.bplus .main { padding-bottom: calc(112px + var(--safe-area-bottom, 0px)); }
 }
 
