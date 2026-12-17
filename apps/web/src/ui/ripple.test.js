@@ -44,7 +44,7 @@ test('press feedback is tokenised and the reduced-motion tint is defined', () =>
   const css = read('../mobile-ui.css')
   assert.match(css, /--ui-press-scale:\s*\.97/)
   assert.match(css, /--ui-ripple-alpha:\s*\.22/)
-  assert.match(css, /\.uiRippleHost \{ position: relative; overflow: hidden; \}/)
+  assert.match(css, /\.uiRippleHost \{ position: relative; overflow: hidden; contain: paint; \}/)
   assert.match(css, /@keyframes uiRippleIn/)
   assert.match(css, /\.uiRippleStatic \{/)
 })
