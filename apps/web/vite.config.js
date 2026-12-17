@@ -20,6 +20,8 @@ const proxyTargets = [
   '^/s(?:/|$)',
   '/__icon',
   '/__jars',
+  '/__html5',
+  '/__libretro',
   '/__52java',
   '/__flash',
   '/ruffle',
