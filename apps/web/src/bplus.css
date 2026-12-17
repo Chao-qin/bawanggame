@@ -1658,8 +1658,8 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .headerAction svg { width: 18px; height: 18px; }
   .appShell.bplus .bplusHeaderAvatar { width: 36px; height: 36px; }
   .appShell.bplus .bplusHeaderCluster { gap: 6px; }
-  /* 游戏库 is the bar's one raised button: the disc leaves the bar, the label stays on the bar's baseline. The
-     item's top padding reproduces the icon+gap it would have had, so its label lines up with the other four. */
+  /* 游戏库 keeps its raised hit area in the cradle, but the icon itself stays unfilled so it does not add a second
+     coloured surface to the bottom bar. */
   /* The bar is a drawn silhouette (BPlusNav → nav-shape.js): the top edge dips into a cradle around the 游戏库
      button, and the 1px rim follows that curve. No second surface, no fake ring. */
   .appShell.bplus .bplusNav {
@@ -1720,9 +1720,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     height: 52px;
     border-radius: 50%;
     transform: translate(-50%, -50%);
-    background: var(--ui-accent);
-    color: var(--ui-accent-ink);
-    box-shadow: 0 2px 6px rgb(62 48 20 / .12);
+    background: transparent;
+    color: var(--ui-accent);
+    box-shadow: none;
     transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
   }
   .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 26px; height: 26px; }
