@@ -85,12 +85,23 @@
   min-height: 0;
   padding: 0 8px;
   border: 0;
-  border-radius: 12px;
+  /* The row is the press target and ripple host. Middle rows must clip square so the ripple meets the card's edges;
+     only the card's own outer corners get its radius, otherwise a 12px curve paints a wedge outside the 16px card. */
+  border-radius: 0;
   background: none;
   color: var(--ui-muted);
   font-size: 24px;
   line-height: 1;
   cursor: pointer;
+}
+.uiSurface > .uiListRow:first-child .bplusRowChevron:only-child {
+  border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0;
+}
+.uiSurface > .uiListRow:last-child .bplusRowChevron:only-child {
+  border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg);
+}
+.uiSurface > .uiListRow:first-child:last-child .bplusRowChevron:only-child {
+  border-radius: var(--ui-radius-lg);
 }
 .uiListRowActions .bplusRowChevron:only-child:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) {

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Badge } from './components/Badge.js'
@@ -9,6 +11,13 @@ import { StateView } from './components/StateView.js'
 import { SurfaceCard } from './components/SurfaceCard.js'
 
 const render = (component) => renderToStaticMarkup(component)
+
+test('the stretched row chevron takes its corners from the card, not a fixed radius', () => {
+  const css = readFileSync(fileURLToPath(new URL('./components/ui-components.css', import.meta.url)), 'utf8')
+  assert.match(css, /\.uiListRowActions \.bplusRowChevron:only-child \{[^}]*border-radius: 0;/s)
+  assert.match(css, /\.uiSurface > \.uiListRow:first-child \.bplusRowChevron:only-child \{\s*border-radius: var\(--ui-radius-lg\) var\(--ui-radius-lg\) 0 0;/)
+  assert.match(css, /\.uiSurface > \.uiListRow:last-child \.bplusRowChevron:only-child \{\s*border-radius: 0 0 var\(--ui-radius-lg\) var\(--ui-radius-lg\);/)
+})
 
 test('SurfaceCard is an opaque surface by default and supports semantics/padding', () => {
   const one = render(createElement(SurfaceCard, null, '内容'))
