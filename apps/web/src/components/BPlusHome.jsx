@@ -387,22 +387,23 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     }
     return [...map.entries()].filter(([, list]) => list.length)
   }, [games])
-  const weekly = games?.[1] || games?.[0]
   const discoverSlides = useMemo(() => {
-    const out = []
-    const seen = new Set()
-    for (const game of games || []) {
-      if (out.length >= 3) break
-      const key = `${game.kind}:${game.file}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      out.push({ key, chip: out.length === 0 ? '本周精选' : out.length === 1 ? '编辑精选' : '新上架', game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '和朋友一起，再来一局。' })
-    }
-    return out
+    const wanted = [
+      { aliases: ['魔域2.3', '魔域23'], chip: '经典推荐' },
+      { aliases: ['黄金矿工'], chip: '休闲必玩' },
+      { aliases: ['炎龙传说二', '炎龙传说2'], chip: '动作精选' },
+      { aliases: ['闪客快打3中文版', '闪客快打3中文'], chip: '中文经典' },
+    ]
+    const normalize = (name) => String(name || '').replace(/[\s·]/g, '').toLowerCase()
+    return wanted.flatMap(({ aliases, chip }) => {
+      const game = (games || []).find((item) => aliases.some((alias) => normalize(item.name).includes(normalize(alias))))
+      if (!game) return []
+      return [{ key: `${game.kind}:${game.file}`, chip, game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '再来一局，重温经典。' }]
+    })
   }, [games])
   return <div className="bplusHome bplusDiscover">
     <h1 className="uiVisuallyHidden">游戏商城</h1>
-    {weekly && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
+    {discoverSlides.length > 0 && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
     <div className="bplusSection bplusDiscoverStore">
       <div className="bplusDiscoverStoreTabs" role="group" aria-label="商城平台">
         <button type="button" aria-pressed={storeTab === 'flash-store'} className={storeTab === 'flash-store' ? 'isActive' : ''} onClick={() => setStoreTab('flash-store')}>Flash 商城</button>
