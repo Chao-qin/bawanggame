@@ -1853,3 +1853,8 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .consoleCatalogue .uiChip[aria-pressed="true"] { background: var(--ui-accent); color: var(--ui-accent-ink); }
 .consoleCatalogue nav { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .consoleCatalogue nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-accent); font-size: 12px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .library .libraryCompactGrid .card:hover .gameArtwork { box-shadow: var(--ui-shadow-1); }
+  .library .libraryCompactGrid .card:hover { border-color: var(--ui-accent); background: var(--ui-raised); }
+}

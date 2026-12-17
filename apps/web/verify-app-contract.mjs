@@ -135,6 +135,7 @@ try {
     } catch {}
     await sleep(100)
   }
+  if (!tabs?.length) throw new Error('Chromium debugging endpoint did not start')
   ws = new WebSocket(tabs[0].webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {
     ws.onopen = resolve
@@ -151,6 +152,9 @@ try {
   }
   await send('Page.enable')
   await send('Runtime.enable')
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "try { localStorage.setItem('xiaochao.onboarded.v1', '1') } catch {}",
+  })
   await send('DOM.enable')
   await send('CSS.enable')
 
@@ -168,7 +172,14 @@ try {
   // STATE-1: a switch right after a flick still restores the tab's place. The position must still be unrecorded
   // when the click starts: reset to 0 and let that scroll event settle, then set the new position and click in one
   // synchronous task, so the flick's trailing scroll event has not run yet and only the navigation-time read sees it.
-  await evaluate(`document.querySelector('.main').scrollTop = 0; true`)
+  await evaluate(`(() => {
+    const main = document.querySelector('.main')
+    // A sparse Flash library now uses compact rows. Give this test a real scroll range even with no installed games.
+    const list = main.querySelector('.pane:not([hidden]) .listView')
+    if (list && main.scrollHeight - main.clientHeight < 150) list.style.minHeight = (main.clientHeight + 220) + 'px'
+    main.scrollTop = 0
+    return true
+  })()`)
   await sleep(300)
   await evaluate(`(() => { const main = document.querySelector('.main'); main.scrollTop = 120; document.querySelectorAll('.bplusPlatforms button')[1].click(); return true })()`)
   await sleep(1100)
