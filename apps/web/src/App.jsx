@@ -935,8 +935,8 @@ export default function App() {
       if (stopped) return
       main.scrollTop = target
       // A list that fills from the network or local storage is shorter on its first paint; the browser clamps that
-      // first write. Try again for a moment so leaving a game does not land on the first chunk.
-      if (target > 0 && Math.abs(main.scrollTop - target) > 1 && tries < 30) {
+      // first write. Keep trying for a few seconds so a slow store or local read still lands at the player's place.
+      if (target > 0 && Math.abs(main.scrollTop - target) > 1 && tries < 100) {
         tries += 1
         timer = setTimeout(restore, 60)
       } else if (pendingRestore.current === scrollKey) {
