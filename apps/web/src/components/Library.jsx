@@ -20,7 +20,7 @@ import { FilePicker } from './FilePicker.jsx'
 import { focusPage, Sheet } from './Sheet.jsx'
 import { useConfirm } from './use-confirm.js'
 import { GameArtwork, LibraryGameEntry, placeLabel } from './GameEntry.jsx'
-import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
+import { ListHeading, ListView, SearchField, StatusBanner, useInfiniteItems } from './ListView.jsx'
 import { Text } from './Text.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 
@@ -284,7 +284,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   )
   const games = useMemo(() => filterGames(all, query), [all, query])
   const searching = query.trim()
-  const paging = usePaging(games, searching, kind)
+  const paging = useInfiniteItems(games, `${kind}|${searching}`)
 
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
@@ -359,7 +359,9 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       </div>
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
       <ListView loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
-        items={firstReady ? paging.items : []} total={firstReady ? all.length : 0} pager={paging.pager}
+        items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={`${kind}|${searching}`}
+        hasMore={firstReady && paging.hasMore} loadingMore={firstReady && paging.loadingMore} onLoadMore={paging.loadMore}
+        endText={games.length ? `已显示全部 ${games.length} 款` : '没有更多了'}
         empty={searching
           ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
           : installable

@@ -1,6 +1,6 @@
 // What the lobby's pages list: the server's games, the online stores' catalogues and the games kept on this device.
 import { shownText } from './names.js'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { validArtwork } from './artwork.js'
 import { fetchServerGames, SERVER_LISTS } from './games.js'
 import { addFromFile, list as listLocalFlash, remove as removeLocalFlash } from './localFlash.js'
@@ -38,8 +38,9 @@ function readServerGames(kind, { force = false } = {}) {
   const timeout = setTimeout(() => controller.abort(), source.timeout)
   const read = fetchServerGames(kind, controller.signal)
     .then((games) => {
-      serverLists.set(kind, games)
-      return games
+      const list = Array.isArray(games) ? games : []
+      serverLists.set(kind, list)
+      return list
     })
     .finally(() => {
       clearTimeout(timeout)
@@ -93,55 +94,156 @@ export function useServerGames(kind) {
     setTick((value) => value + 1)
     return wait()
   }
-  return { ...state, refresh }
+  return { ...state, games: Array.isArray(state.games) ? state.games : [], refresh }
 }
 
-/** An online store's catalogue page. Repeating the same request (刷新 / 重试) keeps the games already shown. */
-export function useOnlineCatalog(path) {
+/** The catalogue request for a given page. The store paths already carry the query/category. */
+function catalogPage(path, page) {
+  return path + (path.includes('?') ? '&' : '?') + 'page=' + page
+}
+
+function catalogReason(error) {
+  const aborted = error?.aborted || /abort/i.test(String(error?.name)) || /连接超时/.test(String(error?.message))
+  if (aborted) return '连接超时'
+  if (/目录格式/.test(String(error?.message || ''))) return '目录格式不正确'
+  return /^HTTP/.test(error?.message || '') ? error.message : readable(error, '网络不可用')
+}
+
+async function readCatalog(path, signal) {
+  const response = await onlineFetch(path, signal)
+  if (!response.ok) throw new Error('HTTP ' + response.status)
+  const data = await response.json()
+  // A proxy or a stale static file can answer with an object; an object has no games to append.
+  if (!data || !Array.isArray(data.games)) throw new Error('目录格式不正确')
+  return data
+}
+
+/**
+ * An online store's catalogue as an infinite list. Page 1 replaces the list; later pages append and keep the games that
+ * already loaded. A page change (search/filter) resets; a refresh rereads page 1. `loadMore(true)` retries the last
+ * failed page. One request is in flight at a time, with a short cooldown against a burst of sentinel callbacks.
+ */
+export function useInfiniteCatalog(base) {
   const online = onlineAvailable()
-  const [state, setState] = useState({ path, loading: online, error: null, data: {} })
+  const [state, setState] = useState(() => ({ base, games: [], page: 0, pages: 1, total: null, loading: online, loadingMore: false, error: null, moreError: null }))
   const [tick, setTick] = useState(0)
   const force = useRef(false)
+  const generation = useRef(0)
+  const pageController = useRef(null)
+  const moreController = useRef(null)
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const busy = useRef(false)
+  const lastLoad = useRef(0)
   const { wait, settle } = useWaiters()
+
   useEffect(() => {
-    if (!online) return undefined
-    let alive = true
-    setState((current) => ({ path, loading: true, error: null, data: current.path === path ? current.data : { ...current.data, games: [] } }))
-    const request = path + (force.current ? '&refresh=1' : '')
-    force.current = false
+    generation.current += 1
+    const gen = generation.current
+    pageController.current?.abort()
+    moreController.current?.abort()
+    busy.current = false
+    lastLoad.current = 0
+    if (!online) {
+      setState({ base, games: [], page: 0, pages: 1, total: null, loading: false, loadingMore: false, error: null, moreError: null })
+      return undefined
+    }
+    const same = stateRef.current.base === base
+    setState((current) => same && current.base === base
+      ? { ...current, loading: true, error: null, moreError: null, loadingMore: false }
+      : { base, games: [], page: 0, pages: 1, total: null, loading: true, loadingMore: false, error: null, moreError: null })
     const controller = new AbortController()
-    let timer
+    pageController.current = controller
+    let timer = 0
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
-        reject(new Error('连接超时'))
         controller.abort()
+        reject(new Error('连接超时'))
       }, CATALOG_TIMEOUT_MS)
     })
-    Promise.race([onlineFetch(request, controller.signal)
-      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }), timeout])
+    const url = catalogPage(base, 1) + (force.current ? '&refresh=1' : '')
+    force.current = false
+    Promise.race([readCatalog(url, controller.signal), timeout])
       .then((data) => {
-        if (!alive) return
-        setState({ path, loading: false, error: null, data })
+        if (gen !== generation.current) return
+        setState({ base, games: data.games || [], page: Number(data.page) || 1, pages: Math.max(1, Number(data.pages) || 1), total: data.total ?? null, loading: false, loadingMore: false, error: null, moreError: null })
         settle(true)
       })
-      .catch((e) => {
-        if (!alive) return
-        setState((current) => ({ ...current, loading: false, error: `商城目录加载失败（${/^HTTP/.test(e.message) ? e.message : readable(e, '网络不可用')}）` }))
+      .catch((error) => {
+        if (gen !== generation.current) return
+        setState((current) => ({ ...current, loading: false, loadingMore: false, error: `商城目录加载失败（${catalogReason(error)}）` }))
         settle(false)
       })
       .finally(() => clearTimeout(timer))
     return () => {
-      alive = false
+      if (gen === generation.current) generation.current += 1
       clearTimeout(timer)
       controller.abort()
     }
-  }, [online, path, tick])
+  }, [online, base, tick])
+
+  const loadMore = useCallback((retry = false) => {
+    const current = stateRef.current
+    if (!online || current.loading || current.loadingMore || busy.current) return
+    if (!retry && current.moreError) return
+    if (!(current.page > 0 && current.page < current.pages)) return
+    const now = Date.now()
+    if (!retry && now - lastLoad.current < 280) return
+    lastLoad.current = now
+    busy.current = true
+    const gen = generation.current
+    const next = current.page + 1
+    setState((value) => ({ ...value, loadingMore: true, moreError: null }))
+    moreController.current?.abort()
+    const controller = new AbortController()
+    moreController.current = controller
+    let timer = 0
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort()
+        reject(new Error('连接超时'))
+      }, CATALOG_TIMEOUT_MS)
+    })
+    Promise.race([readCatalog(catalogPage(base, next), controller.signal), timeout])
+      .then((data) => {
+        if (gen !== generation.current) return
+        setState((value) => {
+          const seen = new Set(value.games.map((game) => String(game.id ?? game.code ?? '')))
+          const fresh = (data.games || []).filter((game) => !seen.has(String(game.id ?? game.code ?? '')))
+          return {
+            ...value,
+            games: [...value.games, ...fresh],
+            page: Number(data.page) || next,
+            pages: Math.max(1, Number(data.pages) || value.pages),
+            total: data.total ?? value.total,
+            loadingMore: false,
+            moreError: null,
+          }
+        })
+      })
+      .catch((error) => {
+        if (gen !== generation.current) return
+        setState((value) => ({ ...value, loadingMore: false, moreError: `加载更多失败（${catalogReason(error)}）` }))
+      })
+      .finally(() => {
+        clearTimeout(timer)
+        if (gen === generation.current) busy.current = false
+      })
+  }, [base, online])
+
+  const hasMore = state.page > 0 && state.page < state.pages
   return {
+    games: state.games,
+    page: state.page,
+    pages: state.pages,
+    total: state.total,
     loading: state.loading,
+    loadingMore: state.loadingMore,
     error: state.error,
+    moreError: state.moreError,
+    hasMore,
     offline: !online,
-    games: state.data.games || [],
-    data: state.data,
+    loadMore,
     refresh: () => {
       if (!online) return Promise.resolve(false)
       force.current = true
@@ -247,7 +349,7 @@ export function useLocalJars(enabled, version) {
     return addEach(files, (file) => window.LocalJars.add(file))
   }
 
-  return { games, error, loading, addFiles, refresh }
+  return { games: Array.isArray(games) ? games : [], error, loading, addFiles, refresh }
 }
 
 export async function uninstallLocalGame(game) {
@@ -313,6 +415,7 @@ export function useLocalFlash(enabled, version) {
 
   return {
     ...state,
+    games: Array.isArray(state.games) ? state.games : [],
     addFiles: (files) => addEach(files, (file) => addFromFile(file, { name: file.name.replace(/\.swf$/i, '') })),
     refresh: () => {
       if (!enabled) return Promise.resolve(true)

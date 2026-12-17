@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchArtwork, validArtwork } from '../artwork.js'
 import { bundledFlashForStoreCode } from '../flash-games.js'
 import { readBlob, withIdleWatch } from '../idle.js'
-import { duplicateMessage, hasLocalJars, localJarName, useLocalFlash, useOnlineCatalog } from '../lobby-data.js'
+import { duplicateMessage, hasLocalJars, localJarName, useLocalFlash, useInfiniteCatalog } from '../lobby-data.js'
 import { addFromUrl, fillArtwork, list as listLocalFlash } from '../localFlash.js'
 import { flashStoreCode } from '../share-links.js'
 import { STORE_SEARCH_EVENT, takeStoreSearch } from '../global-search.js'
@@ -22,17 +22,15 @@ import { ListView, SearchField, StatusBanner } from './ListView.jsx'
 import { PickerSelect } from './PickerSelect.jsx'
 import { Sheet } from './Sheet.jsx'
 
-/** A store's search and page, remembered, and the part of its catalogue they ask for. `onAdopt`: the store was opened
+/** A store's search, remembered, and the part of its catalogue it asks for. `onAdopt`: the store was opened
  *  with a query from elsewhere (the search page), so its own filters must not narrow that search. */
 function useStoreSearch(id, request, onAdopt) {
   const [appliedQuery, setAppliedQuery] = useRemembered(`${id}.query`, '')
   const [query, setQuery] = useState(appliedQuery)
-  const [page, setPage] = useRemembered(`${id}.page`, 1)
-  const catalog = useOnlineCatalog(request({ query: appliedQuery, page }))
+  const catalog = useInfiniteCatalog(request({ query: appliedQuery }))
   function search(value) {
     const next = value.trim()
     if (next === appliedQuery && catalog.error) catalog.refresh()
-    setPage(1)
     setQuery(value)
     setAppliedQuery(next)
   }
@@ -57,17 +55,17 @@ function useStoreSearch(id, request, onAdopt) {
     if (waiting !== null) adopt(waiting)
     return () => globalThis.window?.removeEventListener(STORE_SEARCH_EVENT, take)
   }, [id])
-  return { catalog, appliedQuery, query, setQuery, page, setPage, search }
+  return { catalog, appliedQuery, query, setQuery, search }
 }
 
 /** The one page every store uses: heading, search row (`filters` beside it), what just happened, the games. `installed`:
  *  the games of this device it compares with ({ error, refresh }), read again along with the catalogue. */
 function StorePage({ id, text, refresher, store, installed, filters, filterKey = '', onClearFilters, actions, message, children }) {
-  const { catalog, appliedQuery, query, setQuery, page, setPage, search } = store
-  const { pages = 1, total = 0 } = catalog.data
+  const { catalog, appliedQuery, query, setQuery, search } = store
+  const { pages, total } = catalog
   const refresh = async () => (await Promise.all([catalog.refresh(), installed.refresh()])).every(Boolean)
   useRefresher(refresher, id, refresh)
-  const count = catalog.offline ? '' : catalog.loading ? '加载中' : catalog.error && !catalog.games.length ? '加载失败'
+  const count = catalog.offline ? '' : catalog.loading && !catalog.games.length ? '加载中' : catalog.error && !catalog.games.length ? '加载失败'
     : total != null ? `共 ${total.toLocaleString()} 款` : `共 ${pages} 页`
   return <section className="storePage">
     <header className="storeHead">
@@ -93,7 +91,9 @@ function StorePage({ id, text, refresher, store, installed, filters, filterKey =
     {installed.error && <StatusBanner tone="error" onRetry={installed.refresh}>{installed.error}</StatusBanner>}
     {message && <StatusBanner tone={message.failed ? 'error' : 'success'}>{message.text}</StatusBanner>}
     <ListView grid="storeGrid" loading={catalog.loading} error={catalog.error} offline={catalog.offline} onRetry={catalog.refresh}
-      items={catalog.games} pager={{ page, pages, total, resetKey: `${appliedQuery}|${filterKey}`, onChange: setPage }}
+      items={catalog.games} total={total ?? undefined} resetKey={`${appliedQuery}|${filterKey}`}
+      hasMore={catalog.hasMore} loadingMore={catalog.loadingMore} moreError={catalog.moreError}
+      onLoadMore={() => catalog.loadMore()} onRetryMore={() => catalog.loadMore(true)} endText="没有更多了"
       empty={appliedQuery || filterKey
         ? { title: appliedQuery ? `没有找到「${appliedQuery}」` : '没有匹配的游戏', hint: filters ? '换个关键词或分类再试。' : '换个关键词再试。', action: { label: filterKey ? '清除筛选' : '清除搜索', onClick: () => { search(''); onClearFilters?.() } } }
         : { title: '目录暂时没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
@@ -179,7 +179,7 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed, onBuiltIn }) {
 }
 
 export function FlashStore({ active, localVersion, onLocalChange, refresher }) {
-  const store = useStoreSearch('flash-store', ({ query, page }) => `/__flash/catalog?${new URLSearchParams({ query, page: String(page) })}`)
+  const store = useStoreSearch('flash-store', ({ query }) => '/__flash/catalog?' + new URLSearchParams({ query }))
   const local = useLocalFlash(true, localVersion)
   const [jobs] = useDownloads()
   const [busy, setBusy] = useState('')
@@ -272,18 +272,17 @@ const DOWNLOAD_ERRORS = { game_not_found: '游戏已下架', download_not_found:
 export function JavaStore({ localVersion, onLocalChange, refresher }) {
   const [jobs] = useDownloads()
   const [category, setCategory] = useRemembered('store.category', '')
-  const store = useStoreSearch('store', ({ query, page }) => {
-    const params = new URLSearchParams({ page: String(page) })
+  const store = useStoreSearch('store', ({ query }) => {
+    const params = new URLSearchParams()
     if (query) params.set('query', query)
     if (category) params.set('category', category)
-    return '/__52java/catalog?' + params
+    return '/__52java/catalog' + (params.toString() ? '?' + params : '')
   }, () => setCategory(''))
   const [busy, setBusy] = useState('')
   const [installed, setInstalled] = useState([])
   const [installedError, setInstalledError] = useState('')
   const [message, setMessage] = useState(null)
   const chooseCategory = (value) => {
-    store.setPage(1)
     setCategory(value)
   }
 

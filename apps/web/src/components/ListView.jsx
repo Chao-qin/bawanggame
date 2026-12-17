@@ -1,10 +1,9 @@
 import { Button, DotLoading, SearchBar } from 'antd-mobile'
-import { ExclamationTriangleOutline, GlobalOutline, LeftOutline, RightOutline } from 'antd-mobile-icons'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { ExclamationTriangleOutline, GlobalOutline } from 'antd-mobile-icons'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BrandMark } from '../brand/Brand.jsx'
 import { scrollBehavior } from '../motion.js'
-import { useRemembered } from '../remembered.js'
-import { clampPage, listStatus, PAGE_SIZE, pageCount, pageNumbers } from '../list.js'
+import { listStatus, PAGE_SIZE } from '../list.js'
 import './list-view.css'
 
 /** Title row of a list page: what it is, how many games it has and the page's own actions. The count belongs to the
@@ -50,70 +49,101 @@ function ListSkeleton({ grid }) {
   </div>
 }
 
-/** The arrows at either end stay focusable: a disabled button drops the focus of whoever just pressed it. */
-function Pagination({ page, pages, total, onChange }) {
-  const button = (target, label, content, props) => <Button key={label} fill="none" aria-label={label} onClick={() => { if (target !== page && target >= 1 && target <= pages) onChange(target) }} {...props}>{content}</Button>
-  page = Math.min(page, pages)
-  return <nav className="pagination" aria-label="分页">
-    <span className="paginationStatus" role="status">第 {page} / {pages} 页{total != null && ` · 共 ${total.toLocaleString()} 款`}</span>
-    {pages > 1 && <div className="paginationPages">
-      {button(page - 1, '上一页', <LeftOutline />, { 'aria-disabled': page <= 1 || undefined })}
-      {pageNumbers(page, pages).map((value, index) => (value
-        ? button(value, `第 ${value} 页`, value, {
-          'aria-current': value === page ? 'page' : undefined,
-        })
-        : <span key={`gap${index}`} className="paginationGap" aria-hidden="true">…</span>))}
-      {button(page + 1, '下一页', <RightOutline />, { 'aria-disabled': page >= pages || undefined })}
-    </div>}
-  </nav>
+/** The bottom of an infinite list: a sentinel that asks for the next chunk as it comes into view. A failed chunk stays
+ *  below the games that did load and can be retried without losing them; the last chunk ends with a quiet line. */
+function ListMore({ hasMore, loading, error, onLoadMore, onRetry, endText = '没有更多了' }) {
+  const sentinel = useRef(null)
+  const latest = useRef(onLoadMore)
+  latest.current = onLoadMore
+  const supported = typeof IntersectionObserver !== 'undefined'
+  useEffect(() => {
+    if (!supported || !hasMore || loading || error) return undefined
+    const node = sentinel.current
+    if (!node) return undefined
+    let timer = 0
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      // A quick scroll can produce several callbacks; one request at a time is enough. The data hook also holds an
+      // in-flight guard and its own short cooldown.
+      clearTimeout(timer)
+      timer = setTimeout(() => latest.current?.(), 120)
+    }, { rootMargin: '0px 0px 320px 0px', threshold: 0.01 })
+    observer.observe(node)
+    return () => { clearTimeout(timer); observer.disconnect() }
+  }, [supported, hasMore, loading, error])
+
+  if (loading) return <div className="listMore" role="status"><DotLoading /><span>正在加载…</span></div>
+  if (error) return <div className="listMore listMore-error" role="alert"><span>{error}</span><Button size="small" fill="outline" onClick={onRetry}>重试</Button></div>
+  if (!hasMore) return <div className="listMore listMore-end" role="status">{endText}</div>
+  if (!supported) return <div className="listMore"><Button size="small" fill="outline" onClick={onLoadMore}>加载更多</Button></div>
+  return <div ref={sentinel} className="listMoreSentinel" aria-hidden="true" />
 }
 
-/** Client-side paging. A new `resetKey` (the search) starts at page 1; the page stays in range when the list shrinks.
- *  `name`: the list, whose page is remembered. */
-export function usePaging(items, resetKey, name) {
-  const [state, setState] = useRemembered(`${name}.page`, { resetKey, page: 1 })
-  const pages = pageCount(items.length)
-  const page = clampPage(state?.resetKey === resetKey ? Number(state.page) || 1 : 1, pages)
-  return {
-    items: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    pager: { page, pages, total: items.length, resetKey, onChange: (value) => setState({ resetKey, page: value }) },
-  }
+/** Local lists reveal another PAGE_SIZE at a time. The first render after a new search starts at one chunk; the short
+ *  pause makes the bottom loader readable and absorbs a burst of triggers from a fast flick. */
+export function useInfiniteItems(items, resetKey, size = PAGE_SIZE) {
+  const [state, setState] = useState({ key: resetKey, shown: size })
+  const [loading, setLoading] = useState(false)
+  const timer = useRef(0)
+  const busy = useRef(false)
+  const shown = state.key === resetKey ? state.shown : size
+
+  useEffect(() => {
+    if (state.key === resetKey) return
+    clearTimeout(timer.current)
+    busy.current = false
+    setLoading(false)
+    setState({ key: resetKey, shown: size })
+  }, [resetKey, size, state.key])
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const hasMore = shown < items.length
+  const loadMore = useCallback(() => {
+    if (busy.current || shown >= items.length) return
+    busy.current = true
+    setLoading(true)
+    timer.current = setTimeout(() => {
+      setState((current) => {
+        const base = current.key === resetKey ? current.shown : size
+        return { key: resetKey, shown: Math.min(base + size, items.length) }
+      })
+      setLoading(false)
+      busy.current = false
+    }, 160)
+  }, [items.length, resetKey, shown, size])
+
+  return { items: items.slice(0, shown), total: items.length, hasMore, loadingMore: loading, loadMore, resetKey }
 }
 
 /**
- * The list every game page uses. `items` is the current page and `total` the number of games loaded before searching;
- * `pager` also tells when the list was paged or searched, which brings its top back into view. Games already loaded stay
- * on screen when part of the list failed, with the error above them.
+ * The list every game page uses. `items` is everything loaded so far; the sentinel below asks for the next chunk.
+ * `resetKey` is the search/filter identity: changing it brings the top of the list back into view, while loading more
+ * never moves the page under the finger. Games already loaded stay on screen when the next chunk fails.
  */
-export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, items, total = items.length, empty, pager, children }) {
+export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, items, total = items.length, empty, resetKey = '', hasMore = false, loadingMore = false, moreError = null, onLoadMore, onRetryMore, endText, children }) {
   const root = useRef(null)
-  const position = `${pager.resetKey}|${pager.page}`
-  const shownPosition = useRef(position)
+  const shownReset = useRef(resetKey)
   useLayoutEffect(() => {
-    if (shownPosition.current === position) return
-    shownPosition.current = position
+    if (shownReset.current === resetKey) return
+    shownReset.current = resetKey
     const node = root.current
-    const top = node.getBoundingClientRect().top - node.closest('.main').getBoundingClientRect().top
-    // A list that resets (search, filter, another page) comes back with a motion, the way a native list does, instead
-    // of snapping under the finger.
+    const main = node?.closest('.main')
+    if (!node || !main) return
+    const top = node.getBoundingClientRect().top - main.getBoundingClientRect().top
+    // A new search or filter comes back with a motion, the way a native list does, instead of snapping under the finger.
     if (top < parseFloat(getComputedStyle(node).scrollMarginTop)) {
       node.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
     }
-  }, [position])
-
-  // A remembered page the list no longer has.
-  useEffect(() => {
-    if (!loading && !error && !items.length && pager.page > pager.pages) pager.onChange(pager.pages)
-  }, [loading, error, items.length, pager.page, pager.pages])
+  }, [resetKey])
 
   const status = listStatus({ offline, loading, error, shown: items.length, total })
-  return <div ref={root} className="listView" aria-busy={loading || undefined}>
+  return <div ref={root} className="listView" aria-busy={loading || loadingMore || undefined}>
     {error && status !== 'error' && <StatusBanner tone="error" onRetry={onRetry}>{error}</StatusBanner>}
     {status === 'loading' && <ListSkeleton grid={grid} />}
     {status === 'error' && <ListState kind="error" title="加载失败" hint={error} action={{ label: '重试', onClick: onRetry }} />}
     {status === 'offline' && <ListState kind="offline" title="当前环境无法访问在线商城" hint="请更新到最新安装包后重试。" />}
     {status === 'empty' && <ListState kind="empty" {...empty} />}
     {status === 'ready' && <div className={grid}>{items.map(children)}</div>}
-    {(status === 'ready' || pager.page > 1) && <Pagination {...pager} />}
+    {status === 'ready' && <ListMore hasMore={hasMore} loading={loadingMore} error={moreError} onLoadMore={onLoadMore} onRetry={onRetryMore} endText={endText} />}
   </div>
 }
