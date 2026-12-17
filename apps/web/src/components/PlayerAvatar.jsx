@@ -202,7 +202,7 @@ export function PlayerAvatar({ id = 'knight', size = 36, className = '', label =
   const key = TONES[id] ? id : LEGACY_AVATARS[id] || 'knight'
   const tone = TONES[key]
   return <svg className={`playerAvatar ${className}`} width={size} height={size} viewBox="0 0 64 64" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
-    <rect width="64" height="64" rx="18" fill={tone.bg} />
+    <circle cx="32" cy="32" r="32" fill={tone.bg} />
     <circle cx="32" cy="30" r="26" fill="#ffffff" opacity=".05" />
     <Art id={key} art={tone.art} accent={tone.accent} dark={tone.dark || tone.bg} />
   </svg>

@@ -1059,7 +1059,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 13px;
+  border-radius: 50%;
   background: none;
   cursor: pointer;
 }
@@ -1639,6 +1639,27 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 
 /* Phone navigation is a real bottom bar, not a floating pill over the last card. */
 @media (max-width: 767px) {
+  /* The header controls shrink by one step: search + bell stay together, the avatar stays round. */
+  .appShell.bplus .headerActions { border-radius: 12px; }
+  .appShell.bplus .headerActions .headerAction.headerAction { width: 38px; min-height: 38px; }
+  .appShell.bplus .headerAction svg { width: 18px; height: 18px; }
+  .appShell.bplus .bplusHeaderAvatar { width: 36px; height: 36px; }
+  .appShell.bplus .bplusHeaderCluster { gap: 6px; }
+  /* The current destination is a filled disc rather than a tinted slab: it reads as "you are here". */
+  .appShell.bplus .bplusNavItem.isActive {
+    background: transparent;
+    color: var(--ui-accent);
+    box-shadow: none;
+  }
+  .appShell.bplus .bplusNavItem.isActive svg {
+    box-sizing: content-box;
+    padding: 7px;
+    border-radius: 50%;
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--ui-accent) 38%, transparent);
+  }
+  .appShell.bplus .bplusNavItem { border-radius: 14px; }
   .bplusNav {
     left: 0;
     right: 0;
