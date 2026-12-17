@@ -1749,6 +1749,62 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   }
   .bplusNavItem { min-height: 64px; border-radius: 14px; }
   .appShell.bplus .main { padding-bottom: calc(112px + var(--safe-area-bottom, 0px)); }
+  /* Native-feeling floating tab capsule, confined to the mobile navigation. */
+  .appShell.bplus .bplusNav {
+    left: 50%;
+    right: auto;
+    bottom: calc(12px + var(--safe-area-bottom, 0px));
+    width: min(calc(100% - 28px), 430px);
+    height: 66px;
+    max-width: 430px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+    transform: translateX(-50%);
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / .58);
+    border-radius: 24px;
+    background: rgb(250 248 242 / .76);
+    box-shadow: 0 10px 34px rgb(24 35 39 / .18), inset 0 1px 0 rgb(255 255 255 / .72);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    backdrop-filter: blur(24px) saturate(175%);
+  }
+  .appShell.bplus .bplusNavShape,
+  .appShell.bplus .bplusNav::after { display: none; }
+  .appShell.bplus .bplusNavItem,
+  .appShell.bplus .bplusNavItem:nth-of-type(1),
+  .appShell.bplus .bplusNavItem:nth-of-type(5) {
+    display: grid;
+    position: relative;
+    min-width: 0;
+    min-height: 52px;
+    align-content: center;
+    justify-items: center;
+    gap: 3px;
+    padding: 4px 1px;
+    border-radius: 16px;
+    color: color-mix(in srgb, var(--ui-text) 66%, transparent);
+    transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard), transform var(--ui-motion-fast) var(--ui-ease-standard);
+  }
+  .appShell.bplus .bplusNavItem .bplusNavLabel { display: block; overflow: hidden; max-width: 100%; font-size: 9px; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+  .appShell.bplus .bplusNavItem svg { width: 20px; height: 20px; stroke-width: 1.8; }
+  .appShell.bplus .bplusNavItem.isActive:not(.isCenter) { background: rgb(255 255 255 / .64); color: var(--ui-accent); }
+  .appShell.bplus .bplusNavItem.isActive:not(.isCenter)::after { display: none; }
+  .appShell.bplus .bplusNavItem.isCenter { position: relative; }
+  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon {
+    position: static;
+    width: auto;
+    height: auto;
+    transform: none;
+    background: none;
+    color: inherit;
+    box-shadow: none;
+  }
+  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 20px; height: 20px; }
+  .appShell.bplus .bplusNavItem.isCenter.isActive { background: var(--ui-accent); color: var(--ui-accent-ink); }
+  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon { transform: scale(.94); }
+  html[data-glass="off"] .appShell.bplus .bplusNav { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .appShell.bplus .main { padding-bottom: calc(104px + var(--safe-area-bottom, 0px)); }
 }
 
 /* The app bar already names the page: content starts at the same 12px rhythm as the cards below it. */
