@@ -7,9 +7,7 @@
 }
 .appShell.bplus .brandTagline { display: none; }
 
-/* Type switching is a tab row, not a second row of chips: the five game types share one baseline rule, and the two
-   stores sit under it as their own quiet group. The bar scrolls with the page — no sticky layer to repaint (which
-   ghosted the whole row when a tab's list changed height). */
+/* The game library switches only between local game types. Online stores live on Discover. */
 .bplusPlatforms { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; }
 .bplusPlatformTabs {
   display: flex;
@@ -44,29 +42,6 @@
   border-radius: 2px;
   background: var(--ui-accent);
 }
-/* Stores are destinations, not platforms: a quiet text row under the rule instead of a second set of chips. */
-.bplusPlatformStores { display: flex; align-items: center; gap: 14px; }
-.bplusPlatformStores button {
-  position: relative;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ui-muted);
-  font: 600 11.5px/1 var(--ui-display-font, system-ui);
-  text-decoration: underline;
-  text-decoration-color: var(--ui-border);
-  text-underline-offset: 4px;
-  white-space: nowrap;
-}
-.bplusPlatformStores button + button::before {
-  content: "·";
-  position: absolute;
-  left: -9px;
-  color: var(--ui-border);
-}
-.bplusPlatformStores button:active { color: var(--ui-text); }
-.bplusPlatformStores button.isActive { color: var(--ui-accent); text-decoration-color: var(--ui-accent); }
 
 /* The shell's grid/flex display must never beat the hidden attribute: subpages mount outside it, and a hidden
    shell that still occupies 100dvh pushes them below the viewport (the blank #/saves screen). */
@@ -308,6 +283,20 @@
 .bplusSection > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .bplusSection h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
 .bplusSection > header button { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; color: var(--ui-muted); font-size: 12px; }
+.bplusDiscoverStoreHint { color: var(--ui-muted); font-size: 11px; }
+.bplusDiscoverStoreTabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.bplusDiscoverStoreTabs button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.bplusDiscoverStoreTabs button.isActive { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
+.bplusDiscoverStorePane .storePage { width: 100%; max-width: none; margin: 0; }
 .bplusShelf {
   display: flex;
   gap: 12px;

@@ -15,7 +15,7 @@ import { RuntimeFailure, RuntimeLoading } from './runtime/RuntimeStatus.jsx'
 import { applyFrameStatus, clearFrameFailure } from './runtime/frame-status.js'
 import { RuntimeSettingsSheet } from './runtime/RuntimeSettingsSheet.jsx'
 import { RuntimeCapture, SchemeNotice } from './runtime/SchemePanel.jsx'
-import { BubbleGameIcon, FlashGameIcon, FlashStoreIcon, Html5GameIcon, JavaGameIcon, JavaStoreIcon, LibretroGameIcon } from './components/PlatformIcons.jsx'
+import { BubbleGameIcon, FlashGameIcon, Html5GameIcon, JavaGameIcon, LibretroGameIcon } from './components/PlatformIcons.jsx'
 import { ScreenAdjuster, usePhoneScreenPlace, useScreenPlace } from './runtime/ScreenPlace.jsx'
 import { schemeGame } from './keyboard/schemes.js'
 import { DEFAULT_PLACE, KEYPAD_RESET_EVENT } from './runtime/keypad-prefs.js'
@@ -47,7 +47,6 @@ import { DesktopSiteNotice } from './components/DesktopSiteNotice.jsx'
 import { BrandMark, BrandWordmark } from './brand/Brand.jsx'
 import { Library, SHELL_ACTIONS_ID } from './components/Library.jsx'
 import { StatusBanner } from './components/ListView.jsx'
-import { FlashStore, JavaStore } from './components/Stores.jsx'
 import { Disclaimer } from './components/Disclaimer.jsx'
 import { useNativeBack } from './native-back.js'
 import { readProfile, writeProfile } from './profile.js'
@@ -81,11 +80,10 @@ const DownloadsPage = lazy(() => import('./components/DownloadsPage.jsx').then((
 const NetplayPage = lazy(() => import('./components/NetplayPage.jsx').then((module) => ({ default: module.NetplayPage })))
 const FlashNetplayPage = lazy(() => import('./components/FlashNetplayPage.jsx').then((module) => ({ default: module.FlashNetplayPage })))
 
-const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['html5', Html5GameIcon], ['libretro', LibretroGameIcon], ['flash-store', FlashStoreIcon], ['store', JavaStoreIcon]]
+const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['html5', Html5GameIcon], ['libretro', LibretroGameIcon]]
   .map(([id, Icon]) => ({ id, label: TAB_NAMES[id], Icon }))
 
 const TAB_IDS = new Set(TABS.map((item) => item.id))
-// Stores are a different kind of destination from the five game types; the bar keeps them as their own group.
 const STORE_TABS = new Set(['store', 'flash-store'])
 const GAME_KINDS = new Set(['j2me', 'maopao', 'local-revival', 'flash', 'html5', 'libretro'])
 const FRAME_RUNTIME_KINDS = new Set(['j2me', 'maopao'])
@@ -112,7 +110,7 @@ function routeForGame(game, tab) {
 function routePath(route) {
   if (route.type === 'home') return '/home'
   if (route.type === 'search') return '/search'
-  if (route.type === 'discover') return '/discover'
+  if (route.type === 'discover') return route.store ? `/discover?store=${encodeURIComponent(route.store)}` : '/discover'
   if (route.type === 'keyboard-test') return '/test/keyboard'
   if (route.type === 'keyboard') return route.scheme ? '/keyboard/scheme/' + encodeURIComponent(route.scheme) : '/keyboard'
   if (route.type === 'admin') return '/admin'
@@ -702,10 +700,10 @@ export default function App() {
   const searchResume = location.pathname === '/search' && handoff?.from === location.key ? handoff.resume : null
   useLayoutEffect(() => { if (!fromSearch) searchHandoff.current = null }, [fromSearch, location.key])
   const openStoreFromSearch = (id, term, resume) => {
-    const to = '/library/' + id
+    const to = '/discover'
     searchHandoff.current = { from: location.key, to, resume }
     requestStoreSearch(id, term)
-    navigate(to, { state: { searchFrom: location.key } })
+    navigate(routePath({ type: 'discover', store: id }), { state: { searchFrom: location.key } })
   }
   const [welcome, setWelcome] = useState(() => needsOnboarding())
   useEffect(() => {
@@ -776,6 +774,7 @@ export default function App() {
     : location.pathname.startsWith('/play/')
       ? 'play'
       : location.pathname === '/' ? 'home' : 'library'
+  const storeParam = STORE_TABS.has(params.tab) ? params.tab : STORE_TABS.has(query.get('store')) ? query.get('store') : ''
   const tabParam = params.tab || query.get('tab') || readText('xiaochao-tab') || 'j2me'
   const tab = TAB_IDS.has(tabParam) ? tabParam : 'j2me'
   const gameFile = params['*'] || ''
@@ -826,7 +825,9 @@ export default function App() {
               : routeType === 'home'
               ? { type: 'home' }
               : routeType === 'discover'
-                ? { type: 'discover' }
+                ? { type: 'discover', store: storeParam }
+              : routeType === 'library' && storeParam
+                ? { type: 'discover', store: storeParam }
               : routeType === 'circle'
                 ? { type: 'circle' }
             : routeType === 'games'
@@ -952,10 +953,10 @@ export default function App() {
     collectionsPage || aboutPage || privacyPage || devicePage || loginPage || gamesPage || keyboardSystem || keyboardTest || adminPage)
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
-  // 游戏库 returns to the last shelf, never to a store tab left open behind it.
+  // 游戏库 returns to the last shelf.
   const lastShelfTab = useRef('j2me')
   useEffect(() => {
-    if (lobbyTab && lobbyTab !== 'flash-store' && lobbyTab !== 'store') lastShelfTab.current = lobbyTab
+    if (lobbyTab) lastShelfTab.current = lobbyTab
   }, [lobbyTab])
   const scrolls = useRef({})
   // Set while a restored offset is still being re-applied to a list whose first paint is shorter than its data.
@@ -1027,7 +1028,7 @@ export default function App() {
     if (route.type === 'library') writeText('xiaochao-tab', route.tab)
   }, [route.type, route.tab])
 
-  // A store tab lives at the end of the chip row; keep the active one visible instead of leaving it off-screen.
+  // Keep the active platform visible instead of leaving it off-screen.
   useEffect(() => {
     if (route.type !== 'library') return undefined
     const frame = requestAnimationFrame(() => {
@@ -1045,6 +1046,10 @@ export default function App() {
   }, [route.type, route.tab])
 
   useEffect(() => {
+    if (routeType === 'library' && STORE_TABS.has(params.tab)) {
+      navigate(routePath({ type: 'discover', store: params.tab }), { replace: true })
+      return
+    }
     if (routeType === 'library' && params.tab !== tab) navigate(routePath(routeForLibrary(tab)), { replace: true })
   }, [navigate, params.tab, routeType, tab])
 
@@ -1235,7 +1240,7 @@ export default function App() {
     let swallowClick = false
     const blocked = (target) => {
       const node = target instanceof Element ? target : target?.parentElement
-      return Boolean(node?.closest?.('input, textarea, select, .bplusPlatformTabs, .bplusPlatformStores, [data-no-swipe]'))
+      return Boolean(node?.closest?.('input, textarea, select, .bplusPlatformTabs, .bplusDiscoverStoreTabs, [data-no-swipe]'))
     }
     const currentPane = () => mainRef.current?.querySelector('.pane:not([hidden])')
     const shift = (px) => {
@@ -1450,7 +1455,7 @@ export default function App() {
       <main ref={mainRef} className="main" tabIndex={-1} inert={subPageOpen ? '' : undefined} onScroll={keepScroll}>
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
-          {discoverPage && <BPlusDiscover onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
+          {discoverPage && <BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
           {circlePage && <CirclePage />}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 
@@ -1459,17 +1464,14 @@ export default function App() {
           </button>}
           {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
             <div className="bplusPlatformTabs">
-              {TABS.filter(({ id }) => !STORE_TABS.has(id)).map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机' })[id] || label}</button>)}
-            </div>
-            <div className="bplusPlatformStores">
-              {TABS.filter(({ id }) => STORE_TABS.has(id)).map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{label}</button>)}
+              {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机' })[id] || label}</button>)}
             </div>
           </nav>}
           {!adminPage && <UpdateNotices notices={notices} popups={Boolean(shellPage) && !showNoticeCenter} />}
           {lobbyTab && TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {
             const page = { active: id === lobbyTab, localVersion, onLocalChange, refresher }
             return <RefreshablePane key={id} hidden={id !== tab} onRefresh={() => refresher.current[id]?.() ?? true}>
-              {id === 'store' ? <JavaStore {...page} /> : id === 'flash-store' ? <FlashStore {...page} /> : <Library kind={id} onPlay={startGame} onOpenStore={switchTab} {...page} />}
+              <Library kind={id} onPlay={startGame} onOpenStore={(store) => navigate(routePath({ type: 'discover', store }))} {...page} />
             </RefreshablePane>
           })}
           <Disclaimer active={Boolean(shellPage)} />

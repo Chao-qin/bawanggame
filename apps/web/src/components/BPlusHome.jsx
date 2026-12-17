@@ -17,6 +17,7 @@ import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { Text } from './Text.js'
 import { InstallGuideCard } from './InstallGuideCard.jsx'
 import { WeeklyChallengeCard } from './WeeklyChallengeCard.jsx'
+import { FlashStore, JavaStore } from './Stores.jsx'
 import '../bplus.css'
 
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 'HTML5', libretro: '经典主机', 'local-revival': 'MRP' }
@@ -371,8 +372,12 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 }
 
 /** B+ discover: one weekly pick and a shelf per platform. */
-export function BPlusDiscover({ onPlay, onOpenLibrary, onOpenPlatform }) {
+export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay, onOpenLibrary, onOpenPlatform }) {
+  const [storeTab, setStoreTab] = useState(initialStore === 'store' ? 'store' : 'flash-store')
   const games = useBPlusGames()
+  useEffect(() => {
+    if (initialStore === 'store' || initialStore === 'flash-store') setStoreTab(initialStore)
+  }, [initialStore])
   const groups = useMemo(() => {
     const map = new Map()
     for (const game of games || []) {
@@ -397,6 +402,18 @@ export function BPlusDiscover({ onPlay, onOpenLibrary, onOpenPlatform }) {
   return <div className="bplusHome bplusDiscover">
     <h1 className="uiVisuallyHidden">发现</h1>
     {weekly && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
+    <section className="bplusSection bplusDiscoverStore">
+      <header><h2>商城</h2><span className="bplusDiscoverStoreHint">在线目录 · 加入本机</span></header>
+      <div className="bplusDiscoverStoreTabs" role="tablist" aria-label="商城平台">
+        <button type="button" role="tab" aria-selected={storeTab === 'flash-store'} className={storeTab === 'flash-store' ? 'isActive' : ''} onClick={() => setStoreTab('flash-store')}>Flash 商城</button>
+        <button type="button" role="tab" aria-selected={storeTab === 'store'} className={storeTab === 'store' ? 'isActive' : ''} onClick={() => setStoreTab('store')}>Java 商城</button>
+      </div>
+      <div className="bplusDiscoverStorePane">
+        {storeTab === 'flash-store'
+          ? <FlashStore active localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} />
+          : <JavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} />}
+      </div>
+    </section>
     {games === null ? <div className="bplusSkeletonRow" /> : <section className="bplusSection">
       <header><h2>按平台浏览</h2><button type="button" onClick={onOpenLibrary}>全部 ›</button></header>
       <div className="bplusPlatformBar">
