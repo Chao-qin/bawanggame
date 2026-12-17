@@ -68,6 +68,14 @@ test('the host marker survives React rewriting className', () => {
   assert.doesNotMatch(source, /classList\.add\('uiRippleHost'\)/)
 })
 
+test('the ripple stays out of flow inside components that style their children', () => {
+  const css = read('../mobile-ui.css')
+  // `.bplusHero > *` (bplus.css, loaded after mobile-ui.css) sets `position: relative` with the same specificity. The
+  // scoped selector keeps the ripple absolute, so it never becomes a grid item and shifts the card's content.
+  assert.match(css, /\[data-ripple-host\] > \.uiRipple \{/)
+  assert.doesNotMatch(css, /(^|\n)\.uiRipple \{/)
+})
+
 test('press feedback is tokenised and the reduced-motion tint is defined', () => {
   const css = read('../mobile-ui.css')
   assert.match(css, /--ui-press-scale:\s*\.97/)

@@ -578,7 +578,9 @@ a:active { opacity: .72; }
    Installed once by ui/ripple.js through a delegated pointerdown handler; the host only gains this class while a
    ripple is alive, so a control that positions children itself is never permanently clipped. */
 [data-ripple-host] { position: relative; overflow: hidden; contain: paint; }
-.uiRipple {
+/* Scoped to the marked host and more specific than component `> *` rules (the hero sets `position: relative` on its
+   children): the ripple must stay out of flow, otherwise it becomes a grid/flex item and shifts the card's content. */
+[data-ripple-host] > .uiRipple {
   position: absolute;
   z-index: 3;
   border-radius: 50%;

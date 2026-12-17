@@ -57,6 +57,7 @@
 - 内容故意长在盒子外的控件（凸出的游戏库按钮）不进波纹：它用 `data-ripple="off"` 换成自身的缩放反馈。
 - 全屏遮罩/蒙层不是控件：antd-mobile 的 `.adm-mask-aria-button` 直接跳过；覆盖（近）整个视口的宿主也按背景处理，避免点击蒙层时在壳层外的留白里画出巨大波纹。
 - 按下时给宿主加 `data-ripple-host`（`position: relative; overflow: hidden`），插入一个从指针位置扩散的 `.uiRipple`，动画结束或 620ms 兜底后移除，宿主属性一并移除，避免长期裁剪绝对定位子元素。
+- 波纹必须始终 `position: absolute`。组件常用的 `> *` 规则（如 banner 的 `.bplusHero > *`）会给子元素设 `relative`，同等优先级下后加载的 `bplus.css` 会覆盖波纹；因此规则写成 `[data-ripple-host] > .uiRipple`，否则波纹会变成 grid/flex item，把卡片内容顶开。
 - **减少动态**（系统设置或设置页「减少」）：插入 `.uiRippleStatic` 整块着色 150ms，不做扩散动画。
 - 几何与命中规则可测：`rippleGeometry(rect, x, y)`、`rippleHostOf(target)`。
 
