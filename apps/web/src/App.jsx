@@ -846,14 +846,16 @@ export default function App() {
   useEffect(() => {
     const from = previousTabIndex.current
     previousTabIndex.current = tabIndex
-    if (tabIndex < 0 || from < 0 || from === tabIndex || prefersReducedMotion()) return
+    // Deliberately not gated on 减少动态: the product owner asked for the tab change to read as a transition. It is a
+    // 16px slide over 160ms, not a loop or an entrance the player has to wait for.
+    if (tabIndex < 0 || from < 0 || from === tabIndex) return
     const pane = mainRef.current?.querySelector('.pane:not([hidden])')
     if (!pane?.animate) return
     const direction = tabIndex > from ? 1 : -1
     pane.animate([
-      { opacity: 0.35, transform: `translateX(${direction * 22}px)` },
+      { opacity: 0.55, transform: `translateX(${direction * 16}px)` },
       { opacity: 1, transform: 'none' },
-    ], { duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+    ], { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
   }, [tabIndex])
   // Reading the other platforms in the background makes a tab switch paint games, not a skeleton. Idle, so the
   // visible tab's own list always goes first.

@@ -52,6 +52,9 @@
 
 - 在 `main.jsx` 安装一次：`installRipple(window)`，使用事件委托，组件不需要各自实现。
 - 命中目标：`button`、`[role="button"]`、`.adm-button`、`a[data-ripple]`；`disabled` 与 `aria-disabled="true"` 直接跳过。
+- 波纹只在控件自己的盒子里：宿主在动画期间加 `uiRippleHost`（`overflow: hidden`），超出盒子的部分一律裁掉。控件的**视觉形状由子元素承担**时（游戏卡、封面），宿主自己必须声明同样的 `border-radius`（卡片用 `--art-radius`），否则波纹会在圆角外的透明角里留一块方形的色。
+- 底栏两端格子要把圆角对齐栏面的 20px，否则波纹会填进栏面圆角切掉的那块角。
+- 内容故意长在盒子外的控件（凸出的游戏库按钮）不进波纹：它用 `data-ripple="off"` 换成自身的缩放反馈。
 - 按下时给宿主加 `uiRippleHost`（`position: relative; overflow: hidden`），插入一个从指针位置扩散的 `.uiRipple`，动画结束或 620ms 兜底后移除，宿主类一并移除，避免长期裁剪绝对定位子元素。
 - **减少动态**（系统设置或设置页「减少」）：插入 `.uiRippleStatic` 整块着色 150ms，不做扩散动画。
 - 几何与命中规则可测：`rippleGeometry(rect, x, y)`、`rippleHostOf(target)`。
@@ -82,7 +85,8 @@
 - 「游戏库」是唯一凸出栏面的入口，用**真凹槽**（参照 Material BottomAppBar 的 cradle 与 Flutter `notch_bottom_navigation`），不是叠一块圆片：
   - 栏面由 `BPlusNav` 里的一条 SVG 轮廓画出，顶部边缘在按钮处连续地下凹；肩部以水平切线离开顶边、以竖直切线接到凹槽圆弧，两处都相切，没有硬拐角。
   - 几何：栏高 64；按钮直径 52（r=26），圆心在栏顶下 12px；凹槽半径 33（与按钮留 7px 缝）；肩部起于 `±(33+14)`。宽度由 `ResizeObserver` 实测后生成路径（`components/nav-shape.js`），窄窗和宽窗都不会把凹槽拉变形。
-  - 凹槽是轮廓上的洞，后面的列表会透出来，所以轮廓里先铺一块页面底色的「湾」（`.bplusNavBay`），再画栏面：缝里看到的是底色，不是滚过去的卡片文字。
+  - 凹槽是轮廓上的洞，后面的列表会透出来，所以轮廓里先铺一块页面底色的「湾」（`.bplusNavBay`），再画栏面：缝里看到的是页面底色，不是滚过去的卡片文字。湾用 `--ui-background`，和栏面 `--ui-surface` 明确分开，读起来才是“挖穿的洞”。
+  - 缝里不能有重投影：按钮的阴影只留 `0 2px 6px / .12`，栏面的投影只留 `0 -1px 3px / .08`，否则 7px 的缝会被灰色填满，看起来像脏了一块。
   - 1px 描边跟随整条曲线；投影用 `drop-shadow` 落在轮廓上，凹槽内沿也有一层浅浅的暗部。
   - 手机 `≤767px` 才画轮廓；平板/桌面仍是左栏。
 - 按钮在盒子之外，波纹宿主会把按钮裁成盒子大小，按下去会切掉圆盘上半截：这个按钮带 `data-ripple="off"` 退出波纹，按下反馈改为 0.94 缩放；其余四个仍是波纹。
