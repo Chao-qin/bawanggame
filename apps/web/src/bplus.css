@@ -2115,3 +2115,11 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 @media (min-width: 1400px) {
   .bplusDiscover .storeGrid.storeMasonry { --store-columns: 5; }
 }
+
+.storeStickySearch { display: none; }
+@media (max-width: 767px) {
+  .bplusDiscoverStoreTabs { position: sticky; top: 0; z-index: 5; width: 100%; justify-content: flex-start; gap: 24px; background: var(--ui-background); border-bottom: 1px solid var(--ui-border); }
+  .bplusDiscoverStoreTabs .storeStickySearch { display: grid; place-items: center; margin-left: auto; font-size: 25px; color: var(--ui-muted); }
+  .bplusDiscover .storeHeadCount { display: none; }
+  .bplusDiscover .storeHeadSearch { margin-top: 10px; }
+}

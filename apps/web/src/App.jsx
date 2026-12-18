@@ -1451,22 +1451,22 @@ export default function App() {
       <main ref={mainRef} className="main" tabIndex={-1} inert={subPageOpen ? '' : undefined} onScroll={keepScroll}>
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
-          {discoverPage && <BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} />}
-          {circlePage && <CirclePage />}
+          {discoverPage && <RefreshablePane onRefresh={() => refresher.current.discover?.() ?? false}><BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} /></RefreshablePane>}
+          {circlePage && <RefreshablePane onRefresh={() => refresher.current.circle?.() ?? false}><CirclePage refresher={refresher} /></RefreshablePane>}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 
           {fromSearch && <button className="storeReturnSearch" type="button" onClick={closeSubPage}>
             <LeftOutline aria-hidden="true" /> 返回搜索
           </button>}
-          {lobbyTab && <nav className="bplusPlatforms" aria-label="游戏平台">
-            <div className="bplusPlatformTabs">
-              {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机' })[id] || label}</button>)}
-            </div>
-          </nav>}
           {!adminPage && <UpdateNotices notices={notices} popups={Boolean(shellPage) && !showNoticeCenter} />}
           {lobbyTab && TABS.filter(({ id }) => openedTabs.includes(id)).map(({ id }) => {
             const page = { active: id === lobbyTab, localVersion, onLocalChange, refresher }
             return <RefreshablePane key={id} hidden={id !== tab} onRefresh={() => refresher.current[id]?.() ?? true}>
+              {id === tab && <nav className="bplusPlatforms" aria-label="游戏平台">
+                <div className="bplusPlatformTabs">
+                  {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机' })[id] || label}</button>)}
+                </div>
+              </nav>}
               <Library kind={id} onPlay={startGame} onOpenStore={(store) => navigate(routePath({ type: 'discover', store }))} {...page} />
             </RefreshablePane>
           })}

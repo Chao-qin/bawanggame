@@ -1,3 +1,4 @@
+import { RefreshablePane } from './RefreshablePane.jsx'
 import { Button } from 'antd-mobile'
 import { FolderOutline } from 'antd-mobile-icons'
 import { useEffect, useRef, useState } from 'react'
@@ -68,9 +69,11 @@ export function SaveCenterPage({ deep = null }) {
   const refresh = async () => {
     try {
       const list = await catalog.current.list()
-      if (alarm.current) setRows(list)
+      if (alarm.current) { setRows(list); setError('') }
+      return true
     } catch (err) {
-      if (alarm.current) { setRows([]); setError(err?.message || '无法读取存档') }
+      if (alarm.current) { setRows((current) => current ?? []); setError(err?.message || '无法读取存档') }
+      return false
     }
   }
   useEffect(() => {
@@ -231,7 +234,7 @@ export function SaveCenterPage({ deep = null }) {
     return true
   })
   const groups = groupRows(shownRows).map((group) => ({ ...group, orphan: groupMissing(group, installed) }))
-  return <div className="saveCenter">
+  return <RefreshablePane onRefresh={refresh}><div className="saveCenter">
     <section className="saveCenterIntro">
       {capacity && <div className="saveStorageCard">
         <div className="saveStorageRing" style={{ '--save-pct': `${Math.min(100, Math.max(1, Math.round((capacity.usage / Math.max(1, capacity.quota)) * 100)))}%` }}><b>{Math.min(100, Math.max(1, Math.round((capacity.usage / Math.max(1, capacity.quota)) * 100)))}%</b></div>
@@ -346,5 +349,5 @@ export function SaveCenterPage({ deep = null }) {
         </div>
       </article>)}
     </section>})}
-  </div>
+  </div></RefreshablePane>
 }

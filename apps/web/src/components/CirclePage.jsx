@@ -1,3 +1,4 @@
+import { useRefresher } from '../refresher.js'
 import { Button, Toast } from 'antd-mobile'
 import { useEffect, useMemo, useState } from 'react'
 import { deletePost, fetchComments, fetchFeed, publishComment, publishPost, relativeTime, toggleLike } from '../circle.js'
@@ -99,7 +100,7 @@ function PostCard({ post, onLike, onDelete, onComment }) {
 }
 
 /** 游戏圈: one feed of what people are playing, tied to the local identity. */
-export function CirclePage({ onPlay }) {
+export function CirclePage({ onPlay, refresher }) {
   const games = useBPlusGames()
   const identity = readIdentity()
   const [posts, setPosts] = useState(null)
@@ -113,6 +114,10 @@ export function CirclePage({ onPlay }) {
     setPosts(null)
     fetchFeed().then(setPosts).catch((why) => { setError(why.message); setPosts([]) })
   }
+  useRefresher(refresher, 'circle', async () => {
+    try { setPosts(await fetchFeed()); setError(''); return true }
+    catch (why) { setError(why.message); return false }
+  })
   useEffect(load, [])
 
   const options = useMemo(() => {

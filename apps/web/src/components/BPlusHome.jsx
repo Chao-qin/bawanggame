@@ -1,5 +1,7 @@
 import { Toast } from 'antd-mobile'
+import { SearchOutline } from 'antd-mobile-icons'
 import useEmblaCarousel from 'embla-carousel-react'
+import { useRefresher } from '../refresher.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { validArtwork } from '../artwork.js'
 import { fetchServerGames } from '../games.js'
@@ -395,6 +397,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 /** Keep each store mounted after its first visit so filters and loaded pages survive swipes. */
 export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay }) {
   const [storeTab, setStoreTab] = useState(initialStore === 'store' ? 'store' : 'flash-store')
+  useRefresher(refresher, 'discover', () => refresher.current[storeTab]?.() ?? false)
   const [visitedStores, setVisitedStores] = useState(() => new Set([initialStore === 'store' ? 'store' : 'flash-store']))
   const [storeViewportRef, storeSwiper] = useEmblaCarousel({
     align: 'start',
@@ -479,6 +482,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
         <button type="button" role="tab" tabIndex={storeTab === 'store' ? 0 : -1} aria-selected={storeTab === 'store'} className={storeTab === 'store' ? 'isActive' : ''} onClick={() => selectStore('store')}>
           Java
         </button>
+        <button type="button" className="storeStickySearch" aria-label="搜索商城" onClick={() => document.querySelector('.bplusDiscoverSlide[aria-hidden="false"] .search input')?.focus()}><SearchOutline aria-hidden="true" /></button>
       </div>
       <div className="bplusDiscoverSwiper" ref={storeViewportRef}>
         <div className="bplusDiscoverSwiperTrack">
