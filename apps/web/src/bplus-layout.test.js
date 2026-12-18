@@ -154,5 +154,8 @@ test('Discover owns both stores while Library exposes only game shelves', () => 
   const css = read('./bplus.css')
   assert.match(css, /\.storeGrid\.storeMasonry\s*\{[\s\S]*column-count:\s*2/)
   assert.match(css, /is-discover-page \.bplusTopSearch/)
+  assert.match(css, /is-discover-page \.main \{ width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; \}/)
+  assert.match(css, /\.bplusDiscover \.bplusCarouselViewport \{ width: 100%; min-width: 0; \}/)
+  assert.match(css, /\.bplusDiscover \.storePageDiscovery \{[^}]*min-width: 0; max-width: 100%/)
   assert.doesNotMatch(router, /'flash-store', 'store'/)
 })

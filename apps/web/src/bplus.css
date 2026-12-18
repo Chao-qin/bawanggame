@@ -1974,7 +1974,16 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 /* Discovery is a focused storefront: brand + inbox, one hero, platform swiper, search, and a two-column art wall. */
-.appShell.bplus.is-discover-page .bplusDiscover { display: grid; gap: 20px; }
+.appShell.bplus.is-discover-page .main { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.appShell.bplus.is-discover-page .bplusDiscover {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  gap: 20px;
+}
+.appShell.bplus.is-discover-page .bplusDiscover > * { min-width: 0; max-width: 100%; }
 .appShell.bplus.is-discover-page .bplusDiscover .bplusSection { margin-top: 0; }
 .bplusDiscoverCatalog { min-width: 0; }
 .bplusDiscoverStoreTabs {
@@ -2010,10 +2019,13 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusDiscoverStoreTabs button.isActive { border-color: color-mix(in srgb, var(--ui-accent) 12%, transparent); background: var(--ui-surface); color: var(--ui-accent); box-shadow: 0 4px 14px rgb(28 46 38 / .08); }
 .bplusDiscoverStoreTabs button:active { transform: scale(.985); }
 .bplusDiscoverStoreTabs button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
-.bplusDiscoverSwiper { min-width: 0; overflow: hidden; touch-action: pan-y pinch-zoom; }
-.bplusDiscoverSwiperTrack { display: flex; align-items: flex-start; touch-action: pan-y pinch-zoom; }
+.bplusDiscover .bplusCarousel { width: 100%; min-width: 0; }
+.bplusDiscover .bplusCarouselViewport { width: 100%; min-width: 0; }
+.bplusDiscover .bplusCarouselTrack { min-width: 0; }
+.bplusDiscoverSwiper { width: 100%; min-width: 0; max-width: 100%; overflow: hidden; touch-action: pan-y pinch-zoom; }
+.bplusDiscoverSwiperTrack { display: flex; width: 100%; min-width: 0; align-items: flex-start; touch-action: pan-y pinch-zoom; }
 .bplusDiscoverSlide { flex: 0 0 100%; min-width: 0; }
-.bplusDiscover .storePageDiscovery { width: min(100%, 1040px); margin: 0 auto; padding: 0; }
+.bplusDiscover .storePageDiscovery { width: min(100%, 1040px); min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0 auto; padding: 0; }
 .bplusDiscover .storePageDiscovery .storeHead { margin: 0 0 16px; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .bplusDiscover .storePageDiscovery .storeHeadRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .bplusDiscover .storePageDiscovery .storeHeadTitle h2 { font-size: 17px; letter-spacing: -.025em; }
@@ -2037,6 +2049,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusDiscover .storePageDiscovery .storeGrid.storeMasonry {
   display: block;
   width: min(100%, 1040px);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   margin: 0 auto;
   column-count: 2;
   column-gap: 12px;
