@@ -19,7 +19,7 @@ import { useRefresher } from '../refresher.js'
 import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
 import { StoreGameEntry } from './GameEntry.jsx'
-import { ListView, SearchField, StatusBanner } from './ListView.jsx'
+import { ListView, StatusBanner } from './ListView.jsx'
 import { PickerSelect } from './PickerSelect.jsx'
 import { StoreMasonry } from './StoreMasonry.jsx'
 import { Sheet } from './Sheet.jsx'
@@ -62,8 +62,8 @@ function useStoreSearch(id, request, onAdopt) {
 
 /** The one page every store uses: heading, search row (`filters` beside it), what just happened, the games. `installed`:
  *  the games of this device it compares with ({ error, refresh }), read again along with the catalogue. */
-function StorePage({ id, refresher, store, installed, filters, filterKey = '', onClearFilters, actions, message, layout, children }) {
-  const { catalog, appliedQuery, query, setQuery, search } = store
+function StorePage({ id, refresher, store, installed, onOpenSearch, filters, filterKey = '', onClearFilters, actions, message, layout, children }) {
+  const { catalog, appliedQuery, search } = store
   const { pages, total } = catalog
   const refresh = async () => (await Promise.all([catalog.refresh(), installed.refresh()])).every(Boolean)
   useRefresher(refresher, id, refresh)
@@ -72,14 +72,13 @@ function StorePage({ id, refresher, store, installed, filters, filterKey = '', o
   return <section className={`storePage${layout === 'masonry' ? ' storePageDiscovery' : ''}`}>
     <header className="storeHead">
       <span className="storeHeadCount" role="status">{count}</span>
-      <form className="storeHeadSearch" onSubmit={(event) => { event.preventDefault(); search(query) }}>
-        {!catalog.offline && <SearchField placeholder={id === 'store' ? '搜索 Java 游戏' : '搜索 Flash 游戏'}
-          searchIcon={<button type="submit" className="storeSearchSubmit" aria-label="搜索"><SearchOutline /></button>}
-          value={query} onChange={setQuery} onSearch={search} onClear={() => search('')} />}
+      <div className="storeHeadSearch">
+        <button type="button" className="storeSearchEntry" onClick={onOpenSearch} aria-label="搜索游戏"><SearchOutline aria-hidden="true" /></button>
+        {appliedQuery && <button type="button" className="storeQuery" onClick={() => search('')} aria-label={`清除搜索 ${appliedQuery}`}>{appliedQuery} ×</button>}
         {!catalog.offline && filters}
         {actions}
         {!catalog.offline && <button type="button" className="storeRefresh" aria-label="刷新" title="刷新" onClick={refresh}><RedoOutline /></button>}
-      </form>
+      </div>
     </header>
     {installed.error && <StatusBanner tone="error" onRetry={installed.refresh}>{installed.error}</StatusBanner>}
     {message && <StatusBanner tone={message.failed ? 'error' : 'success'}>{message.text}</StatusBanner>}
@@ -174,7 +173,7 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed, onBuiltIn }) {
   </Sheet>
 }
 
-export function FlashStore({ active, localVersion, onLocalChange, refresher, layout }) {
+export function FlashStore({ active, localVersion, onLocalChange, refresher, layout, onOpenSearch }) {
   const store = useStoreSearch('flash-store', ({ query }) => '/__flash/catalog?' + new URLSearchParams({ query }))
   const local = useLocalFlash(true, localVersion)
   const [jobs] = useDownloads()
@@ -241,7 +240,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
   }
 
   return <>
-    <StorePage id="flash-store" refresher={refresher} store={store} layout={layout}
+    <StorePage id="flash-store" refresher={refresher} store={store} layout={layout} onOpenSearch={onOpenSearch}
       message={message} installed={local}
       actions={<button type="button" className="storeDirect" onClick={() => setLinking(true)}><LinkOutline aria-hidden="true" />直链添加</button>}>
       {(game) => {
@@ -271,7 +270,7 @@ const CATEGORY_OPTIONS = [{ value: '', label: '全部分类' }, ...CATEGORIES.ma
 // The server's answers (apps/server/src/java) a player can do something about.
 const DOWNLOAD_ERRORS = { game_not_found: '游戏已下架', download_not_found: '游戏没有可用的下载', jar_too_large: '游戏文件太大', not_a_jar: '下载内容不是有效的游戏文件', invalid_game_id: '游戏编号无效' }
 
-export function JavaStore({ localVersion, onLocalChange, refresher, layout }) {
+export function JavaStore({ localVersion, onLocalChange, refresher, layout, onOpenSearch }) {
   const [jobs] = useDownloads()
   const [category, setCategory] = useRemembered('store.category', '')
   const store = useStoreSearch('store', ({ query }) => {
@@ -356,7 +355,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher, layout }) {
     }
   }
 
-  return <StorePage id="store" refresher={refresher} store={store} layout={layout} installed={{ error: installedError, refresh: readInstalled }} message={message}
+  return <StorePage id="store" refresher={refresher} store={store} layout={layout} onOpenSearch={onOpenSearch} installed={{ error: installedError, refresh: readInstalled }} message={message}
     filterKey={category} onClearFilters={() => chooseCategory('')}
     filters={<PickerSelect className="categorySelect" value={category} options={CATEGORY_OPTIONS} onChange={chooseCategory}
       title="选择分类" aria-label="游戏分类" />}>

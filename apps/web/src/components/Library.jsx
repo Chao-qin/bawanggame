@@ -1,12 +1,12 @@
 import { Button } from 'antd-mobile'
-import { CloseOutline } from 'antd-mobile-icons'
+import { CloseOutline, SearchOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { copyText, copyTextDeferred } from '../clipboard.js'
 import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
 import { FLASH_GAMES, bundledFlashWithoutCopies } from '../flash-games.js'
 import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
-import { filterGames, PAGE_SIZE } from '../list.js'
+import { PAGE_SIZE } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { copyShareLink, warmShortLink } from '../short-links.js'
 import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars } from '../lobby-data.js'
@@ -15,12 +15,11 @@ import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
 import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
-import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
 import { focusPage, Sheet } from './Sheet.jsx'
 import { useConfirm } from './use-confirm.js'
 import { GameArtwork, LibraryGameEntry, placeLabel } from './GameEntry.jsx'
-import { ListHeading, ListView, SearchField, StatusBanner, useInfiniteItems } from './ListView.jsx'
+import { ListHeading, ListView, StatusBanner, useInfiniteItems } from './ListView.jsx'
 import { Text } from './Text.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 
@@ -55,11 +54,10 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDe
 
 /** One game type's library. `active`: its tab is the one on screen (a tab that was opened stays mounted). `localVersion`
  *  changes when any page installs or removes a game, which this page reports with `onLocalChange`. */
-export function Library({ kind, active, localVersion, onLocalChange, onPlay, onOpenStore, refresher }) {
+export function Library({ kind, active, localVersion, onLocalChange, onPlay, onOpenStore, onOpenSearch, refresher }) {
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
   const local = useLocalJars(kind === 'j2me', localVersion)
   const [consoleFilter, setConsoleFilter] = useState('all')
-  const [query, setQuery] = useRemembered(`${kind}.query`, '')
   const [busy, setBusy] = useState(false)
   const [recent, setRecent] = useState([])
   const [popular, setPopular] = useState([])
@@ -281,12 +279,10 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     [kind, javaGames, localFlash.games],
   )
   const games = useMemo(() => {
-    const matches = filterGames(all, query)
-    return kind === 'libretro' && consoleFilter !== 'all' ? matches.filter((game) => game.system === consoleFilter) : matches
-  }, [all, query, kind, consoleFilter])
-  const searching = query.trim()
-  const listKey = `${kind}|${searching}|${consoleFilter}`
-  const paging = useInfiniteItems(games, listKey, searching || consoleFilter !== 'all' ? '' : `library:${kind}`)
+    return kind === 'libretro' && consoleFilter !== 'all' ? all.filter((game) => game.system === consoleFilter) : all
+  }, [all, kind, consoleFilter])
+  const listKey = `${kind}|${consoleFilter}`
+  const paging = useInfiniteItems(games, listKey, consoleFilter !== 'all' ? '' : `library:${kind}`)
 
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
@@ -344,11 +340,11 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         <a href="#/flash-room">Flash 共享</a>
       </nav>
       <div className="libraryToolbar">
-        <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
+        <button type="button" className="librarySearchEntry" onClick={onOpenSearch}><SearchOutline aria-hidden="true" />搜索游戏</button>
         <div className="libraryToolbarMeta">
           <Text size="meta" tone="muted" className="libraryCounts" role="status">
             {firstReady ? `${games.length} 款` : '正在读取游戏…'}
-            {saveCount > 0 && !searching ? ` · ${saveCount} 个存档` : ''}
+            {saveCount > 0 ? ` · ${saveCount} 个存档` : ''}
           </Text>
           {installable && <div className="libraryToolbarActions">
           <Button size="small" fill="outline" disabled={busy || !localGames.length} onClick={backupLocalGames}>备份</Button>
@@ -378,9 +374,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={listKey}
         hasMore={firstReady && paging.hasMore} loadingMore={firstReady && paging.loadingMore} onLoadMore={paging.loadMore}
         endText={games.length > PAGE_SIZE ? `已显示全部 ${games.length} 款` : ''}
-        empty={searching
-          ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
-          : installable
+        empty={installable
             ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件或之前的备份（.json），${before('或到', TAB_NAMES[STORE_OF[kind]])}下载。`, action: { label: before('去', TAB_NAMES[STORE_OF[kind]]), onClick: () => onOpenStore(STORE_OF[kind]) } }
             : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
         {(g) => (

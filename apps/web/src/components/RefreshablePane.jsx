@@ -8,7 +8,7 @@ const TOUCH = 'ontouchstart' in window
 export function RefreshablePane({ hidden, onRefresh, children }) {
   const [failed, setFailed] = useState(false)
   return <div className="pane" hidden={hidden}>
-    <PullToRefresh disabled={!TOUCH} completeDelay={700} onRefresh={async () => setFailed(!(await onRefresh()))}
+    <PullToRefresh disabled={!TOUCH} threshold={35} completeDelay={700} onRefresh={async () => setFailed(!(await onRefresh()))}
       renderText={(status) => ({ pulling: '下拉刷新', canRelease: '松开刷新', refreshing: '正在刷新…', complete: failed ? '刷新失败' : '已刷新' })[status]}>
       {children}
     </PullToRefresh>

@@ -1451,7 +1451,7 @@ export default function App() {
       <main ref={mainRef} className="main" tabIndex={-1} inert={subPageOpen ? '' : undefined} onScroll={keepScroll}>
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
-          {discoverPage && <RefreshablePane onRefresh={() => refresher.current.discover?.() ?? false}><BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} /></RefreshablePane>}
+          {discoverPage && <RefreshablePane onRefresh={() => refresher.current.discover?.() ?? false}><BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} onOpenSearch={() => navigate('/search')} /></RefreshablePane>}
           {circlePage && <RefreshablePane onRefresh={() => refresher.current.circle?.() ?? false}><CirclePage refresher={refresher} /></RefreshablePane>}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 
@@ -1467,7 +1467,7 @@ export default function App() {
                   {TABS.map(({ id, label }) => <button key={id} type="button" className={id === tab ? 'isActive' : ''} aria-current={id === tab ? 'page' : undefined} onClick={() => switchTab(id)}>{({ j2me: 'Java', maopao: '冒泡', flash: 'Flash', html5: 'HTML5', libretro: '经典主机' })[id] || label}</button>)}
                 </div>
               </nav>}
-              <Library kind={id} onPlay={startGame} onOpenStore={(store) => navigate(routePath({ type: 'discover', store }))} {...page} />
+              <Library kind={id} onPlay={startGame} onOpenStore={(store) => navigate(routePath({ type: 'discover', store }))} onOpenSearch={() => navigate('/search')} {...page} />
             </RefreshablePane>
           })}
           <Disclaimer active={Boolean(shellPage)} />

@@ -2123,3 +2123,11 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusDiscover .storeHeadCount { display: none; }
   .bplusDiscover .storeHeadSearch { margin-top: 10px; }
 }
+
+.storeSearchEntry, .storeQuery { min-height: 44px; border: 0; background: transparent; color: var(--ui-muted); cursor: pointer; }
+.storeSearchEntry { width: 44px; display: grid; place-items: center; font-size: 20px; }
+.storeQuery { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .storeSearchEntry { display: none; } }
+
+.librarySearchEntry { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); text-align: left; font: inherit; cursor: pointer; }
+.librarySearchEntry svg { font-size: 18px; }
