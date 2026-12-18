@@ -107,6 +107,35 @@ export async function handleOnlineRequest(path: string, deps: OnlineDeps): Promi
   let url: URL
   try { url = new URL(path, 'http://host.invalid') } catch { return json(400, { error: 'invalid_path' }) }
   try {
+    if (url.pathname === '/__recommendations') {
+      const flashPicks = [
+        { query: '魔域2.3', match: ['魔域2.3', '魔域23'] },
+        { query: '黄金矿工', match: ['黄金矿工'] },
+        { query: '炎龙传说2', match: ['炎龙传说2', '炎龙传说二'] },
+        { query: '闪客快打3中文版', match: ['闪客快打3中文版'] },
+      ]
+      const javaPicks = ['拳皇98', '魂斗罗4', '超级玛丽', '三国志']
+      const normalize = (value: string) => value.replace(/[\s·]/g, '').toLowerCase()
+      const tasks = [
+        ...flashPicks.map(async ({ query, match }) => {
+          const html = await text(deps, new URL(flashCatalogPath({ query, page: 1 }), FLASH_HOMES_BASE), 15_000)
+          const games = parseFlashArchiveCatalog(html).games || []
+          const game = games.find((item) => match.some((name) => normalize(item.name) === normalize(name)))
+            || games.find((item) => match.some((name) => normalize(item.name).includes(normalize(name))))
+          return game?.code ? { kind: 'flash', file: game.code, name: game.name, vendor: 'Flash 商城', desc: '精选 Flash 经典游戏', size: game.size || 0, iconUrl: game.coverUrl, local: false, src: 'flash', storeCode: game.code } : null
+        }),
+        ...javaPicks.map(async (query) => {
+          const games = parseStoreCatalog(await text(deps, storeCatalogUrl(JAVA_DEFAULT_BASE, { page: 1, query, category: '' }), 15_000), 1).games
+          const needle = normalize(query)
+          const game = games.find((item) => normalize(item.name) === needle)
+            || games.find((item) => normalize(item.name).startsWith(needle))
+            || games[0]
+          return game?.id ? { kind: 'j2me', file: String(game.id), name: game.name, vendor: 'Java 商城', desc: '在线 Java 经典游戏', size: 0, iconUrl: null, local: false, src: 'store', sourceId: String(game.id) } : null
+        }),
+      ]
+      const results = await Promise.allSettled(tasks)
+      return json(200, { games: results.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []) })
+    }
     if (url.pathname === '/__52java/catalog') {
       const query = storeCatalogQuery(url.searchParams)
       const catalog = parseStoreCatalog(await text(deps, storeCatalogUrl(JAVA_DEFAULT_BASE, query), 10_000), query.page)

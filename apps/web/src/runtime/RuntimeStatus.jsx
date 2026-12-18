@@ -37,7 +37,7 @@ export function RuntimeFailure({ message, onAction, actionLabel = '重试', onLe
       <strong className="runtimeFailureTitle">游戏暂时没有启动</strong>
       <span className="runtimeFailureMessage">{message || '请检查网络后重试。'}</span>
       <div className="runtimeFailureActions">
-        <button className="runtimeFailureButton" type="button" onClick={onAction || (() => window.location.reload())}>{actionLabel}</button>
+        {onAction !== null && <button className="runtimeFailureButton" type="button" onClick={onAction || (() => window.location.reload())}>{actionLabel}</button>}
         {onLeave && <button className="runtimeFailureButton runtimeFailureButtonSecondary" type="button" onClick={onLeave}>返回大厅</button>}
       </div>
     </div>

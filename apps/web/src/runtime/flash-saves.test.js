@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clearBlobSaveArea, flashSaveScope, localFlashName, readSaveArea, savedSize, writeSaveArea } from './flash-saves.js'
+import { clearBlobSaveArea, flashSaveScope, flashScopeOfSlot, hostEntries, localFlashName, readSaveArea, relativeEntries, savedSize, writeSaveArea } from './flash-saves.js'
 
 function storageOf(values) {
   const map = new Map(Object.entries(values))
@@ -82,6 +82,18 @@ test('a scoped save area stays on this host and matches a whole path segment', (
   assert.equal(storage.map.get('other/flash/game.swf/test'), 'C')
 })
 
+test('a slot derives its own game scope instead of clearing the host', () => {
+  const storage = enumerable({
+    '127.0.0.1/flash/sample-game.swf/highscore': 'old',
+    '127.0.0.1/flash/fruit-madness.swf/level': 'other game',
+  })
+  const entries = { '127.0.0.1/flash/sample-game.swf/highscore': 'new' }
+  assert.equal(flashScopeOfSlot(entries, location), 'sample-game.swf')
+  assert.equal(writeSaveArea(storage, location, entries, flashScopeOfSlot(entries, location)), true)
+  assert.equal(storage.map.get('127.0.0.1/flash/sample-game.swf/highscore'), 'new')
+  assert.equal(storage.map.get('127.0.0.1/flash/fruit-madness.swf/level'), 'other game')
+})
+
 test('a downloaded game gets a stable virtual movie name for its own saves', () => {
   assert.equal(localFlashName('0d6a53d0-3a0d-4c0f-b72d-08ff5c8fe4f9'), 'local-flash-0d6a53d0-3a0d-4c0f-b72d-08ff5c8fe4f9.swf')
   assert.equal(localFlashName('same id'), localFlashName('same id'))
@@ -122,4 +134,21 @@ test('the unreachable blob-era save keys of this origin are cleared, others are 
   ])
   assert.equal(clearBlobSaveArea(null, { origin: 'http://127.0.0.1:8080' }), 0)
   assert.equal(clearBlobSaveArea(storage, {}), 0)
+})
+
+test('a portable Flash slot strips this host and puts it back on import', () => {
+  const entries = {
+    '127.0.0.1/flash/game.swf/highscore': 'A',
+    '127.0.0.1/flash/game.swf/level': 'B',
+    'other/flash/game.swf/highscore': 'C',
+  }
+  const relative = relativeEntries(entries, location)
+  assert.deepEqual(relative, {
+    'flash/game.swf/highscore': 'A',
+    'flash/game.swf/level': 'B',
+    'other/flash/game.swf/highscore': 'C',
+  })
+  assert.deepEqual(hostEntries({ 'flash/game.swf/highscore': 'A' }, location), {
+    '127.0.0.1/flash/game.swf/highscore': 'A',
+  })
 })

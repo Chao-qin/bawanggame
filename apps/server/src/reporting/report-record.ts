@@ -81,7 +81,7 @@ export function parseReports(value: unknown): ReportRecord[] {
     if (event.game !== undefined) {
       const game = object(event.game)
       const kind = identifier(game.kind, 32)
-      if (!['j2me', 'maopao', 'flash', 'local-revival'].includes(kind)) throw new Error('invalid game kind')
+      if (!['j2me', 'maopao', 'flash', 'local-revival', 'html5', 'libretro'].includes(kind)) throw new Error('invalid game kind')
       record.game = { kind, file: redact(identifier(game.file, 200), 200), name: redact(game.name ?? game.file, 200), local: game.local === true }
     }
     // A heartbeat outside a game only keeps the app session alive; inside one it also carries the play time.

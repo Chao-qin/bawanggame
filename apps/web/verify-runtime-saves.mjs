@@ -167,24 +167,32 @@ try {
   await navigate('#/library/flash')
   await waitFor(`(${VISIBLE_LIBRARY}) && [...(${VISIBLE_LIBRARY}).querySelectorAll('.cardName')].some((el) => el.textContent.trim() === 'Verify Game')`, 'the seeded local game', 300)
   await evaluate(`[...(${VISIBLE_LIBRARY}).querySelectorAll('button')].find((b) => b.textContent.trim() === '备份')?.click(); true`)
-  for (let attempt = 0; attempt < 100 && !fs.readdirSync(DOWNLOADS).length; attempt += 1) await sleep(100)
-  const downloaded = fs.readdirSync(DOWNLOADS)
+  let downloaded = []
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const files = fs.readdirSync(DOWNLOADS)
+    if (files.length && files.every((name) => !name.endsWith('.crdownload'))) { downloaded = files; break }
+    await sleep(100)
+  }
+  if (!downloaded.length) downloaded = fs.readdirSync(DOWNLOADS)
   check('BACKUP-1 the library exports the installed games as one file', downloaded.length === 1, downloaded)
   if (downloaded.length) {
-    const backup = JSON.parse(fs.readFileSync(`${DOWNLOADS}/${downloaded[0]}`, 'utf8'))
-    check('BACKUP-2 the file names its format, kind and games', backup.format === 'xiaochao.local-games' && backup.kind === 'flash' && backup.games.some((game) => game.name === 'Verify Game'), { format: backup.format, kind: backup.kind, games: backup.games.map((game) => game.name) })
-    await evaluate(`new Promise((resolve) => { const r = indexedDB.open('flash-local', 1); r.onsuccess = () => { const db = r.result; const tx = db.transaction('games', 'readwrite'); tx.objectStore('games').clear(); tx.oncomplete = () => { db.close(); resolve(true) } } })`)
-    await send('Page.reload')
-    await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app after reload')
-    await sleep(700)
-    const gone = await evaluate(`[...(${VISIBLE_LIBRARY}).querySelectorAll('.cardName')].some((el) => el.textContent.trim() === 'Verify Game')`)
-    check('BACKUP-3 clearing the storage removes the game (the reinstall case)', gone === false)
-    const { root } = await send('DOM.getDocument', { depth: -1 })
-    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[data-library="flash"]' })
-    await send('DOM.setFileInputFiles', { files: [`${DOWNLOADS}/${downloaded[0]}`], nodeId })
-    const restored = await waitFor(`(${VISIBLE_LIBRARY}) && [...(${VISIBLE_LIBRARY}).querySelectorAll('.cardName')].some((el) => el.textContent.trim() === 'Verify Game')`, 'the restored game', 300).catch(() => false)
-    check('BACKUP-4 the same file restores the game through 添加', restored === true)
-    await evaluate(`new Promise((resolve) => { const r = indexedDB.open('flash-local', 1); r.onsuccess = () => { const db = r.result; const tx = db.transaction('games', 'readwrite'); tx.objectStore('games').delete('verify-id'); tx.oncomplete = () => { db.close(); resolve(true) } } })`)
+    let backup = null
+    try { backup = JSON.parse(fs.readFileSync(`${DOWNLOADS}/${downloaded[0]}`, 'utf8')) } catch {}
+    check('BACKUP-2 the file names its format, kind and games', Boolean(backup) && backup.format === 'xiaochao.local-games' && backup.kind === 'flash' && backup.games.some((game) => game.name === 'Verify Game'), backup ? { format: backup.format, kind: backup.kind, games: backup.games.map((game) => game.name) } : { file: downloaded[0] })
+    if (backup) {
+      await evaluate(`new Promise((resolve) => { const r = indexedDB.open('flash-local', 1); r.onsuccess = () => { const db = r.result; const tx = db.transaction('games', 'readwrite'); tx.objectStore('games').clear(); tx.oncomplete = () => { db.close(); resolve(true) } } })`)
+      await send('Page.reload')
+      await waitFor(`document.getElementById('root')?.childElementCount > 0`, 'the app after reload')
+      await sleep(700)
+      const gone = await evaluate(`[...(${VISIBLE_LIBRARY}).querySelectorAll('.cardName')].some((el) => el.textContent.trim() === 'Verify Game')`)
+      check('BACKUP-3 clearing the storage removes the game (the reinstall case)', gone === false)
+      const { root } = await send('DOM.getDocument', { depth: -1 })
+      const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: 'input[data-library="flash"]' })
+      await send('DOM.setFileInputFiles', { files: [`${DOWNLOADS}/${downloaded[0]}`], nodeId })
+      const restored = await waitFor(`(${VISIBLE_LIBRARY}) && [...(${VISIBLE_LIBRARY}).querySelectorAll('.cardName')].some((el) => el.textContent.trim() === 'Verify Game')`, 'the restored game', 300).catch(() => false)
+      check('BACKUP-4 the same file restores the game through 添加', restored === true)
+      await evaluate(`new Promise((resolve) => { const r = indexedDB.open('flash-local', 1); r.onsuccess = () => { const db = r.result; const tx = db.transaction('games', 'readwrite'); tx.objectStore('games').delete('verify-id'); tx.oncomplete = () => { db.close(); resolve(true) } } })`)
+    }
   }
 
   // ---- J2ME: the existing save slots through the unified tab (optional fixture) ----

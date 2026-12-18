@@ -294,6 +294,10 @@ export async function ensureDirectGame(game, { phase = () => {} } = {}) {
       return ensureDirectSwf(game, notify)
     case 'local':
       return ensureLocalGame(game)
+    case 'html5':
+    case 'libretro':
+      // A browser platform the library already ships: a copied address only needs the route fields.
+      return game
     default:
       throw directError('direct_link_invalid', '这个链接不完整，无法确认游戏。')
   }

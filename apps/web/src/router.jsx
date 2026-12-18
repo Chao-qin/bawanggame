@@ -6,7 +6,7 @@ import { reportError } from './error-reporting.js'
 import App, { isRuntimeFrame, RUNTIME_EXIT_MESSAGE, RuntimeFramePage } from './App.jsx'
 import { readText } from './storage.js'
 
-const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'flash-store', 'store'])
+const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'html5', 'libretro'])
 
 function RouteFailure() {
   const error = useRouteError()
@@ -49,8 +49,33 @@ export function createApplicationRouter(runtimeFrame) {
         element: <App />,
         errorElement: <RouteFailure />,
         children: [
+          { path: 'home' },
+          { path: 'search' },
+          { path: 'stats' },
+          { path: 'profile' },
+          { path: 'favorites' },
+          { path: 'achievements' },
+          { path: 'annual' },
+          { path: 'collections' },
+          { path: 'tide' },
+          { path: 'collections/:id' },
+          { path: 'about' },
+          { path: 'privacy' },
+          { path: 'discover' },
           { path: 'library/:tab?' },
           { path: 'play/:kind/*' },
+          { path: 'saves' },
+          { path: 'saves/:platform/:gameKey/:slot?' },
+          { path: 'settings' },
+          { path: 'me' },
+          { path: 'device' },
+          { path: 'backup' },
+          { path: 'game/:kind/*' },
+          { path: 'games/:platform/:gameKey' },
+          { path: 'notices' },
+          { path: 'downloads' },
+          { path: 'netplay' },
+          { path: 'flash-room' },
           { path: 'test/keyboard' },
           { path: 'keyboard' },
           { path: 'keyboard/scheme/:scheme' },

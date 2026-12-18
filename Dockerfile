@@ -17,8 +17,12 @@ RUN pnpm --filter @xiaochao/web --filter @xiaochao/server install --frozen-lockf
 
 COPY apps/web/ apps/web/
 COPY apps/server/ apps/server/
+COPY scripts/ scripts/
 COPY games/flash/ games/flash/
+COPY games/html5/ games/html5/
+COPY games/libretro/ games/libretro/
 COPY runtime/flash/fonts/ runtime/flash/fonts/
+COPY runtime/libretro/ runtime/libretro/
 # Browser reports use the same environment's backend; `off` disables collection.
 ARG VITE_ANALYTICS_URL=/collect
 RUN pnpm build \
@@ -45,7 +49,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 NGINX_TEMPLATE=/app/nginx.conf TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices SHARE_DIR=/app/.data/share-links
+ENV NODE_ENV=production PORT=8080 NGINX_TEMPLATE=/app/nginx.conf TURN_STATE_DIR=/app/turn LOG_DIR=/app/.data/reporting NOTICES_DIR=/app/.data/notices SHARE_DIR=/app/.data/share-links SYNC_DIR=/app/.data/cloud-backups
 
 COPY --from=build /app/public/ public/
 COPY --from=production-dependencies /app/node_modules/ node_modules/
@@ -54,6 +58,8 @@ COPY --from=build /app/apps/server/package.json apps/server/
 # The server resolves asset paths relative to its entrypoint.
 COPY --from=build /app/apps/server/dist/src/ apps/server/dist/src/
 COPY runtime/ runtime/
+COPY games/html5/ games/html5/
+COPY games/libretro/ games/libretro/
 COPY games/jar/.keep games/jar/
 COPY start.sh turnserver.conf nginx.conf ./
 COPY --from=mrp-runtime /vmrp/vmrp_v1.0/ maopao-revival/vendor/vmrp.github.io/vmrp_v1.0/
@@ -63,7 +69,7 @@ RUN find public runtime maopao-revival -type f -size +1k \
       \( -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.html' -o -name '*.json' -o -name '*.svg' \
          -o -name '*.wasm' -o -name '*.uc2' -o -name '*.ext' -o -name '*.webmanifest' \) \
       -exec gzip -9 -k -f {} +
-RUN install -d -o node -g node "$TURN_STATE_DIR" "$LOG_DIR" "$NOTICES_DIR" "$SHARE_DIR"
+RUN install -d -o node -g node "$TURN_STATE_DIR" "$LOG_DIR" "$NOTICES_DIR" "$SHARE_DIR" "$SYNC_DIR"
 
 USER node
 EXPOSE 8080 3478/tcp 3478/udp 49160-49200/udp

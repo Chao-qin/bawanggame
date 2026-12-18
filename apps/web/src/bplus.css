@@ -1,0 +1,2133 @@
+/* B+ 现代媒体库：cream page, dark hero, gradient covers and a four-item glass nav. */
+.appShell.bplus .main {
+  padding-bottom: calc(104px + var(--safe-area-bottom, 0px));
+}
+.appShell.bplus .headerBar {
+  padding-bottom: 4px;
+}
+.appShell.bplus .brandTagline { display: none; }
+
+/* The game library switches only between local game types. Online stores live on Discover. */
+.bplusPlatforms { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; }
+.bplusPlatformTabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ui-border);
+  scrollbar-width: none;
+  touch-action: manipulation;
+}
+.bplusPlatformTabs::-webkit-scrollbar { display: none; }
+.bplusPlatformTabs button {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: none;
+  color: var(--ui-muted);
+  font: 700 13px/1 var(--ui-display-font, system-ui);
+  white-space: nowrap;
+}
+.bplusPlatformTabs button:active { background: color-mix(in srgb, var(--ui-accent) 9%, transparent); color: var(--ui-text); }
+.bplusPlatformTabs button.isActive { color: var(--ui-text); }
+.bplusPlatformTabs button.isActive::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ui-accent);
+}
+
+/* The shell's grid/flex display must never beat the hidden attribute: subpages mount outside it, and a hidden
+   shell that still occupies 100dvh pushes them below the viewport (the blank #/saves screen). */
+.appShell.bplus[hidden] { display: none; }
+
+.bplusHome {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 10px 0 24px;
+  color: var(--ui-text);
+}
+
+/* The newest save gets its own strip, so the banner can stay an editorial pick. */
+.bplusResume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgb(31 45 38 / .08);
+}
+.bplusResumeArt {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--art-radius);
+  background: linear-gradient(150deg, #0d6b5f, #06352f);
+  color: #d8fbf0;
+  font-size: 21px;
+  font-weight: 900;
+}
+.bplusResumeArt img { width: 100%; height: 100%; object-fit: cover; }
+.bplusResumeText { min-width: 0; }
+.bplusResumeText small { display: block; color: var(--ui-accent); font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+.bplusResumeText b { display: block; margin-top: 2px; overflow: hidden; font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.bplusResumeText span { display: block; margin-top: 2px; overflow: hidden; color: var(--ui-muted); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+.bplusResumeGo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink, #fff);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bplusResume:hover { border-color: var(--ui-accent); background: var(--ui-raised); }
+}
+
+.bplusHero {
+  position: relative;
+  touch-action: manipulation;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  min-height: 230px;
+  padding: 22px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, #167b73 0%, transparent 55%),
+    linear-gradient(135deg, #0a3039 0%, #071f2b 60%, #061722 100%);
+  color: #f4fffc;
+  text-align: left;
+  box-shadow: 0 18px 36px rgb(5 24 30 / .22);
+}
+.bplusHero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / .12) 1px, transparent 1px);
+  background-size: 13px 13px;
+  mask-image: linear-gradient(135deg, transparent 20%, #000 100%);
+  pointer-events: none;
+}
+.bplusHero.tone-coral { background: radial-gradient(120% 140% at 100% 0%, #ff8a5c 0%, transparent 55%), linear-gradient(135deg, #5b2417, #1d1116 70%); }
+.bplusHero.tone-violet { background: radial-gradient(120% 140% at 100% 0%, #c05cff 0%, transparent 55%), linear-gradient(135deg, #2a173f, #14101f 70%); }
+.bplusHero.tone-lime { background: radial-gradient(120% 140% at 100% 0%, #9fdd45 0%, transparent 55%), linear-gradient(135deg, #263619, #101a12 70%); }
+.bplusHero.tone-rose { background: radial-gradient(120% 140% at 100% 0%, #ff5fa2 0%, transparent 55%), linear-gradient(135deg, #43182d, #1d1019 70%); }
+.bplusHero.tone-amber { background: radial-gradient(120% 140% at 100% 0%, #ffd166 0%, transparent 55%), linear-gradient(135deg, #4a3212, #1d1710 70%); }
+.bplusHero > * { position: relative; z-index: 1; }
+.bplusHeroChip, .bplusHeroPlatform {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font: 700 11px/1 var(--ui-display-font, system-ui);
+  letter-spacing: .04em;
+}
+.bplusHeroChip { background: #f7fff9; color: #0b3a36; }
+.bplusHeroChips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bplusHeroPlatform { background: rgb(255 255 255 / .16); color: #f4fffc; }
+.bplusHeroBody { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.bplusHeroFoot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-top: 6px; }
+.bplusHeroCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / .28);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .12);
+  color: #f4fffc;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard);
+}
+.bplusHeroCta svg { flex: none; }
+@media (hover: hover) and (pointer: fine) {
+  .bplusHero:hover .bplusHeroCta { background: #f7fff9; color: #0b3a36; border-color: transparent; }
+}
+.bplusHeroMeta { display: none; }
+.bplusHeroTitle { display: block; font: 800 clamp(30px, 8vw, 44px)/1.05 var(--ui-display-font, system-ui); letter-spacing: -.035em; }
+.bplusHeroSub { display: block; color: rgb(230 255 249 / .8); font-size: 12px; }
+.bplusHeroStats { display: none; }
+.bplusHeroStats > span { display: grid; gap: 2px; }
+.bplusHeroStats b { color: #fff; font-size: 22px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.bplusHeroStats small { color: rgb(230 255 249 / .55); font-size: 10px; }
+.bplusPlay {
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #f8fffb;
+  color: #092d2b;
+  font-size: 18px;
+  padding-left: 4px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / .25);
+}
+.bplusHeroProgress {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / .18);
+}
+.bplusHeroProgress::after { content: ""; display: block; width: 24%; height: 100%; border-radius: inherit; background: #2fe0c2; }
+.bplusHeroEmpty { min-height: 180px; display: grid; align-content: center; }
+
+.bplusPulse { display: grid; gap: 14px; margin-top: 14px; }
+.bplusPulse .bplusDaily,
+.bplusPulse .bplusWeekly { margin-top: 0; }
+.bplusDaily {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 18px;
+  background: #fff2c8;
+  color: #4d3608;
+}
+.bplusDaily.isDone { background: color-mix(in srgb, var(--ui-accent) 16%, #fff2c8); }
+.bplusDailyMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.bplusDailyIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #ffd166;
+  color: #4a3100;
+  font-weight: 800;
+}
+.bplusDaily.isDone .bplusDailyIcon { background: var(--ui-accent); color: var(--ui-accent-ink); }
+.bplusDailyText { min-width: 0; }
+.bplusDaily b, .bplusDaily small { display: block; }
+.bplusDaily b { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.bplusDaily small { margin-top: 3px; color: #7d5e1f; font-size: 11px; }
+.bplusDaily.isDone small { color: var(--ui-accent); }
+.bplusDailyActions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.bplusDailySwap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgb(124 94 31 / .26);
+  border-radius: 999px;
+  background: rgb(255 255 255 / .62);
+  color: #5d4515;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--ui-motion-base) var(--ui-ease-standard), border-color var(--ui-motion-base) var(--ui-ease-standard);
+}
+@media (pointer: coarse) {
+  .bplusDailySwap { min-height: 44px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .bplusDailySwap:hover { border-color: rgb(124 94 31 / .42); background: #fff; }
+}
+.bplusDailySwap:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 999px; }
+.bplusDailySwap:disabled { opacity: .4; }
+.bplusDaily.isDone .bplusDailySwap { border-color: color-mix(in srgb, var(--ui-accent) 45%, transparent); color: var(--ui-accent); }
+
+.bplusSection { margin-top: 24px; }
+.bplusSection > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.bplusSection h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+.bplusSection > header button { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; color: var(--ui-muted); font-size: 12px; }
+
+.bplusShelf {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  margin: 0;
+  padding: 2px 0 8px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.bplusShelf::-webkit-scrollbar { display: none; }
+.bplusCover {
+  border-radius: var(--art-radius);
+  flex: 0 0 128px;
+  width: 128px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  text-align: left;
+  scroll-snap-align: start;
+}
+.bplusCoverArt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: var(--art-radius);
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: rgb(255 255 255 / .7);
+  box-shadow: 0 10px 22px rgb(20 15 5 / .14);
+}
+.bplusCoverArt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / .14) 1px, transparent 1px);
+  background-size: 11px 11px;
+  opacity: .6;
+}
+.bplusCoverArt b { position: relative; z-index: 1; font: 800 58px/1 var(--ui-display-font, system-ui); letter-spacing: -.05em; }
+.bplusCoverArt img { width: 100%; height: 100%; object-fit: cover; }
+.bplusCover.tone-coral .bplusCoverArt { background: linear-gradient(145deg, #d9552f, #451b14); }
+.bplusCover.tone-violet .bplusCoverArt { background: linear-gradient(145deg, #7d49c7, #241338); }
+.bplusCover.tone-lime .bplusCoverArt { background: linear-gradient(145deg, #719d38, #1c2a12); }
+.bplusCover.tone-rose .bplusCoverArt { background: linear-gradient(145deg, #c84478, #361020); }
+.bplusCover.tone-amber .bplusCoverArt { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.bplusCoverName { display: block; margin-top: 7px; overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.bplusCoverMeta { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
+
+.bplusRecent { display: grid; gap: 8px; }
+.bplusRecentRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-align: left;
+}
+.bplusRecentArt {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--art-radius);
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: rgb(255 255 255 / .8);
+  font-weight: 800;
+}
+.bplusRecentArt img { width: 100%; height: 100%; object-fit: cover; }
+.bplusRecentArt.tone-coral { background: linear-gradient(145deg, #d9552f, #451b14); }
+.bplusRecentArt.tone-violet { background: linear-gradient(145deg, #7d49c7, #241338); }
+.bplusRecentArt.tone-lime { background: linear-gradient(145deg, #719d38, #1c2a12); }
+.bplusRecentArt.tone-rose { background: linear-gradient(145deg, #c84478, #361020); }
+.bplusRecentArt.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.bplusRecentText { flex: 1 1 auto; min-width: 0; }
+.bplusRecentText b, .bplusRecentText small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bplusRecentText b { font-size: 13px; }
+.bplusRecentText small { margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
+.bplusRecentPlay {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 11px;
+  line-height: 1;
+}
+.bplusSkeletonRow { height: 160px; border-radius: 20px; background: linear-gradient(90deg, var(--ui-raised), var(--ui-surface), var(--ui-raised)); background-size: 200% 100%; animation: bplusShimmer var(--ui-motion-loop) var(--ui-ease-constant) infinite; }
+@keyframes bplusShimmer { to { background-position: -200% 0; } }
+
+/* The B+ library is a cover grid, not a list of rows. Phones use two up; wider screens fill the row. */
+.library .gameGrid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.library .card {
+  /* The ripple and focus ring must follow the cover's rounded corners, not the button's square box. */
+  border-radius: var(--art-radius);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.library .card .gameArtwork {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--art-radius);
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: rgb(255 255 255 / .75);
+  font-size: 48px;
+  box-shadow: 0 10px 22px rgb(20 15 5 / .14);
+}
+.library .card:nth-child(6n+2) .gameArtwork { background: linear-gradient(145deg, #d9552f, #451b14); }
+.library .card:nth-child(6n+3) .gameArtwork { background: linear-gradient(145deg, #7d49c7, #241338); }
+.library .card:nth-child(6n+4) .gameArtwork { background: linear-gradient(145deg, #719d38, #1c2a12); }
+.library .card:nth-child(6n+5) .gameArtwork { background: linear-gradient(145deg, #c84478, #361020); }
+.library .card:nth-child(6n) .gameArtwork { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.library .card .gameEntryInfo { padding: 8px 2px 0; gap: 2px; }
+.library .card .cardName { font-size: 13px; }
+.library .card .cardMeta { margin-top: 0; font-size: 10px; }
+.library .libraryQuickLinks { display: none; }
+.library .saveCenterEntry { margin-block: 16px 8px; }
+.libraryCounts { display: block; margin: 0 2px 10px; }
+.library .sectionHeading h2 { font-size: 22px; letter-spacing: -.03em; }
+.library .search { background: var(--ui-surface); }
+/* antd-mobile already exposes focus on the SearchBar input box. The shared input focus ring would otherwise add a
+   second rectangular frame inside the rounded search field. */
+.library .search .adm-input-element:focus-visible { outline: none; box-shadow: none; }
+
+.bplusNav {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(10px + var(--safe-area-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(calc(100% - 24px), 560px);
+  padding: 6px;
+  transform: translateX(-50%);
+  border: 1px solid var(--ui-glass-border, rgb(255 255 255 / .55));
+  border-radius: 24px;
+  background: var(--ui-glass-tint-strong, rgb(255 252 245 / .88));
+  box-shadow: var(--ui-glass-shadow, 0 18px 40px rgb(62 48 20 / .16));
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+.bplusNavItem {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+.bplusNavIcon { display: grid; place-items: center; }
+.bplusNavItem svg { width: 22px; height: 22px; }
+.bplusNavShape { display: none; }
+.bplusNavGroup, .bplusNavExtra { display: none; }
+/* The current destination is a colour change, not a slab: the bar keeps one surface, and only 游戏库 carries the
+   raised disc. */
+.bplusNavItem.isActive { color: var(--ui-accent); font-weight: 800; }
+html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ui-surface); }
+
+@media (max-width: 420px) {
+  .bplusHome { padding-inline: 0; }
+  .bplusShelf { margin-inline: 0; padding-inline: 0; }
+  .bplusHero { min-height: 210px; border-radius: 22px; }
+  .bplusHeroTitle { font-size: 30px; }
+}
+
+/* Library stats strip: counts are real (games, platforms, saves), not invented playtime. */
+.bplusStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 14px;
+}
+.bplusStats > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+}
+.bplusStats b { font-size: 19px; line-height: 1.1; letter-spacing: -.03em; }
+.bplusStats span { color: var(--ui-muted); font-size: 10px; }
+
+/* B+ profile hero. */
+.bplusProfileCard { overflow: hidden; }
+.bplusProfileTop { display: flex; align-items: center; gap: 12px; }
+.bplusAvatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: #eafff9;
+  font: 800 24px/1 var(--ui-display-font, system-ui);
+}
+.bplusProfileName { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.bplusGuestLogin { margin-top: 12px; }
+.bplusProfileStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-border);
+}
+.bplusProfileCard .bplusProfileStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bplusProfileStats > div { display: grid; gap: 2px; }
+.bplusProfileStats b { font-size: 18px; letter-spacing: -.03em; }
+.bplusProfileStats span { color: var(--ui-muted); font-size: 10px; }
+
+/* B+ save centre: storage ring, filter tabs and cover-like groups. */
+.saveCenter { width: min(760px, 100%); margin: 0 auto; }
+.saveIntroHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+/* Storage is a summary line, not a dark hero: the page's subject is the slot list below it. */
+.saveStorageCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+.saveStorageRing {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ui-accent) var(--save-pct), var(--ui-raised) 0);
+}
+.saveStorageRing::before { content: ""; grid-area: 1/1; width: 36px; height: 36px; border-radius: 50%; background: var(--ui-surface); }
+.saveStorageRing b { grid-area: 1/1; z-index: 1; font-size: 11px; font-weight: 800; }
+.saveStorageText { display: grid; gap: 1px; min-width: 0; }
+.saveStorageText b { font-size: 13px; font-weight: 700; }
+.saveStorageText span { color: var(--ui-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+.saveStorageText small { color: var(--ui-muted); font-size: 11px; }
+.saveTabs { display: flex; gap: 6px; margin-top: 12px; }
+.saveTabs button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.saveTabs button.isActive { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
+.saveTabs button { transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard), border-color var(--ui-motion-base) var(--ui-ease-standard); }
+.saveTabs button:active:not(.isActive) { background: var(--ui-raised); color: var(--ui-text); }
+@media (hover: hover) and (pointer: fine) {
+  .saveTabs button:hover:not(.isActive) { border-color: color-mix(in srgb, var(--ui-accent) 30%, var(--ui-border)); color: var(--ui-text); }
+}
+.saveCenterGame { border-radius: 20px; }
+.saveCenterGameHead { padding: 12px 14px 8px; }
+.saveCenterGame .listRow { border-radius: 14px; }
+
+/* B+ game detail hero. */
+.bplusDetailHero {
+  position: relative;
+  overflow: hidden;
+  padding: 20px;
+  border-radius: 24px;
+  background: radial-gradient(120% 140% at 100% 0%, #167b73 0%, transparent 55%), linear-gradient(135deg, #0a3039, #061722);
+  color: #f4fffc;
+}
+.bplusDetailHero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / .12) 1px, transparent 1px);
+  background-size: 13px 13px;
+  opacity: .5;
+}
+.bplusDetailHero > * { position: relative; z-index: 1; }
+.bplusDetailHero h2 { margin: 10px 0 4px; font: 800 clamp(30px, 8vw, 44px)/1.05 var(--ui-display-font, system-ui); letter-spacing: -.04em; }
+.bplusDetailHero .uiText--label { color: #2fe0c2; }
+
+/* B+ store shelves: the same cover grid language as the library. */
+.storeGrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.storeGrid .storeCard.adm-card {
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.storeGrid .storeCardBody { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.storeGrid .storeCard .gameArtwork,
+.storeGrid .storeCard .flashCover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--art-radius);
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: rgb(255 255 255 / .75);
+  font-size: 42px;
+}
+.storeGrid .storeCard:nth-child(6n+2) .gameArtwork { background: linear-gradient(145deg, #d9552f, #451b14); }
+.storeGrid .storeCard:nth-child(6n+3) .gameArtwork { background: linear-gradient(145deg, #7d49c7, #241338); }
+.storeGrid .storeCard:nth-child(6n+4) .gameArtwork { background: linear-gradient(145deg, #719d38, #1c2a12); }
+.storeGrid .storeCard:nth-child(6n+5) .gameArtwork { background: linear-gradient(145deg, #c84478, #361020); }
+.storeGrid .storeCard:nth-child(6n) .gameArtwork { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.storeGrid .storeInfo { padding: 8px 2px 0; }
+.storeGrid .storeInfoTitle { font-size: 13px; }
+.storeGrid .storeInfoMeta { font-size: 10px; }
+.storeGrid .storeCard .downloadButton { justify-self: start; margin-top: 6px; font-size: 12px; }
+
+/* B+ global search. */
+.bplusSearchPage {
+  box-sizing: border-box;
+  width: min(1100px, 100%);
+  height: 100%;
+  max-height: 100dvh;
+  margin: 0 auto;
+  padding: max(12px, var(--safe-area-top, 0px)) max(16px, var(--safe-area-right, 0px)) max(24px, calc(16px + var(--safe-area-bottom, 0px))) max(16px, var(--safe-area-left, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.bplusSearchBar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.bplusSearchBack, .bplusSearchCancel { min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; color: var(--ui-text); font-size: 14px; }
+.bplusSearchBack { display: grid; place-items: center; width: 44px; height: 44px; font-size: 30px; line-height: 1; }
+.bplusSearchClear { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--ui-raised); color: var(--ui-muted); font-size: 16px; line-height: 1; }
+.bplusSearchField { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); }
+.bplusSearchField input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ui-text); font-size: 15px; outline: none; }
+.bplusSearchGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 108px), 1fr)); gap: 14px 10px; margin-top: 10px; }
+.bplusSearchGrid .bplusCover { width: 100%; flex: none; }
+.bplusSearchEmpty { display: grid; gap: 4px; place-items: center; padding: 60px 16px; color: var(--ui-muted); text-align: center; }
+
+/* Search: the scopes it covers, then one section per place a result comes from. */
+.searchScopes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.searchScopes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.searchScopes button.isActive { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
+.searchScopes b { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--ui-raised); color: var(--ui-muted); font-size: 10px; line-height: 18px; text-align: center; }
+.searchScopes button.isActive b { background: rgb(255 255 255 / .22); color: inherit; }
+.searchIntro { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--ui-border); border-radius: 16px; background: var(--ui-surface); }
+.searchScopeList { display: grid; gap: 8px; margin: 0; }
+.searchScopeList > div { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
+.searchScopeList dt { color: var(--ui-text); font-size: 13px; font-weight: 700; }
+.searchScopeList dd { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.searchRecent { display: grid; gap: 8px; margin-top: 16px; }
+.searchRecent > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.searchRecent button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 13px; }
+.searchSection { margin-top: 20px; }
+.searchSectionHead { display: grid; gap: 2px; margin-bottom: 10px; }
+.searchSectionHead h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
+.searchSectionHead h2 span { color: var(--ui-muted); font-size: 12px; font-weight: 600; }
+.searchSectionHead p { margin: 0; color: var(--ui-muted); font-size: 12px; }
+.searchNote { margin: 0; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.searchStoreRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-align: left;
+}
+.searchStoreRow + .searchStoreRow, .searchNote + .searchStoreRow { margin-top: 8px; }
+.searchStoreText { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.searchStoreText b { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.searchStoreText b span { color: var(--ui-muted); font-size: 11px; font-weight: 600; }
+.searchStoreText small { overflow: hidden; color: var(--ui-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.searchStoreRow.isFailed { border-style: dashed; }
+.searchStoreGo {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--ui-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.searchMore {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+  color: var(--ui-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.searchEmpty { display: grid; gap: 6px; justify-items: center; margin-top: 16px; padding: 36px 16px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-surface); text-align: center; }
+.searchEmpty b { font-size: 16px; }
+.searchEmpty span { color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.searchEmptyActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.searchEmptyActions button { min-height: 44px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 12px; font-weight: 700; }
+@media (max-width: 767px) {
+  .library .gameGrid, .storeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Short landscape: the floating bar would cover the hero, so the bar takes its own row. */
+@media (max-height: 599px) and (orientation: landscape) {
+  .appShell.bplus .main { order: 1; padding-bottom: 10px; }
+  .appShell.bplus .appShellActions { order: 2; }
+  .appShell.bplus .bplusNav { order: 3; }
+  .bplusNav {
+    position: static;
+    left: auto;
+    bottom: auto;
+    margin: 4px auto calc(6px + var(--safe-area-bottom, 0px));
+    transform: none;
+    width: min(560px, calc(100% - 24px));
+  }
+  .bplusNavItem { min-height: 42px; }
+}
+
+/* B+ game detail (library -> 详情). */
+.bplusGameDetail {
+  box-sizing: border-box;
+  width: min(1100px, 100%);
+  height: 100%;
+  max-height: 100dvh;
+  margin: 0 auto;
+  padding: max(12px, var(--safe-area-top, 0px)) max(16px, var(--safe-area-right, 0px)) max(24px, calc(16px + var(--safe-area-bottom, 0px))) max(16px, var(--safe-area-left, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.bplusGameDetailBar { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin-bottom: 12px; text-align: center; font-weight: 800; }
+.bplusGameDetailBar button { border: 0; background: none; color: var(--ui-text); font-size: 30px; line-height: 1; }
+.bplusDetailHero .bplusDetailActions { display: flex; gap: 8px; margin-top: 16px; }
+.bplusDetailHero .bplusDetailActions .adm-button { min-height: 44px; }
+.bplusDetailHero .uiText--tone-muted { color: rgb(230 255 249 / .7); }
+.bplusDetailSection { margin-top: 18px; padding: 16px; border: 1px solid var(--ui-border); border-radius: 20px; background: var(--ui-surface); }
+.bplusDetailSection h3 { margin: 0 0 8px; font-size: 15px; }
+.bplusDetailSectionHead { display: flex; align-items: baseline; justify-content: space-between; }
+.bplusDetailSectionHead button { border: 0; background: none; color: var(--ui-muted); font-size: 12px; }
+.bplusDetailMeta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+.bplusDetailMeta dt { color: var(--ui-muted); font-size: 10px; }
+.bplusDetailMeta dd { margin: 3px 0 0; font-size: 13px; font-weight: 700; }
+.bplusSaveRow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ui-border); }
+.bplusSaveRow:first-of-type { border-top: 0; }
+.bplusSaveRow b, .bplusSaveRow small { display: block; }
+.bplusSaveRow b { font-size: 13px; }
+.bplusSaveRow small { margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
+.bplusDetailHero .bplusDetailActions .adm-button { border: 0; background: #f8fffb; color: #092d2b; font-weight: 800; }
+.bplusDetailHero .bplusDetailActions .adm-button:last-child { background: rgb(255 255 255 / .14); color: #f4fffc; }
+
+/* B+ player: a dark stage and a floating glass top bar; the game keeps the whole frame. */
+/* The player follows the theme like every other page: a black island around a 4:3 game read as a different product. */
+.player.bplusPlayer { background: var(--ui-background); }
+
+/* B+ discover platform tiles: the design's 2-up platform browser. */
+/* Platform browser: one wrapping bar of pills with a colour dot and a count, instead of five gradient blocks. */
+.bplusPlatformBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bplusPlatformChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px 0 11px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color var(--ui-motion-base) var(--ui-ease-standard), background var(--ui-motion-base) var(--ui-ease-standard);
+}
+.bplusPlatformChip i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 3px;
+  background: #0d5b5b;
+}
+.bplusPlatformChip i.is-html5 { background: #d9552f; }
+.bplusPlatformChip i.is-libretro { background: #7d49c7; }
+.bplusPlatformChip i.is-j2me { background: #719d38; }
+.bplusPlatformChip i.is-maopao { background: #c84478; }
+.bplusPlatformChip i.is-local-revival { background: #c79a3e; }
+.bplusPlatformChip small {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.bplusPlatformChip:active { background: var(--ui-raised); }
+@media (hover: hover) and (pointer: fine) {
+  .bplusPlatformChip:hover { border-color: color-mix(in srgb, var(--ui-accent) 34%, var(--ui-border)); }
+}
+.bplusNewGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+.bplusNewGrid .bplusCover { width: 100%; flex: none; }
+@media (max-width: 420px) { .bplusNewGrid { gap: 12px 8px; } }
+.bplusRecentSearches { display: grid; gap: 6px; margin: 0 0 14px; }
+.bplusRecentSearches > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.bplusRecentSearches button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text); font-size: 12px; }
+
+
+/* One hover language for every clickable card: the artwork lifts, the card itself never grows a border.
+   The old library/store border made a rectangle around the cover *and* its title, which looked like a selection
+   frame; the B+ shelves and platform tiles had no hover at all. */
+.library .card .gameArtwork,
+.storeGrid .storeCard .gameArtwork,
+.storeGrid .storeCard .flashCover,
+.bplusCover .bplusCoverArt,
+.bplusPlatformTile {
+  transition: transform var(--ui-motion-base) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
+}
+@media (hover: hover) and (pointer: fine) {
+  .library .card:hover .gameArtwork,
+  .storeGrid .storeCard:hover .gameArtwork,
+  .storeGrid .storeCard:hover .flashCover,
+  .bplusCover:hover .bplusCoverArt {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 34px rgb(20 15 5 / .18);
+  }
+  .bplusPlatformTile:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 34px rgb(20 15 5 / .18);
+  }
+  .bplusRecentRow:hover {
+    border-color: color-mix(in srgb, var(--ui-accent) 32%, var(--ui-border));
+    background: var(--ui-raised);
+  }
+  /* Cancel the legacy generic card hover from mobile-ui.css for the B+ cover cards. */
+  .library .card:hover,
+  .storeGrid .storeCard:hover {
+    border-color: transparent;
+    background: transparent;
+  }
+}
+.library .card:focus-visible,
+.storeGrid .storeCard:focus-visible,
+.bplusCover:focus-visible,
+.bplusPlatformTile:focus-visible,
+.bplusRecentRow:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
+  border-radius: var(--art-radius);
+}
+
+.bplusHeroLoading { min-height: 220px; background: linear-gradient(90deg, var(--ui-raised), var(--ui-surface), var(--ui-raised)); background-size: 200% 100%; animation: bplusShimmer var(--ui-motion-loop) var(--ui-ease-constant) infinite; }
+
+/* B+ banner carousel: one slide at a time, dots and swipe, auto-advance unless paused or reduced motion. */
+.bplusCarousel { position: relative; border-radius: 26px; --recommendation-height: clamp(208px, 53vw, 228px); }
+@media (min-width: 768px) { .bplusCarousel { --recommendation-height: 216px; } }
+@media (min-width: 1024px) and (min-height: 600px) { .bplusCarousel { --recommendation-height: clamp(228px, 18vw, 264px); } }
+.bplusCarouselViewport {
+  position: relative;
+  overflow: hidden;
+  block-size: var(--recommendation-height);
+  border-radius: 26px;
+  box-shadow: none;
+}
+.bplusCarouselTrack { display: flex; block-size: 100%; will-change: transform; }
+.bplusCarousel .bplusHero { flex: 0 0 100%; block-size: 100%; min-height: 0; min-width: 100%; border-radius: 0; box-shadow: none; }
+.bplusCarousel .bplusHeroTitle,
+.bplusCarousel .bplusHeroSub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+
+/* Wide brand lockup: the tagline fills the space above the trim instead of leaving a bare gap. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .appShell.bplus .brandTagline { display: block; margin-top: 4px; font-size: 10px; letter-spacing: .16em; }
+}
+
+/* The library toolbar is a surface card, not a sticky strip: the save card above it must never slide underneath. */
+.library .toolbar {
+  position: static;
+  margin: 0 0 14px;
+  padding: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+  box-shadow: none;
+}
+.library .search { --background: var(--ui-raised); }
+
+/* Store skeletons use the same square cover as a loaded store card, not the old horizontal row. */
+.storeGrid .skeletonCard {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.storeGrid .skeletonCard > .skeletonArtwork { width: 100%; aspect-ratio: 1 / 1; border-radius: var(--art-radius); }
+.storeGrid .skeletonCard > span { padding: 10px 2px 0; }
+
+/* The banner carries the game's own cover, so a slide reads as art plus a headline, not a bare gradient. */
+.bplusHeroArt {
+  position: relative;
+  z-index: 0;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 190px;
+  height: 190px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--art-radius);
+  background: linear-gradient(165deg, #232d3b, #0c111a);
+  box-shadow: 0 18px 40px rgb(0 0 0 / .4), inset 0 0 0 1px rgb(255 255 255 / .12);
+  color: rgb(255 255 255 / .5);
+  font: 900 120px/1 var(--ui-display-font, system-ui);
+  isolation: isolate;
+  pointer-events: none;
+}
+.bplusHeroArt img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+/* A portrait poster fills the tile: cropping beats letterboxing a poster that already carries its own title. */
+/* Phones keep the card compact: the art sits inside the banner instead of bleeding past its rounded corner. */
+@media (max-width: 767px) {
+  /* The horizontal shelf clips vertical overflow too. Reserve paint room for the lifted cover and its hover shadow. */
+  .bplusShelf { margin-block: -10px -12px; padding-block: 12px 20px; }
+  .bplusCarousel .bplusHero { min-height: 0; gap: 12px; padding: 16px 16px 42px; }
+  .bplusHeroBody { gap: 6px; }
+  .bplusHeroTitle { font-size: 27px; }
+  .bplusHeroSub { font-size: 11px; }
+  .bplusHeroFoot { gap: 8px 12px; margin-top: 4px; }
+  .bplusHeroCta { height: 32px; padding: 0 13px; font-size: 11px; }
+  .bplusHeroStats { display: none; }
+  .bplusHeroArt {
+    width: 84px;
+    height: 84px;
+    font-size: 56px;
+  }
+}
+.bplusSlide::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(90deg, rgb(4 20 26 / .78) 34%, transparent 78%);
+  pointer-events: none;
+}
+
+.bplusHeroBackdrop {
+  position: absolute;
+  z-index: 0;
+  inset: -28px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bplusHeroBackdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.08);
+  filter: blur(24px) brightness(.52) saturate(1.28);
+}
+
+
+/* ── Desktop / tablet shell ────────────────────────────────────────────────────────────────────────────────
+   Phones keep the bottom bar; 768–1023px portrait gets an 84px icon rail; ≥1024px gets the 232px glass rail and a
+   ≤1240px content column. Both rails are columns of one shell grid, so the content column can never slide under
+   the navigation. */
+/* The rail already carries 装到桌面 on tablet/desktop; the in-page card would only repeat it above the fold. */
+@media (min-width: 768px) {
+  .appShell.bplus .bplusInstallCard { display: none; }
+}
+.bplusGreeting, .bplusRailFoot { display: none; }
+.bplusGreetingDate { margin: 0 0 8px; color: var(--ui-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .2em; }
+.bplusGreeting { min-width: 0; }
+.bplusGreetingTitle {
+  margin: 0;
+  overflow: hidden;
+  font-size: 31px;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bplusHeaderCluster { display: flex; align-items: center; gap: 10px; }
+.bplusHeaderCluster .headerActions { order: 0; }
+.bplusRailInstall {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 16%, transparent);
+  border-radius: 16px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ui-accent) 14%, transparent), transparent);
+  color: var(--ui-text); text-align: left; cursor: pointer; font: inherit;
+}
+.bplusRailInstallIcon {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border-radius: 11px; background: var(--ui-accent); color: var(--ui-accent-ink, #fff);
+}
+.bplusRailInstallIcon svg { width: 17px; height: 17px; }
+.bplusRailInstallText b { display: block; font-size: 12px; font-weight: 700; }
+.bplusRailInstallText small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 10px; }
+.bplusRailInstallGo {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 10px; margin-left: auto;
+  border-radius: 999px; background: var(--ui-accent); color: var(--ui-accent-ink, #fff);
+  font-size: 11px; font-weight: 700;
+}
+.bplusRailUser {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 8px 10px;
+  border: 0; border-radius: 14px; background: none;
+  color: var(--ui-text); text-align: left; cursor: pointer; font: inherit;
+}
+@media (hover: hover) and (pointer: fine) {
+  .bplusRailUser:hover { background: var(--ui-raised); }
+}
+.bplusRailAvatar { flex: none; }
+.bplusRailUserText { min-width: 0; }
+.bplusRailUserText b { display: block; overflow: hidden; font-size: 12.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.bplusRailUserText small { display: block; margin-top: 2px; overflow: hidden; color: var(--ui-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.bplusRailChev { margin-left: auto; color: var(--ui-muted); font-size: 16px; }
+.bplusRailAvatar.tone-teal { background: linear-gradient(145deg, #0d5b5b, #063033); color: #eafff9; }
+.bplusRailAvatar.tone-coral { background: linear-gradient(145deg, #d9552f, #451b14); color: #fff; }
+.bplusRailAvatar.tone-violet { background: linear-gradient(145deg, #7d49c7, #241338); color: #fff; }
+.bplusRailAvatar.tone-lime { background: linear-gradient(145deg, #719d38, #1c2a12); color: #fff; }
+.bplusRailAvatar.tone-rose { background: linear-gradient(145deg, #c84478, #361020); color: #fff; }
+.bplusRailAvatar.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); color: #fff; }
+
+/* Tablet: an 84px icon rail, 2×2 platform tiles and three covers per row. */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px) {
+  .appShell.bplus {
+    --bplus-rail-width: 84px;
+    --bplus-rail-gap: 20px;
+    display: grid;
+    grid-template-columns: var(--bplus-rail-width) minmax(0, 1fr);
+    grid-template-rows: 80px minmax(0, 1fr) auto;
+    column-gap: var(--bplus-rail-gap);
+    padding: 20px 22px 18px;
+  }
+  .appShell.bplus::before {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    margin: 0;
+    content: "";
+    border: 1px solid var(--ui-glass-border, rgb(255 255 255 / .55));
+    border-radius: 26px;
+    background: var(--ui-glass-tint-strong, rgb(255 252 245 / .88));
+    box-shadow: var(--ui-glass-shadow, 0 18px 40px rgb(62 48 20 / .16));
+    -webkit-backdrop-filter: blur(20px) saturate(130%);
+    backdrop-filter: blur(20px) saturate(130%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  html[data-glass="off"] .appShell.bplus::before { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .appShell.bplus .header,
+  .appShell.bplus .headerBar { display: contents; }
+  .appShell.bplus .header::before { content: none; }
+  .appShell.bplus .brand {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    justify-content: center;
+    min-height: 0;
+    padding: 14px 20px 0;
+    background: none;
+    border: 0;
+    z-index: 1;
+  }
+  .appShell.bplus .brand > div { display: none; }
+  .appShell.bplus .bplusGreeting { grid-column: 2; grid-row: 1; align-self: start; display: block; padding: 14px 110px 0 2px; }
+  .appShell.bplus .bplusGreetingDate { font-size: 9.5px; }
+  .appShell.bplus .bplusGreetingTitle { font-size: 23px; }
+  .appShell.bplus .bplusHeaderCluster { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin-top: 16px; }
+  .appShell.bplus .main {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    min-height: 0;
+    padding: 0 0 32px;
+  }
+  .appShell.bplus .appShellActions { grid-column: 2; grid-row: 3; }
+  .appShell.bplus .bplusNav {
+    grid-column: 1;
+    grid-row: 2;
+    position: static;
+    inset: auto;
+    width: auto;
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 3px;
+    padding: 18px 6px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusNavItem {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    min-height: 54px;
+    padding: 9px 0 7px;
+    border-radius: 15px;
+    font-size: 9px;
+  }
+  .appShell.bplus .bplusNavItem svg { width: 20px; height: 20px; }
+  .appShell.bplus .bplusNavGroup {
+    display: block;
+    margin: 12px 3px 2px;
+    color: var(--ui-muted);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-align: center;
+  }
+  .appShell.bplus .bplusNavExtra { display: grid; }
+  .appShell.bplus .bplusPulse { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 16px; }
+  .appShell.bplus .bplusRailFoot {
+    display: grid;
+    justify-items: center;
+    grid-column: 1;
+    grid-row: 3;
+    gap: 10px;
+    padding: 0 0 14px;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusRailInstall { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 14px; }
+  .appShell.bplus .bplusRailInstallText,
+  .appShell.bplus .bplusRailInstallGo,
+  .appShell.bplus .bplusRailUserText,
+  .appShell.bplus .bplusRailChev { display: none; }
+  .appShell.bplus.is-discover-page .bplusRailInstall {
+    width: 64px;
+    height: 54px;
+    flex-direction: column;
+    gap: 3px;
+    border: 0;
+    background: transparent;
+  }
+  .appShell.bplus.is-discover-page .bplusRailInstallText { display: block; }
+  .appShell.bplus.is-discover-page .bplusRailInstallText b { font-size: 10px; }
+  .appShell.bplus.is-discover-page .bplusRailInstallText small { display: none; }
+  .appShell.bplus .bplusRailUser { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .appShell.bplus .bplusRailAvatar { width: 40px; height: 40px; border-radius: 50%; font-size: 15px; }
+  .appShell.bplus .bplusHome,
+  .appShell.bplus .library,
+  .appShell.bplus .storePage { width: 100%; max-width: none; margin: 0; }
+  .appShell.bplus .bplusShelf {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .appShell.bplus .bplusShelf .bplusCover { width: 100%; flex: none; }
+  .bplusPlatformTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .bplusNewGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Tablet hero: shorter and narrower than the desktop stage, with a touch-sized play circle. */
+  .bplusCarouselViewport { border-radius: 22px; }
+  .bplusCarousel .bplusHero { min-height: 0; gap: 20px; padding: 20px 22px 48px; }
+  .bplusHeroBody { gap: 7px; }
+  .bplusHeroTitle { font-size: 30px; }
+  .bplusHeroSub { font-size: 10.5px; max-width: 32ch; }
+  .bplusHeroStats { display: none; }
+  .bplusHeroArt {
+    width: 112px;
+    height: 112px;
+    font-size: 72px;
+  }
+  .bplusPlay { display: none; }
+}
+
+/* Short tablets: six destinations plus the rail footer would collide at 600px; tighten the rows first. */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px) and (max-height: 700px) {
+  .appShell.bplus .bplusNav { padding: 10px 6px 8px; }
+  .appShell.bplus .bplusNavItem { min-height: 44px; padding: 5px 0 4px; }
+  .appShell.bplus .bplusNavItem svg { width: 18px; height: 18px; }
+  .appShell.bplus .bplusNavGroup { margin: 8px 3px 2px; }
+}
+
+/* Desktop: the 232px glass rail beside a ≤952px content column inside a 1320px centred shell. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .appShell.bplus {
+    --bplus-rail-width: 232px;
+    --bplus-rail-gap: 40px;
+    --bplus-content-width: 952px;
+    display: grid;
+    grid-template-columns: var(--bplus-rail-width) minmax(0, var(--bplus-content-width));
+    grid-template-rows: 96px minmax(0, 1fr) auto;
+    column-gap: var(--bplus-rail-gap);
+    justify-content: center;
+    max-width: 1320px;
+    margin-inline: auto;
+    padding-inline: 48px;
+  }
+  .appShell.bplus::before {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    margin: 18px 0;
+    content: "";
+    border: 1px solid var(--ui-glass-border, rgb(255 255 255 / .55));
+    border-radius: 28px;
+    background: var(--ui-glass-tint-strong, rgb(255 252 245 / .88));
+    box-shadow: var(--ui-glass-shadow, 0 18px 40px rgb(62 48 20 / .16));
+    -webkit-backdrop-filter: blur(22px) saturate(130%);
+    backdrop-filter: blur(22px) saturate(130%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  html[data-glass="off"] .appShell.bplus::before { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .appShell.bplus .header,
+  .appShell.bplus .headerBar { display: contents; }
+  .appShell.bplus .header::before { content: none; }
+  .appShell.bplus .brand {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    min-height: 0;
+    padding: 40px 18px 0;
+    background: none;
+    border: 0;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusGreeting { grid-column: 2; grid-row: 1; align-self: start; display: block; padding: 26px clamp(300px, 40%, 420px) 0 4px; }
+  .appShell.bplus .bplusHeaderCluster {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+    margin-top: 26px;
+    margin-right: var(--ui-scrollbar);
+  }
+  .appShell.bplus .main {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    min-height: 0;
+    padding: 0 0 56px;
+  }
+  .appShell.bplus .appShellActions { grid-column: 2; grid-row: 3; }
+  .appShell.bplus .bplusNav {
+    grid-column: 1;
+    grid-row: 2;
+    position: static;
+    inset: auto;
+    width: auto;
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 4px;
+    padding: 24px 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    transform: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusNavItem {
+    grid-template-columns: 22px 1fr;
+    justify-items: start;
+    align-items: center;
+    gap: 12px;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 14px;
+    font-size: 14px;
+  }
+  .appShell.bplus .bplusNavGroup {
+    display: block;
+    margin: 14px 12px 4px;
+    color: var(--ui-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .18em;
+  }
+  .appShell.bplus .bplusNavExtra { display: grid; }
+  .appShell.bplus .bplusPulse { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 16px; }
+  .appShell.bplus .bplusRailFoot {
+    display: grid;
+    grid-column: 1;
+    grid-row: 3;
+    align-self: end;
+    gap: 10px;
+    /* The glass panel already ends 18px above the viewport; the cards keep the same inset inside it. */
+    padding: 0 18px 30px;
+    z-index: 1;
+  }
+  .appShell.bplus .bplusHome,
+  .appShell.bplus .library,
+  .appShell.bplus .storePage { width: 100%; max-width: none; margin: 0; }
+  .appShell.bplus .bplusShelf {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .appShell.bplus .bplusShelf .bplusCover { width: 100%; flex: none; }
+  .bplusPlatformTiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .bplusPlatformTile { min-height: 128px; padding: 20px; border-radius: 24px; }
+  .bplusPlatformTile span { font-size: 21px; }
+  .bplusNewGrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .bplusSearchGrid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  /* Desktop hero: a wide stage, a 68px title and a 338px cover, with room for the copy beside it. */
+  .bplusCarouselViewport { border-radius: 24px; }
+  .bplusCarousel .bplusHero { grid-template-columns: minmax(0, 1fr) auto auto; min-height: 0; gap: 32px; padding: 20px 30px 44px; padding-right: 64px; }
+  .bplusHeroBody { gap: 9px; }
+  .bplusHeroTitle { font-size: clamp(32px, 3vw, 40px); }
+  .bplusHeroSub { font-size: 12px; line-height: 1.55; max-width: 40ch; }
+  .bplusHeroStats { display: flex; gap: 26px; padding-right: 8px; }
+  .bplusHeroArt {
+    width: clamp(116px, 12vw, 148px);
+    height: clamp(116px, 12vw, 148px);
+    font-size: clamp(84px, 9vw, 110px);
+  }
+  .bplusPlay { display: none; }
+}
+
+/* Phone controls keep a 44px hit box even where the visual chip is smaller. */
+.bplusPlatformTabs button { min-height: 44px; }
+.saveTabs button { min-height: 44px; }
+.uiChip { min-height: 44px; padding: 8px 14px; }
+.storeGrid .storeCard .downloadButton { min-height: 44px; }
+.bplusGameDetailBar button { width: 44px; height: 44px; }
+
+/* Carousel dots float on the banner's bottom edge instead of taking a row under it. */
+.bplusCarouselDots {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  transform: translateX(-50%);
+}
+.bplusCarouselDots button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
+.bplusCarouselDots button::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 999px; background: rgb(255 255 255 / .34); transition: width var(--ui-motion-base) var(--ui-ease-standard), background var(--ui-motion-base) var(--ui-ease-standard); }
+.bplusCarouselDots button.on::before { width: 20px; background: #f7fff9; }
+.bplusCarouselDots button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; border-radius: 999px; }
+.bplusCarouselArrow {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  display: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid rgb(255 255 255 / .32);
+  border-radius: 50%;
+  background: rgb(0 0 0 / .34);
+  color: #fff;
+  line-height: 1;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.bplusCarouselArrow svg { display: block; }
+.bplusCarouselArrow.prev { left: 14px; }
+.bplusCarouselArrow.next { right: 14px; }
+@media (min-width: 1024px) and (min-height: 600px) { .bplusCarouselArrow { display: grid; } }
+
+.bplusCloudCard .adm-button { margin-top: 12px; }
+.bplusRowChevron { min-width: 44px; min-height: 44px; color: var(--ui-muted); font-size: 24px; line-height: 1; }
+.bplusRowChevron .adm-button-loading { display: none; }
+
+.bplusDetailArt { position: absolute; z-index: 0; right: 12px; bottom: 10px; width: 150px; height: 150px; display: grid; place-items: center; pointer-events: none; }
+.bplusDetailArt img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 16px 26px rgb(0 0 0 / .35)); }
+.bplusDetailArt b { color: rgb(255 255 255 / .18); font: 900 120px/1 var(--ui-display-font, system-ui); }
+.bplusDetailHero::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(90deg, rgb(4 20 26 / .82) 38%, transparent 82%); pointer-events: none; }
+.bplusDetailHero > * { position: relative; z-index: 1; }
+.bplusDetailTabs { display: flex; gap: 6px; margin-top: 14px; }
+.bplusDetailTabs button { min-height: 44px; padding: 0 16px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+.bplusDetailTabs button.isActive { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
+
+.noticeFilterRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.noticeFilters { display: flex; gap: 6px; }
+.noticeFilters button { min-height: 44px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+.noticeFilters button.on { border-color: transparent; background: var(--ui-text); color: var(--ui-background); }
+
+
+/* Store cards keep the CTA compact instead of a full-width bar under every cover; the label stays centred. */
+.storeGrid .storeCard .downloadButton {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 999px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.storeGrid .storeInfo { gap: 2px; }
+
+/* On desktop the left arrow sits in the text margin, so the whole copy column starts after it: the chip, title and
+   call to action must share one left edge, not only the text lines. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .bplusCarousel .bplusHeroBody { padding-left: 56px; }
+}
+
+/* Personal stats: bars are opens, never an estimated duration. */
+.bplusStatsPage { display: grid; gap: 12px; }
+.statsBarRow { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; }
+.statsBarRow b { text-align: right; font-variant-numeric: tabular-nums; }
+.statsBarTrack { height: 8px; overflow: hidden; border-radius: 999px; background: var(--ui-raised); }
+.statsBarTrack i { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); }
+.statsTopRow { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--ui-border); }
+.statsTopRow:first-of-type { border-top: 0; }
+.statsTopRow > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.statsTopRow b, .statsTopRow small { display: block; }
+.statsTopRow small { color: var(--ui-muted); font-size: 10px; }
+.statsTopRow > b { color: var(--ui-accent); font-size: 13px; }
+.statsEmpty { display: block; padding: 16px 14px; }
+.bplusSectionHead { padding: 14px 14px 4px; }
+
+/* Local profile: the avatar colour is the only personalisation, so it carries the same six tones as covers. */
+.bplusAvatar.tone-coral { background: linear-gradient(145deg, #d9552f, #451b14); }
+.bplusAvatar.tone-violet { background: linear-gradient(145deg, #7d49c7, #241338); }
+.bplusAvatar.tone-lime { background: linear-gradient(145deg, #719d38, #1c2a12); }
+.bplusAvatar.tone-rose { background: linear-gradient(145deg, #c84478, #361020); }
+.bplusAvatar.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); }
+.bplusProfileEdit { flex: 0 0 auto; }
+.profileEditPreview { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.profileEditPreview > span:last-child { display: grid; gap: 2px; }
+.profileEditPreview small { color: var(--ui-muted); font-size: 11px; }
+.profileEditField { position: relative; display: grid; gap: 6px; }
+.profileEditField > span { color: var(--ui-muted); font-size: 12px; }
+.profileEditField input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 58px 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+}
+.profileEditField input:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.profileEditField small { position: absolute; right: 12px; bottom: 14px; color: var(--ui-muted); font-size: 11px; }
+.profileEditActions { display: flex; justify-content: flex-end; gap: 8px; }
+
+
+/* Install card: an offer, not an interstitial — it sits in the page and never covers the navigation. */
+.bplusInstallCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+}
+.bplusInstallArt {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #0d5b5b, #063033);
+  color: #eafff9;
+  font: 800 16px/1 var(--ui-display-font, system-ui);
+}
+.bplusInstallText { display: grid; flex: 1 1 160px; gap: 2px; min-width: 0; }
+.bplusInstallActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bplusInstallClose { min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ui-muted); font: inherit; font-size: 11px; }
+
+.bplusFavoriteEmpty { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ui-raised); color: var(--ui-accent); font-size: 24px; }
+
+.bplusNoteInput {
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  resize: vertical;
+}
+.bplusNoteInput:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+
+/* Weekly challenge: a small progress card, not a second hero; completion only changes the accent. */
+.bplusWeekly { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-surface); }
+.bplusWeeklyTop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.bplusWeeklyMain { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.bplusWeeklyIcon { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 12px; background: var(--ui-raised); color: var(--ui-accent); font: 800 15px/1 var(--ui-display-font, system-ui); }
+.bplusWeekly.isDone .bplusWeeklyIcon { background: var(--ui-accent); color: var(--ui-accent-ink); }
+.bplusWeeklyText { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.bplusWeeklyText b { font-size: 13px; }
+.bplusWeeklyText small { color: var(--ui-muted); font-size: 11px; }
+.bplusWeeklyTrack { display: block; height: 6px; margin-top: 3px; overflow: hidden; border-radius: 999px; background: var(--ui-raised); }
+.bplusWeeklyTrack i { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); }
+.bplusWeeklyCount { flex: 0 0 auto; color: var(--ui-accent); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bplusWeeklyActions { display: flex; justify-content: flex-end; margin-top: 8px; }
+
+.appShell.bplus .headerBar::after { content: none; }
+
+/* Library actions: search owns the full row, actions sit together below it. */
+.libraryToolbar {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface);
+}
+.libraryToolbar .search { width: 100%; }
+.libraryToolbarActions { display: flex; justify-content: flex-end; gap: 8px; }
+.libraryToolbarActions > * { flex: 0 0 auto; min-height: 44px; }
+
+/* Profile groups: a small section label, then one card of rows. */
+.bplusGroupLabel { display: block; margin: 6px 4px -4px; }
+.bplusProfileSide { display: grid; justify-items: end; gap: 0; flex: 0 0 auto; }
+.bplusProfileSide .adm-button { min-width: 44px; min-height: 44px; color: var(--ui-accent); font-weight: 700; }
+
+/* The carousel follows the finger; vertical swipes still scroll the page. */
+.bplusCarouselViewport { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.bplusCarouselViewport img { -webkit-user-drag: none; }
+
+/* Phone navigation is a real bottom bar, not a floating pill over the last card. */
+@media (max-width: 767px) {
+  /* The header controls shrink by one step: search + bell stay together, the avatar stays round. */
+  .appShell.bplus .headerActions { border-radius: 12px; }
+  .appShell.bplus .headerActions .headerAction.headerAction { width: 38px; min-height: 38px; }
+  .appShell.bplus .headerAction svg { width: 18px; height: 18px; }
+  .appShell.bplus .bplusHeaderCluster { gap: 6px; }
+  /* 游戏库 keeps its raised hit area in the cradle, but the icon itself stays unfilled so it does not add a second
+     coloured surface to the bottom bar. */
+  /* The bar is a drawn silhouette (BPlusNav → nav-shape.js): the top edge dips into a cradle around the 游戏库
+     button, and the 1px rim follows that curve. No second surface, no fake ring. */
+  .appShell.bplus .bplusNav {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    height: calc(64px + var(--safe-area-bottom, 0px));
+    padding: 0 8px var(--safe-area-bottom, 0px);
+    box-sizing: border-box;
+    overflow: visible;
+  }
+  .bplusNavShape {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 64px;
+    pointer-events: none;
+    filter: drop-shadow(0 -1px 3px rgb(62 48 20 / .08));
+  }
+  .bplusNavBay { display: none; }
+  .bplusNavBay { display: block; fill: var(--ui-background); }
+  .bplusNavShape path {
+    fill: var(--ui-surface);
+    stroke: var(--ui-border);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  /* The strip below the drawn 64px bar covers the bottom safe area. */
+  .appShell.bplus .bplusNav::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--safe-area-bottom, 0px);
+    background: var(--ui-surface);
+  }
+  .appShell.bplus .bplusNavItem { position: relative; z-index: 1; }
+  /* The bar's own top corners are 20px; a cell with a 14px radius would let its ripple paint in the 6px wedge the
+     silhouette leaves empty. Match the bar at the two ends. */
+  .appShell.bplus .bplusNavItem:nth-of-type(1) { border-radius: 20px 14px 0 0; }
+  .appShell.bplus .bplusNavItem:nth-of-type(5) { border-radius: 14px 20px 0 0; }
+  /* The 游戏库 button sits in the cradle: centre 12px below the bar's top edge, 26px radius. */
+  .appShell.bplus .bplusNavItem.isCenter { position: static; }
+  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon {
+    position: absolute;
+    z-index: 1;
+    top: 12px;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: transparent;
+    color: var(--ui-accent);
+    box-shadow: none;
+    transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
+  }
+  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 26px; height: 26px; }
+  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon {
+    transform: translate(-50%, -50%) scale(.94);
+    filter: brightness(.96);
+  }
+  .appShell.bplus .bplusNavItem { border-radius: 14px; }
+  .bplusNav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    transform: none;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+  }
+  /* Icons only: the five glyphs carry the bar, so they get the full 56px row and one more pixel of stroke. */
+  .appShell.bplus .bplusNavItem { min-height: 64px; padding: 0; }
+  .appShell.bplus .bplusNavItem .bplusNavLabel { display: none; }
+  .appShell.bplus .bplusNavItem svg { width: 25px; height: 25px; stroke-width: 1.9; }
+  .appShell.bplus .bplusNavItem.isActive:not(.isCenter)::after {
+    content: "";
+    position: absolute;
+    bottom: 7px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--ui-accent);
+  }
+  .bplusNavItem { min-height: 64px; border-radius: 14px; }
+  .appShell.bplus .main { padding-bottom: calc(112px + var(--safe-area-bottom, 0px)); }
+  /* Native-feeling floating tab capsule, confined to the mobile navigation. */
+  .appShell.bplus .bplusNav {
+    left: 50%;
+    right: auto;
+    bottom: calc(16px + max(var(--safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+    width: min(calc(100% - 28px), 430px);
+    height: 66px;
+    max-width: 430px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+    transform: translateX(-50%);
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / .58);
+    border-radius: 24px;
+    background: rgb(250 248 242 / .76);
+    box-shadow: 0 10px 34px rgb(24 35 39 / .18), inset 0 1px 0 rgb(255 255 255 / .72);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    backdrop-filter: blur(24px) saturate(175%);
+  }
+  .appShell.bplus .bplusNavShape,
+  .appShell.bplus .bplusNav::after { display: none; }
+  .appShell.bplus .bplusNavItem,
+  .appShell.bplus .bplusNavItem:nth-of-type(1),
+  .appShell.bplus .bplusNavItem:nth-of-type(5) {
+    display: grid;
+    position: relative;
+    min-width: 0;
+    min-height: 52px;
+    align-content: center;
+    justify-items: center;
+    gap: 3px;
+    padding: 4px 1px;
+    border-radius: 16px;
+    color: color-mix(in srgb, var(--ui-text) 66%, transparent);
+    transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard), transform var(--ui-motion-fast) var(--ui-ease-standard);
+  }
+  .appShell.bplus .bplusNavItem .bplusNavLabel { display: block; overflow: hidden; max-width: 100%; font-size: 9px; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+  .appShell.bplus .bplusNavItem svg { width: 20px; height: 20px; stroke-width: 1.8; }
+  .appShell.bplus .bplusNavItem.isActive:not(.isCenter) { background: rgb(255 255 255 / .64); color: var(--ui-accent); }
+  .appShell.bplus .bplusNavItem.isActive:not(.isCenter)::after { display: none; }
+  .appShell.bplus .bplusNavItem.isCenter { position: relative; }
+  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon {
+    position: static;
+    width: auto;
+    height: auto;
+    transform: none;
+    background: none;
+    color: inherit;
+    box-shadow: none;
+  }
+  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 20px; height: 20px; }
+  .appShell.bplus .bplusNavItem.isCenter.isActive { background: rgb(255 255 255 / .64); color: var(--ui-accent); }
+  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon { transform: translate(-50%, -50%); filter: none; }
+  html[data-glass="off"] .appShell.bplus .bplusNav { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .appShell.bplus .main { padding-bottom: calc(112px + max(var(--safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px))); }
+}
+
+/* The app bar already names the page: content starts at the same 12px rhythm as the cards below it. */
+.bplusProfile { padding-top: 12px; }
+
+.bplusProfile .uiListRowBody .uiText--meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .libraryToolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .libraryToolbarActions { justify-content: flex-end; }
+}
+
+/* On phones the five types fit one row; a narrower window scrolls the row instead of wrapping it into two. */
+@media (max-width: 1023px) {
+  .bplusPlatformTabs { -webkit-mask-image: none; mask-image: none; }
+  .bplusPlatformTabs button { padding: 0 11px; }
+}
+
+/* The visible page title is the app bar; keep one real heading for assistive technology. */
+.uiVisuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .appShell.bplus::before {
+    background: var(--ui-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Deep pages keep the primary rail on desktop/tablet. The page itself is fixed over the shell's content area, so
+   the rail, its install card and the user card stay reachable; phones keep the full-screen page. */
+@media (min-width: 768px) {
+  .appShell.bplus.has-subpage .headerActions,
+  .appShell.bplus.has-subpage .main,
+  .appShell.bplus.has-subpage .appShellActions { visibility: hidden; }
+  .appShell.bplus.has-subpage .brand,
+  .appShell.bplus.has-subpage .bplusNav,
+  .appShell.bplus.has-subpage .bplusRailFoot { position: relative; z-index: 60; }
+  .appShell.bplus.has-subpage::before { z-index: 55; }
+}
+@media (max-width: 767px) {
+  .appShell.bplus.has-subpage { display: none; }
+}
+
+.storeReturnSearch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+  padding-inline: var(--ui-space-2);
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-accent);
+  font: inherit;
+  font-weight: 650;
+}
+.storeReturnSearch:active { background: var(--ui-accent-soft); }
+.searchStoreGo { display: inline-grid; place-items: center; }
+
+.libraryToolbarMeta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; }
+.libraryToolbarMeta > .libraryCounts { margin: 0 4px; padding: 8px 0; }
+.libraryToolbarMeta .libraryToolbarActions { margin-inline-start: auto; gap: 4px; }
+.libraryToolbarMeta .libraryToolbarActions > * { min-width: 44px; }
+.libraryToolbarMeta .libraryToolbarActions .adm-button-fill-outline { border-color: transparent; color: var(--ui-text); }
+.library .libraryCompactGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 8px; }
+.library .libraryCompactGrid .card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 12px;
+  min-height: 76px;
+  padding: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  text-align: start;
+}
+.library .libraryCompactGrid .card .gameArtwork { width: 56px; max-width: 100%; border-radius: 10px; box-shadow: none; }
+.library .libraryCompactGrid .card .gameEntryInfo { padding: 0; min-width: 0; }
+.library .libraryCompactGrid .cardSelected { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+@media (min-width: 360px) and (max-width: 479px) {
+  .library .gameGrid:not(.libraryCompactGrid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.consoleCatalogue { display: grid; gap: 4px; margin: 0 0 12px; }
+.consoleCatalogue .uiChip { min-height: 44px; }
+.consoleCatalogue .uiChip[aria-pressed="true"] { background: var(--ui-accent); color: var(--ui-accent-ink); }
+.consoleCatalogue nav { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.consoleCatalogue nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-accent); font-size: 12px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .library .libraryCompactGrid .card:hover .gameArtwork { box-shadow: var(--ui-shadow-1, 0 4px 10px rgb(31 45 38 / .16)); }
+  .library .libraryCompactGrid .card:hover { border-color: var(--ui-accent); background: var(--ui-raised); }
+}
+
+/* The home recommendations are an async online shelf. Keep the same swipe behavior at every viewport width. */
+.appShell.bplus .bplusShelf {
+  display: flex;
+  grid-template-columns: none;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 12px 2px 20px;
+  margin: -10px -2px -12px;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+.appShell.bplus .bplusShelf .bplusCover { flex: 0 0 clamp(136px, 17vw, 176px); width: clamp(136px, 17vw, 176px); }
+@media (max-width: 767px) {
+  .appShell.bplus .bplusShelf { gap: 12px; }
+  .appShell.bplus .bplusShelf .bplusCover { flex-basis: clamp(136px, 40vw, 168px); width: clamp(136px, 40vw, 168px); }
+}
+
+/* Storefront. Keep the page controls above the swipeable catalog. */
+.appShell.bplus.is-discover-page .main { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 767px), (max-height: 599px) {
+  .storePageTitle { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-height: 599px) and (orientation: landscape) {
+  /* The short landscape nav is already centered by auto margins. */
+  .appShell.bplus.is-discover-page .bplusNav { transform: none; }
+  .appShell.bplus.is-discover-page .main { padding-bottom: 10px; }
+  .is-discover-page .bplusDiscover .bplusCarousel { --recommendation-height: clamp(124px, 40vh, 170px); }
+  .is-discover-page .bplusDiscover .bplusCarousel .bplusHero { padding-block: 8px 32px; }
+  .is-discover-page .bplusDiscover .bplusHeroChips, .is-discover-page .bplusDiscover .bplusHeroSub { display: none; }
+  .is-discover-page .bplusDiscover .bplusHeroTitle { font-size: 21px; }
+  .is-discover-page .bplusDiscover .bplusHeroArt { width: 70px; height: 70px; }
+}
+.bplusDiscover { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.bplusDiscover > * { min-width: 0; max-width: 100%; }
+.bplusDiscover .bplusCarouselViewport { width: 100%; min-width: 0; }
+.bplusDiscover .bplusCarousel { --recommendation-height: clamp(184px, 48vw, 204px); width: 100%; }
+.bplusDiscover .bplusCarousel .bplusHero { padding: 14px 15px 38px; }
+.bplusDiscover .bplusHeroBody { gap: 6px; }
+.bplusDiscover .bplusHeroTitle { font-size: clamp(22px, 6.2vw, 27px); text-wrap: balance; }
+.bplusDiscover .bplusHeroArt { width: 72px; height: 72px; border-radius: 22%; font-size: 36px; }
+.bplusDiscover .bplusCarouselDots button { width: 36px; height: 36px; }
+.bplusDiscover .bplusHeroCta { background: #f6fffc; color: #14202b; border: none; height: 37px; font-size: 13px; }
+.bplusDiscoverCatalog { position: relative; --tabs-width: 128px; --head-height: 44px; }
+.bplusDiscoverStoreTabs {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  width: var(--tabs-width);
+  height: var(--head-height);
+}
+.bplusDiscoverStoreTabs button {
+  position: relative;
+  min-width: 50px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font: 700 16px/1 var(--ui-display-font, system-ui);
+}
+.bplusDiscoverStoreTabs button.isActive { color: var(--ui-accent); }
+.bplusDiscoverStoreTabs button.isActive::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: currentColor; }
+.bplusDiscoverStoreTabs button:focus-visible { outline: 2px solid var(--ui-focus); }
+.bplusDiscoverSwiper { width: 100%; min-width: 0; overflow: hidden; touch-action: pan-y pinch-zoom; }
+.bplusDiscoverSwiperTrack { display: flex; width: 100%; align-items: flex-start; touch-action: pan-y pinch-zoom; }
+.bplusDiscoverSlide { flex: 0 0 100%; min-width: 0; }
+.bplusDiscoverSlide[aria-hidden="true"] { height: 0; }
+.bplusDiscover .storePageDiscovery { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0; }
+.storeHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-bottom: 14px; }
+.storeHeadCount {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+  min-height: var(--head-height);
+  padding-left: var(--tabs-width);
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 60%, transparent);
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+.storeHeadSearch { display: flex; align-items: center; justify-content: flex-end; width: 100%; min-width: 0; gap: 8px; margin-top: 10px; }
+.storeHeadSearch .search {
+  flex: 1;
+  min-width: 0;
+  --height: 44px;
+  --padding-left: 0;
+  background: var(--ui-surface);
+  --border-radius: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+}
+.storeHeadSearch .search:focus-within { border-color: var(--ui-accent); }
+.storeHeadSearch .search input { font-size: 14px; }
+.storeHeadSearch .search .adm-input-element:focus-visible { outline: none; box-shadow: none; }
+.storeHeadSearch .search .adm-search-bar-input-box { border: none; background: transparent; }
+
+.storeHeadSearch .selectAnchor { width: auto; }
+.storeHeadSearch .selectPopover { left: auto; right: 0; min-width: 140px; }
+.storeHeadSearch .categorySelect, .storeDirect, .storeRefresh {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 24px;
+  background: var(--ui-surface);
+  gap: 5px;
+  color: var(--ui-text);
+  font: 600 13px/1.2 var(--ui-display-font, system-ui);
+}
+.storeHeadSearch .storeSearchSubmit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ui-muted);
+  font-size: 17px;
+}
+.storeRefresh { padding: 0; font-size: 18px; }
+.storeDirect svg { font-size: 17px; }
+.bplusDiscover .storeGrid.storeMasonry {
+  --store-columns: 2;
+  --store-gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(var(--store-columns), minmax(0, 1fr));
+  position: relative;
+  width: 100%;
+  gap: var(--store-gap);
+}
+
+.storeMasonry .skeletonCard {
+  position: absolute;
+  width: calc((100% + var(--store-gap)) / var(--store-columns) - var(--store-gap));
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--ui-surface);
+}
+.storeMasonry .skeletonCard > .skeletonArtwork { width: 100%; height: auto; aspect-ratio: 1.42; border-radius: 0; }
+.storeMasonry .skeletonCard:nth-child(7n+1) > .skeletonArtwork { aspect-ratio: 1.18; }
+.storeMasonry .skeletonCard:nth-child(7n+2) > .skeletonArtwork, .storeMasonry .skeletonCard:nth-child(7n+4) > .skeletonArtwork { aspect-ratio: 1.68; }
+.storeMasonry .skeletonCard:nth-child(7n+5) > .skeletonArtwork { aspect-ratio: 1.06; }
+.storeMasonry .skeletonCard:nth-child(7n+6) > .skeletonArtwork { aspect-ratio: 1.56; }
+.storeMasonry .skeletonCard:nth-child(7n) > .skeletonArtwork { aspect-ratio: 1.24; }
+.storeMasonry .skeletonCard > span { min-height: 56px; box-sizing: border-box; padding: 9px 55px 10px 11px; gap: 5px; align-content: center; }
+
+.storeMasonry .storeCard.adm-card {
+  position: absolute;
+  width: calc((100% + var(--store-gap)) / var(--store-columns) - var(--store-gap));
+  box-sizing: border-box;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 15px;
+  background: var(--ui-surface);
+  box-shadow: 0 2px 10px #20170006, 0 0 0 1px #20170008;
+}
+.storeMasonry .storeCard .storeCardBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  min-height: 0;
+  gap: 0;
+  align-items: center;
+  padding: 0;
+}
+.storeCover {
+  grid-column: 1 / -1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.42;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+  --tile: linear-gradient(150deg, hsl(var(--hue) 36% 48%), hsl(var(--hue) 40% 23%));
+}
+.storeCard:nth-child(7n+1) .storeCover { aspect-ratio: 1.18; }
+.storeCard:nth-child(7n+2) .storeCover, .storeCard:nth-child(7n+4) .storeCover { aspect-ratio: 1.68; }
+.storeCard:nth-child(7n+5) .storeCover { aspect-ratio: 1.06; }
+.storeCard:nth-child(7n+6) .storeCover { aspect-ratio: 1.56; }
+.storeCard:nth-child(7n) .storeCover { aspect-ratio: 1.24; }
+.storeBackdrop, .storeMasonry .storeCover .gameArtwork {
+  display: grid;
+  place-items: center;
+  background: var(--tile);
+  font-weight: 800;
+  color: #ffffffe8;
+  line-height: 1;
+}
+.storeBackdrop {
+  position: absolute;
+  width: 136%;
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 145px;
+  font-size: 72cqw;
+  filter: blur(16px) saturate(1.18) brightness(.86);
+  filter: blur(8cqw) saturate(1.18) brightness(.86);
+}
+.storeMasonry .storeCard .storeCover .gameArtwork {
+  position: relative;
+  overflow: hidden;
+  width: clamp(54px, 32%, 76px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 24%;
+  background: var(--tile);
+  font-size: clamp(25px, 2vw, 32px);
+  box-shadow: 0 6px 16px #1221371f, inset 0 1px 1px #fff4;
+}
+.storeCover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.storeMasonry .storeCard .storeInfo { display: grid; min-width: 0; gap: 3px; padding: 9px 0 10px 11px; }
+.storeMasonry .storeInfoTitle {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.4;
+  text-wrap: balance;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.storeMasonry .storeInfoMeta { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ui-muted); font-size: 11px; }
+.storeMasonry .storeCard .downloadButton.adm-button {
+  position: relative;
+  align-self: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  color: var(--ui-accent);
+  background: none;
+  border: none;
+  font-size: 18px;
+}
+.storeMasonry .downloadButton svg { display: block; padding: 7px; width: 32px; height: 32px; border-radius: 50%; background: var(--ui-accent-soft); box-sizing: border-box; }
+@media (hover: hover) and (pointer: fine) {
+  .storeMasonry .storeCard.adm-card:hover { background: var(--ui-surface); }
+  .storeMasonry .storeCard:hover .storeCover .gameArtwork { transform: translateY(-3px) scale(1.04); }
+  .storeShortcuts button:hover, .storeHeadSearch button:hover { color: var(--ui-accent); }
+}
+@media (max-width: 359px) {
+  .storeHeadSearch { gap: 5px; }
+  .storeDirect svg { display: none; }
+  .storeDirect, .storeHeadSearch .categorySelect { padding-inline: 8px; }
+  .storeMasonry .storeInfoTitle { font-size: 13px; }
+  .storeMasonry .storeInfoMeta { font-size: 10px; }
+}
+@media (min-width: 720px) {
+  .bplusDiscover .storeGrid.storeMasonry { --store-columns: 3; --store-gap: 14px; }
+  .bplusDiscoverCatalog { --head-height: 60px; }
+  .storeHead { gap: 12px; flex-wrap: nowrap; justify-content: space-between; min-height: var(--head-height); padding-left: calc(var(--tabs-width) + 16px); border-bottom: 1px solid var(--ui-border); }
+  .storeHeadCount { width: auto; padding: 0; border: 0; white-space: nowrap; }
+  .storeHeadSearch { flex: 1; margin: 0; }
+  .storeHeadSearch .search { max-width: 328px; }
+  .bplusDiscover .bplusCarousel { --recommendation-height: clamp(204px, 28vw, 236px); }
+  .bplusDiscover .bplusCarousel .bplusHero { padding: 24px 30px 42px; }
+  .bplusDiscover .bplusHeroArt { width: clamp(104px, 11vw, 148px); height: auto; aspect-ratio: 1; font-size: 50px; }
+  .bplusDiscover .bplusHeroTitle { font-size: clamp(28px, 3vw, 42px); }
+  .bplusDiscover .bplusHeroCta { height: 42px; font-size: 14px; }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  .storePageTitle { display: block; grid-area: 1 / 2; align-self: center; margin: 0; font-size: 23px; }
+  .appShell.bplus .bplusDiscover { gap: 12px; }
+}
+@media (min-width: 960px) {
+  .bplusDiscover .storeGrid.storeMasonry { --store-columns: 4; --store-gap: 16px; }
+}
+@media (min-width: 1024px) {
+  .bplusDiscover .bplusCarousel { --recommendation-height: clamp(228px, 20vw, 264px); }
+  .bplusDiscover .bplusCarousel .bplusHero { grid-template-columns: minmax(0, 1fr) auto; padding-right: 76px; }
+}
+@media (min-width: 1400px) {
+  .bplusDiscover .storeGrid.storeMasonry { --store-columns: 5; }
+}
+
+.storeStickySearch { display: none; }
+@media (max-width: 767px) {
+  .bplusDiscoverStoreTabs { position: sticky; top: 0; z-index: 5; width: 100%; justify-content: flex-start; gap: 24px; background: var(--ui-background); border-bottom: 1px solid var(--ui-border); }
+  .bplusDiscoverStoreTabs .storeStickySearch { display: grid; place-items: center; margin-left: auto; font-size: 25px; color: var(--ui-muted); }
+  .bplusDiscover .storeHeadCount { display: none; }
+  .bplusDiscover .storeHeadSearch { margin-top: 10px; }
+}
+
+.storeSearchEntry, .storeQuery { min-height: 44px; border: 0; background: transparent; color: var(--ui-muted); cursor: pointer; }
+.storeSearchEntry { width: 44px; display: grid; place-items: center; font-size: 20px; }
+.storeQuery { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .storeSearchEntry { display: none; } }
+
+.librarySearchEntry { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); text-align: left; font: inherit; cursor: pointer; }
+.librarySearchEntry svg { font-size: 18px; }

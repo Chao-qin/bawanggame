@@ -9,7 +9,7 @@ export function createWebSocketRuntime() {
   const wss = new WebSocketServer({ noServer: true })
   function handleUpgrade(req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) {
     const path = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname
-    if (path === '/__proxy' || path === '/__bt') {
+    if (path === '/__proxy' || path === '/__bt' || path === '/__play') {
       wss.handleUpgrade(req, socket, head, ws => handleSocket(path, req, ws))
     } else socket.destroy()
   }
@@ -21,6 +21,11 @@ export function createWebSocketRuntime() {
   const proxySockets = new Set<import('node:net').Socket>()
 
   function send(r: Radio, message: object) { if (r.ws.readyState === WebSocket.OPEN) r.ws.send(JSON.stringify(message)) }
+  /** Tells the lobby why it cannot enter before closing: a silent close looks like a dead button in the UI. */
+  function btFail(ws: WebSocket, msg: string) {
+    try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'err', msg })) } catch {}
+    try { ws.close() } catch {}
+  }
   function notifyPeers(room: { peers: Map<string, Radio> }) {
     const list = [...room.peers.keys()]
     for (const peer of room.peers.values()) send(peer, { t: 'peers', n: list.length, list })
@@ -33,12 +38,14 @@ export function createWebSocketRuntime() {
     const pass = url.searchParams.get('pass') ?? ''
     let room = rooms.get(roomKey)
     if (!room) {
-      if (mode === 'join') { ws.send(JSON.stringify({ t: 'err', msg: 'notfound' })); return ws.close() }
+      if (mode === 'join') return btFail(ws, 'notfound')
       room = { pass, net: url.searchParams.get('net') === 'turn' ? 'turn' : 'auto', peers: new Map() }
       rooms.set(roomKey, room)
-    } else if (mode === 'create') return ws.close()
-    else if (room.pass !== pass) return ws.close()
-    if (room.peers.size >= 8) return ws.close()
+    // Keep the keys the shipped J2ME client already translates (`taken`/`badpass`): an installed APK cannot be
+    // updated with the server.
+    } else if (mode === 'create') return btFail(ws, 'taken')
+    else if (room.pass !== pass) return btFail(ws, 'badpass')
+    if (room.peers.size >= 8) return btFail(ws, 'full')
     let addr = (url.searchParams.get('addr') ?? '').toUpperCase()
     if (!/^[0-9A-F]{12}$/.test(addr) || room.peers.has(addr)) addr = crypto.randomBytes(6).toString('hex').toUpperCase()
     const radio: Radio = { ws, addr, name: url.searchParams.get('name') || `J2ME-${addr.slice(-4)}`, services: new Map(), links: new Set(), room: roomKey }
@@ -83,10 +90,268 @@ export function createWebSocketRuntime() {
   function relayBtData(r: Radio, data: Buffer) { if (data.length < 4) return; const link = data.readUInt32BE(0); const pair = links.get(link); if (!pair || !pair.includes(r)) return; const other = pair[0] === r ? pair[1] : pair[0]; if (other.ws.readyState === WebSocket.OPEN) other.ws.send(data)
   }
 
+  /* ---------- Flash shared control: /__play signaling ---------- */
+  type PlayPeer = { ws: WebSocket; id: string; name: string; role: 'host' | 'guest'; room: string }
+  type PlayRoom = {
+    code: string
+    pass: string | null
+    gameId: string
+    host: PlayPeer | null
+    guests: Map<string, PlayPeer>
+    pending: Map<string, { ws: WebSocket; id: string; name: string }>
+    lastActiveAt: number
+    timer: ReturnType<typeof setTimeout> | null
+    mediaTokens: number
+    mediaRefilledAt: number
+    lastMediaAt: number
+  }
+  const playRooms = new Map<string, PlayRoom>()
+  const MAX_GUESTS = 3
+  // Tests shorten this to exercise room lifetime without waiting half an hour.
+  const playTtlEnv = Number(process.env.PLAY_TTL_MS)
+  const PLAY_TTL_MS = Number.isFinite(playTtlEnv) && playTtlEnv >= 100 ? playTtlEnv : 30 * 60 * 1000
+  const PLAY_MAX_MESSAGE = 64 * 1024
+  const PLAY_MAX_FRAME = 256 * 1024
+  const PLAY_MEDIA_BYTES_PER_SECOND = 1536 * 1024
+  const PLAY_MEDIA_BURST = 2 * 1024 * 1024
+  const PLAY_MEDIA_MIN_INTERVAL = 20
+  const PLAY_GUEST_BUFFER_LIMIT = 512 * 1024
+  const PLAY_KEY_BURST = 120
+  const PLAY_KEY_RATE = 60
+  const PLAY_CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+  function playCode() {
+    for (;;) {
+      let code = ''
+      for (let index = 0; index < 6; index += 1) code += PLAY_CODE_ALPHABET[crypto.randomInt(PLAY_CODE_ALPHABET.length)]
+      if (!playRooms.has(code)) return code
+    }
+  }
+
+  const playSend = (peer: { ws: WebSocket } | null | undefined, message: object) => {
+    if (peer?.ws?.readyState === WebSocket.OPEN) peer.ws.send(JSON.stringify(message))
+  }
+  const playHash = (pass: string) => crypto.createHash('sha256').update(String(pass)).digest('hex')
+
+  function playAllowMedia(room: PlayRoom, bytes: number) {
+    const now = Date.now()
+    if (now - room.lastMediaAt < PLAY_MEDIA_MIN_INTERVAL) return false
+    const elapsed = Math.max(0, now - room.mediaRefilledAt)
+    room.mediaTokens = Math.min(PLAY_MEDIA_BURST, room.mediaTokens + (elapsed * PLAY_MEDIA_BYTES_PER_SECOND) / 1000)
+    room.mediaRefilledAt = now
+    if (room.mediaTokens < bytes) return false
+    room.mediaTokens -= bytes
+    room.lastMediaAt = now
+    return true
+  }
+
+  /** Forwards a host's opaque binary WS media frame (1 kind byte + payload) to approved guests. */
+  function playRelayMedia(room: PlayRoom, sender: PlayPeer, raw: Buffer) {
+    if (playRooms.get(room.code) !== room) return
+    if (sender.role !== 'host' || raw.length <= 1 || raw.length > PLAY_MAX_FRAME || raw[0] !== 1) return
+    if (!playAllowMedia(room, raw.length)) return
+    for (const guest of room.guests.values()) {
+      if (guest.ws.readyState !== WebSocket.OPEN) continue
+      if (guest.ws.bufferedAmount > PLAY_GUEST_BUFFER_LIMIT) continue
+      guest.ws.send(raw, { binary: true })
+    }
+  }
+
+  function playPeers(room: PlayRoom) {
+    const list = [
+      ...(room.host ? [{ id: room.host.id, name: room.host.name, role: 'host' }] : []),
+      ...[...room.guests.values()].map((peer) => ({ id: peer.id, name: peer.name, role: 'guest' })),
+    ]
+    const message = { t: 'peers', n: list.length, list }
+    playSend(room.host, message)
+    for (const guest of room.guests.values()) playSend(guest, message)
+  }
+
+  // Every join/approval/signal is activity: the room closes only after the last action, not 30 minutes after creation.
+  function playTouch(room: PlayRoom) {
+    room.lastActiveAt = Date.now()
+    if (room.timer) clearTimeout(room.timer)
+    room.timer = setTimeout(() => playCloseRoom(room, 'closed'), PLAY_TTL_MS)
+    room.timer.unref?.()
+  }
+
+  function playCloseRoom(room: PlayRoom, message = 'closed') {
+    // A timer created before this room was replaced must not close a newer room that reused the same code.
+    if (playRooms.get(room.code) !== room) return
+    if (room.timer) clearTimeout(room.timer)
+    room.timer = null
+    playRooms.delete(room.code)
+    playSend(room.host, { t: 'err', msg: message })
+    for (const guest of room.guests.values()) playSend(guest, { t: 'err', msg: message })
+    for (const pending of room.pending.values()) playSend({ ws: pending.ws }, { t: 'err', msg: message })
+    const clients = [room.host, ...room.guests.values(), ...room.pending.values()].filter(Boolean) as Array<{ ws: WebSocket }>
+    for (const client of clients) { try { client.ws.close() } catch {} }
+    room.host = null
+    room.guests.clear()
+    room.pending.clear()
+  }
+
+  function playLeave(room: PlayRoom, peer: PlayPeer) {
+    if (peer.role === 'host') {
+      playCloseRoom(room, 'closed')
+      return
+    }
+    room.guests.delete(peer.id)
+    playPeers(room)
+  }
+
+  function handlePlay(req: IncomingMessage, ws: WebSocket) {
+    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
+    const mode = url.searchParams.get('mode') === 'join' ? 'join' : 'create'
+    const requested = (url.searchParams.get('room') ?? '').trim().toLowerCase()
+    const name = (url.searchParams.get('name') ?? '').trim().slice(0, 24) || `Player-${crypto.randomBytes(2).toString('hex')}`
+    let room: PlayRoom | null = null
+    let peer: PlayPeer | null = null
+    let authed = false
+    let closed = false
+    let keyTokens = PLAY_KEY_BURST
+    let keyRefilledAt = Date.now()
+
+    const fail = (msg: string) => { playSend({ ws }, { t: 'err', msg }); try { ws.close() } catch {} }
+
+    const authenticate = (message: any) => {
+      if (authed) return
+      const pass = typeof message.pass === 'string' ? message.pass.slice(0, 80) : ''
+      const gameId = typeof message.gameId === 'string' ? message.gameId.slice(0, 120) : ''
+      authed = true
+      if (mode === 'create') {
+        const code = requested && /^[a-z0-9]{6}$/.test(requested) ? requested : playCode()
+        if (playRooms.has(code)) return fail('full')
+        room = {
+          code, pass: pass ? playHash(pass) : null, gameId, host: null, guests: new Map(), pending: new Map(),
+          lastActiveAt: Date.now(), timer: null, mediaTokens: PLAY_MEDIA_BURST, mediaRefilledAt: Date.now(), lastMediaAt: 0,
+        }
+        playRooms.set(code, room)
+        peer = { ws, id: crypto.randomBytes(6).toString('hex'), name, role: 'host', room: code }
+        room.host = peer
+      } else {
+        room = playRooms.get(requested) || null
+        if (!room || (room.pass && room.pass !== playHash(pass))) return fail('join')
+        if (room.guests.size >= MAX_GUESTS) return fail('full')
+        if (room.pending.size >= 3) return fail('throttled')
+        const pending = { ws, id: crypto.randomBytes(6).toString('hex'), name }
+        room.pending.set(pending.id, pending)
+        playSend(room.host, { t: 'joinreq', id: pending.id, name })
+        playSend({ ws }, { t: 'wait' })
+      }
+      if (!room) return
+      if (mode === 'create') {
+        playSend({ ws }, { t: 'hi', id: peer!.id, role: 'host', room: room.code, gameId, ice: null })
+        playPeers(room)
+      }
+      playTouch(room)
+    }
+
+    const approve = (message: any) => {
+      if (!room || !peer || peer.role !== 'host') return
+      const pending = room.pending.get(String(message.id))
+      if (!pending) return
+      room.pending.delete(pending.id)
+      if (room.guests.size >= MAX_GUESTS) { playSend({ ws: pending.ws }, { t: 'err', msg: 'full' }); return }
+      const guest: PlayPeer = { ws: pending.ws, id: pending.id, name: pending.name, role: 'guest', room: room.code }
+      room.guests.set(guest.id, guest)
+      playSend(guest, { t: 'hi', id: guest.id, role: 'guest', room: room.code, gameId: room.gameId, ice: null })
+      playPeers(room)
+    }
+
+    const onMessage = (raw: Buffer, binary: boolean) => {
+      if (binary) {
+        if (room && playRooms.get(room.code) === room && peer?.role === 'host') {
+          playTouch(room)
+          playRelayMedia(room, peer, raw)
+        }
+        return
+      }
+      if (raw.length > PLAY_MAX_MESSAGE) return ws.close()
+      let message: any
+      try { message = JSON.parse(raw.toString()) } catch { return ws.close() }
+      if (!message || typeof message !== 'object' || Array.isArray(message)) return ws.close()
+      if (!authed) {
+        if (message.t !== 'auth') return ws.close()
+        authenticate(message)
+        return
+      }
+      if (!room) return
+      playTouch(room)
+      if (message.t === 'approve') { approve(message); return }
+      if (message.t === 'key') {
+        const sender = peer ?? [...room.guests.values()].find((guest) => guest.ws === ws) ?? null
+        if (!sender || sender.role !== 'guest' || !room.host) return
+        if (message.action !== 'down' && message.action !== 'up') return
+        if (typeof message.code !== 'string' || !message.code || message.code.length > 40) return
+        const now = Date.now()
+        keyTokens = Math.min(PLAY_KEY_BURST, keyTokens + ((now - keyRefilledAt) * PLAY_KEY_RATE) / 1000)
+        keyRefilledAt = now
+        if (keyTokens < 1) return
+        keyTokens -= 1
+        playSend(room.host, { t: 'key', from: sender.id, action: message.action, code: message.code })
+        return
+      }
+      if (message.t === 'reject') {
+        if (peer?.role !== 'host') return
+        const pending = room.pending.get(String(message.id))
+        if (!pending) return
+        room.pending.delete(pending.id)
+        playSend({ ws: pending.ws }, { t: 'err', msg: 'rejected' })
+        try { pending.ws.close() } catch {}
+        return
+      }
+      if (message.t === 'kick') {
+        if (peer?.role !== 'host') return
+        const guest = room.guests.get(String(message.id))
+        if (!guest) return
+        room.guests.delete(guest.id)
+        playSend(guest, { t: 'err', msg: 'kicked' })
+        try { guest.ws.close() } catch {}
+        playPeers(room)
+        return
+      }
+      if (message.t === 'sig') {
+        // A guest is approved from the host's closure, so this socket's own `peer` can still be null.
+        const sender = peer
+          ?? [...room.guests.values()].find((guest) => guest.ws === ws)
+          ?? (room.host?.ws === ws ? room.host : null)
+        if (!sender) return
+        const targetId = String(message.to ?? '')
+        const target = sender.role === 'host' ? room.guests.get(targetId) : room.host
+        if (!target || String(message.payload ?? '').length > 32 * 1024) return
+        playSend(target, { t: 'sig', from: sender.id, payload: message.payload })
+        return
+      }
+      if (message.t === 'bye') { try { ws.close() } catch {} }
+    }
+
+    ws.on('message', onMessage)
+    ws.on('close', () => {
+      if (closed) return
+      closed = true
+      if (!room || !playRooms.has(room.code)) return
+      if (peer) { playLeave(room, peer); return }
+      for (const [id, pending] of room.pending) if (pending.ws === ws) room.pending.delete(id)
+      // A guest is approved from the host's closure, so this socket's own `peer` may still be null.
+      for (const [id, guest] of room.guests) {
+        if (guest.ws !== ws) continue
+        room.guests.delete(id)
+        playPeers(room)
+        return
+      }
+    })
+    ws.on('error', () => { try { ws.close() } catch {} })
+  }
+
   function handleSocket(path: string, req: IncomingMessage, ws: WebSocket) {
     ws.on('error', () => ws.terminate())
     if (path === '/__bt') {
       handleBt(req, ws)
+      return
+    }
+    if (path === '/__play') {
+      handlePlay(req, ws)
       return
     }
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)

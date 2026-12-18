@@ -70,3 +70,27 @@ fs.copyFileSync(
   goldMinerNotice,
   path.join(flashDest, 'gold-miner-NOTICE.md'),
 )
+
+// Use compact line metrics for fixed-height Flash device text fields.
+// Keep the original outlines, advances and source font intact.
+const font = fs.readFileSync(path.join(fontRoot, 'NotoSansSC-Regular-subset.otf'))
+const tables = new Map()
+for (let i = 12; i < 12 + 16 * font.readUInt16BE(4); i += 16) {
+  tables.set(font.toString('ascii', i, i + 4), { entry: i, offset: font.readUInt32BE(i + 8), length: font.readUInt32BE(i + 12) })
+}
+function checksum(offset, length) {
+  let sum = 0
+  for (let i = offset; i < offset + length; i += 4) sum = (sum + font.readUInt32BE(i)) >>> 0
+  return sum
+}
+const head = tables.get('head').offset
+if (font.readUInt16BE(head + 18) !== 1000) throw new Error('Unexpected Flash font units per em')
+font.writeUInt32BE(0, head + 8)
+for (const [tag, start] of [['hhea', 4], ['OS/2', 68]]) {
+  const { entry, offset, length } = tables.get(tag)
+  font.writeInt16BE(800, offset + start)
+  font.writeInt16BE(-200, offset + start + 2)
+  font.writeUInt32BE(checksum(offset, length), entry + 4)
+}
+font.writeUInt32BE((0xb1b0afba - checksum(0, font.length)) >>> 0, head + 8)
+fs.writeFileSync(path.join(fontDest, 'compact-sc.otf'), font)

@@ -5,7 +5,8 @@
 
   var P = "com/sun/bt/Bt.";
   var query = new URLSearchParams(location.search);
-  var URL_ = config.btProxy || (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/__bt";
+  var serviceOrigin = window.__XIAOCHAO_SERVICE_ORIGIN__ || location.origin;
+  var URL_ = config.btProxy || serviceOrigin.replace(/^http/, "ws") + "/__bt";
   var room = query.has("room") ? {
     mode: !query.get("room") ? "near" : query.get("mode") === "create" ? "create" : "join",
     room: query.get("room") || "",
@@ -365,7 +366,9 @@
           reject({
             notfound: tr("Комната не найдена", "Room not found"),
             badpass: tr("Неверный пароль", "Wrong password"),
+            pass: tr("Неверный пароль", "Wrong password"),
             taken: tr("Комната с таким названием уже занята", "A room with this name already exists"),
+            exists: tr("Комната с таким названием уже занята", "A room with this name already exists"),
             noturn: tr("TURN на сервере не настроен", "TURN is not configured on the server"),
             full: tr("Комната заполнена", "Room is full"),
             noname: tr("Введите название комнаты", "Enter a room name")

@@ -49,7 +49,7 @@
 @media (max-height: 480px) {
   .adm-popup .runtimeSheet { max-width: 720px; max-height: calc(var(--visual-viewport-height, 100vh) - max(8px, var(--safe-area-top, 0px))); }
   .runtimeSheetPanel:has(> .runtimeSettingsTabs) > .runtimeSheetHeader { position: absolute; z-index: 2; top: 0; right: 0; padding-left: 0; }
-  .runtimeSheetPanel:has(> .runtimeSettingsTabs) > .runtimeSheetHeader > strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .runtimeSheetPanel:has(> .runtimeSettingsTabs) > .runtimeSheetHeader > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .runtimeSettingsTabs > .adm-tabs-header { padding-right: calc(72px + var(--safe-area-right, 0px)); }
   .runtimeSettingsTabs .adm-tabs-tab { min-height: 48px; }
 }
@@ -75,7 +75,7 @@
 .emulatorSaveInfo strong { font-size: 14px; }
 .emulatorSaveInfo small { color: var(--ui-muted); font-size: 12px; }
 .emulatorSaveActions { display: flex; gap: 8px; }
-.emulatorSaveActions .adm-button { flex: 1; min-height: 40px; }
+.emulatorSaveActions .adm-button { flex: 1; min-height: 44px; }
 .emulatorSavesNotice { margin: 0; color: var(--ui-accent); font-size: 13px; }
 .emulatorSavesNotice.failed { color: var(--ui-danger); }
 
@@ -186,3 +186,7 @@ body.viewport-landscape .schemeNotice { top: max(64px, var(--safe-area-top, 0px)
 .schemeSummary dt { color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
 .schemeSummary dd { margin: 0; font-size: 13.5px; line-height: 1.5; }
 .schemeSummary small { display: block; margin-top: 2px; color: var(--ui-muted); font-size: 12px; line-height: 1.45; }
+
+
+.runtimeSheetHeader h2 { margin: 0; font-size: var(--ui-font-heading-size, 18px); font-weight: 750; }
+.runtimeSettingsTabs .adm-tabs-tab:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -3px; border-radius: var(--ui-radius-sm); }

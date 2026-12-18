@@ -36,3 +36,28 @@ body.keyboard-open .subPage { height: var(--visual-viewport-height, 100dvh); }
 @media (max-height: 480px) {
   .subPageTabs { padding-bottom: 4px; }
 }
+
+/* Desktop/tablet: leave the primary rail visible and put the page in the same content column as the lobby. */
+@media (min-width: 768px) {
+  .subPage {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+  }
+}
+@media (min-width: 1024px) {
+  .subPage {
+    padding-left: calc(max(0px, (100vw - 1320px) / 2) + 320px);
+    padding-right: calc(max(0px, (100vw - 1320px) / 2) + 48px);
+    --ui-column-left: 0px;
+    --ui-column-right: 0px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .subPage {
+    padding-left: 126px;
+    padding-right: 22px;
+    --ui-column-left: 0px;
+    --ui-column-right: 0px;
+  }
+}

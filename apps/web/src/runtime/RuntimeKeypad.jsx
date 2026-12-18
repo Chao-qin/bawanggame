@@ -4,6 +4,7 @@ import { effectiveLayout, effectiveOpacity, effectivePlacement, KEYPAD_PREFS_EVE
 import { keyHaptic } from './haptics.js'
 import { SchemeContext } from './scheme-session.js'
 import { ScreenKeypad } from './ScreenKeypad.jsx'
+import { createControllerInputBridge } from './input-host.js'
 import './runtime-keypad.css'
 
 /** The keypad choice of a runtime family ('phone' for J2ME and MRP, 'flash'), kept in sync across every component
@@ -94,12 +95,13 @@ function useOrientation(read) {
 // Both runtimes route every input source through one InputMapping controller (keymap.js for J2ME, mrp-runtime.js
 // for MRP). A source holds one action at a time, and one finger can hold two (a diagonal on the wheel), so each
 // finger-and-action pair is its own source; two fingers on one key release it only when both lift.
+// The phone keypads and the host's exit flush share one InputHost bridge for this runtime frame.
+export const runtimeInputBridge = createControllerInputBridge()
+
 function sendAction(action, pressed, pointerId) {
-  const controller = window.__XIAOCHAO_INPUT_CONTROLLER__
-  if (!controller) return
   const source = `t9:${pointerId}:${action}`
-  if (pressed) controller.press(source, action)
-  else controller.release(source, action)
+  if (pressed) runtimeInputBridge.press(source, action)
+  else runtimeInputBridge.release(source, action)
 }
 
 /** Lays out the phone runtime stage from the 「设置 → 键盘 / 画面」 choice: keypad style, shown or hidden, docked or

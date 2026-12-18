@@ -143,7 +143,7 @@ try {
   await sleep(400)
   await shot('store-category')
   const beforeFilter = await evaluate(`({
-    count: document.querySelector('.storePage .count')?.textContent.trim() || '',
+    count: document.querySelector('.storePage .storeHeadCount')?.textContent.trim() || '',
     first: document.querySelector('.storeCard .storeInfoTitle')?.textContent.trim() || '',
     cards: document.querySelectorAll('.storeCard').length,
   })`)
@@ -160,12 +160,12 @@ try {
   // The catalogue must actually re-filter, not just change the button label.
   await waitFor(`(() => {
     const first = document.querySelector('.storeCard .storeInfoTitle')?.textContent.trim() || ''
-    const count = document.querySelector('.storePage .count')?.textContent.trim() || ''
+    const count = document.querySelector('.storePage .storeHeadCount')?.textContent.trim() || ''
     const settled = count && count !== '加载中' && count !== '加载失败'
     return settled && first !== '' && (first !== ${JSON.stringify(beforeFilter.first)} || count !== ${JSON.stringify(beforeFilter.count)})
   })()`, 'the re-filtered catalog', 80)
   const afterFilter = await evaluate(`({
-    count: document.querySelector('.storePage .count')?.textContent.trim() || '',
+    count: document.querySelector('.storePage .storeHeadCount')?.textContent.trim() || '',
     first: document.querySelector('.storeCard .storeInfoTitle')?.textContent.trim() || '',
     cards: document.querySelectorAll('.storeCard').length,
   })`)
@@ -187,71 +187,7 @@ try {
   const restored = await evaluate(`document.querySelector('.categorySelect')?.textContent.trim()`)
   check('DROP-3B the full catalogue is restored', restored === '全部分类', { restored })
 
-  // Theme menu: an antd-mobile action sheet with every theme, driven by real keys.
-  const triggerFocused = await evaluate(`(() => {
-    const trigger = document.querySelector('.headerActions [aria-label="主题与材质"]')
-    trigger?.focus()
-    return document.activeElement === trigger
-  })()`)
-  check('DROP-4 the theme trigger can take keyboard focus', triggerFocused === true)
-  await pressKey('Enter')
-  await waitFor(`document.querySelector('.adm-popup.themeActionSheet .adm-action-sheet[role="dialog"]')`, 'the keyboard-ready theme action sheet')
-  const themeSheet = await evaluate(`({
-    visible: !!document.querySelector('.adm-popup.themeActionSheet')?.getClientRects().length,
-    options: [...document.querySelectorAll('.themeActionOption')].map((el) => el.textContent.trim()),
-  })`)
-  check('DROP-4 theme menu is an antd-mobile ActionSheet with all themes', themeSheet.visible && themeSheet.options.length === 5, themeSheet)
-  const themeKeys = await evaluate(`(() => {
-    const sheet = document.querySelector('.adm-popup.themeActionSheet .adm-action-sheet')
-    const items = [...sheet.querySelectorAll('.adm-action-sheet-button-item')]
-    const checked = items.filter((el) => el.getAttribute('aria-checked') === 'true')
-    return {
-      role: sheet.getAttribute('role'),
-      label: sheet.getAttribute('aria-label'),
-      focusInSheet: sheet.contains(document.activeElement),
-      focusedText: document.activeElement?.textContent?.trim(),
-      checkedCount: checked.length,
-      checkedText: checked[0]?.textContent?.trim(),
-      actionRoles: items.slice(0, 4).map((el) => el.getAttribute('role')),
-      glassRole: items[4]?.getAttribute('role'),
-      cancelRole: items.at(-1)?.getAttribute('role'),
-      tabIndexes: items.map((el) => el.tabIndex),
-    }
-  })()`)
-  check('DROP-4K theme sheet is an accessible keyboard menu focused on the current theme',
-    themeKeys.role === 'dialog' && themeKeys.label === '主题与材质' && themeKeys.focusInSheet && themeKeys.checkedCount === 2 &&
-    themeKeys.focusedText === themeKeys.checkedText && themeKeys.actionRoles.slice(0, 4).every((role) => role === 'menuitemradio') && themeKeys.glassRole === 'menuitemcheckbox' &&
-    themeKeys.cancelRole === 'menuitem' && themeKeys.tabIndexes.every((index) => index === 0), themeKeys)
-  await shot('theme-sheet')
-  await pressKey('ArrowDown')
-  const themeFocusedAfterArrow = await evaluate(`document.activeElement?.textContent?.trim()`)
-  await pressKey('Enter')
-  // destroyOnClose removes the popup after its exit animation; wait for that, not just for the state flag.
-  await waitFor(`!document.querySelector('.adm-popup.themeActionSheet')`, 'the theme sheet to close', 50)
-  const theme = await evaluate(`({ applied: document.documentElement.dataset.appTheme, stored: localStorage.getItem('xiaochao.theme.v1'), focus: document.activeElement?.getAttribute('aria-label') })`)
-  check('DROP-5 keyboard choosing a theme applies it, closes the sheet and returns focus',
-    theme.stored === 'dark' && theme.applied === 'dark' && theme.focus === '主题与材质', { focusedAfterArrow: themeFocusedAfterArrow, theme })
-
-  // At a desktop width the visible sheet body is the 420px centred one the design asks for (not the 0×0 wrapper).
-  await viewport(1365, 768, false)
-  await evaluate(`document.querySelector('.headerActions [aria-label="主题与材质"]').click(); true`)
-  await waitFor(`document.querySelector('.adm-popup.themeActionSheet .adm-popup-body')`, 'the theme sheet at desktop width', 60)
-  await sleep(500)
-  const wideSheet = await evaluate(`(() => {
-    const body = document.querySelector('.adm-popup.themeActionSheet .adm-popup-body')
-    const rect = body.getBoundingClientRect()
-    return {
-      width: rect.width, left: rect.left, center: rect.left + rect.width / 2, viewport: window.innerWidth,
-      radius: parseFloat(getComputedStyle(body).borderTopLeftRadius),
-    }
-  })()`)
-  check('DROP-5W the theme sheet is at most 420px and centred on a wide screen',
-    wideSheet.width <= 421 && Math.abs(wideSheet.center - wideSheet.viewport / 2) <= 2 && wideSheet.radius >= 20, wideSheet)
-  // Tab leaves the sheet, as the old menu did, and gives the focus back to the trigger.
-  await pressKey('Tab')
-  await waitFor(`!document.querySelector('.adm-popup.themeActionSheet')`, 'the theme sheet to close on Tab', 50)
-  const tabClosed = await evaluate(`document.activeElement?.getAttribute('aria-label')`)
-  check('DROP-5T Tab closes the theme sheet and returns focus to the trigger', tabClosed === '主题与材质', { focus: tabClosed })
+  // Theme choices now live in 设置 as chips; the header no longer has a dropdown to drive.
   await viewport(TOUCH.width, TOUCH.height, true)
   await sleep(500)
 

@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+const declaration = (declarations, property) => (declarations.match(new RegExp(`${property}\\s*:\\s*([^;]+)`)) || [])[1]?.trim()
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Every rule of one selector, in file order. */
+const rules = (css, selector) => [...css.matchAll(new RegExp(`${escape(selector)}\\s*\\{([^}]*)\\}`, 'g'))].map((match) => match[1])
+
+test('the store card button centres its label inside its own touch box', () => {
+  const css = read('./bplus.css')
+  // The compact CTA is a pill of its own size: without centring, the label sits at the top of the box.
+  const pill = rules(css, '.storeGrid .storeCard .downloadButton').find((rule) => /border-radius:\s*999px/.test(rule))
+  assert.ok(pill, 'missing the compact store CTA rule')
+  assert.equal(declaration(pill, 'display'), 'inline-flex')
+  assert.equal(declaration(pill, 'align-items'), 'center')
+  assert.equal(declaration(pill, 'justify-content'), 'center')
+  assert.equal(declaration(pill, 'line-height'), '1')
+  // A tap target, not a 32px chip.
+  assert.equal(rules(css, '.storeGrid .storeCard .downloadButton').map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px')
+})
+
+test('the desktop shell is a 232px rail beside a 952px column, 40px apart', () => {
+  const css = read('./bplus.css')
+  const shell = rules(css, '.appShell.bplus').find((rule) => /display:\s*grid/.test(rule) && /952px/.test(rule))
+  assert.ok(shell, 'missing the desktop shell grid')
+  assert.equal(declaration(shell, '--bplus-rail-width'), '232px')
+  assert.equal(declaration(shell, '--bplus-rail-gap'), '40px')
+  assert.equal(declaration(shell, '--bplus-content-width'), '952px')
+  assert.equal(declaration(shell, 'grid-template-columns'), 'var(--bplus-rail-width) minmax(0, var(--bplus-content-width))')
+  assert.equal(declaration(shell, 'column-gap'), 'var(--bplus-rail-gap)')
+  assert.equal(declaration(shell, 'max-width'), '1320px')
+  assert.equal(declaration(shell, 'padding-inline'), '48px')
+})
+
+test('the tablet shell uses an 84px icon rail and three covers per row', () => {
+  const css = read('./bplus.css')
+  const shell = rules(css, '.appShell.bplus').find((rule) => /display:\s*grid/.test(rule) && /84px/.test(rule))
+  assert.ok(shell, 'missing the tablet shell grid')
+  assert.equal(declaration(shell, '--bplus-rail-width'), '84px')
+  assert.equal(declaration(shell, '--bplus-rail-gap'), '20px')
+  const shelf = rules(css, '.appShell.bplus .bplusShelf').find((rule) => /repeat\(3/.test(rule))
+  assert.ok(shelf, 'missing the tablet recommendation grid')
+  assert.equal(declaration(shelf, 'grid-template-columns'), 'repeat(3, minmax(0, 1fr))')
+})
+
+test('the desktop rail owns the brand and is a column, not a floating phone bar', () => {
+  const css = read('./bplus.css')
+  const brand = rules(css, '.appShell.bplus .brand').find((rule) => /grid-column:\s*1/.test(rule))
+  assert.ok(brand, 'the brand must sit in the rail')
+  assert.equal(declaration(brand, 'grid-row'), '1')
+  const rail = rules(css, '.appShell.bplus .bplusNav').find((rule) => /grid-row:\s*2/.test(rule))
+  assert.ok(rail, 'the destinations must fill the rail under the brand')
+  assert.equal(declaration(rail, 'position'), 'static')
+  assert.equal(declaration(rail, 'border-radius'), '0')
+})
+
+test('deep pages keep the rail and align with the lobby content column', () => {
+  const css = read('./components/sub-page.css')
+  assert.match(css, /\.subPage \{\s*position: fixed;/s)
+  assert.match(css, /padding-left: calc\(max\(0px, \(100vw - 1320px\) \/ 2\) \+ 320px\);/)
+  assert.match(css, /padding-left: 126px;/)
+})
+
+test('a hidden shell is display:none even when the desktop grid is active', () => {
+  const css = read('./bplus.css')
+  assert.match(css, /\.appShell\.bplus\[hidden\] \{ display: none; \}/)
+})
+
+test('phones keep the bottom bar and short landscape puts the bar after the content', () => {
+  const css = read('./bplus.css')
+  assert.match(css, /@media \(max-width: 767px\) \{[\s\S]*?\.bplusNav \{/)
+  assert.match(css, /@media \(max-height: 599px\) and \(orientation: landscape\) \{[\s\S]*?\.appShell\.bplus \.bplusNav \{ order: 3; \}/)
+})
+
+test('daily and weekly share a desktop row, and the rail adds 存档中心/设置', () => {
+  const css = read('./bplus.css')
+  const pulse = rules(css, '.appShell.bplus .bplusPulse').find((rule) => /auto-fit/.test(rule))
+  assert.ok(pulse, 'missing the desktop pulse row')
+  assert.equal(declaration(pulse, 'grid-template-columns'), 'repeat(auto-fit, minmax(280px, 1fr))')
+  assert.match(css, /\.appShell\.bplus \.bplusNavExtra \{ display: grid; \}/)
+})
+
+test('desktop recommendations are a five-column grid, not a shelf', () => {
+  const rule = rules(read('./bplus.css'), '.appShell.bplus .bplusShelf').find((body) => /repeat\(5/.test(body))
+  assert.ok(rule, 'missing the desktop recommendation grid')
+  assert.equal(declaration(rule, 'grid-template-columns'), 'repeat(5, minmax(0, 1fr))')
+})
+
+test('the profile page starts one card gap below the app bar', () => {
+  const profile = rules(read('./bplus.css'), '.bplusProfile').map((rule) => declaration(rule, 'padding-top')).find(Boolean)
+  // The design value in docs/superpowers/specs/2026-12-16-app-navigation-and-layout.md: content starts on the same
+  // 12px rhythm as the cards, and does not stick to the app bar.
+  assert.equal(profile, '12px')
+})
+
+test('search controls keep the 44px touch target everywhere', () => {
+  const css = read('./bplus.css')
+  for (const selector of ['.searchScopes button', '.searchRecent button', '.searchEmptyActions button', '.storeHeadSearch .storeSearchSubmit']) {
+    assert.equal(rules(css, selector).map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px', `${selector} must keep a 44px hit box`)
+  }
+})
+
+test('the phone bar is icons only, with an unfilled 游戏库 icon in the drawn cradle', () => {
+  const css = read('./bplus.css')
+  const disc = rules(css, '.appShell.bplus .bplusNavItem.isCenter .bplusNavIcon').find((rule) => /border-radius:\s*50%/.test(rule))
+  assert.ok(disc, 'missing the raised 游戏库 button')
+  assert.equal(declaration(disc, 'position'), 'absolute')
+  assert.equal(declaration(disc, 'background'), 'transparent')
+  assert.equal(declaration(disc, 'color'), 'var(--ui-accent)')
+  assert.equal(declaration(disc, 'width'), '52px')
+  // Centred on the cradle, 12px inside the bar's top edge.
+  assert.equal(declaration(disc, 'top'), '12px')
+  assert.equal(declaration(disc, 'transform'), 'translate(-50%, -50%)')
+  // The silhouette and its bay are drawn above the content (the notch must not show the page scrolling through).
+  assert.match(css, /\.bplusNavShape path \{[\s\S]*?fill: var\(--ui-surface\);/)
+  assert.match(css, /\.bplusNavBay \{ display: block; fill: var\(--ui-background\); \}/)
+  // One raised hit area, not a second filled surface or a slab under the current one.
+  assert.equal(rules(css, '.appShell.bplus .bplusNavItem.isActive').length, 0)
+  assert.doesNotMatch(css, /linear-gradient\(135deg, #0d6b5f/)
+  // No captions on phones; the drawn icons carry the bar at 25px/1.9.
+  assert.equal(rules(css, '.appShell.bplus .bplusNavItem .bplusNavLabel').map((rule) => declaration(rule, 'display')).find(Boolean), 'none')
+  // The rail's own 18/20px rules come first in the file; the phone rule is the one that matters here.
+  assert.match(css, /@media \(max-width: 767px\)[\s\S]*?\.appShell\.bplus \.bplusNavItem svg \{ width: 25px; height: 25px; stroke-width: 1\.9; \}/)
+})
+
+test('the library SearchBar keeps one focus frame on its rounded input box', () => {
+  const css = read('./bplus.css')
+  const inputFocus = rules(css, '.library .search .adm-input-element:focus-visible').find((rule) => /outline:\s*none/.test(rule))
+  assert.ok(inputFocus, 'the nested SearchBar input must not draw a second focus outline')
+  assert.equal(declaration(inputFocus, 'box-shadow'), 'none')
+})
+
+test('Discover owns both stores while Library exposes only game shelves', () => {
+  const app = read('./App.jsx')
+  const discover = read('./components/BPlusHome.jsx')
+  const router = read('./router.jsx')
+  assert.match(app, /const TABS = \[\['j2me'.*\['libretro', LibretroGameIcon\]\]/s)
+  assert.doesNotMatch(app, /bplusPlatformStores/)
+  assert.match(app, /<BPlusDiscover initialStore=\{route\.store\} localVersion=\{localVersion\}/)
+  assert.match(app, /<Library kind=\{id\} onPlay=\{startGame\} onOpenStore=/)
+  assert.match(discover, /import \{ FlashStore, JavaStore \} from '\.\/Stores\.jsx'/)
+  assert.match(discover, /role="tablist" aria-label="游戏平台"/)
+  assert.match(discover, /role="tab" tabIndex=\{storeTab === 'flash-store' \? 0 : -1\} aria-selected=\{storeTab === 'flash-store'\}/)
+  assert.match(discover, /useEmblaCarousel\(\{[\s\S]*watchDrag:/)
+  assert.match(discover, /<FlashStore active=\{storeTab === 'flash-store'\}[^>]*layout="masonry"/)
+  assert.match(discover, /<JavaStore[^>]*layout="masonry"/)
+  assert.match(discover, /className="bplusDiscoverSwiper" ref=\{storeViewportRef\}/)
+  assert.doesNotMatch(discover, /按平台浏览|新上架|<RefreshablePane/)
+  assert.match(app, /\.bplusDiscoverSwiper, \[data-no-swipe\]/)
+  const css = read('./bplus.css')
+  assert.match(css, /\.storeGrid\.storeMasonry\s*\{[\s\S]*--store-columns:\s*2/)
+  assert.doesNotMatch(app, /bplusTopSearch|bplusSearchIcon|bplusHeaderAvatar/)
+  assert.match(css, /is-discover-page \.main \{ width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; \}/)
+  assert.match(css, /\.bplusDiscover \.bplusCarouselViewport \{ width: 100%; min-width: 0; \}/)
+  assert.match(css, /\.bplusDiscover \.storePageDiscovery \{[^}]*min-width: 0; max-width: 100%/)
+  assert.doesNotMatch(router, /'flash-store', 'store'/)
+})

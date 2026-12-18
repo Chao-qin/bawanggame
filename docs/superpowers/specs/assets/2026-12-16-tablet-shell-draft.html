@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小潮霸王 · 平板端设计草稿</title>
+<style>
+  :root {
+    --cream: #f5f0e5;
+    --ink: #14201b;
+    --ink-soft: #47544c;
+    --muted: #7d857a;
+    --line: rgb(20 32 27 / .09);
+    --teal: #0d6b5f;
+    --teal-deep: #06352f;
+    --mint: #8fe3cf;
+    --gold: #e7b65a;
+    --surface: rgb(255 253 247 / .8);
+    --shadow-sm: 0 8px 22px rgb(31 45 38 / .08);
+    --shadow-md: 0 18px 40px rgb(31 45 38 / .12);
+    --display: "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  a { color: inherit; text-decoration: none; }
+  button, input { font: inherit; color: inherit; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    display: grid; justify-items: center; gap: 26px;
+    padding: 44px 24px 64px;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgb(143 227 207 / .24), transparent 60%),
+      radial-gradient(760px 460px at 92% 6%, rgb(231 182 90 / .18), transparent 60%),
+      var(--cream);
+    color: var(--ink);
+    font-family: var(--display);
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; content: "";
+    background-image: radial-gradient(rgb(20 32 27 / .16) .6px, transparent .6px);
+    background-size: 5px 5px; opacity: .12; mix-blend-mode: multiply;
+  }
+  .note { position: relative; z-index: 1; width: min(834px, 100%); }
+  .note .kicker { margin: 0; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .2em; }
+  .note h1 { margin: 8px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+  .note p { margin: 8px 0 0; max-width: 62ch; color: var(--ink-soft); font-size: 12.5px; line-height: 1.7; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chips span { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 253 247 / .7); color: var(--ink-soft); font-size: 10.5px; font-weight: 600; }
+
+  /* iPad frame */
+  .ipad {
+    position: relative; z-index: 1;
+    width: 866px; height: 1144px;
+    padding: 16px;
+    border-radius: 54px;
+    background: linear-gradient(160deg, #1a2026, #05080b);
+    box-shadow: 0 50px 100px rgb(23 34 30 / .32), inset 0 1px 0 rgb(255 255 255 / .18);
+  }
+  .screen {
+    position: relative;
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 20px;
+    height: 100%;
+    padding: 20px 22px 18px;
+    overflow: hidden;
+    border-radius: 40px;
+    background:
+      radial-gradient(620px 360px at 4% -6%, rgb(143 227 207 / .2), transparent 62%),
+      radial-gradient(560px 340px at 104% 4%, rgb(231 182 90 / .16), transparent 62%),
+      var(--cream);
+    font-family: var(--display);
+  }
+  .screen::after {
+    position: absolute; inset: 0; content: ""; pointer-events: none;
+    background-image: radial-gradient(rgb(20 32 27 / .14) .55px, transparent .55px);
+    background-size: 5px 5px; opacity: .12; mix-blend-mode: multiply;
+  }
+
+  /* Slim icon rail */
+  .rail {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center;
+    height: 100%; padding: 14px 8px 12px;
+    border: 1px solid rgb(255 255 255 / .7);
+    border-radius: 26px;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    -webkit-backdrop-filter: blur(20px) saturate(130%);
+    backdrop-filter: blur(20px) saturate(130%);
+  }
+  .railBrand {
+    display: grid; place-items: center; width: 44px; height: 44px;
+    border-radius: 15px;
+    background: linear-gradient(150deg, #128578, #07443d);
+    color: #d8fbf0;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 8px 18px rgb(6 53 47 / .22);
+  }
+  .railBrand svg { width: 25px; height: 25px; }
+  .railNav { display: grid; gap: 3px; width: 100%; margin-top: 22px; }
+  .railItem {
+    display: grid; justify-items: center; gap: 3px;
+    padding: 9px 0 7px;
+    border-radius: 15px;
+    color: var(--ink-soft); font-size: 9px; font-weight: 700;
+    text-decoration: none;
+    transition: background .18s ease, color .18s ease;
+  }
+  .railItem svg { width: 20px; height: 20px; opacity: .8; }
+  .railItem.isActive {
+    background: linear-gradient(135deg, #0d6b5f, #075048);
+    color: #f2fffb;
+    box-shadow: 0 8px 18px rgb(7 80 72 / .24), inset 0 1px 0 rgb(255 255 255 / .18);
+  }
+  .railItem.isActive svg { opacity: 1; color: var(--mint); }
+  .railFoot { display: grid; justify-items: center; gap: 10px; margin-top: auto; }
+  .railInstall {
+    display: grid; place-items: center; width: 44px; height: 44px;
+    border: 1px solid rgb(13 107 95 / .16); border-radius: 14px;
+    background: rgb(143 227 207 / .2); color: var(--teal);
+  }
+  .railInstall svg { width: 20px; height: 20px; }
+  .railAvatar {
+    display: grid; place-items: center; width: 40px; height: 40px;
+    border-radius: 13px;
+    background: linear-gradient(150deg, #f0c97d, #c98a2e);
+    color: #3b2405; font-size: 15px; font-weight: 800;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .4);
+  }
+
+  /* Content */
+  .stage { position: relative; z-index: 2; min-width: 0; display: flex; flex-direction: column; }
+  .topbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 4px 2px 14px; }
+  .date { margin: 0 0 6px; color: var(--muted); font-size: 9.5px; font-weight: 700; letter-spacing: .18em; }
+  .greeting { margin: 0; font-size: 23px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; }
+  .topActions { display: flex; align-items: center; gap: 8px; padding-bottom: 1px; }
+  .iconBtn {
+    display: grid; place-items: center; width: 38px; height: 38px;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: var(--surface); color: var(--ink-soft);
+    box-shadow: var(--shadow-sm);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  .iconBtn svg { width: 17px; height: 17px; }
+  .avatar {
+    display: grid; place-items: center; width: 36px; height: 36px;
+    border-radius: 12px;
+    background: linear-gradient(150deg, #f0c97d, #c98a2e);
+    color: #3b2405; font-size: 14px; font-weight: 800;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .4);
+  }
+
+  /* Hero */
+  .hero {
+    position: relative;
+    display: grid; grid-template-columns: minmax(0, 1fr) 196px;
+    gap: 16px;
+    min-height: 286px;
+    padding: 28px 30px 26px;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / .12);
+    border-radius: 28px;
+    background: radial-gradient(130% 150% at 86% 6%, #86b536 0%, #3f7428 26%, #123a2f 58%, #061b18 100%);
+    box-shadow: 0 26px 56px rgb(5 24 30 / .28);
+    color: #fff;
+  }
+  .hero::after {
+    position: absolute; inset: 0; content: ""; pointer-events: none;
+    background-image: radial-gradient(rgb(255 255 255 / .15) .65px, transparent .65px);
+    background-size: 6px 6px; opacity: .26;
+    -webkit-mask-image: linear-gradient(90deg, #000, transparent 72%);
+    mask-image: linear-gradient(90deg, #000, transparent 72%);
+  }
+  .heroCopy { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 11px; border: 1px solid rgb(255 255 255 / .18); border-radius: 999px;
+    background: rgb(255 255 255 / .08); color: #d9f8ee;
+    font-size: 9.5px; font-weight: 700; letter-spacing: .13em;
+  }
+  .eyebrow i { width: 5px; height: 5px; border-radius: 999px; background: var(--mint); box-shadow: 0 0 0 3px rgb(143 227 207 / .16); }
+  .hero h2 { margin: 16px 0 0; font-size: 42px; font-weight: 900; letter-spacing: -.045em; line-height: 1.02; }
+  .heroLead { margin: 10px 0 0; max-width: 30ch; color: rgb(240 255 250 / .72); font-size: 12px; line-height: 1.6; }
+  .cta { display: flex; gap: 10px; margin-top: 20px; }
+  .primary, .ghost {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 42px; padding: 0 18px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 800;
+  }
+  .primary { border: 0; background: #f9f5ea; color: #0b2a24; box-shadow: 0 12px 26px rgb(0 0 0 / .24); }
+  .primary svg { width: 13px; height: 13px; }
+  .ghost { border: 1px solid rgb(255 255 255 / .26); background: rgb(255 255 255 / .06); color: #f2fffb; }
+  .heroMeta { display: flex; gap: 12px; margin-top: auto; padding-top: 18px; color: rgb(230 255 247 / .6); font-size: 10px; }
+  .heroMeta b { color: #f5d99a; }
+  .heroMeta span + span::before { margin-right: 10px; content: "·"; opacity: .6; }
+
+  .heroArt { position: relative; z-index: 1; display: grid; place-items: center; }
+  .artFrame {
+    position: relative; width: 196px; aspect-ratio: 1;
+    overflow: hidden; border: 1px solid rgb(255 255 255 / .14); border-radius: 24px;
+    background: radial-gradient(120% 120% at 30% 10%, #2b3c78, #131a3c 58%, #0a0e22);
+    box-shadow: 0 24px 50px rgb(0 0 0 / .38), inset 0 1px 0 rgb(255 255 255 / .12);
+    transform: rotate(2deg);
+  }
+  .artFrame::after {
+    position: absolute; inset: 0; content: "";
+    background-image: radial-gradient(rgb(255 255 255 / .16) .55px, transparent .55px);
+    background-size: 6px 6px; opacity: .4;
+  }
+  .artFrame svg { position: relative; z-index: 1; width: 78%; height: 78%; }
+  .artBadge {
+    position: absolute; top: 10px; right: 10px; z-index: 2;
+    padding: 3px 8px; border: 1px solid rgb(255 255 255 / .2); border-radius: 999px;
+    background: rgb(255 255 255 / .12); color: #eafff8; font-size: 8.5px; font-weight: 700;
+  }
+  .floatingScore {
+    position: absolute; left: 0; bottom: 12px; z-index: 2;
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 10px; border: 1px solid rgb(255 255 255 / .18); border-radius: 12px;
+    background: rgb(6 27 24 / .72); color: #f7e4b6; font-size: 9.5px; font-weight: 700;
+    box-shadow: 0 12px 24px rgb(0 0 0 / .28);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  .floatingScore b { font-size: 12px; color: #fff; }
+  .heroDots { position: absolute; left: 50%; bottom: 32px; z-index: 2; display: flex; gap: 6px; transform: translateX(-50%); }
+  .heroDots i { width: 6px; height: 6px; border-radius: 999px; background: rgb(255 255 255 / .28); }
+  .heroDots i.on { width: 18px; background: var(--mint); }
+
+  /* Resume strip */
+  .resume {
+    position: relative; z-index: 3;
+    display: flex; align-items: center; gap: 12px;
+    margin: -18px 16px 0; padding: 9px 14px;
+    border: 1px solid rgb(255 255 255 / .8); border-radius: 19px;
+    background: rgb(255 253 247 / .94);
+    box-shadow: var(--shadow-md);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  }
+  .resumeArt {
+    display: grid; place-items: center; width: 42px; height: 42px;
+    border-radius: 13px;
+    background: radial-gradient(120% 120% at 30% 10%, #5658b7, #241a4b);
+    color: #ffe9a8; font-size: 19px; font-weight: 900;
+  }
+  .resumeText { min-width: 0; }
+  .resumeText small { display: block; color: var(--teal); font-size: 8.5px; font-weight: 800; letter-spacing: .14em; }
+  .resumeText b { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 800; }
+  .resumeText span { display: block; margin-top: 2px; color: var(--muted); font-size: 9.5px; }
+  .resumeGo {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 36px; padding: 0 15px; margin-left: auto;
+    border: 0; border-radius: 999px; background: var(--teal-deep); color: #effff9;
+    font-size: 11px; font-weight: 800;
+    box-shadow: 0 8px 18px rgb(6 53 47 / .22);
+  }
+
+  /* Sections */
+  .block { margin-top: 20px; }
+  .blockHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 0 2px; }
+  .blockHead h3 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.02em; }
+  .blockHead a { color: var(--muted); font-size: 10px; font-weight: 600; text-decoration: none; }
+
+  .platforms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+  .platform {
+    position: relative; display: flex; flex-direction: column; justify-content: flex-end;
+    min-height: 84px; padding: 13px;
+    overflow: hidden; border-radius: 19px; color: #fff;
+    text-decoration: none;
+    box-shadow: var(--shadow-sm);
+  }
+  .platform::after {
+    position: absolute; inset: 0; content: "";
+    background-image: radial-gradient(rgb(255 255 255 / .18) .55px, transparent .55px);
+    background-size: 6px 6px; opacity: .3;
+    -webkit-mask-image: linear-gradient(20deg, #000, transparent 70%);
+    mask-image: linear-gradient(20deg, #000, transparent 70%);
+  }
+  .platform b { position: relative; z-index: 1; font-size: 16px; font-weight: 800; }
+  .platform small { position: relative; z-index: 1; margin-top: 3px; color: rgb(255 255 255 / .68); font-size: 9.5px; }
+  .pFlash { background: radial-gradient(120% 130% at 0% 0%, #1a8f7c, #063d36 70%); }
+  .pMrp { background: radial-gradient(120% 130% at 0% 0%, #d97745, #7a2117 72%); }
+  .pRetro { background: radial-gradient(120% 130% at 0% 0%, #8a63d8, #35206b 72%); }
+  .pHtml5 { background: radial-gradient(120% 130% at 0% 0%, #8cb63e, #2b4d1c 72%); }
+
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+  .cover {
+    position: relative; display: grid; place-items: center;
+    aspect-ratio: 1; overflow: hidden; border-radius: 19px;
+    box-shadow: var(--shadow-sm);
+  }
+  .cover::after {
+    position: absolute; inset: 0; content: "";
+    background-image: radial-gradient(rgb(255 255 255 / .18) .55px, transparent .55px);
+    background-size: 6px 6px; opacity: .35;
+  }
+  .cover .glyph {
+    position: relative; z-index: 1;
+    color: rgb(255 255 255 / .9); font-size: 52px; font-weight: 900; letter-spacing: -.06em;
+    text-shadow: 0 8px 22px rgb(0 0 0 / .3);
+  }
+  .cover .tag {
+    position: absolute; right: 8px; top: 8px; z-index: 2;
+    padding: 2px 7px; border-radius: 999px;
+    background: rgb(6 27 24 / .45); color: #f0fff9; font-size: 8px; font-weight: 700;
+  }
+  .c1 { background: radial-gradient(120% 120% at 25% 10%, #3a3b8f, #191232); }
+  .c2 { background: radial-gradient(120% 120% at 25% 10%, #6c5a20, #2a1f07); }
+  .c3 { background: radial-gradient(120% 120% at 25% 10%, #1c7f8c, #07333b); }
+  .cardName { margin: 7px 2px 0; overflow: hidden; font-size: 11.5px; font-weight: 750; white-space: nowrap; text-overflow: ellipsis; }
+  .cardMeta { margin: 2px 2px 0; color: var(--muted); font-size: 9px; }
+
+  .homeBar { width: 120px; height: 4px; margin: 12px auto 0; border-radius: 999px; background: rgb(20 32 27 / .18); }
+
+  @media (max-width: 920px) {
+    body { padding: 24px 12px 40px; }
+    .ipad { width: 100%; height: auto; aspect-ratio: 866 / 1144; padding: 10px; border-radius: 40px; }
+    .screen { grid-template-columns: 70px minmax(0, 1fr); gap: 14px; padding: 14px; border-radius: 30px; }
+    .railBrand { width: 38px; height: 38px; }
+    .railItem { font-size: 8px; }
+    .hero { grid-template-columns: 1fr; min-height: 260px; padding: 22px; }
+    .heroArt { display: none; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+  <header class="note">
+    <p class="kicker">TABLET / 竖屏 · 834 × 1112</p>
+    <h1>iPad 上的小潮霸王</h1>
+    <p>同一套设计语言：奶油纸底、玻璃质感、薄荷与金色点缀。平板不把手机底栏拉宽，也不照搬桌面 232px 文字 rail——侧栏收成 84px 图标栏，内容用 2×2 平台卡和 3 列推荐。</p>
+    <div class="chips">
+      <span>84px 图标 rail</span>
+      <span>2×2 平台卡</span>
+      <span>3 列内容</span>
+      <span>Hero 300px</span>
+      <span>继续游戏浮条</span>
+    </div>
+  </header>
+
+  <div class="ipad" role="img" aria-label="iPad 竖屏首页设计草稿">
+    <div class="screen">
+      <aside class="rail">
+        <a class="railBrand" href="#/home" aria-label="小潮霸王">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h16l-1.6-9.2-4.1 3.1L12 5.4l-2.3 6.5-4.1-3.1z"/><path d="M7 21h10"/></svg>
+        </a>
+        <nav class="railNav" aria-label="主导航">
+          <a class="railItem isActive" href="#/home" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>
+            <span>首页</span>
+          </a>
+          <a class="railItem" href="#/discover">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 4.9-5 2 2-4.9z"/></svg>
+            <span>发现</span>
+          </a>
+          <a class="railItem" href="#/library">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4.5 7.8 7.5 4.2 7.5-4.2M12 12v9"/></svg>
+            <span>游戏库</span>
+          </a>
+          <a class="railItem" href="#/me">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c.6-3.4 3.2-5.2 6.5-5.2s5.9 1.8 6.5 5.2"/></svg>
+            <span>我的</span>
+          </a>
+        </nav>
+        <div class="railFoot">
+          <a class="railInstall" href="#install" aria-label="装到桌面">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg>
+          </a>
+          <span class="railAvatar">潮</span>
+        </div>
+      </aside>
+
+      <div class="stage">
+        <header class="topbar">
+          <div>
+            <p class="date">12 月 16 日 · 周三</p>
+            <p class="greeting">晚上好，阿潮</p>
+          </div>
+          <div class="topActions">
+            <button class="iconBtn" type="button" aria-label="搜索">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+            </button>
+            <button class="iconBtn" type="button" aria-label="公告">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V10a6 6 0 0 1 12 0v6l1.5 2H4.5z"/><path d="M10 21h4"/></svg>
+            </button>
+            <span class="avatar">潮</span>
+          </div>
+        </header>
+
+        <section class="hero" aria-label="本周精选">
+          <div class="heroCopy">
+            <span class="eyebrow"><i></i>本周精选 · Flash</span>
+            <h2>黄金矿工</h2>
+            <p class="heroLead">放下钩子，抓住金块、钻石和宝物。经典 Flash 手感，打开就能玩。</p>
+            <div class="cta">
+              <button class="primary" type="button">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg>
+                开始游戏
+              </button>
+              <button class="ghost" type="button">加入收藏</button>
+            </div>
+            <div class="heroMeta"><span><b>4.8</b> 评分</span><span>约 8 分钟 / 局</span><span>自动存档</span></div>
+          </div>
+          <div class="heroArt" aria-hidden="true">
+            <div class="artFrame">
+              <span class="artBadge">Flash</span>
+              <svg viewBox="0 0 200 200" fill="none">
+                <circle cx="100" cy="100" r="74" fill="url(#pg)"/>
+                <path d="M62 28c0 78 30 116 78 116 26 0 42-20 42-46" stroke="#f4d58e" stroke-width="12" stroke-linecap="round"/>
+                <path d="M176 86l14 30-32-2z" fill="#f4d58e"/>
+                <g fill="#efc76f">
+                  <path d="m58 152 18-10 14 12-8 18-20-2z"/>
+                  <path d="m104 158 16-8 12 10-6 16-18-2z"/>
+                  <path d="m130 132 12-6 10 8-5 13-15-2z"/>
+                </g>
+                <defs><radialGradient id="pg" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#f4d58e" stop-opacity=".3"/><stop offset="1" stop-color="#f4d58e" stop-opacity="0"/></radialGradient></defs>
+              </svg>
+            </div>
+            <span class="floatingScore"><b>12</b> 今日最佳</span>
+          </div>
+          <div class="heroDots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+        </section>
+
+        <section class="resume" aria-label="继续游戏">
+          <span class="resumeArt">星</span>
+          <span class="resumeText">
+            <small>继续游戏</small>
+            <b>Star Catcher</b>
+            <span>上次玩到第 3 关 · 2 小时前</span>
+          </span>
+          <button class="resumeGo" type="button">继续 →</button>
+        </section>
+
+        <section class="block" aria-label="按平台浏览">
+          <div class="blockHead"><h3>按平台浏览</h3><a href="#/library">全部平台 →</a></div>
+          <div class="platforms">
+            <a class="platform pFlash" href="#/library/flash"><b>Flash</b><small>4 款 · 即点即玩</small></a>
+            <a class="platform pMrp" href="#/library/maopao"><b>冒泡</b><small>664 款 · 手机经典</small></a>
+            <a class="platform pRetro" href="#/library/libretro"><b>经典主机</b><small>1 款 · NES / GBA</small></a>
+            <a class="platform pHtml5" href="#/library/html5"><b>HTML5</b><small>1 款 · 现代浏览器</small></a>
+          </div>
+        </section>
+
+        <section class="block" aria-label="为你推荐">
+          <div class="blockHead"><h3>为你推荐</h3><a href="#/library">进入游戏库 →</a></div>
+          <div class="grid">
+            <a class="card" href="#"><div class="cover c1"><span class="tag">Flash</span><span class="glyph">果</span></div><div class="cardName">Fruit Madness</div><div class="cardMeta">Flash · 2 小时前玩过</div></a>
+            <a class="card" href="#"><div class="cover c2"><span class="tag">Flash</span><span class="glyph">星</span></div><div class="cardName">Star Catcher</div><div class="cardMeta">Flash · 62% 进度</div></a>
+            <a class="card" href="#"><div class="cover c3"><span class="tag">HTML5</span><span class="glyph">F</span></div><div class="cardName">像素计算器</div><div class="cardMeta">HTML5 · 轻量工具</div></a>
+          </div>
+        </section>
+
+        <span class="homeBar" aria-hidden="true"></span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

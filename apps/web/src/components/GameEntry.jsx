@@ -1,10 +1,11 @@
 import { Button, Card } from 'antd-mobile'
+import { AddOutline, CheckOutline } from 'antd-mobile-icons'
 import { useEffect, useRef, useState } from 'react'
 import { mrpBadges } from '../maopao.js'
 import { onlineFetch } from '../online.js'
 
 function initialFor(value) {
-  return (value || '?').trim().charAt(0).toUpperCase()
+  return (Array.from((value || '').trim())[0] || '?').toUpperCase()
 }
 
 const libraryArtworkClass = (game) => game.kind === 'maopao' ? 'cardIcon artworkFill' : 'cardIcon'
@@ -16,22 +17,26 @@ export function GameArtwork({ src, name, className = '' }) {
   const [failed, setFailed] = useState(null)
   return <span className={`gameArtwork ${className}`} aria-hidden="true">
     {src && src !== failed
-      ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
+      ? <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(src)} />
       : initialFor(name)}
   </span>
 }
 
 /** Show the first screenshot only once the original image has actually decoded. */
-function StoreScreenshot({ lookup, name }) {
+function StoreArtwork({ lookup, name, src }) {
+  const [screenshot, setScreenshot] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
+    if (src || !lookup) return
     const slot = ref.current
     const controller = new AbortController()
     let image
     let timer
     const cancel = () => {
       controller.abort()
-      if (image && !image.isConnected) image.removeAttribute('src')
+      if (image && !image.complete) image.removeAttribute('src')
     }
     async function load() {
       timer = setTimeout(cancel, 10_000)
@@ -48,7 +53,7 @@ function StoreScreenshot({ lookup, name }) {
         image.referrerPolicy = 'no-referrer'
         image.src = url.href
         await image.decode()
-        if (!controller.signal.aborted) slot.append(image)
+        if (!controller.signal.aborted) setScreenshot(url.href)
       } catch { /* No decodable screenshot: keep the initial. */ }
       finally { clearTimeout(timer) }
     }
@@ -63,12 +68,20 @@ function StoreScreenshot({ lookup, name }) {
       observer?.disconnect()
       clearTimeout(timer)
       cancel()
-      image?.remove()
     }
-  }, [lookup])
-  return <span className="gameArtwork flashCover" aria-hidden="true">
-    <span ref={ref} className="storeScreenshot" />
-    <span className="storeScreenshotFallback">{initialFor(name)}</span>
+  }, [lookup, src])
+  const hue = Array.from(name).reduce((hash, char) => (hash * 31 + char.codePointAt(0)) % 360, 0)
+  const initial = initialFor(name)
+  const url = !failed && (src || screenshot)
+  return <span className="storeCover" ref={ref} aria-hidden="true" style={{ '--hue': hue }}>
+    <span className="storeBackdrop">
+      {url && loaded ? <img src={url} alt="" referrerPolicy="no-referrer" /> : initial}
+    </span>
+    <span className="gameArtwork flashCover">
+      {(!url || !loaded) && initial}
+      {url && <img src={url} alt="" draggable={false} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
+    </span>
   </span>
 }
 
@@ -102,17 +115,18 @@ export function RecentGameEntry({ game, onOpen }) {
   </button>
 }
 
-export function StoreGameEntry({ title, metadata, action, cover }) {
+export function StoreGameEntry({ title, metadata, action, cover, size }) {
+  const { ready, downloading } = action
   return <Card className="storeCard" bodyClassName="storeCardBody">
-    {cover.lookup && !cover.src
-      ? <StoreScreenshot key={cover.lookup} lookup={cover.lookup} name={cover.fallback} />
-      : <GameArtwork className="flashCover" src={cover.src} name={cover.fallback} />}
+    <StoreArtwork key={cover.src || cover.lookup || title} src={cover.src} lookup={cover.lookup} name={cover.fallback} />
     <div className="storeInfo">
-      <h3 className="storeInfoTitle">{title}</h3>
-      <p className="storeInfoMeta">{metadata}</p>
+      <h3 className="storeInfoTitle" title={title}>{title}</h3>
+      <p className="storeInfoMeta">{downloading ? action.label : [metadata, formatSize(size)].filter(Boolean).join(' · ')}</p>
     </div>
-    <Button className="downloadButton" color="primary" size="small" type="button" onClick={action.onClick} disabled={action.disabled}>
-      {action.label}
+    <Button className="downloadButton" aria-label={action.label + ' · ' + title} title={action.label}
+      fill="none" size="small" type="button" onClick={action.onClick} disabled={action.disabled}>
+      <span className="uiVisuallyHidden">{action.label}</span>
+      {ready ? <CheckOutline aria-hidden="true" /> : <AddOutline aria-hidden="true" />}
     </Button>
   </Card>
 }

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>经典主机</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05080d; overflow: hidden; }
+  #game { width: 100%; height: 100%; }
+  #game .ejs_parent { width: 100% !important; height: 100% !important; }
+  #game canvas { image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<div id="game" aria-label="经典主机游戏"></div>
+<script>
+  var params = new URLSearchParams(location.search)
+  var game = params.get('game') || ''
+  var source = 'xiaochao-libretro'
+  var app = 'xiaochao-app'
+  var poll = 0
+  function post(type, payload) { window.parent.postMessage({ source: source, type: type, payload: payload }, '*') }
+  function bytesToBase64(bytes) {
+    var text = ''
+    for (var i = 0; i < bytes.length; i += 1) text += String.fromCharCode(bytes[i])
+    return btoa(text)
+  }
+  function base64ToBytes(value) {
+    var text = atob(value)
+    var bytes = new Uint8Array(text.length)
+    for (var i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i)
+    return bytes
+  }
+  function manager() { return window.EJS_emulator && window.EJS_emulator.gameManager }
+  function restore(payload) {
+    var machine = manager()
+    if (!machine) return
+    try {
+      if (payload && payload.sram && machine.getSaveFilePath) {
+        machine.FS.writeFile(machine.getSaveFilePath(), base64ToBytes(payload.sram))
+        machine.loadSaveFiles()
+      }
+      if (payload && payload.state && machine.loadState) {
+        try { machine.loadState(base64ToBytes(payload.state)) } catch (error) { console.warn('state restore failed', error) }
+      }
+    } catch (error) { console.warn('save restore failed', error) }
+  }
+  function sendSave() {
+    var machine = manager()
+    if (!machine) return
+    try {
+      machine.saveSaveFiles && machine.saveSaveFiles()
+      var sram = machine.getSaveFile(false)
+      if (sram && sram.length) post('sram', bytesToBase64(sram))
+    } catch (error) { /* the core may still be booting */ }
+  }
+  function sendState() {
+    var machine = manager()
+    if (!machine || !machine.getState) return
+    try { post('state', bytesToBase64(machine.getState())) } catch (error) { /* not ready */ }
+  }
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent || !event.data || event.data.source !== app) return
+    if (event.data.type === 'save-data') restore(event.data.payload || null)
+    if (event.data.type === 'save-now') { sendSave(); sendState() }
+  })
+  window.EJS_player = '#game'
+  window.EJS_core = /\.(gb|gbc|gba)$/i.test(game) ? 'mgba' : 'nes'
+  if (/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(game) && !game.includes('..')) {
+    window.EJS_gameUrl = '/libretro-games/' + encodeURIComponent(game)
+  }
+  window.EJS_pathtodata = '/emulatorjs/data/'
+  window.EJS_startOnLoaded = true
+  window.EJS_language = 'zh-CN'
+  window.EJS_onGameStart = function () {
+    post('ready')
+    if (!poll) poll = setInterval(sendSave, 1000)
+    // Give the core a moment after start before writing a restored save file/state.
+    window.setTimeout(function () { post('started') }, 300)
+  }
+</script>
+<script src="/emulatorjs/data/loader.js"></script>
+</body>
+</html>

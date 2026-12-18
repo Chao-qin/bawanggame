@@ -11,8 +11,11 @@ export const THEMES = [
   { id: 'dark', label: '夜潮' },
   { id: 'light', label: '晴滩' },
   { id: 'retro', label: '复古掌机' },
+  { id: 'amoled', label: '纯黑 AMOLED' },
+  { id: 'contrast', label: '高对比' },
 ]
 const LIGHT_QUERY = '(prefers-color-scheme: light)'
+const TRANSPARENCY_QUERY = '(prefers-reduced-transparency: reduce)'
 
 /** The player's choice. Saved storage wins; a window/parent flag is the fallback when storage is unavailable. */
 export function readTheme(win = window) {
@@ -39,10 +42,16 @@ export function resolveTheme(choice, win = window) {
   return choice === 'system' ? (win.matchMedia?.(LIGHT_QUERY).matches ? 'light' : 'dark') : choice
 }
 
+/** The system's "reduce transparency" preference is a hard floor: glass never overrides it. */
+export function prefersReducedTransparency(win = window) {
+  return Boolean(win.matchMedia?.(TRANSPARENCY_QUERY).matches)
+}
+
 export function applyTheme(win = window) {
   const root = win.document.documentElement
   root.dataset.appTheme = resolveTheme(readTheme(win), win)
-  root.dataset.glass = readGlass(win) ? 'on' : 'off'
+  // High contrast is deliberately opaque: glass over busy art is the thing it exists to remove.
+  root.dataset.glass = readTheme(win) === 'contrast' || prefersReducedTransparency(win) ? 'off' : (readGlass(win) ? 'on' : 'off')
   const color = win.getComputedStyle(root).getPropertyValue('--ui-background').trim()
   if (color) win.document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
 }
@@ -76,23 +85,29 @@ export function installTheme(win = window) {
   const refresh = () => applyTheme(win)
   const stored = (event) => { if (event.key === THEME_KEY || event.key === GLASS_KEY || event.key === null) refresh() }
   refresh()
+  const transparency = win.matchMedia?.(TRANSPARENCY_QUERY)
   win.addEventListener('storage', stored)
   media?.addEventListener?.('change', refresh)
+  transparency?.addEventListener?.('change', refresh)
   return () => {
     win.removeEventListener('storage', stored)
     media?.removeEventListener?.('change', refresh)
+    transparency?.removeEventListener?.('change', refresh)
   }
 }
 
 function subscribe(listener) {
   const media = window.matchMedia?.(LIGHT_QUERY)
+  const transparency = window.matchMedia?.(TRANSPARENCY_QUERY)
   window.addEventListener(THEME_EVENT, listener)
   window.addEventListener('storage', listener)
   media?.addEventListener?.('change', listener)
+  transparency?.addEventListener?.('change', listener)
   return () => {
     window.removeEventListener(THEME_EVENT, listener)
     window.removeEventListener('storage', listener)
     media?.removeEventListener?.('change', listener)
+    transparency?.removeEventListener?.('change', listener)
   }
 }
 

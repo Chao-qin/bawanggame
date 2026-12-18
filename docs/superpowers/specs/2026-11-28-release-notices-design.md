@@ -95,7 +95,7 @@ GitHub Releases ◄── ReleaseSync（启用后台时：启动 30 秒后一次
 
 ### 6.1 地址
 
-`VITE_NOTICES_URL`（构建时）：完整地址时请求该地址；`off` 关闭；为空或未设置时请求同源 `/api/notices`。与 `VITE_ANALYTICS_URL` 的规则一致。APK 发版流程用仓库变量 `NOTICES_URL`，未设置时默认 `https://frp-net.com:59352/api/notices`。
+`VITE_NOTICES_URL`（构建时）：完整地址时请求该地址；`off` 关闭；为空或未设置时请求同源 `/api/notices`。与 `VITE_ANALYTICS_URL` 的规则一致。APK 发版流程用仓库变量 `NOTICES_URL`，未设置时默认 `https://frp-net.com:59352/api/notices`（域名迁移后已改为 `https://bawanggame.asia/api/notices`，见 `docs/release.md`）。
 
 ### 6.2 检查时机
 

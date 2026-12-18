@@ -10,3 +10,10 @@ test('the list count sits with the title, not inside the action cluster', () => 
   assert.match(source, /className="listHeadingTitle"><h2>\{title\}<\/h2>\{count &&/)
   assert.equal(source.includes('listHeadingSide">{count'), false)
 })
+
+test('the library renders device-owned games instead of the remote catalogue', () => {
+  const source = read('./components/Library.jsx')
+  assert.doesNotMatch(source, /useServerGames/)
+  assert.match(source, /kind === 'flash' \? bundledFlashWithoutCopies\(localFlash\.games\)\.concat\(localFlash\.games\) : kind === 'j2me' \? javaGames : \[\]/)
+  assert.match(source, /for \(const game of local\.games\)/)
+})

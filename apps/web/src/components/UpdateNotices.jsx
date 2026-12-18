@@ -1,5 +1,5 @@
 import { Button, Modal, NoticeBar } from 'antd-mobile'
-import { GiftOutline, SoundOutline } from 'antd-mobile-icons'
+import { BellOutline, GiftOutline } from 'antd-mobile-icons'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
 import { usePopupOpen } from '../popup-open.js'
@@ -7,6 +7,7 @@ import { isEmbeddedHost } from '../online.js'
 import { cachedNotices, CHECK_INTERVAL_MS, hostDismissed, mergeDismissed, refreshNotices, rememberDismissed, resolveNoticesUrl, saveHostDismissed, selectNotices } from '../updates.js'
 import { browserStorage } from '../storage.js'
 import { StatusBanner } from './ListView.jsx'
+import { cleanReleaseText } from '../release-notes.js'
 import { Sheet } from './Sheet.jsx'
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || ''
@@ -29,7 +30,10 @@ function openExternal(url) {
   link.click()
 }
 
-const Body = ({ text }) => (text ? <div className="noticeBody">{text}</div> : null)
+const Body = ({ text }) => {
+  const clean = cleanReleaseText(text)
+  return clean ? <div className="noticeBody">{clean}</div> : null
+}
 
 function useNoticeIds(key, hostIds, saveHost) {
   const [ids, setIds] = useState(() => mergeDismissed(hostIds, readIds(key)))
@@ -101,16 +105,21 @@ export function useUpdateNotices(enabled) {
     if (popups.some(item => item.id === id)) dismiss(id)
     else if (!seen.has(id)) rememberRead(id)
   }
-  return { entries, popups, banners, seen, dismiss, markRead, status, retry: () => refresh.current?.() }
+  const markAllRead = () => {
+    for (const item of entries) if (!seen.has(item.id) && !popups.some((popup) => popup.id === item.id)) rememberRead(item.id)
+  }
+  return { entries, popups, banners, seen, dismiss, markRead, markAllRead, status, retry: () => refresh.current?.() }
 }
 
 export function NoticeCenter({ notices, open, onOpenChange }) {
-  const { entries, seen, status, markRead, retry } = notices
+  const { entries, seen, status, markRead, markAllRead, retry } = notices
   const [selectedId, setSelectedId] = useState(null)
+  const [filter, setFilter] = useState('all')
   const selected = open ? entries.find(item => item.id === selectedId) : null
   const detailHeading = useRef(null)
   const opener = useRef(null)
   const unread = entries.filter(item => !seen.has(item.id)).length
+  const shown = filter === 'unread' ? entries.filter((item) => !seen.has(item.id)) : entries
 
   useLayoutEffect(() => {
     if (selected) detailHeading.current?.focus()
@@ -139,7 +148,7 @@ export function NoticeCenter({ notices, open, onOpenChange }) {
         onOpenChange(true)
       }}
     >
-      <SoundOutline aria-hidden="true" />
+      <BellOutline aria-hidden="true" />
       {unread > 0 && <span className="headerNoticeBadge" aria-hidden="true">{unread}</span>}
     </Button>
     <Sheet open={open} label="公告" onClose={close}>
@@ -148,8 +157,15 @@ export function NoticeCenter({ notices, open, onOpenChange }) {
         <Button fill="none" onClick={close}>{selected ? '返回列表' : '关闭'}</Button>
       </header>
       <div hidden={Boolean(selected)}>
-        {entries.length > 0 ? <ul className="noticeCenterList">
-          {entries.map(item => <li key={item.id}>
+        <div className="noticeFilterRow">
+          <div className="noticeFilters" role="group" aria-label="公告筛选">
+            <button type="button" aria-pressed={filter === 'all'} className={filter === 'all' ? 'on' : ''} onClick={() => setFilter('all')}>全部</button>
+            <button type="button" aria-pressed={filter === 'unread'} className={filter === 'unread' ? 'on' : ''} onClick={() => setFilter('unread')}>未读 {unread ? `(${unread})` : ''}</button>
+          </div>
+          {unread > 0 && <Button size="mini" fill="none" onClick={markAllRead}>全部已读</Button>}
+        </div>
+        {shown.length > 0 ? <ul className="noticeCenterList">
+          {shown.map(item => <li key={item.id}>
             <Button fill="none" block onClick={(event) => {
               opener.current = event.currentTarget
               markRead(item.id)
@@ -159,7 +175,8 @@ export function NoticeCenter({ notices, open, onOpenChange }) {
               {!seen.has(item.id) && <small className="noticeUnread">未读</small>}
             </Button>
           </li>)}
-        </ul> : status === 'loading' ? <StatusBanner tone="loading">正在加载公告</StatusBanner>
+        </ul> : entries.length > 0 ? <p className="noticeCenterEmpty">没有未读公告</p>
+          : status === 'loading' ? <StatusBanner tone="loading">正在加载公告</StatusBanner>
           : status === 'error' ? <StatusBanner tone="error" onRetry={retry}>公告加载失败</StatusBanner>
             : <p className="noticeCenterEmpty">暂无公告</p>}
       </div>
@@ -199,7 +216,7 @@ export function UpdateNotices({ notices, popups: popupsAllowed }) {
       <Modal
         key={popup.id}
         visible
-        title={<span className="noticeTitle"><span className="noticeIcon" aria-hidden="true">{popup.kind === 'release' ? <GiftOutline /> : <SoundOutline />}</span>{popup.title}</span>}
+        title={<span className="noticeTitle"><span className="noticeIcon" aria-hidden="true">{popup.kind === 'release' ? <GiftOutline /> : <BellOutline />}</span>{popup.title}</span>}
         content={<Body text={popup.body} />}
         showCloseButton
         onClose={() => dismiss(popup.id)}

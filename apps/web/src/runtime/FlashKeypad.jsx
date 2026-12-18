@@ -11,7 +11,7 @@ const FLASH_KEYPAD_CLASSES = { base: 'flashKeypad', full: 'flashKeypadFull', lef
  * the keyboard key it carries, or the one the scheme set it to, through the input controller, which the player turns into
  * keyboard events; a key held by two fingers is released only when both lift.
  */
-export function FlashKeypad({ target, visible, layout, opacity, prefs, update }) {
+export function FlashKeypad({ input, target, visible, layout, opacity, prefs, update }) {
   // The controller source each finger's key pressed, so it releases the same one even if the scheme changes meanwhile.
   const held = useRef(new Map())
   const session = useContext(SchemeContext)
@@ -22,7 +22,7 @@ export function FlashKeypad({ target, visible, layout, opacity, prefs, update })
 
   useEffect(() => {
     const releaseAll = () => {
-      for (const [source, code] of held.current.values()) window.__XIAOCHAO_INPUT_CONTROLLER__?.release(source, code)
+      for (const [source, code] of held.current.values()) input?.release(source, code)
       held.current.clear()
     }
     document.addEventListener('fullscreenchange', releaseAll)
@@ -32,25 +32,24 @@ export function FlashKeypad({ target, visible, layout, opacity, prefs, update })
       document.removeEventListener('webkitfullscreenchange', releaseAll)
       releaseAll()
     }
-  }, [target])
+  }, [target, input])
 
   const transformLayout = useCallback((piece) => withKeyTargets(piece, keys, 'flash'), [keys])
   const keyDown = useCallback((unit, pointerId, event) => {
-    const controller = window.__XIAOCHAO_INPUT_CONTROLLER__
     const code = flashCodeOf(unit)
-    if (!target || !controller || !code) return
+    if (!target || !input || !code) return
     keyHaptic(event)
     if (!capturing.current) target.focus({ preventScroll: true })
     const id = `${pointerId}:${unit.id}`
     held.current.set(id, [`t9:${id}`, code])
-    controller.press(`t9:${id}`, code, screenKeyOf('flash', unit, code))
+    input.press(`t9:${id}`, code, screenKeyOf('flash', unit, code))
   }, [target])
   const keyUp = useCallback((unit, pointerId) => {
     const id = `${pointerId}:${unit.id}`
     const pressed = held.current.get(id)
     if (!pressed) return
     held.current.delete(id)
-    window.__XIAOCHAO_INPUT_CONTROLLER__?.release(...pressed)
+    input?.release(...pressed)
   }, [])
 
   if (!target || !visible) return null

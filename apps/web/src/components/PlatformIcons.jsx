@@ -55,3 +55,20 @@ export function JavaStoreIcon(props) {
     <path d="M13.9 11.7h.8a1.2 1.2 0 0 1 0 2.4h-.8" />
   </svg>
 }
+
+export function LibretroGameIcon(props) {
+  return <svg {...base} {...props}>
+    <path d="M7.2 8.4h9.6a4 4 0 0 1 3.9 3.1l.8 4.1a2.2 2.2 0 0 1-3.8 1.9l-1.4-1.4H7.7l-1.4 1.4a2.2 2.2 0 0 1-3.8-1.9l.8-4.1a4 4 0 0 1 3.9-3.1Z" />
+    <path d="M8.2 11.4v3.2M6.6 13h3.2" />
+    <circle cx="15.9" cy="12.2" r=".8" fill="currentColor" stroke="none" />
+    <circle cx="17.7" cy="14" r=".8" fill="currentColor" stroke="none" />
+  </svg>
+}
+
+export function Html5GameIcon(props) {
+  return <svg {...base} {...props}>
+    <rect x="3.2" y="4.4" width="17.6" height="15.2" rx="2.6" />
+    <path d="m10 9.1 4.8 2.9-4.8 2.9V9.1Z" />
+    <path d="M3.6 7.6h16.8" />
+  </svg>
+}

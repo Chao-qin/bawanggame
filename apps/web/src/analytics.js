@@ -1,5 +1,6 @@
 import { randomId } from './localFlash.js'
 import { browserStorage } from './storage.js'
+import { PRIVACY_EVENT, readAnalytics } from './privacy.js'
 
 // Anonymous usage reporting: how many devices use the app, which games they play and for how long.
 // The device is known by a random id (the app host's id in the APK, a browser-stored one on the web);
@@ -51,7 +52,7 @@ function readQueue(storage) {
 }
 
 // `now` stamps events; play time is measured on `elapsed`, a monotonic clock a device time change does not move.
-export function createAnalytics({ endpoint, win = window, now = Date.now, elapsed = () => win.performance.now(), heartbeatMs = HEARTBEAT_MS }) {
+export function createAnalytics({ endpoint, win = window, now = Date.now, elapsed = () => win.performance.now(), heartbeatMs = HEARTBEAT_MS, allow = () => true }) {
   let identity = null
   const sessionId = randomId()
   const storage = browserStorage('localStorage', win)
@@ -62,6 +63,7 @@ export function createAnalytics({ endpoint, win = window, now = Date.now, elapse
   let play = null
   // Every event of this page load carries the next seq; the server ends a session (and its play) whose events stop.
   let seq = 0
+  const enabled = () => { try { return Boolean(allow()) } catch { return false } }
 
   const visible = () => hostActive && win.document?.visibilityState !== 'hidden'
   const save = () => writeStorage(storage, QUEUE_KEY, queue.length ? JSON.stringify(queue) : null)
@@ -71,6 +73,7 @@ export function createAnalytics({ endpoint, win = window, now = Date.now, elapse
   const ready = () => (identity ??= deviceIdentity(win)) !== null
 
   function track(type, fields = {}) {
+    if (!enabled()) return
     queue.push({ id: randomId(), type, ts: now(), session_id: sessionId, seq: ++seq, ...fields })
     if (queue.length > MAX_QUEUE) queue = queue.slice(-MAX_QUEUE)
     save()
@@ -101,6 +104,7 @@ export function createAnalytics({ endpoint, win = window, now = Date.now, elapse
   }
 
   async function flush() {
+    if (!enabled()) { if (queue.length) { queue = []; save() } return }
     if (sending || !queue.length || !ready()) return
     const batch = nextBatch()
     if (!batch.length) return
@@ -194,6 +198,7 @@ export function createAnalytics({ endpoint, win = window, now = Date.now, elapse
   }
 
   function startPlay(game) {
+    if (!enabled()) return () => {}
     endPlay()
     play = {
       id: randomId(),
@@ -228,11 +233,17 @@ export function createAnalytics({ endpoint, win = window, now = Date.now, elapse
   }
 
   function reportError(error) {
+    if (!enabled()) return
     track('client_error', { ...(play ? playFields() : {}), error })
     flush()
   }
 
-  return { start, startPlay, flush, reportError }
+  function discard() {
+    queue = []
+    save()
+  }
+
+  return { start, startPlay, flush, reportError, discard }
 }
 
 let installed = null
@@ -240,8 +251,10 @@ let installed = null
 /** Starts reporting to `endpoint`; without an endpoint nothing is collected or stored. */
 export function installAnalytics(endpoint) {
   if (installed || !endpoint) return
-  installed = createAnalytics({ endpoint })
+  installed = createAnalytics({ endpoint, allow: () => readAnalytics() })
   installed.start()
+  // Turning reporting off also erases what was queued for the next send.
+  window.addEventListener(PRIVACY_EVENT, () => { if (!readAnalytics()) installed?.discard() })
 }
 
 /** Marks `game` as being played until the returned function is called. */
