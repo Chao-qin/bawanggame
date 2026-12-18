@@ -2116,3 +2116,99 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusDiscover .storePageDiscovery .storeMasonry .storeInfo { padding: 9px 9px 1px; }
   .bplusDiscover .storePageDiscovery .storeMasonry .storeCard .downloadButton { min-height: 34px; margin: 7px 8px 8px; }
 }
+
+/* Mobile storefront: keep the catalogue in the foreground and let covers carry the visual weight. */
+@media (max-width: 767px) {
+  .appShell.bplus.is-discover-page .bplusDiscover { gap: 12px; }
+  .appShell.bplus.is-discover-page .bplusDiscover .bplusHero { min-height: 0; }
+  .appShell.bplus.is-discover-page .bplusCarousel { --recommendation-height: clamp(184px, 48vw, 204px); }
+  .appShell.bplus.is-discover-page .bplusCarouselViewport { border-radius: 22px; }
+  .appShell.bplus.is-discover-page .bplusCarousel .bplusHero { padding: 14px 15px 38px; }
+  .appShell.bplus.is-discover-page .bplusHeroBody { gap: 5px; }
+  .appShell.bplus.is-discover-page .bplusHeroTitle { font-size: clamp(23px, 6.2vw, 27px); }
+  .appShell.bplus.is-discover-page .bplusHeroArt { width: 72px; height: 72px; border-radius: 20px; }
+  .appShell.bplus.is-discover-page .bplusCarouselDots button { width: 38px; height: 38px; }
+
+  .bplusDiscoverStoreTabs {
+    display: flex;
+    gap: 22px;
+    margin: 0 0 12px;
+    padding: 0 4px;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 68%, transparent);
+    border-radius: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bplusDiscoverStoreTabs button {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    min-width: 60px;
+    min-height: 42px;
+    padding: 0 2px 9px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ui-muted);
+  }
+  .bplusDiscoverStoreTabs button > span { font-size: 14px; }
+  .bplusDiscoverStoreTabs button > small { display: none; }
+  .bplusDiscoverStoreTabs button.isActive {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ui-accent);
+  }
+  .bplusDiscoverStoreTabs button.isActive::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--ui-accent);
+    content: "";
+  }
+  .bplusDiscoverStoreTabs button:active { transform: none; }
+
+  .bplusDiscover .storePageDiscovery .storeHead { margin-bottom: 12px; }
+  .bplusDiscover .storePageDiscovery .storeHeadRow { gap: 8px; margin-bottom: 9px; }
+  .bplusDiscover .storePageDiscovery .storeHeadTitle { min-width: 0; gap: 7px; }
+  .bplusDiscover .storePageDiscovery .storeHeadTitle h2 { font-size: 16px; white-space: nowrap; }
+  .bplusDiscover .storePageDiscovery .storeHeadCount { padding: 3px 8px; font-size: 10px; white-space: nowrap; }
+  .bplusDiscover .storePageDiscovery .storeHeadActions { gap: 4px; }
+  .bplusDiscover .storePageDiscovery .storeHeadActions .adm-button { min-height: 34px; padding-inline: 9px; font-size: 11px; }
+  .bplusDiscover .storePageDiscovery .storeHeadSearch {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .bplusDiscover .storePageDiscovery .storeHeadSearch .search { min-height: 44px; border-radius: 13px; }
+  .bplusDiscover .storePageDiscovery .storeHeadSearch .storeSearchSubmit { min-width: 58px; min-height: 44px; padding-inline: 12px; border-radius: 13px; }
+
+  .bplusDiscover .storePageDiscovery .storeMasonry .storeCard.adm-card {
+    margin-bottom: 12px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .bplusDiscover .storePageDiscovery .storeMasonry .storeCard .gameArtwork,
+  .bplusDiscover .storePageDiscovery .storeMasonry .storeCard .flashCover {
+    overflow: hidden;
+    border-radius: 17px;
+    box-shadow: 0 5px 16px rgb(38 43 34 / .09);
+  }
+  .bplusDiscover .storePageDiscovery .storeMasonry .storeInfo { gap: 3px; padding: 8px 1px 0; }
+  .bplusDiscover .storePageDiscovery .storeMasonry .storeInfoTitle { font-size: 13px; font-weight: 750; line-height: 1.35; }
+  .bplusDiscover .storePageDiscovery .storeMasonry .storeInfoMeta { font-size: 11px; }
+  .bplusDiscover .storePageDiscovery .storeMasonry .storeCard .downloadButton { margin: 7px 0 0; }
+}
