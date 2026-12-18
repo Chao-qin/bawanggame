@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile'
-import { ArrowsAltOutline, LeftOutline, SearchOutline, SetOutline, ShrinkOutline } from 'antd-mobile-icons'
+import { ArrowsAltOutline, LeftOutline, SetOutline, ShrinkOutline } from 'antd-mobile-icons'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { prefetchServerGames } from './lobby-data.js'
@@ -1418,20 +1418,9 @@ export default function App() {
           </div>}
           {discoverPage && <h1 className="storePageTitle">游戏商城</h1>}
           <div className="bplusHeaderCluster">
-            <button type="button" className="bplusTopSearch" onClick={() => navigate('/search')} aria-label="搜索游戏">
-              <SearchOutline />
-              <span>搜索游戏、厂商</span>
-              <kbd>⌘ K</kbd>
-            </button>
             <div className="headerActions" role="group" aria-label="快捷操作">
-              <Button className="headerAction bplusSearchIcon" fill="none" onClick={() => navigate('/search')} aria-label="搜索游戏">
-                <SearchOutline />
-              </Button>
               <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
             </div>
-            <button type="button" className="bplusHeaderAvatar" onClick={() => navigate('/me')} aria-label="我的">
-              <PlayerAvatar id={profile.avatar} size={40} />
-            </button>
           </div>
         </div>
       </header>
@@ -1462,7 +1451,7 @@ export default function App() {
       <main ref={mainRef} className="main" tabIndex={-1} inert={subPageOpen ? '' : undefined} onScroll={keepScroll}>
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
-          {discoverPage && <BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} onSelect={(id) => navigate('/' + id)} onInstall={installApp} />}
+          {discoverPage && <BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} />}
           {circlePage && <CirclePage />}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 

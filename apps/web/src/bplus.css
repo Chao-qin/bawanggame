@@ -1001,7 +1001,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 @media (min-width: 768px) {
   .appShell.bplus .bplusInstallCard { display: none; }
 }
-.bplusGreeting, .bplusRailFoot, .bplusHeaderAvatar { display: none; }
+.bplusGreeting, .bplusRailFoot { display: none; }
 .bplusGreetingDate { margin: 0 0 8px; color: var(--ui-muted); font-size: 10.5px; font-weight: 700; letter-spacing: .2em; }
 .bplusGreeting { min-width: 0; }
 .bplusGreetingTitle {
@@ -1016,22 +1016,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 .bplusHeaderCluster { display: flex; align-items: center; gap: 10px; }
 .bplusHeaderCluster .headerActions { order: 0; }
-.bplusTopSearch { display: none; }
-.bplusHeaderAvatar {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-/* The button is the avatar: the drawing scales to it instead of overflowing a smaller box (a 40px drawing in a 36px
-   button was clipped from the top-left and read as off-centre). */
-.bplusHeaderAvatar .playerAvatar { width: 100%; height: 100%; }
 .bplusRailInstall {
   display: flex; align-items: center; gap: 10px;
   width: 100%; padding: 12px;
@@ -1066,17 +1050,11 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusRailUserText b { display: block; overflow: hidden; font-size: 12.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .bplusRailUserText small { display: block; margin-top: 2px; overflow: hidden; color: var(--ui-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .bplusRailChev { margin-left: auto; color: var(--ui-muted); font-size: 16px; }
-.bplusHeaderAvatar.tone-teal,
 .bplusRailAvatar.tone-teal { background: linear-gradient(145deg, #0d5b5b, #063033); color: #eafff9; }
-.bplusHeaderAvatar.tone-coral,
 .bplusRailAvatar.tone-coral { background: linear-gradient(145deg, #d9552f, #451b14); color: #fff; }
-.bplusHeaderAvatar.tone-violet,
 .bplusRailAvatar.tone-violet { background: linear-gradient(145deg, #7d49c7, #241338); color: #fff; }
-.bplusHeaderAvatar.tone-lime,
 .bplusRailAvatar.tone-lime { background: linear-gradient(145deg, #719d38, #1c2a12); color: #fff; }
-.bplusHeaderAvatar.tone-rose,
 .bplusRailAvatar.tone-rose { background: linear-gradient(145deg, #c84478, #361020); color: #fff; }
-.bplusHeaderAvatar.tone-amber,
 .bplusRailAvatar.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); color: #fff; }
 
 /* Tablet: an 84px icon rail, 2×2 platform tiles and three covers per row. */
@@ -1124,7 +1102,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .bplusGreetingDate { font-size: 9.5px; }
   .appShell.bplus .bplusGreetingTitle { font-size: 23px; }
   .appShell.bplus .bplusHeaderCluster { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin-top: 16px; }
-  .bplusHeaderAvatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 14px; }
   .appShell.bplus .main {
     grid-column: 2;
     grid-row: 2 / 4;
@@ -1287,41 +1264,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     margin-top: 26px;
     margin-right: var(--ui-scrollbar);
   }
-  .appShell.bplus .bplusTopSearch {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: clamp(200px, 22vw, 286px);
-    height: 44px;
-    padding: 0 12px 0 14px;
-    border: 1px solid var(--ui-border);
-    border-radius: 999px;
-    background: var(--ui-surface);
-    color: var(--ui-muted);
-    cursor: pointer;
-    box-shadow: var(--ui-shadow-1, 0 8px 22px rgb(31 45 38 / .08));
-  }
-  .appShell.bplus .bplusTopSearch svg { width: 17px; height: 17px; flex: none; }
-  .appShell.bplus .bplusTopSearch span {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12.5px;
-    text-align: left;
-  }
-  .appShell.bplus .bplusTopSearch kbd {
-    flex: none;
-    padding: 3px 6px;
-    border: 1px solid var(--ui-border);
-    border-radius: 6px;
-    background: var(--ui-raised);
-    font-size: 9.5px;
-    font-family: inherit;
-  }
-  .appShell.bplus .headerActions .bplusSearchIcon { display: none; }
-  .bplusHeaderAvatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
   .appShell.bplus .main {
     grid-column: 2;
     grid-row: 2 / 4;
@@ -1623,7 +1565,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .headerActions { border-radius: 12px; }
   .appShell.bplus .headerActions .headerAction.headerAction { width: 38px; min-height: 38px; }
   .appShell.bplus .headerAction svg { width: 18px; height: 18px; }
-  .appShell.bplus .bplusHeaderAvatar { width: 36px; height: 36px; }
   .appShell.bplus .bplusHeaderCluster { gap: 6px; }
   /* 游戏库 keeps its raised hit area in the cradle, but the icon itself stays unfilled so it does not add a second
      coloured surface to the bottom bar. */
@@ -1904,9 +1845,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 
 /* Storefront. Keep the page controls above the swipeable catalog. */
 .appShell.bplus.is-discover-page .main { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
-.appShell.bplus.is-discover-page .bplusTopSearch,
-.appShell.bplus.is-discover-page .headerActions .bplusSearchIcon,
-.appShell.bplus.is-discover-page .bplusHeaderAvatar { display: none !important; }
 @media (max-width: 767px), (max-height: 599px) {
   .storePageTitle { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -1930,23 +1868,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusDiscover .bplusHeroArt { width: 72px; height: 72px; border-radius: 22%; font-size: 36px; }
 .bplusDiscover .bplusCarouselDots button { width: 36px; height: 36px; }
 .bplusDiscover .bplusHeroCta { background: #f6fffc; color: #14202b; border: none; height: 37px; font-size: 13px; }
-.storeShortcuts { display: flex; justify-content: space-evenly; }
-.storeShortcuts button {
-  position: relative;
-  display: flex;
-  flex: 1 0 auto;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  border: 0;
-  padding: 0;
-  color: var(--ui-text);
-  background: none;
-  font: 600 13px/1 var(--ui-display-font, system-ui);
-}
-.storeShortcuts button + button::before { content: ""; position: absolute; left: 0; height: 14px; width: 1px; background: var(--ui-border); }
-.storeShortcuts svg { font-size: 18px; width: 18px; height: 18px; color: var(--ui-accent); }
 .bplusDiscoverCatalog { position: relative; --tabs-width: 128px; --head-height: 44px; }
 .bplusDiscoverStoreTabs {
   position: absolute;
@@ -2042,7 +1963,22 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   width: 100%;
   gap: var(--store-gap);
 }
-.storeMasonry .skeletonCard > .skeletonArtwork { aspect-ratio: 1.4; }
+
+.storeMasonry .skeletonCard {
+  position: absolute;
+  width: calc((100% + var(--store-gap)) / var(--store-columns) - var(--store-gap));
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--ui-surface);
+}
+.storeMasonry .skeletonCard > .skeletonArtwork { width: 100%; height: auto; aspect-ratio: 1.42; border-radius: 0; }
+.storeMasonry .skeletonCard:nth-child(7n+1) > .skeletonArtwork { aspect-ratio: 1.18; }
+.storeMasonry .skeletonCard:nth-child(7n+2) > .skeletonArtwork, .storeMasonry .skeletonCard:nth-child(7n+4) > .skeletonArtwork { aspect-ratio: 1.68; }
+.storeMasonry .skeletonCard:nth-child(7n+5) > .skeletonArtwork { aspect-ratio: 1.06; }
+.storeMasonry .skeletonCard:nth-child(7n+6) > .skeletonArtwork { aspect-ratio: 1.56; }
+.storeMasonry .skeletonCard:nth-child(7n) > .skeletonArtwork { aspect-ratio: 1.24; }
+.storeMasonry .skeletonCard > span { min-height: 56px; box-sizing: border-box; padding: 9px 55px 10px 11px; gap: 5px; align-content: center; }
+
 .storeMasonry .storeCard.adm-card {
   position: absolute;
   width: calc((100% + var(--store-gap)) / var(--store-columns) - var(--store-gap));
@@ -2167,7 +2103,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 }
 @media (min-width: 768px) and (min-height: 600px) {
   .storePageTitle { display: block; grid-area: 1 / 2; align-self: center; margin: 0; font-size: 23px; }
-  .storeShortcuts { display: none; }
   .appShell.bplus .bplusDiscover { gap: 12px; }
 }
 @media (min-width: 960px) {

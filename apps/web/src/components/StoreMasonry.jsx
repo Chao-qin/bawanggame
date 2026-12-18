@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { packStoreCards } from '../store-masonry.js'
 
-export function StoreMasonry({ className, children }) {
+export function StoreMasonry({ className, children, ...props }) {
   const grid = useRef(null)
   useLayoutEffect(() => {
     const wall = grid.current
@@ -40,5 +40,5 @@ export function StoreMasonry({ className, children }) {
       cancelAnimationFrame(frame)
     }
   }, [children])
-  return <div className={className} ref={grid}>{children}</div>
+  return <div className={className} ref={grid} {...props}>{children}</div>
 }

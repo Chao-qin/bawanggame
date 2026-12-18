@@ -16,7 +16,6 @@ import { playtimeFor } from '../playtime.js'
 import { buildDailyCard, saveShareCard } from '../share-card.js'
 import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 import { Text } from './Text.js'
-import { StoreShortcuts } from './BPlusNav.jsx'
 import { InstallGuideCard } from './InstallGuideCard.jsx'
 import { WeeklyChallengeCard } from './WeeklyChallengeCard.jsx'
 import { FlashStore, JavaStore } from './Stores.jsx'
@@ -394,7 +393,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 }
 
 /** Keep each store mounted after its first visit so filters and loaded pages survive swipes. */
-export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay, onSelect, onInstall }) {
+export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay }) {
   const [storeTab, setStoreTab] = useState(initialStore === 'store' ? 'store' : 'flash-store')
   const [visitedStores, setVisitedStores] = useState(() => new Set([initialStore === 'store' ? 'store' : 'flash-store']))
   const [storeViewportRef, storeSwiper] = useEmblaCarousel({
@@ -472,7 +471,6 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
   }, [games, featuredFlash])
   return <div className="bplusHome bplusDiscover">
     {discoverSlides.length > 0 && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
-    <StoreShortcuts onSelect={onSelect} onInstall={onInstall} />
     <section className="bplusDiscoverCatalog" aria-label="在线游戏商城">
       <div className="bplusDiscoverStoreTabs" role="tablist" aria-label="游戏平台" onKeyDown={onStoreTabKeyDown}>
         <button type="button" role="tab" tabIndex={storeTab === 'flash-store' ? 0 : -1} aria-selected={storeTab === 'flash-store'} className={storeTab === 'flash-store' ? 'isActive' : ''} onClick={() => selectStore('flash-store')}>

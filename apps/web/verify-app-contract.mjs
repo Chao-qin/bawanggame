@@ -161,7 +161,7 @@ try {
   // ENTRY-4: the browser keeps its PWA affordances. The add-shortcut entry is hidden for now, replaced by the app download.
   await mobilePage()
   const browserActions = await evaluate(HEADER_ACTION_NAMES)
-  check('ENTRY-4 browser keeps the header to search and notices', browserActions.length === 2 && browserActions.includes('搜索游戏') && !browserActions.includes('添加到桌面'), browserActions)
+  check('ENTRY-4 browser keeps only notices in the header', browserActions.length === 1 && browserActions[0].startsWith('公告'), browserActions)
   await load('#/me')
   await waitFor(`document.querySelector('.settingsPage')`, 'the profile page')
   const downloadEntry = await evaluate(`document.body.innerText.includes('下载手机 App')`)

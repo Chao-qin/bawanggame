@@ -42,11 +42,11 @@ function ListState({ kind, title, hint, action }) {
   </div>
 }
 
-function ListSkeleton({ grid }) {
-  return <div className={grid} role="status" aria-label="正在加载">
+function ListSkeleton({ grid, Grid }) {
+  return <Grid className={grid} role="status" aria-label="正在加载">
     {/* The artwork slot reuses .gameArtwork so its responsive size matches the real card at every breakpoint. */}
     {Array.from({ length: 12 }, (_, index) => <div key={index} className="skeletonCard" aria-hidden="true"><i className="gameArtwork skeletonArtwork" /><span><i /><i /></span></div>)}
-  </div>
+  </Grid>
 }
 
 /** The bottom of an infinite list: a sentinel that asks for the next chunk as it comes into view. A failed chunk stays
@@ -166,7 +166,7 @@ export function ListView({ grid = 'gameGrid', Grid = 'div', loading, error, offl
   const status = listStatus({ offline, loading, error, shown: items.length, total })
   return <div ref={root} className="listView" aria-busy={loading || loadingMore || undefined}>
     {error && status !== 'error' && <StatusBanner tone="error" onRetry={onRetry}>{error}</StatusBanner>}
-    {status === 'loading' && <ListSkeleton grid={grid} />}
+    {status === 'loading' && <ListSkeleton grid={grid} Grid={Grid} />}
     {status === 'error' && <ListState kind="error" title="加载失败" hint={error} action={{ label: '重试', onClick: onRetry }} />}
     {status === 'offline' && <ListState kind="offline" title="当前环境无法访问在线商城" hint="请更新到最新安装包后重试。" />}
     {status === 'empty' && <ListState kind="empty" {...empty} />}

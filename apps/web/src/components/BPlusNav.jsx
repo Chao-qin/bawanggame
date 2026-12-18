@@ -1,4 +1,4 @@
-import { DownlandOutline, SetOutline } from 'antd-mobile-icons'
+import { SetOutline } from 'antd-mobile-icons'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { navShapePath } from './nav-shape.js'
 
@@ -76,15 +76,6 @@ const EXTRAS = [
   { id: 'saves', label: '存档中心', Icon: SaveIcon },
   { id: 'settings', label: '设置', Icon: SetOutline },
 ]
-
-export function StoreShortcuts({ onSelect, onInstall }) {
-  return <nav className="storeShortcuts" aria-label="常用工具">
-    {EXTRAS.map(({ id, label, Icon }) => <button key={id} type="button" onClick={() => onSelect(id)}>
-      <Icon aria-hidden="true" />{label}
-    </button>)}
-    <button type="button" onClick={onInstall}><DownlandOutline aria-hidden="true" />装到桌面</button>
-  </nav>
-}
 
 /** B+ primary navigation: four destinations, glass bar, one active mint item. */
 export function BPlusNav({ active = 'home', onSelect }) {
