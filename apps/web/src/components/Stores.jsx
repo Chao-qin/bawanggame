@@ -1,4 +1,5 @@
 import { Button, Input, TextArea } from 'antd-mobile'
+import { LinkOutline, RedoOutline, SearchOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchArtwork, validArtwork } from '../artwork.js'
 import { bundledFlashForStoreCode } from '../flash-games.js'
@@ -20,6 +21,7 @@ import { FilePicker } from './FilePicker.jsx'
 import { StoreGameEntry } from './GameEntry.jsx'
 import { ListView, SearchField, StatusBanner } from './ListView.jsx'
 import { PickerSelect } from './PickerSelect.jsx'
+import { StoreMasonry } from './StoreMasonry.jsx'
 import { Sheet } from './Sheet.jsx'
 
 /** A store's search, remembered, and the part of its catalogue it asks for. `onAdopt`: the store was opened
@@ -60,7 +62,7 @@ function useStoreSearch(id, request, onAdopt) {
 
 /** The one page every store uses: heading, search row (`filters` beside it), what just happened, the games. `installed`:
  *  the games of this device it compares with ({ error, refresh }), read again along with the catalogue. */
-function StorePage({ id, text, refresher, store, installed, filters, filterKey = '', onClearFilters, actions, message, layout, children }) {
+function StorePage({ id, refresher, store, installed, filters, filterKey = '', onClearFilters, actions, message, layout, children }) {
   const { catalog, appliedQuery, query, setQuery, search } = store
   const { pages, total } = catalog
   const refresh = async () => (await Promise.all([catalog.refresh(), installed.refresh()])).every(Boolean)
@@ -69,28 +71,19 @@ function StorePage({ id, text, refresher, store, installed, filters, filterKey =
     : total != null ? `共 ${total.toLocaleString()} 款` : `共 ${pages} 页`
   return <section className={`storePage${layout === 'masonry' ? ' storePageDiscovery' : ''}`}>
     <header className="storeHead">
-      <div className="storeHeadRow">
-        <div className="storeHeadTitle">
-          <h2>{TAB_NAMES[id]}</h2>
-          {count && <span className="storeHeadCount" role="status">{count}</span>}
-        </div>
-        <div className="storeHeadActions">
-          {actions}
-          {!catalog.offline && <Button size="small" fill="outline" onClick={refresh}>刷新</Button>}
-        </div>
-      </div>
-      {text && <p className="storeHeadNote">{text}</p>}
-      {!catalog.offline && <form className={`storeHeadSearch${filters ? ' hasFilters' : ''}`} onSubmit={(event) => { event.preventDefault(); search(query) }}>
-        <SearchField placeholder="搜索游戏" value={query} onChange={setQuery} onSearch={search} onClear={() => search('')} />
-        <div className="storeSearchRow">
-          {filters}
-          <Button className="storeSearchSubmit" size="small" fill="outline" type="submit">搜索</Button>
-        </div>
-      </form>}
+      <span className="storeHeadCount" role="status">{count}</span>
+      <form className="storeHeadSearch" onSubmit={(event) => { event.preventDefault(); search(query) }}>
+        {!catalog.offline && <SearchField placeholder={id === 'store' ? '搜索 Java 游戏' : '搜索 Flash 游戏'}
+          searchIcon={<button type="submit" className="storeSearchSubmit" aria-label="搜索"><SearchOutline /></button>}
+          value={query} onChange={setQuery} onSearch={search} onClear={() => search('')} />}
+        {!catalog.offline && filters}
+        {actions}
+        {!catalog.offline && <button type="button" className="storeRefresh" aria-label="刷新" title="刷新" onClick={refresh}><RedoOutline /></button>}
+      </form>
     </header>
     {installed.error && <StatusBanner tone="error" onRetry={installed.refresh}>{installed.error}</StatusBanner>}
     {message && <StatusBanner tone={message.failed ? 'error' : 'success'}>{message.text}</StatusBanner>}
-    <ListView grid={`storeGrid${layout === 'masonry' ? ' storeMasonry' : ''}`} loading={catalog.loading} error={catalog.error} offline={catalog.offline} onRetry={catalog.refresh}
+    <ListView Grid={layout === 'masonry' ? StoreMasonry : undefined} grid={`storeGrid${layout === 'masonry' ? ' storeMasonry' : ''}`} loading={catalog.loading} error={catalog.error} offline={catalog.offline} onRetry={catalog.refresh}
       items={catalog.games} total={total ?? undefined} resetKey={`${appliedQuery}|${filterKey}`}
       hasMore={catalog.hasMore} loadingMore={catalog.loadingMore} moreError={catalog.moreError}
       onLoadMore={() => catalog.loadMore()} onRetryMore={() => catalog.loadMore(true)} endText="没有更多了"
@@ -105,7 +98,10 @@ function StorePage({ id, text, refresher, store, installed, filters, filterKey =
 // The app's host answers once the whole file is saved, within its own two minutes (online.js).
 const HOST_DOWNLOAD_MS = 130_000
 
-const addLabel = (busy, added, job) => (busy ? (job?.total ? `下载中 ${percentOf(job)}%` : '下载中…') : added ? '已加入' : '加入库')
+function installStatus(downloading, added, job, bundled = false) {
+  const label = bundled ? '已内置' : downloading ? (job?.total ? `下载中 ${percentOf(job)}%` : '下载中…') : added ? '已加入' : '加入库'
+  return { label, downloading, ready: !downloading && (bundled || added) }
+}
 
 /** 「直链添加」: a web game from an address the player has. */
 function DirectLinkSheet({ visible, onClose, onAdded, onFailed, onBuiltIn }) {
@@ -186,7 +182,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
   const [message, setMessage] = useState(null)
   const [linking, setLinking] = useState(false)
   const addedKeys = useMemo(() => new Set(local.games.map((game) => game.dedupeKey)), [local.games])
-  const isAdded = (game) => Boolean(bundledFlashForStoreCode(game.code)) || addedKeys.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
+  const isAdded = (game) => addedKeys.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
   useEffect(() => { if (!active) setLinking(false) }, [active])
 
   async function download(game) {
@@ -245,12 +241,18 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
   }
 
   return <>
-    <StorePage id="flash-store" text={layout === 'masonry' ? '' : '从在线目录挑选 Flash 小游戏，加入本机库。'} refresher={refresher} store={store} layout={layout}
+    <StorePage id="flash-store" refresher={refresher} store={store} layout={layout}
       message={message} installed={local}
-      actions={<Button size="small" fill="outline" onClick={() => setLinking(true)}>直链添加</Button>}>
-      {(game) => <StoreGameEntry key={game.code}
-        cover={{ src: game.coverUrl, fallback: game.name }} title={game.name} metadata="Flash 小游戏"
-        action={{ onClick: () => download(game), disabled: busy !== '' || local.loading || Boolean(bundledFlashForStoreCode(game.code)), label: bundledFlashForStoreCode(game.code) ? '已内置' : addLabel(busy === game.code, isAdded(game), jobs.find((job) => job.id === `store:flash:${game.code}`)) }} />}
+      actions={<button type="button" className="storeDirect" onClick={() => setLinking(true)}><LinkOutline aria-hidden="true" />直链添加</button>}>
+      {(game) => {
+        const bundled = bundledFlashForStoreCode(game.code)
+        const job = jobs.find((job) => job.id === `store:flash:${game.code}`)
+        return <StoreGameEntry key={game.code}
+          cover={{ src: game.coverUrl || bundled?.iconUrl, fallback: game.name }}
+          title={game.name} metadata="Flash 小游戏" size={game.size}
+          action={{ onClick: () => download(game), disabled: busy !== '' || local.loading || Boolean(bundled),
+            ...installStatus(busy === game.code, isAdded(game), job, Boolean(bundled)) }} />
+      }}
     </StorePage>
     <DirectLinkSheet visible={linking && active} onClose={() => setLinking(false)} onFailed={(text) => setMessage({ text, failed: true })} onBuiltIn={(name) => {
       setLinking(false)
@@ -354,12 +356,13 @@ export function JavaStore({ localVersion, onLocalChange, refresher, layout }) {
     }
   }
 
-  return <StorePage id="store" text={layout === 'masonry' ? '' : '从在线目录挑选经典 Java 游戏，加入本机库。'} refresher={refresher} store={store} layout={layout} installed={{ error: installedError, refresh: readInstalled }} message={message}
+  return <StorePage id="store" refresher={refresher} store={store} layout={layout} installed={{ error: installedError, refresh: readInstalled }} message={message}
     filterKey={category} onClearFilters={() => chooseCategory('')}
     filters={<PickerSelect className="categorySelect" value={category} options={CATEGORY_OPTIONS} onChange={chooseCategory}
       title="选择分类" aria-label="游戏分类" />}>
     {(game) => <StoreGameEntry key={game.id}
       cover={{ src: game.iconUrl, lookup: '/__52java/screenshot?id=' + encodeURIComponent(game.id), fallback: game.name }} title={game.name} metadata={`${game.plays.toLocaleString()} 次下载`}
-      action={{ onClick: () => download(game), disabled: busy !== '', label: addLabel(busy === String(game.id), isInstalled(game), jobs.find((job) => job.id === `store:j2me:${game.id}`)) }} />}
+      action={{ onClick: () => download(game), disabled: busy !== '',
+        ...installStatus(busy === String(game.id), isInstalled(game), jobs.find((job) => job.id === `store:j2me:${game.id}`)) }} />}
   </StorePage>
 }

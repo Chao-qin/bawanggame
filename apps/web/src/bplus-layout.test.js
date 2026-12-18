@@ -152,7 +152,7 @@ test('Discover owns both stores while Library exposes only game shelves', () => 
   assert.doesNotMatch(discover, /按平台浏览|新上架|<RefreshablePane/)
   assert.match(app, /\.bplusDiscoverSwiper, \[data-no-swipe\]/)
   const css = read('./bplus.css')
-  assert.match(css, /\.storeGrid\.storeMasonry\s*\{[\s\S]*column-count:\s*2/)
+  assert.match(css, /\.storeGrid\.storeMasonry\s*\{[\s\S]*--store-columns:\s*2/)
   assert.match(css, /is-discover-page \.bplusTopSearch/)
   assert.match(css, /is-discover-page \.main \{ width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; \}/)
   assert.match(css, /\.bplusDiscover \.bplusCarouselViewport \{ width: 100%; min-width: 0; \}/)

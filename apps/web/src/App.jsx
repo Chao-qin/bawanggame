@@ -1416,6 +1416,7 @@ export default function App() {
             <p className="bplusGreetingDate">{dateLabelOf()}</p>
             <p className="bplusGreetingTitle">{greetingOf()}，{profile.name}</p>
           </div>}
+          {discoverPage && <h1 className="storePageTitle">游戏商城</h1>}
           <div className="bplusHeaderCluster">
             <button type="button" className="bplusTopSearch" onClick={() => navigate('/search')} aria-label="搜索游戏">
               <SearchOutline />
@@ -1461,7 +1462,7 @@ export default function App() {
       <main ref={mainRef} className="main" tabIndex={-1} inert={subPageOpen ? '' : undefined} onScroll={keepScroll}>
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
-          {discoverPage && <BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} onOpenLibrary={() => navigate('/library/' + tab)} onOpenPlatform={(id) => navigate('/library/' + id)} />}
+          {discoverPage && <BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} onSelect={(id) => navigate('/' + id)} onInstall={installApp} />}
           {circlePage && <CirclePage />}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 

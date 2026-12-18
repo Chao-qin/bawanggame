@@ -138,7 +138,7 @@ export function useInfiniteItems(items, resetKey, memoryKey = '', size = PAGE_SI
  * `resetKey` is the search/filter identity: changing it brings the top of the list back into view, while loading more
  * never moves the page under the finger. Games already loaded stay on screen when the next chunk fails.
  */
-export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, items, total = items.length, empty, resetKey = '', hasMore = false, loadingMore = false, moreError = null, onLoadMore, onRetryMore, endText, children }) {
+export function ListView({ grid = 'gameGrid', Grid = 'div', loading, error, offline, onRetry, items, total = items.length, empty, resetKey = '', hasMore = false, loadingMore = false, moreError = null, onLoadMore, onRetryMore, endText, children }) {
   const root = useRef(null)
   const shownReset = useRef(resetKey)
   // A search or filter resets the list; while the list travels back to its top the sentinel would still be on screen at
@@ -170,7 +170,7 @@ export function ListView({ grid = 'gameGrid', loading, error, offline, onRetry, 
     {status === 'error' && <ListState kind="error" title="加载失败" hint={error} action={{ label: '重试', onClick: onRetry }} />}
     {status === 'offline' && <ListState kind="offline" title="当前环境无法访问在线商城" hint="请更新到最新安装包后重试。" />}
     {status === 'empty' && <ListState kind="empty" {...empty} />}
-    {status === 'ready' && <div className={grid}>{items.map(children)}</div>}
+    {status === 'ready' && <Grid className={grid}>{items.map(children)}</Grid>}
     {status === 'ready' && <ListMore hasMore={hasMore} loading={loadingMore} error={moreError} paused={resetting} onLoadMore={onLoadMore} onRetry={onRetryMore} endText={endText} />}
   </div>
 }
