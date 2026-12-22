@@ -26,3 +26,10 @@ export function passwordProblem(value) {
   if (size > PASSWORD_MAX) return `密码最多 ${PASSWORD_MAX} 位`
   return ''
 }
+
+export function passwordConfirmationProblem(password, confirmation) {
+  const confirm = String(confirmation ?? '')
+  if (!confirm) return '请再次输入密码'
+  if (String(password ?? '') !== confirm) return '两次输入的密码不一致'
+  return ''
+}

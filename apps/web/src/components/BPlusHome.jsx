@@ -395,7 +395,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 }
 
 /** Keep each store mounted after its first visit so filters and loaded pages survive swipes. */
-export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay, onOpenSearch }) {
+export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay, onOpenSearch, onOpenPlatform }) {
   const [storeTab, setStoreTab] = useState(initialStore === 'store' ? 'store' : 'flash-store')
   useRefresher(refresher, 'discover', () => refresher.current[storeTab]?.() ?? false)
   const [visitedStores, setVisitedStores] = useState(() => new Set([initialStore === 'store' ? 'store' : 'flash-store']))
@@ -405,6 +405,14 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     watchDrag: (_api, event) => !event.target?.closest?.('button, input, textarea, select, a, [data-no-swipe]'),
   })
   const games = useBPlusGames()
+  const platformDirectories = useMemo(() => [
+    { id: 'maopao', label: PLATFORM_LABEL.maopao, hint: '冒泡游戏在线目录' },
+    { id: 'html5', label: PLATFORM_LABEL.html5, hint: '浏览器游戏在线目录' },
+    { id: 'libretro', label: PLATFORM_LABEL.libretro, hint: 'NES、GB、GBC、GBA 卡带目录' },
+  ].map((directory) => ({
+    ...directory,
+    count: games.filter((game) => game.kind === directory.id).length,
+  })), [games])
   const [featuredFlash, setFeaturedFlash] = useState([])
   useEffect(() => {
     let active = true
@@ -474,6 +482,22 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
   }, [games, featuredFlash])
   return <div className="bplusHome bplusDiscover">
     {discoverSlides.length > 0 && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
+    <section className="bplusPlatformDirectory" aria-labelledby="bplus-platform-directory-title">
+      <div className="bplusPlatformDirectoryHead">
+        <Text as="h2" size="heading" id="bplus-platform-directory-title">更多平台目录</Text>
+        <Text size="meta" tone="muted">按平台浏览可直接游玩的在线内容</Text>
+      </div>
+      <div className="bplusPlatformDirectoryGrid">
+        {platformDirectories.map((directory) => <button type="button" className="bplusPlatformDirectoryCard" key={directory.id}
+          onClick={() => onOpenPlatform?.(directory.id)}>
+          <span className="bplusPlatformDirectoryCopy">
+            <Text size="body" weight={700}>{directory.label}</Text>
+            <Text size="meta" tone="muted">{directory.count ? `${directory.hint} · ${directory.count} 款` : directory.hint}</Text>
+          </span>
+          <Text className="bplusPlatformDirectoryArrow" size="title" tone="accent" aria-hidden="true">›</Text>
+        </button>)}
+      </div>
+    </section>
     <section className="bplusDiscoverCatalog" aria-label="在线游戏商城">
       <div className="bplusDiscoverStoreTabs" role="tablist" aria-label="游戏平台" onKeyDown={onStoreTabKeyDown}>
         <button type="button" role="tab" tabIndex={storeTab === 'flash-store' ? 0 : -1} aria-selected={storeTab === 'flash-store'} className={storeTab === 'flash-store' ? 'isActive' : ''} onClick={() => selectStore('flash-store')}>

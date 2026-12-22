@@ -11,9 +11,12 @@ test('the list count sits with the title, not inside the action cluster', () => 
   assert.equal(source.includes('listHeadingSide">{count'), false)
 })
 
-test('the library renders device-owned games instead of the remote catalogue', () => {
+test('the library lists server-backed platform games and merges Java device installs', () => {
   const source = read('./components/Library.jsx')
-  assert.doesNotMatch(source, /useServerGames/)
-  assert.match(source, /kind === 'flash' \? bundledFlashWithoutCopies\(localFlash\.games\)\.concat\(localFlash\.games\) : kind === 'j2me' \? javaGames : \[\]/)
-  assert.match(source, /for \(const game of local\.games\)/)
+  assert.match(source, /useServerGames\(serverKind\)/)
+  assert.match(source, /kind === 'j2me' \|\| kind === 'maopao' \|\| kind === 'html5' \|\| kind === 'libretro'/)
+  assert.match(source, /kind === 'flash' \? bundledFlashWithoutCopies\(localFlash\.games\)\.concat\(localFlash\.games\)/)
+  assert.match(source, /serverKind \? server\.games : \[\]/)
+  assert.match(source, /for \(const game of \[\.\.\.local\.games, \.\.\.server\.games\]\)/)
+  assert.match(source, /const historySources = useMemo\(\(\) => \{[\s\S]*for \(const game of \[\.\.\.local\.games, \.\.\.server\.games\]\)/)
 })

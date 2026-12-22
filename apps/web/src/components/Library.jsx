@@ -9,7 +9,7 @@ import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
 import { PAGE_SIZE } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { copyShareLink, warmShortLink } from '../short-links.js'
-import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars } from '../lobby-data.js'
+import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
 import { backupFileName, exportGames, importGames, saveText } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
@@ -57,6 +57,8 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDe
 export function Library({ kind, active, localVersion, onLocalChange, onPlay, onOpenStore, onOpenSearch, refresher }) {
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
   const local = useLocalJars(kind === 'j2me', localVersion)
+  const serverKind = kind === 'j2me' || kind === 'maopao' || kind === 'html5' || kind === 'libretro' ? kind : null
+  const server = useServerGames(serverKind)
   const [consoleFilter, setConsoleFilter] = useState('all')
   const [busy, setBusy] = useState(false)
   const [recent, setRecent] = useState([])
@@ -68,7 +70,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const [notice, setNotice] = useState(null)
   const [saveCount, setSaveCount] = useState(null)
   const confirm = useConfirm(active)
-  const loading = local.loading || localFlash.loading
+  const loading = local.loading || localFlash.loading || server.loading
   const savePlatform = SAVE_PLATFORM[kind]
   useEffect(() => {
     let alive = true
@@ -76,37 +78,37 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     createSaveLibraryCatalog().list({ platform: savePlatform }).then((list) => { if (alive) setSaveCount(list.length) }).catch(() => { if (alive) setSaveCount(null) })
     return () => { alive = false }
   }, [savePlatform, localVersion])
-  // First paint waits for the device-owned records before showing the library in one go.
+  // First paint waits for this tab's local and server records before showing the library in one go.
   const [firstReady, setFirstReady] = useState(() => !loading)
   useEffect(() => {
     if (firstReady || loading) return
     setFirstReady(true)
   }, [firstReady, loading])
-  const failed = [local, localFlash].filter((source) => source.error)
+  const failed = [local, localFlash, server].filter((source) => source.error)
   const settled = useRef(false)
   const shareRun = useRef(0)
   if (!loading) settled.current = true
   const javaGames = useMemo(() => {
     if (kind !== 'j2me') return []
     const groups = new Map()
-    for (const game of local.games) {
+    for (const game of [...local.games, ...server.games]) {
       const identity = window.LocalJars?.identity?.(game) || gameKey(game)
       const group = groups.get(identity)
       if (!group) groups.set(identity, { ...game, identity, localFiles: game.local ? [game.file] : [] })
       else if (game.local) group.localFiles.push(game.file)
     }
     return [...groups.values()]
-  }, [kind, local.games])
+  }, [kind, local.games, server.games])
   const installable = Boolean(INSTALL_FILES[kind])
   const localGames = kind === 'flash' ? localFlash.games : javaGames.filter((game) => game.local)
   const historySources = useMemo(() => {
     const entries = new Map()
-    for (const game of local.games) {
+    for (const game of [...local.games, ...server.games]) {
       const key = `${game.kind}:${game.local ? 'local' : 'server'}:${game.file}`
       if (!entries.has(key)) entries.set(key, game)
     }
     return entries
-  }, [local.games])
+  }, [local.games, server.games])
   // Play history only records what was opened; the game itself comes from this tab's library, which says where it
   // lives (a browser-installed JAR is not on the server). Records of other tabs and of games no longer in the library
   // (uninstalled, or older records the library cannot place) are left out instead of opening a game that fails to load.
@@ -136,7 +138,8 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   useEffect(refreshHistory, [kind])
   async function refresh() {
     refreshHistory()
-    const results = await Promise.all([local, localFlash].map((source) => source.refresh()))
+    const sources = serverKind ? [local, localFlash, server] : [local, localFlash]
+    const results = await Promise.all(sources.map((source) => source.refresh()))
     return results.every(Boolean)
   }
   useRefresher(refresher, kind, refresh)
@@ -275,8 +278,10 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
 
   const all = useMemo(
-    () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games) : kind === 'j2me' ? javaGames : []),
-    [kind, javaGames, localFlash.games],
+    () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games)
+      : kind === 'j2me' ? javaGames
+        : serverKind ? server.games : []),
+    [kind, javaGames, localFlash.games, server.games, serverKind],
   )
   const games = useMemo(() => {
     return kind === 'libretro' && consoleFilter !== 'all' ? all.filter((game) => game.system === consoleFilter) : all
@@ -358,17 +363,32 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
           </div>}
         </div>
       </div>
-      {kind === 'libretro' && <div className="consoleCatalogue">
+      {kind === 'libretro' && <section className="consoleCatalogue" aria-label="经典主机目录">
+        <div className="consoleCatalogueIntro">
+          <Text as="h2" size="heading">可玩卡带与开放目录</Text>
+          <Text size="meta" tone="muted">NES 使用 FCEUmm；GB、GBC、GBA 使用 mGBA。外部目录仅供浏览，下载前请逐项核对许可。</Text>
+        </div>
         <div className="settingsChips" role="group" aria-label="经典主机类型">
           {[['all', '全部'], ['nes', 'NES'], ['gb', 'GB'], ['gbc', 'GBC'], ['gba', 'GBA']].map(([id, label]) =>
-            <button key={id} type="button" className="uiChip" aria-pressed={consoleFilter === id} onClick={() => setConsoleFilter(id)}>{label}</button>)}
+            <button key={id} type="button" className="uiChip" aria-pressed={consoleFilter === id} onClick={() => setConsoleFilter(id)}>
+              <Text size="body" weight={consoleFilter === id ? 700 : 600}>{label}</Text>
+            </button>)}
         </div>
-        <nav aria-label="开放游戏目录">
-          <a href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Homebrew Hub</a>
-          <a href="https://github.com/gbadev-org/games" target="_blank" rel="noopener noreferrer">GBA Dev 目录</a>
-          <a href="/libretro-games/CREDITS.md" target="_blank" rel="noopener noreferrer">卡带来源与许可</a>
+        <nav className="consoleCatalogueSources" aria-label="开放游戏目录与来源">
+          <a className="consoleCatalogueSource" href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">
+            <Text size="body" weight={700}>Homebrew Hub</Text>
+            <Text size="meta" tone="muted">Game Boy 系列开放作品目录</Text>
+          </a>
+          <a className="consoleCatalogueSource" href="https://github.com/gbadev-org/games" target="_blank" rel="noopener noreferrer">
+            <Text size="body" weight={700}>GBA Dev 目录</Text>
+            <Text size="meta" tone="muted">Game Boy Advance 社区作品资料</Text>
+          </a>
+          <a className="consoleCatalogueSource" href="/libretro-games/CREDITS.md" target="_blank" rel="noopener noreferrer">
+            <Text size="body" weight={700}>卡带来源与许可</Text>
+            <Text size="meta" tone="muted">查看本站随包卡带的来源说明</Text>
+          </a>
         </nav>
-      </div>}
+      </section>}
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
       <ListView grid="gameGrid libraryCompactGrid" loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
         items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={listKey}
@@ -376,7 +396,9 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         endText={games.length > PAGE_SIZE ? `已显示全部 ${games.length} 款` : ''}
         empty={installable
             ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件或之前的备份（.json），${before('或到', TAB_NAMES[STORE_OF[kind]])}下载。`, action: { label: before('去', TAB_NAMES[STORE_OF[kind]]), onClick: () => onOpenStore(STORE_OF[kind]) } }
-            : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
+            : serverKind
+              ? { title: '目录暂时没有游戏', hint: '在线目录可能暂时为空，刷新后会重新读取。', action: { label: '刷新目录', onClick: refresh } }
+              : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
         {(g) => (
           <LibraryGameEntry
             key={gameKey(g)}

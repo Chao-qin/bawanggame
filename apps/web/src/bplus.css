@@ -1812,11 +1812,18 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .library .gameGrid:not(.libraryCompactGrid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-.consoleCatalogue { display: grid; gap: 4px; margin: 0 0 12px; }
+.consoleCatalogue { display: grid; gap: 12px; margin: 0 0 16px; padding: 14px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-surface); }
+.consoleCatalogueIntro { display: grid; gap: 4px; min-width: 0; }
+.consoleCatalogueIntro h2 { margin: 0; }
 .consoleCatalogue .uiChip { min-height: 44px; }
 .consoleCatalogue .uiChip[aria-pressed="true"] { background: var(--ui-accent); color: var(--ui-accent-ink); }
-.consoleCatalogue nav { display: flex; flex-wrap: wrap; gap: 0 12px; }
-.consoleCatalogue nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ui-accent); font-size: 12px; }
+.consoleCatalogueSources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
+.consoleCatalogueSource { display: grid; align-content: center; gap: 4px; min-height: 64px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-raised); text-decoration: none; transition: transform var(--ui-motion-fast, 140ms) var(--ui-ease-out, ease), box-shadow var(--ui-motion-fast, 140ms) var(--ui-ease-out, ease); }
+.consoleCatalogueSource:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .consoleCatalogueSource:hover { transform: translateY(-3px); box-shadow: var(--ui-shadow-1, 0 4px 10px rgb(31 45 38 / .16)); }
+}
 
 @media (hover: hover) and (pointer: fine) {
   .library .libraryCompactGrid .card:hover .gameArtwork { box-shadow: var(--ui-shadow-1, 0 4px 10px rgb(31 45 38 / .16)); }
@@ -1895,6 +1902,17 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusDiscoverSwiperTrack { display: flex; width: 100%; align-items: flex-start; touch-action: pan-y pinch-zoom; }
 .bplusDiscoverSlide { flex: 0 0 100%; min-width: 0; }
 .bplusDiscoverSlide[aria-hidden="true"] { height: 0; }
+.bplusPlatformDirectory { display: grid; gap: 12px; margin-top: 22px; padding: 16px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-surface); }
+.bplusPlatformDirectoryHead { display: grid; gap: 4px; }
+.bplusPlatformDirectoryHead h2 { margin: 0; }
+.bplusPlatformDirectoryGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; }
+.bplusPlatformDirectoryCard { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 70px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-raised); color: var(--ui-text); text-align: left; cursor: pointer; transition: transform var(--ui-motion-fast, 140ms) var(--ui-ease-out, ease), box-shadow var(--ui-motion-fast, 140ms) var(--ui-ease-out, ease); }
+.bplusPlatformDirectoryCard:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.bplusPlatformDirectoryCopy { display: grid; gap: 4px; min-width: 0; }
+.bplusPlatformDirectoryArrow { flex: 0 0 auto; }
+@media (hover: hover) and (pointer: fine) {
+  .bplusPlatformDirectoryCard:hover { transform: translateY(-2px); box-shadow: var(--ui-shadow-1, 0 4px 10px rgb(31 45 38 / .16)); }
+}
 .bplusDiscover .storePageDiscovery { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0; }
 .storeHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-bottom: 14px; }
 .storeHeadCount {

@@ -27,6 +27,7 @@
 .loginForm { display: grid; gap: 14px; }
 .loginField { position: relative; display: grid; gap: 6px; }
 .loginField > label { color: var(--ui-muted); font-size: 12px; font-weight: 700; }
+.loginFieldControl { position: relative; min-width: 0; }
 .loginField input {
   width: 100%;
   min-height: 48px;
@@ -40,6 +41,26 @@
   font-size: 15px;
   font-weight: 650;
 }
+.loginFieldControl.hasToggle input { padding-right: 62px; }
+.loginPasswordToggle {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ui-accent);
+  font: inherit;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.loginPasswordToggle:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
 .loginField input:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
 .loginField.isBad input {
   border-color: color-mix(in srgb, var(--ui-danger) 55%, var(--ui-border));
