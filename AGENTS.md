@@ -63,9 +63,9 @@ git fetch --prune origin
 
 ## GitHub Operations
 
-涉及 GitHub issue、PR、评论、分支或审查的操作必须使用 GitHub MCP。除非用户明确要求，不使用 `gh` CLI，也不绕过 MCP 直接调用 GitHub API。
+涉及 GitHub issue、PR、评论、分支元数据或审查的操作，可以使用 GitHub MCP 或 `gh` CLI。GitHub MCP 可用时优先使用；用户明确要求使用 `gh` 时按用户要求执行。任务分支的本地提交和远程推送仍按 Worktree Workflow 使用 `git commit` 和 `git push`。不得直接调用 GitHub API 绕过 MCP 或 `gh`。
 
-创建 issue 或 PR 前先通过 MCP 搜索已有内容，避免重复；创建后通过 MCP 验证标题、正文、分支和关联关系。
+创建 issue 或 PR 前先通过所选工具搜索已有内容，避免重复；创建后通过所选工具验证标题、正文、分支和关联关系。
 
 ## Documentation Placement
 
