@@ -1818,7 +1818,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .consoleCatalogue .uiChip { min-height: 44px; }
 .consoleCatalogue .uiChip[aria-pressed="true"] { background: var(--ui-accent); color: var(--ui-accent-ink); }
 .consoleCatalogueSources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
-.consoleCatalogueSource { display: grid; align-content: center; gap: 4px; min-height: 64px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-raised); text-decoration: none; transition: transform var(--ui-motion-fast, 140ms) var(--ui-ease-out, ease), box-shadow var(--ui-motion-fast, 140ms) var(--ui-ease-out, ease); }
+.consoleCatalogueSource { display: grid; align-content: center; gap: 4px; min-height: 64px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-raised); text-decoration: none; transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-fast) var(--ui-ease-standard); }
 .consoleCatalogueSource:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1906,7 +1906,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusPlatformDirectoryHead { display: grid; gap: 4px; }
 .bplusPlatformDirectoryHead h2 { margin: 0; }
 .bplusPlatformDirectoryGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; }
-.bplusPlatformDirectoryCard { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 70px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-raised); color: var(--ui-text); text-align: left; cursor: pointer; transition: transform var(--ui-motion-fast, 140ms) var(--ui-ease-out, ease), box-shadow var(--ui-motion-fast, 140ms) var(--ui-ease-out, ease); }
+.bplusPlatformDirectoryCard { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 70px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-raised); color: var(--ui-text); text-align: left; cursor: pointer; transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-fast) var(--ui-ease-standard); }
 .bplusPlatformDirectoryCard:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 .bplusPlatformDirectoryCopy { display: grid; gap: 4px; min-width: 0; }
 .bplusPlatformDirectoryArrow { flex: 0 0 auto; }
