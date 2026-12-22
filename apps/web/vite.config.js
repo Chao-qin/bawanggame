@@ -9,7 +9,7 @@ const appVersion = JSON.parse(readFileSync(new URL('../../package.json', import.
 // The 关于 page shows when this build was made; it is not a version and never compared.
 const buildTime = new Date().toISOString()
 
-const apiTarget = `http://127.0.0.1:${process.env.API_PORT || process.env.PORT || 8101}`
+const apiTarget = `http://127.0.0.1:${process.env.API_PORT || process.env.PORT || 8080}`
 
 // 构建产物部署到小潮霸王项目根目录，由 Node 服务直接提供 React PWA 首页。
 // 模拟器内核资源在站点根路径，开发时代理到 8080。
