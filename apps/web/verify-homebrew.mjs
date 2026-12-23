@@ -68,8 +68,12 @@ async function shot(name) {
   fs.writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(data, 'base64'))
 }
 
+let navigationCount = 0
 async function navigate(hash) {
-  await send('Page.navigate', { url: new URL(hash, BASE_URL).toString() })
+  // A unique query forces a full document load, so the previous game route and its exit blocker are gone.
+  const url = new URL(hash, BASE_URL)
+  url.searchParams.set('verify', String(++navigationCount))
+  await send('Page.navigate', { url: url.toString() })
   await waitFor(`document.getElementById('root')?.childElementCount > 0 && location.hash === ${JSON.stringify(hash)}`, `the app at ${hash}`)
   await sleep(700)
 }
@@ -280,7 +284,13 @@ try {
   for (const [width, height, hash, label] of [[390, 844, '#/discover?store=gb', 'mobile-store'], [1440, 900, '#/discover?store=nes', 'desktop-store'], [390, 844, '#/library/nes', 'mobile-library']]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 768 ? 2 : 1, mobile: width < 768 })
     await navigate(hash)
-    await sleep(600)
+    await waitFor(`(() => {
+      const form = document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"]) .homebrewSearchForm')
+      if (!form) return true
+      const rect = form.getBoundingClientRect()
+      return rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1
+    })()`, `${label} active store slide`, 80)
+    await sleep(300)
     const layout = await evaluate(`(() => {
       const rectOf = (node) => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height } }
       const form = document.querySelector('.homebrewSearchForm')
