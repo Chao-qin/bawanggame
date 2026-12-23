@@ -692,7 +692,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .searchScopes button.isActive b { background: rgb(255 255 255 / .22); color: inherit; }
 .searchRecent, .searchSuggest { display: grid; gap: 8px; }
 .searchGroupHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.searchClearRecent { min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--ui-muted); font: inherit; font-size: 12px; }
 .searchRecent > div, .searchSuggest > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .searchRecent button { min-height: 44px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 13px; }
 .searchSuggest button { min-height: 44px; padding: 0 13px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text); font-size: 13px; }
@@ -1631,7 +1630,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .appShell.bplus .bplusNavItem.isActive { background: rgb(255 255 255 / .64); color: var(--ui-accent); }
   html[data-glass="off"] .appShell.bplus .bplusNav { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .appShell.bplus .main { padding-bottom: calc(112px + max(var(--safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px))); }
-}}
+}
 
 /* The app bar already names the page: content starts at the same 12px rhythm as the cards below it. */
 .bplusProfile { padding-top: 12px; }
