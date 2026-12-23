@@ -13,10 +13,6 @@
   --ui-motion-boot: 1600ms;
   /* Indeterminate progress: one even turn, no acceleration. */
   --ui-motion-spin: 1100ms;
-  /* The docked download ball's overlapping wave bands, at three speeds. */
-  --ui-motion-wave: 3200ms;
-  --ui-motion-wave-slow: 4400ms;
-  --ui-motion-wave-fast: 2600ms;
   --ui-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ui-ease-in-out: ease-in-out;
   --ui-ease-constant: linear;

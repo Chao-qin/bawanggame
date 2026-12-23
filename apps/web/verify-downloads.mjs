@@ -381,41 +381,27 @@ try {
   const cleared = await dbCounts()
   check('DOWN-5b acknowledging releases the chunks', cleared.jobs === 0 && cleared.chunks === 0, cleared)
 
-  // Measures the docked half: the waves and count badge must both sit in the visible half, and the cropped state icon
-  // must be gone. The waves' layer centres are what matters: their boxes are larger than the half and clip.
+  // Measures the docked half: the state icon and count badge must both sit in the visible half.
   const readDockedMarks = () => evaluate(`(() => {
     const dock = document.querySelector('.downloadBallDock')
     const ball = document.querySelector('.downloadBall')
-    const waves = ball?.querySelector('.downloadBallWaves')
     const icon = ball?.querySelector('.downloadBallIcon svg')
     const badge = ball?.querySelector('.downloadBallCount')
     const glyph = Boolean(ball && ball.textContent.includes('↓'))
-    if (!dock || !ball || !waves || !badge) return { waves: Boolean(waves), icon: Boolean(icon), badge: Boolean(badge), glyph }
+    if (!dock || !ball || !icon || !badge) return { waves: false, icon: Boolean(icon), badge: Boolean(badge), glyph }
     const box = ball.getBoundingClientRect()
     const pill = badge.getBoundingClientRect()
     const left = Math.max(0, box.left)
     const right = Math.min(innerWidth, box.right)
-    const layers = [...waves.querySelectorAll('i')].map((node) => {
-      const rect = node.getBoundingClientRect()
-      return { left: rect.left, right: rect.right, animation: getComputedStyle(node).animationName }
-    })
-    // A layer box is 200% wide, so overlap alone is weak evidence. Hit-test a grid in the visible lower half and
-    // require the waves to actually cover part of it (a clipped-away or zero-size layer yields no hits).
-    const core = ball.querySelector('.downloadBallCore')?.getBoundingClientRect()
-    let waveHits = 0
-    if (core) {
-      for (let x = Math.max(core.left, left) + 2; x <= Math.min(core.right, right) - 2; x += 3) {
-        for (let y = core.top + core.height * 0.45; y <= core.bottom - 2; y += 3) {
-          if (document.elementFromPoint(x, y)?.closest?.('.downloadBallWaves')) waveHits += 1
-        }
-      }
-    }
+    const iconBox = icon.getBoundingClientRect()
+    const iconCenter = (iconBox.left + iconBox.right) / 2
+    const visibleCenter = (left + right) / 2
     const inside = (rect) => rect.left >= left - 0.5 && rect.right <= right + 0.5 && rect.top >= -0.5 && rect.bottom <= innerHeight + 0.5
     return {
       side: dock.classList.contains('right') ? 'right' : 'left', docked: dock.classList.contains('docked'),
-      waves: true, icon: Boolean(icon), glyph, layers: layers.length, waveHits,
-      wavesInside: layers.every((layer) => layer.right > left + 0.5 && layer.left < right - 0.5),
-      wavesAnimated: layers.every((layer) => layer.animation.includes('downloadBallWaveMove')),
+      icon: true, glyph, waves: Boolean(ball.querySelector('.downloadBallWaves')),
+      iconInside: inside(iconBox), iconCentered: Math.abs(iconCenter - visibleCenter) <= 3,
+      iconBox: { left: iconBox.left, right: iconBox.right, top: iconBox.top, bottom: iconBox.bottom },
       badgeInside: inside(pill), badgeText: badge.textContent,
       pill: { left: pill.left, right: pill.right, top: pill.top, bottom: pill.bottom },
       visible: { left, right },
@@ -439,10 +425,9 @@ try {
   const visibleWidth = docked.side === 'right' ? docked.width - Math.max(0, docked.rect.left) : Math.min(docked.width, docked.rect.right)
   check('BALL-1 the ball docks to an edge and shows only half', docked.docked && halfOut && visibleWidth >= 24 && visibleWidth <= 34, { ...docked, visibleWidth })
   const rightMarks = await readDockedMarks()
-  check('BALL-1b the docked right half shows animated waves in the visible half, no cropped icon',
-    rightMarks.docked && rightMarks.side === 'right' && rightMarks.waves && !rightMarks.icon && rightMarks.layers === 3
-      && rightMarks.wavesInside && rightMarks.wavesAnimated && rightMarks.waveHits > 0 && rightMarks.badgeInside
-      && rightMarks.badgeText === '2' && !rightMarks.glyph, rightMarks)
+  check('BALL-1b the docked right half shows a complete icon in the visible half',
+    rightMarks.docked && rightMarks.side === 'right' && rightMarks.icon && !rightMarks.waves && rightMarks.iconInside
+      && rightMarks.iconCentered && rightMarks.badgeInside && rightMarks.badgeText === '2' && !rightMarks.glyph, rightMarks)
 
   // The ball follows the pointer while dragging; it must not ease behind it. Sample the ball's centre against the
   // last pointer Y every frame during a vertical drag.
@@ -494,13 +479,12 @@ try {
   await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await sleep(2300)
   const leftMarks = await readDockedMarks()
-  check('BALL-1c the docked left half shows animated waves in the visible half, no cropped icon',
-    leftMarks.docked && leftMarks.side === 'left' && leftMarks.waves && !leftMarks.icon && leftMarks.layers === 3
-      && leftMarks.wavesInside && leftMarks.wavesAnimated && leftMarks.waveHits > 0 && leftMarks.badgeInside
-      && leftMarks.badgeText === '2' && !leftMarks.glyph, leftMarks)
+  check('BALL-1c the docked left half shows a complete icon in the visible half',
+    leftMarks.docked && leftMarks.side === 'left' && leftMarks.icon && !leftMarks.waves && leftMarks.iconInside
+      && leftMarks.iconCentered && leftMarks.badgeInside && leftMarks.badgeText === '2' && !leftMarks.glyph, leftMarks)
 
-  // The bands must stay legible on both palettes: the first version was white-on-white in the light theme.
-  const waveContrast = await evaluate(`(() => {
+  // The docked icon stays legible on both palettes.
+  const iconContrast = await evaluate(`(() => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -523,16 +507,16 @@ try {
     const read = (theme) => {
       root.dataset.appTheme = theme
       const surface = rgb(getComputedStyle(root).getPropertyValue('--ui-surface'))
-      const fills = [...document.querySelectorAll('.downloadBallWaves path')].map((node) => getComputedStyle(node).fill)
-      return { surface, best: Math.max(...fills.map((fill) => contrast(rgb(fill), surface))) }
+      const iconColor = rgb(getComputedStyle(document.querySelector('.downloadBallIcon')).color)
+      return { contrast: contrast(iconColor, surface) }
     }
     const light = read('light')
     const dark = read('dark')
     root.dataset.appTheme = original || 'dark'
     return { light, dark }
   })()`)
-  check('BALL-6 docked waves keep visible contrast in light and dark themes',
-    waveContrast.light.best >= 1.3 && waveContrast.dark.best >= 1.3, waveContrast)
+  check('BALL-6 the docked icon keeps visible contrast in light and dark themes',
+    iconContrast.light.contrast >= 1.3 && iconContrast.dark.contrast >= 1.3, iconContrast)
 
   await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
   await waitFor(`document.querySelector('.downloadCenter')`, 'the center after a tap')
