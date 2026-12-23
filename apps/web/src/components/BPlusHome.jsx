@@ -1,3 +1,5 @@
+import { Library } from './Library.jsx'
+import { SYSTEMS, DIRECTORY_TABS, STORE_TABS, storeIndex, revealTab } from '../platform-tabs.js'
 import { Toast } from 'antd-mobile'
 import { SearchOutline } from 'antd-mobile-icons'
 import useEmblaCarousel from 'embla-carousel-react'
@@ -23,7 +25,7 @@ import { WeeklyChallengeCard } from './WeeklyChallengeCard.jsx'
 import { FlashStore, JavaStore } from './Stores.jsx'
 import '../bplus.css'
 
-const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 'HTML5', libretro: '经典主机', 'local-revival': 'MRP' }
+const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 'HTML5', libretro: '卡带', 'local-revival': 'MRP' }
 const SAVE_PLATFORM = { j2me: 'j2me', maopao: 'mrp', flash: 'flash', html5: 'html5', libretro: 'libretro' }
 const saveIdentity = (game) => ({
   platform: SAVE_PLATFORM[game.kind] || game.kind,
@@ -142,7 +144,7 @@ export function BPlusCover({ game, index = 0, onPlay }) {
       {game.iconUrl ? <img src={game.iconUrl} alt="" loading="lazy" draggable={false} /> : <b>{initialOf(game)}</b>}
     </span>
     <span className="bplusCoverName">{game.name}</span>
-    <span className="bplusCoverMeta">{PLATFORM_LABEL[game.kind] || game.kind}</span>
+    <span className="bplusCoverMeta">{SYSTEMS[game.system] || PLATFORM_LABEL[game.kind] || game.kind}</span>
   </button>
 }
 
@@ -216,7 +218,7 @@ function BPlusHeroCarousel({ slides, onPlay, stats }) {
           <span className="bplusHeroBody">
             <span className="bplusHeroChips">
               <span className="bplusHeroChip">{slide.chip}</span>
-              <span className="bplusHeroPlatform">{PLATFORM_LABEL[slide.game.kind] || slide.game.kind}</span>
+              <span className="bplusHeroPlatform">{SYSTEMS[slide.game.system] || PLATFORM_LABEL[slide.game.kind] || slide.game.kind}</span>
             </span>
             <strong className="bplusHeroTitle">{slide.game.name}</strong>
             <span className="bplusHeroSub">{slide.sub}</span>
@@ -331,8 +333,8 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
     } : null
     // A saved game is surfaced as 继续游戏 under the carousel, so the banner stays an editorial pick.
     if (heroSlide && !hero.row) push(heroSlide)
-    if (dailyGame && !(hero?.row && dailyGame === hero.game)) push({ chip: '今日一局', game: dailyGame, meta: `${PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · 玩一局再走`, sub: dailyGame.desc || '换一款，今天就玩它。' })
-    for (const game of recommended) push({ chip: '为你推荐', game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '经典老游戏，打开就能玩。' })
+    if (dailyGame && !(hero?.row && dailyGame === hero.game)) push({ chip: '今日一局', game: dailyGame, meta: `${SYSTEMS[dailyGame.system] || PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · 玩一局再走`, sub: dailyGame.desc || '换一款，今天就玩它。' })
+    for (const game of recommended) push({ chip: '为你推荐', game, meta: SYSTEMS[game.system] || PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '经典老游戏，打开就能玩。' })
     if (!out.length && heroSlide) push(heroSlide)
     return out
   }, [dailyGame, hero, recommended])
@@ -350,7 +352,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
       <span className="bplusResumeText">
         <small>继续游戏</small>
         <b>{hero.game.name}</b>
-        <span>{PLATFORM_LABEL[hero.game.kind] || hero.game.kind} · {flashSaveStamp(hero.row.at)} · {hero.row.slot}</span>
+        <span>{SYSTEMS[hero.game.system] || PLATFORM_LABEL[hero.game.kind] || hero.game.kind} · {flashSaveStamp(hero.row.at)} · {hero.row.slot}</span>
       </span>
       <span className="bplusResumeGo">继续 <span aria-hidden="true">→</span></span>
     </button>}
@@ -361,7 +363,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
     {dailyGame && <div className={`bplusDaily${dailyDone ? ' isDone' : ''}`}>
       <button type="button" className="bplusDailyMain" onClick={() => onPlay?.(dailyGame)}>
         <span className="bplusDailyIcon" aria-hidden="true">{dailyDone ? '✓' : '日'}</span>
-        <span className="bplusDailyText"><b>今日一局 · {dailyGame.name}</b><small>{PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · {dailyDone ? `今日完成 · 连续 ${dailyStreak()} 天` : dailyMs > 0 ? `今天已玩 ${Math.floor(dailyMs / 60000)}/${DAILY_GOAL_MS / 60000} 分钟` : '玩满 10 分钟或完成一次存档'}</small></span>
+        <span className="bplusDailyText"><b>今日一局 · {dailyGame.name}</b><small>{SYSTEMS[dailyGame.system] || PLATFORM_LABEL[dailyGame.kind] || dailyGame.kind} · {dailyDone ? `今日完成 · 连续 ${dailyStreak()} 天` : dailyMs > 0 ? `今天已玩 ${Math.floor(dailyMs / 60000)}/${DAILY_GOAL_MS / 60000} 分钟` : '玩满 10 分钟或完成一次存档'}</small></span>
       </button>
       <span className="bplusDailyActions">
         {!dailyState?.offset && !dailyDone && <button type="button" className="bplusDailySwap" onClick={swapDaily}>换一个</button>}
@@ -395,24 +397,16 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 }
 
 /** Keep each store mounted after its first visit so filters and loaded pages survive swipes. */
-export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay, onOpenSearch, onOpenPlatform }) {
-  const [storeTab, setStoreTab] = useState(initialStore === 'store' ? 'store' : 'flash-store')
+export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay, onOpenSearch }) {
+  const [storeTab, setStoreTab] = useState(storeIndex(initialStore) >= 0 ? initialStore : 'flash-store')
   useRefresher(refresher, 'discover', () => refresher.current[storeTab]?.() ?? false)
-  const [visitedStores, setVisitedStores] = useState(() => new Set([initialStore === 'store' ? 'store' : 'flash-store']))
+  const [visitedStores, setVisitedStores] = useState(() => new Set([storeTab]))
   const [storeViewportRef, storeSwiper] = useEmblaCarousel({
     align: 'start',
     containScroll: false,
     watchDrag: (_api, event) => !event.target?.closest?.('button, input, textarea, select, a, [data-no-swipe]'),
   })
   const games = useBPlusGames()
-  const platformDirectories = useMemo(() => [
-    { id: 'maopao', label: PLATFORM_LABEL.maopao, hint: '冒泡游戏在线目录' },
-    { id: 'html5', label: PLATFORM_LABEL.html5, hint: '浏览器游戏在线目录' },
-    { id: 'libretro', label: PLATFORM_LABEL.libretro, hint: 'NES、GB、GBC、GBA 卡带目录' },
-  ].map((directory) => ({
-    ...directory,
-    count: games.filter((game) => game.kind === directory.id).length,
-  })), [games])
   const [featuredFlash, setFeaturedFlash] = useState([])
   useEffect(() => {
     let active = true
@@ -437,7 +431,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     return () => { active = false }
   }, [])
   useEffect(() => {
-    if (initialStore === 'store' || initialStore === 'flash-store') {
+    if (storeIndex(initialStore) >= 0) {
       setStoreTab(initialStore)
       setVisitedStores((visited) => visited.has(initialStore) ? visited : new Set([...visited, initialStore]))
     }
@@ -445,7 +439,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
   useEffect(() => {
     if (!storeSwiper) return undefined
     const syncStore = () => {
-      const id = storeSwiper.selectedScrollSnap() === 1 ? 'store' : 'flash-store'
+      const id = STORE_TABS[storeSwiper.selectedScrollSnap()][0]
       setStoreTab(id)
       setVisitedStores((visited) => visited.has(id) ? visited : new Set([...visited, id]))
     }
@@ -453,20 +447,20 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     return () => storeSwiper.off('select', syncStore)
   }, [storeSwiper])
   useEffect(() => {
-    storeSwiper?.scrollTo(storeTab === 'store' ? 1 : 0)
+    storeSwiper?.scrollTo(storeIndex(storeTab))
   }, [storeSwiper, storeTab])
   const selectStore = useCallback((id) => {
     setVisitedStores((visited) => visited.has(id) ? visited : new Set([...visited, id]))
     setStoreTab(id)
-    storeSwiper?.scrollTo(id === 'store' ? 1 : 0)
+    storeSwiper?.scrollTo(storeIndex(id))
   }, [storeSwiper])
   const onStoreTabKeyDown = (event) => {
-    const index = storeTab === 'store' ? 1 : 0
-    const next = event.key === 'ArrowRight' || event.key === 'End' ? 1
-      : event.key === 'ArrowLeft' || event.key === 'Home' ? 0 : index
+    const index = storeIndex(storeTab)
+    const last = STORE_TABS.length - 1
+    const next = ({ ArrowRight: Math.min(index + 1, last), ArrowLeft: Math.max(index - 1, 0), Home: 0, End: last })[event.key] ?? index
     if (next === index) return
     event.preventDefault()
-    selectStore(next === 1 ? 'store' : 'flash-store')
+    selectStore(STORE_TABS[next][0])
     event.currentTarget.querySelectorAll('[role="tab"]')[next]?.focus()
   }
   const discoverSlides = useMemo(() => {
@@ -478,34 +472,13 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
       ? featuredFlash.map((entry) => local.find((game) => game && entry.aliases.some((alias) => normalize(game.name).includes(normalize(alias)))) || entry.game)
       : local.filter(Boolean)
     const chips = ['经典推荐', '休闲必玩', '动作精选', '中文经典']
-    return requested.slice(0, 4).map((game, index) => ({ key: `${game.kind}:${game.file}`, chip: chips[index], game, meta: PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '再来一局，重温经典。' }))
+    return requested.slice(0, 4).map((game, index) => ({ key: `${game.kind}:${game.file}`, chip: chips[index], game, meta: SYSTEMS[game.system] || PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '再来一局，重温经典。' }))
   }, [games, featuredFlash])
   return <div className="bplusHome bplusDiscover">
     {discoverSlides.length > 0 && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
-    <section className="bplusPlatformDirectory" aria-labelledby="bplus-platform-directory-title">
-      <div className="bplusPlatformDirectoryHead">
-        <Text as="h2" size="heading" id="bplus-platform-directory-title">更多平台目录</Text>
-        <Text size="meta" tone="muted">按平台浏览可直接游玩的在线内容</Text>
-      </div>
-      <div className="bplusPlatformDirectoryGrid">
-        {platformDirectories.map((directory) => <button type="button" className="bplusPlatformDirectoryCard" key={directory.id}
-          onClick={() => onOpenPlatform?.(directory.id)}>
-          <span className="bplusPlatformDirectoryCopy">
-            <Text size="body" weight={700}>{directory.label}</Text>
-            <Text size="meta" tone="muted">{directory.count ? `${directory.hint} · ${directory.count} 款` : directory.hint}</Text>
-          </span>
-          <Text className="bplusPlatformDirectoryArrow" size="title" tone="accent" aria-hidden="true">›</Text>
-        </button>)}
-      </div>
-    </section>
     <section className="bplusDiscoverCatalog" aria-label="在线游戏商城">
       <div className="bplusDiscoverStoreTabs" role="tablist" aria-label="游戏平台" onKeyDown={onStoreTabKeyDown}>
-        <button type="button" role="tab" tabIndex={storeTab === 'flash-store' ? 0 : -1} aria-selected={storeTab === 'flash-store'} className={storeTab === 'flash-store' ? 'isActive' : ''} onClick={() => selectStore('flash-store')}>
-          Flash
-        </button>
-        <button type="button" role="tab" tabIndex={storeTab === 'store' ? 0 : -1} aria-selected={storeTab === 'store'} className={storeTab === 'store' ? 'isActive' : ''} onClick={() => selectStore('store')}>
-          Java
-        </button>
+        {STORE_TABS.map(([id, label]) => <button key={id} ref={storeTab === id ? revealTab : null} type="button" role="tab" tabIndex={storeTab === id ? 0 : -1} aria-selected={storeTab === id} className={storeTab === id ? 'isActive' : ''} onClick={() => selectStore(id)}>{label}</button>)}
         <button type="button" className="storeStickySearch" aria-label="搜索商城" onClick={onOpenSearch}><SearchOutline aria-hidden="true" /></button>
       </div>
       <div className="bplusDiscoverSwiper" ref={storeViewportRef}>
@@ -516,6 +489,9 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
           <section className="bplusDiscoverSlide" aria-label="Java 商城" aria-hidden={storeTab !== 'store'} inert={storeTab !== 'store' ? '' : undefined}>
             {visitedStores.has('store') && <JavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" onOpenSearch={onOpenSearch} />}
           </section>
+          {DIRECTORY_TABS.map(([id, label]) => <section key={id} className="bplusDiscoverSlide" aria-label={label} aria-hidden={storeTab !== id} inert={storeTab !== id ? '' : undefined}>
+            {visitedStores.has(id) && <Library kind={id} storefront active={storeTab === id} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} onOpenSearch={onOpenSearch} />}
+          </section>)}
         </div>
       </div>
     </section>

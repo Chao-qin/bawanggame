@@ -1,3 +1,4 @@
+import { SYSTEMS } from '../platform-tabs.js'
 import { Button } from 'antd-mobile'
 import { CloseOutline, SearchOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -54,12 +55,14 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDe
 
 /** One game type's library. `active`: its tab is the one on screen (a tab that was opened stays mounted). `localVersion`
  *  changes when any page installs or removes a game, which this page reports with `onLocalChange`. */
-export function Library({ kind, active, localVersion, onLocalChange, onPlay, onOpenStore, onOpenSearch, refresher }) {
+export function Library({ kind: platform, storefront = false, active, localVersion, onLocalChange, onPlay, onOpenStore, onOpenSearch, refresher }) {
+  const consoleFilter = SYSTEMS[platform] ? platform : 'all'
+  const kind = consoleFilter === 'all' ? platform : 'libretro'
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
   const local = useLocalJars(kind === 'j2me', localVersion)
   const serverKind = kind === 'j2me' || kind === 'maopao' || kind === 'html5' || kind === 'libretro' ? kind : null
   const server = useServerGames(serverKind)
-  const [consoleFilter, setConsoleFilter] = useState('all')
+
   const [busy, setBusy] = useState(false)
   const [recent, setRecent] = useState([])
   const [popular, setPopular] = useState([])
@@ -105,10 +108,10 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     const entries = new Map()
     for (const game of [...local.games, ...server.games]) {
       const key = `${game.kind}:${game.local ? 'local' : 'server'}:${game.file}`
-      if (!entries.has(key)) entries.set(key, game)
+      if ((consoleFilter === 'all' || game.system === consoleFilter) && !entries.has(key)) entries.set(key, game)
     }
     return entries
-  }, [local.games, server.games])
+  }, [local.games, server.games, consoleFilter])
   // Play history only records what was opened; the game itself comes from this tab's library, which says where it
   // lives (a browser-installed JAR is not on the server). Records of other tabs and of games no longer in the library
   // (uninstalled, or older records the library cannot place) are left out instead of opening a game that fails to load.
@@ -142,7 +145,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     const results = await Promise.all(sources.map((source) => source.refresh()))
     return results.every(Boolean)
   }
-  useRefresher(refresher, kind, refresh)
+  useRefresher(refresher, platform, refresh)
   // A tab that is not on screen has nothing open over it.
   useEffect(() => {
     if (active) return
@@ -192,7 +195,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
       }
       // Prepare the short link while the menu is open. Copying is then one clipboard write inside the tap, which is
       // what iOS and WebViews require; asking after the tap only lets them keep the long link.
-      const share = shareRoute(game, kind)
+      const share = shareRoute(game, platform)
       if (share) void warmShortLink(share)
       setMenuGame(game)
       return
@@ -237,7 +240,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     // A second share must win over a slower answer for the first one; otherwise the clipboard and notice can end up
     // describing the game the player shared before.
     const run = ++shareRun.current
-    const route = shareRoute(game, kind)
+    const route = shareRoute(game, platform)
     if (!route) {
       setNotice({ text: '这款游戏没有在线来源，无法生成可恢复的链接。', failed: true })
       return
@@ -264,7 +267,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     setBusy(true)
     setNotice(null)
     try {
-      const result = await createGameShortcut(game, shortcutRoute(game, kind))
+      const result = await createGameShortcut(game, shortcutRoute(game, platform))
       setNotice({ text: result?.pinned === false
         ? '已加入应用长按菜单的快捷方式（当前桌面不支持直接放置图标）。'
         : result?.pinned === true
@@ -349,7 +352,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         <div className="libraryToolbarMeta">
           <Text size="meta" tone="muted" className="libraryCounts" role="status">
             {firstReady ? `${games.length} 款` : '正在读取游戏…'}
-            {saveCount > 0 ? ` · ${saveCount} 个存档` : ''}
+            {consoleFilter === 'all' && saveCount > 0 ? ` · ${saveCount} 个存档` : ''}
           </Text>
           {installable && <div className="libraryToolbarActions">
           <Button size="small" fill="outline" disabled={busy || !localGames.length} onClick={backupLocalGames}>备份</Button>
@@ -363,32 +366,11 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
           </div>}
         </div>
       </div>
-      {kind === 'libretro' && <section className="consoleCatalogue" aria-label="经典主机目录">
-        <div className="consoleCatalogueIntro">
-          <Text as="h2" size="heading">可玩卡带与开放目录</Text>
-          <Text size="meta" tone="muted">NES 使用 FCEUmm；GB、GBC、GBA 使用 mGBA。外部目录仅供浏览，下载前请逐项核对许可。</Text>
-        </div>
-        <div className="settingsChips" role="group" aria-label="经典主机类型">
-          {[['all', '全部'], ['nes', 'NES'], ['gb', 'GB'], ['gbc', 'GBC'], ['gba', 'GBA']].map(([id, label]) =>
-            <button key={id} type="button" className="uiChip" aria-pressed={consoleFilter === id} onClick={() => setConsoleFilter(id)}>
-              <Text size="body" weight={consoleFilter === id ? 700 : 600}>{label}</Text>
-            </button>)}
-        </div>
-        <nav className="consoleCatalogueSources" aria-label="开放游戏目录与来源">
-          <a className="consoleCatalogueSource" href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">
-            <Text size="body" weight={700}>Homebrew Hub</Text>
-            <Text size="meta" tone="muted">Game Boy 系列开放作品目录</Text>
-          </a>
-          <a className="consoleCatalogueSource" href="https://github.com/gbadev-org/games" target="_blank" rel="noopener noreferrer">
-            <Text size="body" weight={700}>GBA Dev 目录</Text>
-            <Text size="meta" tone="muted">Game Boy Advance 社区作品资料</Text>
-          </a>
-          <a className="consoleCatalogueSource" href="/libretro-games/CREDITS.md" target="_blank" rel="noopener noreferrer">
-            <Text size="body" weight={700}>卡带来源与许可</Text>
-            <Text size="meta" tone="muted">查看本站随包卡带的来源说明</Text>
-          </a>
-        </nav>
-      </section>}
+      {storefront && kind === 'libretro' && <nav className="consoleCatalogueSources" aria-label="卡带来源">
+        {['gb', 'gbc'].includes(platform) && <a className="consoleCatalogueSource" href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Homebrew Hub</a>}
+        {platform === 'gba' && <a className="consoleCatalogueSource" href="https://github.com/gbadev-org/games" target="_blank" rel="noopener noreferrer">GBA Dev 目录</a>}
+        <a className="consoleCatalogueSource" href="/libretro-games/CREDITS.md" target="_blank" rel="noopener noreferrer">卡带来源与许可</a>
+      </nav>}
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
       <ListView grid="gameGrid libraryCompactGrid" loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
         items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={listKey}
@@ -425,7 +407,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         shortcut={canCreateGameShortcut()}
         onShare={shareGame}
         onDetail={(game) => {
-          const params = new URLSearchParams({ name: game.name || game.file, tab: kind })
+          const params = new URLSearchParams({ name: game.name || game.file, tab: platform })
           if (game.vendor) params.set('vendor', game.vendor)
           if (game.desc) params.set('desc', game.desc)
           if (game.size) params.set('size', String(game.size))

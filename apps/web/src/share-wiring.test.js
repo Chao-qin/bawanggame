@@ -6,7 +6,7 @@ const source = readFileSync(new URL('./components/Library.jsx', import.meta.url)
 
 test('the library prepares a short link when a game menu opens', () => {
   assert.match(source, /import \{ copyShareLink, warmShortLink \} from '\.\.\/short-links\.js'/)
-  assert.match(source, /const share = shareRoute\(game, kind\)\n\s+if \(share\) void warmShortLink\(share\)/)
+  assert.match(source, /const share = shareRoute\(game, platform\)\n\s+if \(share\) void warmShortLink\(share\)/)
 })
 
 test('sharing copies the prepared link through the one deferred clipboard write', () => {

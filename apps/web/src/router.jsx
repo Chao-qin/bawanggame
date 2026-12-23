@@ -1,3 +1,4 @@
+import { SYSTEMS } from './platform-tabs.js'
 import { useEffect } from 'react'
 import { createHashRouter, Navigate, useLocation, useParams, useRouteError } from 'react-router-dom'
 import { Button } from 'antd-mobile'
@@ -6,7 +7,7 @@ import { reportError } from './error-reporting.js'
 import App, { isRuntimeFrame, RUNTIME_EXIT_MESSAGE, RuntimeFramePage } from './App.jsx'
 import { readText } from './storage.js'
 
-const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'html5', 'libretro'])
+const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'html5', 'libretro', 'fc', ...Object.keys(SYSTEMS)])
 
 function RouteFailure() {
   const error = useRouteError()
