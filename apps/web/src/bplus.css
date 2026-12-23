@@ -2023,6 +2023,13 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   font-size: 17px;
 }
 .storeRefresh { padding: 0; font-size: 18px; }
+/* Pull-to-refresh already calls this same store refresh on phones, tablets and touch devices. */
+body.viewport-compact .storeRefresh,
+body.viewport-mobile .storeRefresh,
+body.viewport-tablet .storeRefresh { display: none; }
+@media (pointer: coarse) {
+  .storeRefresh { display: none; }
+}
 .storeDirect svg { font-size: 17px; }
 .bplusDiscover .storeGrid.storeMasonry {
   --store-columns: 2;
@@ -2109,12 +2116,12 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeMasonry .storeCard .storeCover .gameArtwork {
   position: relative;
   overflow: hidden;
-  width: clamp(54px, 32%, 76px);
+  width: clamp(70px, 46%, 108px);
   height: auto;
   aspect-ratio: 1;
   border-radius: 24%;
   background: var(--tile);
-  font-size: clamp(25px, 2vw, 32px);
+  font-size: clamp(28px, 18cqw, 42px);
   box-shadow: 0 6px 16px #1221371f, inset 0 1px 1px #fff4;
 }
 .storeCover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -2190,5 +2197,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 @media (max-width: 767px) {
   .bplusDiscoverStoreTabs { position: sticky; top: 0; z-index: 5; width: 100%; justify-content: flex-start; gap: 24px; background: var(--ui-background); border-bottom: 1px solid var(--ui-border); }
   .bplusDiscover .storeHeadCount { display: none; }
+  .bplusDiscover .storeHeadQuiet { display: none; }
   .bplusDiscover .storeHeadSearch { margin-top: 10px; }
 }

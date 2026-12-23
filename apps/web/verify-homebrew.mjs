@@ -180,7 +180,7 @@ try {
     await navigate('#/discover?store=gb')
     await waitFor(`document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"]) .storePage')`, 'the GB homebrew store')
     check('store-has-no-inline-search', await evaluate(`!document.querySelector('.homebrewSearchForm') && !document.querySelector('.homebrewSearchInput') && !document.querySelector('.storePage .storeSearchEntry') && !document.querySelector('.storeStickySearch')`), undefined)
-    check('store-source-note', await evaluate(`document.querySelector('.storeIntroText')?.textContent.includes('Homebrew Hub')`), undefined)
+    check('store-source-note-removed', await evaluate(`!document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"]) .storeIntroText')`), undefined)
     const headerSearch = await evaluate(`(() => {
       const button = document.querySelector('.bplusGlobalSearch')
       if (!button) return null
@@ -314,9 +314,11 @@ try {
       intro: Boolean(slide?.querySelector('.storeIntroText')?.textContent),
       action: card?.querySelector('button.downloadButton')?.getAttribute('aria-label') || '',
       library: Boolean(slide?.querySelector('.library')),
+      icon: (() => { const art = slide?.querySelector('.storeCover .gameArtwork')?.getBoundingClientRect(); const cover = slide?.querySelector('.storeCover')?.getBoundingClientRect(); return art && cover ? { width: art.width, ratio: art.width / cover.width } : null })(),
     }
   })()`)
   check('catalog-tab-unified-card-layout', unified.storePage && unified.masonry && unified.card && unified.intro && unified.action.startsWith('启动') && !unified.library, unified)
+  check('store-icon-enlarged', unified.icon && unified.icon.width >= 70 && unified.icon.ratio >= 0.42, unified.icon)
   const desktopTabs = await evaluate(`(() => {
     const swiper = document.querySelector('.bplusDiscoverSwiper')
     const track = swiper?.querySelector('.bplusDiscoverSwiperTrack')
@@ -412,12 +414,14 @@ try {
       const inside = (r) => !!r && r.left >= -1 && r.right <= innerWidth + 1
       const swiper = document.querySelector('.bplusDiscoverSwiper')
       const track = swiper?.querySelector('.bplusDiscoverSwiperTrack')
+      const refresh = [...document.querySelectorAll('.storeRefresh')].find((node) => node.getClientRects().length || node.closest('.bplusDiscoverSlide:not([aria-hidden="true"])'))
       return {
         scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
         search: search ? { rect: searchRect, ok: inside(searchRect), textVisible: getComputedStyle(searchText).display !== 'none', label: search.getAttribute('aria-label') } : null,
         cardsInside: cards.every(inside), libraryCardsInside: libraryCards.every(inside),
         tabs: swiper ? { isStatic: swiper.classList.contains('isStatic'), display: track ? getComputedStyle(track).display : '',
           transform: track ? getComputedStyle(track).transform : '' } : null,
+        refreshDisplay: refresh ? getComputedStyle(refresh).display : '',
       }
     })()`)
     const expectedSearch = layout.search?.ok && layout.search.textVisible === expectText && layout.search.label === '搜索游戏'
@@ -427,7 +431,8 @@ try {
       : label.endsWith('-store')
         ? layout.tabs?.isStatic === true && layout.tabs.display === 'block' && layout.tabs.transform === 'none'
         : layout.tabs === null
-    check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && expectedSearch && layout.cardsInside && layout.libraryCardsInside && expectedTabs, layout)
+    const expectedRefresh = label === 'desktop-store' ? layout.refreshDisplay !== 'none' : label.endsWith('-store') ? layout.refreshDisplay === 'none' : true
+    check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && expectedSearch && layout.cardsInside && layout.libraryCardsInside && expectedTabs && expectedRefresh, layout)
     await shot(label)
   }
 
