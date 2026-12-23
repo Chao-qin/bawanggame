@@ -16,6 +16,7 @@ import { shownText } from '../names.js'
 import { FLASH_GAMES } from '../flash-games.js'
 import { j2meStorageId, resolveGameForSave } from '../continue-playing.js'
 import { prefersReducedMotion } from '../motion.js'
+import { viewportMode } from '../responsive.js'
 import { flashSaveStamp } from '../runtime/flash-saves.js'
 import { DAILY_GOAL_MS, dateKey, dailyStreak, ensureDaily, gameDayKey, markDailyComplete, replaceDaily } from '../daily.js'
 import { playtimeFor } from '../playtime.js'
@@ -411,8 +412,32 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   </div>
 }
 
+// Phones keep the swipeable shelf; tablets and computers use the same tabs as ordinary panels.
+function readStaticStoreTabs(win = globalThis.window) {
+  if (!win) return false
+  const mode = win.document?.body?.dataset?.viewportMode
+  const resolved = mode || viewportMode(Number(win.innerWidth) || 0, Number(win.innerHeight) || 0, Boolean(win.matchMedia?.('(pointer: coarse)').matches))
+  return resolved === 'tablet' || resolved === 'desktop'
+}
+
+function useStaticStoreTabs() {
+  const [staticTabs, setStaticTabs] = useState(readStaticStoreTabs)
+  useEffect(() => {
+    const sync = () => setStaticTabs(readStaticStoreTabs())
+    window.addEventListener('xiaochao:viewportchange', sync)
+    window.addEventListener('resize', sync)
+    sync()
+    return () => {
+      window.removeEventListener('xiaochao:viewportchange', sync)
+      window.removeEventListener('resize', sync)
+    }
+  }, [])
+  return staticTabs
+}
+
 /** Keep each store mounted after its first visit so filters and loaded pages survive swipes. */
 export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay }) {
+  const staticTabs = useStaticStoreTabs()
   const [storeTab, setStoreTab] = useState(storeIndex(initialStore) >= 0 ? initialStore : 'flash-store')
   useRefresher(refresher, 'discover', () => refresher.current[storeTab]?.() ?? false)
   const [visitedStores, setVisitedStores] = useState(() => new Set([storeTab]))
@@ -446,14 +471,18 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     })).then((results) => { if (active) setFeaturedFlash(results.filter(Boolean)) })
     return () => { active = false }
   }, [])
+  const lastInitialStore = useRef(initialStore)
   useEffect(() => {
-    if (storeIndex(initialStore) < 0) return
+    if (storeIndex(initialStore) < 0 || lastInitialStore.current === initialStore) return
+    lastInitialStore.current = initialStore
     setStoreTab(initialStore)
     setVisitedStores((visited) => visited.has(initialStore) ? visited : new Set([...visited, initialStore]))
     storeSwiper?.scrollTo(storeIndex(initialStore), true)
   }, [initialStore, storeSwiper])
   useEffect(() => {
     if (!storeSwiper) return undefined
+    // A swiper created on a resize must start on the tab the user is already looking at.
+    storeSwiper.scrollTo(storeIndex(storeTab), true)
     const syncStore = () => {
       const id = STORE_TABS[storeSwiper.selectedScrollSnap()]?.[0]
       if (!id) return
@@ -467,8 +496,8 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     if (id === storeTab) return
     setVisitedStores((visited) => visited.has(id) ? visited : new Set([...visited, id]))
     setStoreTab(id)
-    storeSwiper?.scrollTo(storeIndex(id))
-  }, [storeSwiper, storeTab])
+    if (!staticTabs) storeSwiper?.scrollTo(storeIndex(id))
+  }, [staticTabs, storeSwiper, storeTab])
   const onStoreTabKeyDown = (event) => {
     const index = storeIndex(storeTab)
     const last = STORE_TABS.length - 1
@@ -495,7 +524,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
       <div className="bplusDiscoverStoreTabs" role="tablist" aria-label="游戏平台" onKeyDown={onStoreTabKeyDown}>
         {STORE_TABS.map(([id, label]) => <button key={id} ref={storeTab === id ? revealTab : null} type="button" role="tab" tabIndex={storeTab === id ? 0 : -1} aria-selected={storeTab === id} className={storeTab === id ? 'isActive' : ''} onClick={() => selectStore(id)}>{label}</button>)}
       </div>
-      <div className="bplusDiscoverSwiper" ref={storeViewportRef}>
+      <div className={`bplusDiscoverSwiper${staticTabs ? ' isStatic' : ''}`} ref={staticTabs ? undefined : storeViewportRef}>
         <div className="bplusDiscoverSwiperTrack">
           <section className="bplusDiscoverSlide" aria-label="Flash 商城" aria-hidden={storeTab !== 'flash-store'} inert={storeTab !== 'flash-store' ? '' : undefined}>
             {visitedStores.has('flash-store') && <MemoFlashStore active={storeTab === 'flash-store'} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}

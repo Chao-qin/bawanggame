@@ -317,6 +317,14 @@ try {
     }
   })()`)
   check('catalog-tab-unified-card-layout', unified.storePage && unified.masonry && unified.card && unified.intro && unified.action.startsWith('启动') && !unified.library, unified)
+  const desktopTabs = await evaluate(`(() => {
+    const swiper = document.querySelector('.bplusDiscoverSwiper')
+    const track = swiper?.querySelector('.bplusDiscoverSwiperTrack')
+    return { isStatic: swiper?.classList.contains('isStatic') || false,
+      display: track ? getComputedStyle(track).display : '',
+      transform: track ? getComputedStyle(track).transform : '' }
+  })()`)
+  check('desktop-tabs-static-no-swiper', desktopTabs.isStatic && desktopTabs.display === 'block' && desktopTabs.transform === 'none', desktopTabs)
   await evaluate(`[...document.querySelectorAll('.bplusDiscoverStoreTabs [role="tab"]')].find((node) => node.textContent.trim() === 'GB')?.click(); true`)
   await waitFor(`document.querySelector('.bplusDiscoverSlide[aria-label="GB"] .storePage .storeCard') && document.querySelector('.bplusDiscoverSlide[aria-label="GB"]')?.getAttribute('aria-hidden') === 'false'`, 'the GB tab after a click switch', 300)
   const switchStarted = Date.now()
@@ -344,6 +352,34 @@ try {
   })()`)
   check('visited-tab-switch-fast', switchMs < 1000 && hiddenState.ariaHidden === 'true' && hiddenState.visibility === 'visible' && hiddenState.height === '0px' && hiddenState.hiddenContentWidth > 0 && hiddenState.activeVisibility === 'visible' && hiddenState.activePages === 1, { switchMs, ...hiddenState })
   await shot('unified-html5-store')
+
+  // Crossing the phone/tablet breakpoint in place keeps the selected tab and swaps between swiper and static panels.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await waitFor(`document.querySelector('.bplusDiscoverSwiper') && !document.querySelector('.bplusDiscoverSwiper').classList.contains('isStatic') && document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')?.getAttribute('aria-hidden') === 'false'`, 'the phone swiper to reattach on the selected tab', 100)
+  await evaluate(`[...document.querySelectorAll('.bplusDiscoverStoreTabs [role="tab"]')].find((node) => node.textContent.trim() === 'GB')?.click(); true`)
+  await waitFor(`document.querySelector('.bplusDiscoverSlide[aria-label="GB"]')?.getAttribute('aria-hidden') === 'false' && !document.querySelector('.bplusDiscoverSwiper').classList.contains('isStatic')`, 'the phone tab switch to GB', 100)
+  await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 900, deviceScaleFactor: 1, mobile: false })
+  await waitFor(`document.querySelector('.bplusDiscoverSwiper')?.classList.contains('isStatic') && document.querySelector('.bplusDiscoverSlide[aria-label="GB"]')?.getAttribute('aria-hidden') === 'false'`, 'the static tab layout on resize', 100)
+  const resizedStatic = await evaluate(`(() => {
+    const swiper = document.querySelector('.bplusDiscoverSwiper')
+    const track = swiper.querySelector('.bplusDiscoverSwiperTrack')
+    return { isStatic: swiper.classList.contains('isStatic'), display: getComputedStyle(track).display,
+      transform: getComputedStyle(track).transform,
+      active: document.querySelector('.bplusDiscoverSlide[aria-hidden="false"]')?.getAttribute('aria-label') }
+  })()`)
+  check('responsive-tabs-use-static-panels', resizedStatic.isStatic && resizedStatic.display === 'block' && resizedStatic.transform === 'none' && resizedStatic.active === 'GB', resizedStatic)
+  await evaluate(`[...document.querySelectorAll('.bplusDiscoverStoreTabs [role="tab"]')].find((node) => node.textContent.trim() === 'HTML5')?.click(); true`)
+  await waitFor(`document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')?.getAttribute('aria-hidden') === 'false'`, 'the static tab switch back to HTML5', 100)
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await waitFor(`(() => { const swiper = document.querySelector('.bplusDiscoverSwiper'); const track = swiper?.querySelector('.bplusDiscoverSwiperTrack'); return swiper && !swiper.classList.contains('isStatic') && document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')?.getAttribute('aria-hidden') === 'false' && track && getComputedStyle(track).transform !== 'none' })()`, 'the phone swiper to return on HTML5', 150)
+  const resizedMobile = await evaluate(`(() => {
+    const track = document.querySelector('.bplusDiscoverSwiperTrack')
+    return { isStatic: document.querySelector('.bplusDiscoverSwiper').classList.contains('isStatic'), display: getComputedStyle(track).display,
+      transform: getComputedStyle(track).transform,
+      active: document.querySelector('.bplusDiscoverSlide[aria-hidden="false"]')?.getAttribute('aria-label') }
+  })()`)
+  check('responsive-tabs-return-to-swiper', resizedMobile.isStatic === false && resizedMobile.display === 'flex' && resizedMobile.transform !== 'none' && resizedMobile.active === 'HTML5', resizedMobile)
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
 
   // Phone / pad / PC layouts: the header entry adapts and no content or controls overflow.
   for (const [width, height, hash, label, expectText] of [
@@ -374,15 +410,24 @@ try {
       const cards = store ? [...store.querySelectorAll('.storeCard')].map(rectOf).filter((rect) => rect.width > 0).slice(0, 6) : []
       const libraryCards = [...document.querySelectorAll('.library .card')].slice(0, 4).map(rectOf)
       const inside = (r) => !!r && r.left >= -1 && r.right <= innerWidth + 1
+      const swiper = document.querySelector('.bplusDiscoverSwiper')
+      const track = swiper?.querySelector('.bplusDiscoverSwiperTrack')
       return {
         scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
         search: search ? { rect: searchRect, ok: inside(searchRect), textVisible: getComputedStyle(searchText).display !== 'none', label: search.getAttribute('aria-label') } : null,
         cardsInside: cards.every(inside), libraryCardsInside: libraryCards.every(inside),
+        tabs: swiper ? { isStatic: swiper.classList.contains('isStatic'), display: track ? getComputedStyle(track).display : '',
+          transform: track ? getComputedStyle(track).transform : '' } : null,
       }
     })()`)
     const expectedSearch = layout.search?.ok && layout.search.textVisible === expectText && layout.search.label === '搜索游戏'
       && (expectText ? layout.search.rect.width > 200 : layout.search.rect.width <= 48)
-    check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && expectedSearch && layout.cardsInside && layout.libraryCardsInside, layout)
+    const expectedTabs = label === 'phone-store'
+      ? layout.tabs?.isStatic === false && layout.tabs.display === 'flex'
+      : label.endsWith('-store')
+        ? layout.tabs?.isStatic === true && layout.tabs.display === 'block' && layout.tabs.transform === 'none'
+        : layout.tabs === null
+    check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && expectedSearch && layout.cardsInside && layout.libraryCardsInside && expectedTabs, layout)
     await shot(label)
   }
 

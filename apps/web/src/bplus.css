@@ -1961,6 +1961,10 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusDiscoverSwiperTrack { display: flex; width: 100%; align-items: flex-start; touch-action: pan-y pinch-zoom; }
 .bplusDiscoverSlide { flex: 0 0 100%; min-width: 0; }
 .bplusDiscoverSlide[aria-hidden="true"] { height: 0; pointer-events: none; }
+/* Tablets and desktops use ordinary tabs: only the selected panel is in flow, with the same tab and card styling. */
+.bplusDiscoverSwiper.isStatic .bplusDiscoverSwiperTrack { display: block; transform: none !important; touch-action: auto; }
+.bplusDiscoverSwiper.isStatic .bplusDiscoverSlide[aria-hidden="true"] { height: 0; overflow: hidden; pointer-events: none; }
+.bplusDiscoverSwiper.isStatic .bplusDiscoverSlide[aria-hidden="false"] { height: auto; overflow: visible; pointer-events: auto; }
 .bplusDiscover .storePageDiscovery { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0; }
 .storeHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-bottom: 14px; }
 .storeHeadCount {
