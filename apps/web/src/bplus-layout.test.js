@@ -99,32 +99,19 @@ test('the profile page starts one card gap below the app bar', () => {
 
 test('search controls keep the 44px touch target everywhere', () => {
   const css = read('./bplus.css')
-  for (const selector of ['.searchScopes button', '.searchRecent button', '.searchSuggest button', '.searchEmptyActions button', '.storeHeadSearch .storeSearchSubmit']) {
+  for (const selector of ['.searchScopes button', '.searchRecent button', '.searchRecent .searchClearRecent', '.searchSuggest button', '.searchEmptyActions button', '.storeHeadSearch .storeSearchSubmit']) {
     assert.equal(rules(css, selector).map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px', `${selector} must keep a 44px hit box`)
   }
 })
 
-test('the phone bar is icons only, with an unfilled 游戏库 icon in the drawn cradle', () => {
+test('the phone bar treats every destination as the same ordinary item', () => {
   const css = read('./bplus.css')
-  const disc = rules(css, '.appShell.bplus .bplusNavItem.isCenter .bplusNavIcon').find((rule) => /border-radius:\s*50%/.test(rule))
-  assert.ok(disc, 'missing the raised 游戏库 button')
-  assert.equal(declaration(disc, 'position'), 'absolute')
-  assert.equal(declaration(disc, 'background'), 'transparent')
-  assert.equal(declaration(disc, 'color'), 'var(--ui-accent)')
-  assert.equal(declaration(disc, 'width'), '52px')
-  // Centred on the cradle, 12px inside the bar's top edge.
-  assert.equal(declaration(disc, 'top'), '12px')
-  assert.equal(declaration(disc, 'transform'), 'translate(-50%, -50%)')
-  // The silhouette and its bay are drawn above the content (the notch must not show the page scrolling through).
-  assert.match(css, /\.bplusNavShape path \{[\s\S]*?fill: var\(--ui-surface\);/)
-  assert.match(css, /\.bplusNavBay \{ display: block; fill: var\(--ui-background\); \}/)
-  // One raised hit area, not a second filled surface or a slab under the current one.
-  assert.equal(rules(css, '.appShell.bplus .bplusNavItem.isActive').length, 0)
-  assert.doesNotMatch(css, /linear-gradient\(135deg, #0d6b5f/)
-  // No captions on phones; the drawn icons carry the bar at 25px/1.9.
-  assert.equal(rules(css, '.appShell.bplus .bplusNavItem .bplusNavLabel').map((rule) => declaration(rule, 'display')).find(Boolean), 'none')
-  // The rail's own 18/20px rules come first in the file; the phone rule is the one that matters here.
-  assert.match(css, /@media \(max-width: 767px\)[\s\S]*?\.appShell\.bplus \.bplusNavItem svg \{ width: 25px; height: 25px; stroke-width: 1\.9; \}/)
+  const nav = read('./components/BPlusNav.jsx')
+  assert.doesNotMatch(css, /isCenter|bplusNavShape|bplusNavBay/)
+  assert.doesNotMatch(nav, /isCenter|navShapePath|bplusNavShape|bplusNavBay|data-ripple-target/)
+  assert.doesNotMatch(nav, /useLayoutEffect|ResizeObserver/)
+  assert.match(css, /\.appShell\.bplus \.bplusNavItem\.isActive \{ background: rgb\(255 255 255 \/ \.64\); color: var\(--ui-accent\); \}/)
+  assert.match(css, /@media \(max-width: 767px\)[\s\S]*?\.appShell\.bplus \.bplusNavItem \.bplusNavLabel \{ display: block; overflow: hidden; max-width: 100%; font-size: 9px;/)
 })
 
 test('the library SearchBar keeps one focus frame on its rounded input box', () => {

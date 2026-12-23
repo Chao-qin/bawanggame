@@ -326,6 +326,8 @@ export function DownloadTray() {
   const showPercent = !docked && ballTone === 'accent' && percent !== null
   // No total yet: the ring reports "still working" in both the whole and the docked half.
   const indeterminate = percent === null && active.some((job) => job.status === DOWNLOAD_STATUS.downloading)
+  // A queued-only docked ball has no arc yet; its icon breathes so the edge still reads as active work.
+  const breathIcon = indeterminate || (docked && ballTone === 'accent' && active.length > 0 && percent === 0)
 
   const bump = () => setNudge((value) => value + 1)
   const flash = (text, failed = false) => {
@@ -534,7 +536,7 @@ export function DownloadTray() {
   return <>
     <div ref={dockRef} className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}${peek ? ' peek' : ''}`}
       style={{ '--ball-top': `${top}px` }} data-count={visible.length}>
-      <button ref={ballRef} type="button" className={'downloadBall' + (indeterminate ? ' downloadBallSpinning' : '')}
+      <button ref={ballRef} type="button" className={'downloadBall' + (breathIcon ? ' downloadBallSpinning' : '')}
         data-tone={ballTone} aria-label={`下载中心，${summary}`} aria-expanded={open} onClick={onBallClick}
         onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}
         onLostPointerCapture={onBallPointerUp}>
@@ -542,7 +544,7 @@ export function DownloadTray() {
           style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg`, '--ball-progress-half': `${percent * 1.8}deg` }}
           aria-hidden="true" />
         <span className="downloadBallCore" aria-hidden="true">
-          {!docked && showPercent
+          {showPercent
             ? <span className="downloadBallReadout">
               <span className="downloadBallReadoutIcon"><DownloadBallIcon /></span>
               <span className="downloadBallPercent">{percent}<span className="downloadBallPercentSign">%</span></span>

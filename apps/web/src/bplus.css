@@ -457,10 +457,8 @@
 }
 .bplusNavIcon { display: grid; place-items: center; }
 .bplusNavItem svg { width: 22px; height: 22px; }
-.bplusNavShape { display: none; }
 .bplusNavGroup, .bplusNavExtra { display: none; }
-/* The current destination is a colour change, not a slab: the bar keeps one surface, and only 游戏库 carries the
-   raised disc. */
+/* The current destination is a colour change, not a slab: the bar keeps one surface for every destination. */
 .bplusNavItem.isActive { color: var(--ui-accent); font-weight: 800; }
 html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ui-surface); }
 
@@ -640,8 +638,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   text-align: center;
   transform: translateX(-50%);
   pointer-events: none;
-  animation: noticeToastIn var(--ui-motion-base) var(--ui-ease-standard);
 }
+.noticeToast:empty { opacity: 0; }
+.noticeToast:not(:empty) { animation: noticeToastIn var(--ui-motion-base) var(--ui-ease-standard); }
 @keyframes noticeToastIn {
   from { opacity: 0; transform: translate(-50%, 8px); }
   to { opacity: 1; transform: translate(-50%, 0); }
@@ -697,7 +696,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .searchRecent > div, .searchSuggest > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .searchRecent button { min-height: 44px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--ui-raised); color: var(--ui-text); font-size: 13px; }
 .searchSuggest button { min-height: 44px; padding: 0 13px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text); font-size: 13px; }
-.searchRecent .searchClearRecent { min-height: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--ui-muted); font: inherit; font-size: 12px; }
+.searchRecent .searchClearRecent { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--ui-muted); font: inherit; font-size: 12px; }
 .searchSection { margin-top: 20px; }
 .searchSectionHead { display: grid; gap: 2px; margin-bottom: 10px; }
 .searchSectionHead h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.01em; }
@@ -1588,114 +1587,13 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusCarouselViewport { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .bplusCarouselViewport img { -webkit-user-drag: none; }
 
-/* Phone navigation is a real bottom bar, not a floating pill over the last card. */
+/* Phone navigation: one floating capsule where every destination gets the same ordinary item styling. */
 @media (max-width: 767px) {
   /* The header controls shrink by one step: search + bell stay together, the avatar stays round. */
   .appShell.bplus .headerActions { border-radius: 12px; }
   .appShell.bplus .headerActions .headerAction.headerAction { width: 38px; min-height: 38px; }
   .appShell.bplus .headerAction svg { width: 18px; height: 18px; }
   .appShell.bplus .bplusHeaderCluster { gap: 6px; }
-  /* 游戏库 keeps its raised hit area in the cradle, but the icon itself stays unfilled so it does not add a second
-     coloured surface to the bottom bar. */
-  /* The bar is a drawn silhouette (BPlusNav → nav-shape.js): the top edge dips into a cradle around the 游戏库
-     button, and the 1px rim follows that curve. No second surface, no fake ring. */
-  .appShell.bplus .bplusNav {
-    background: none;
-    border: 0;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    height: calc(64px + var(--safe-area-bottom, 0px));
-    padding: 0 8px var(--safe-area-bottom, 0px);
-    box-sizing: border-box;
-    overflow: visible;
-  }
-  .bplusNavShape {
-    display: block;
-    position: absolute;
-    z-index: 0;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 64px;
-    pointer-events: none;
-    filter: drop-shadow(0 -1px 3px rgb(62 48 20 / .08));
-  }
-  .bplusNavBay { display: none; }
-  .bplusNavBay { display: block; fill: var(--ui-background); }
-  .bplusNavShape path {
-    fill: var(--ui-surface);
-    stroke: var(--ui-border);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
-  }
-  /* The strip below the drawn 64px bar covers the bottom safe area. */
-  .appShell.bplus .bplusNav::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: var(--safe-area-bottom, 0px);
-    background: var(--ui-surface);
-  }
-  .appShell.bplus .bplusNavItem { position: relative; z-index: 1; }
-  /* The bar's own top corners are 20px; a cell with a 14px radius would let its ripple paint in the 6px wedge the
-     silhouette leaves empty. Match the bar at the two ends. */
-  .appShell.bplus .bplusNavItem:nth-of-type(1) { border-radius: 20px 14px 0 0; }
-  .appShell.bplus .bplusNavItem:nth-of-type(5) { border-radius: 14px 20px 0 0; }
-  /* The 游戏库 button sits in the cradle: centre 12px below the bar's top edge, 26px radius. */
-  .appShell.bplus .bplusNavItem.isCenter { position: static; }
-  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon {
-    position: absolute;
-    z-index: 1;
-    top: 12px;
-    left: 50%;
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    background: transparent;
-    color: var(--ui-accent);
-    box-shadow: none;
-    transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-base) var(--ui-ease-standard);
-  }
-  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 26px; height: 26px; }
-  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon {
-    transform: translate(-50%, -50%) scale(.94);
-    filter: brightness(.96);
-  }
-  .appShell.bplus .bplusNavItem { border-radius: 14px; }
-  .bplusNav {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    max-width: none;
-    transform: none;
-    border-left: 0;
-    border-right: 0;
-    border-bottom: 0;
-    border-radius: 20px 20px 0 0;
-  }
-  /* Icons only: the five glyphs carry the bar, so they get the full 56px row and one more pixel of stroke. */
-  .appShell.bplus .bplusNavItem { min-height: 64px; padding: 0; }
-  .appShell.bplus .bplusNavItem .bplusNavLabel { display: none; }
-  .appShell.bplus .bplusNavItem svg { width: 25px; height: 25px; stroke-width: 1.9; }
-  .appShell.bplus .bplusNavItem.isActive:not(.isCenter)::after {
-    content: "";
-    position: absolute;
-    bottom: 7px;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: var(--ui-accent);
-  }
-  .bplusNavItem { min-height: 64px; border-radius: 14px; }
-  .appShell.bplus .main { padding-bottom: calc(112px + var(--safe-area-bottom, 0px)); }
-  /* Native-feeling floating tab capsule, confined to the mobile navigation. */
   .appShell.bplus .bplusNav {
     left: 50%;
     right: auto;
@@ -1715,11 +1613,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     -webkit-backdrop-filter: blur(24px) saturate(175%);
     backdrop-filter: blur(24px) saturate(175%);
   }
-  .appShell.bplus .bplusNavShape,
-  .appShell.bplus .bplusNav::after { display: none; }
-  .appShell.bplus .bplusNavItem,
-  .appShell.bplus .bplusNavItem:nth-of-type(1),
-  .appShell.bplus .bplusNavItem:nth-of-type(5) {
+  .appShell.bplus .bplusNavItem {
     display: grid;
     position: relative;
     min-width: 0;
@@ -1730,28 +1624,14 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     padding: 4px 1px;
     border-radius: 16px;
     color: color-mix(in srgb, var(--ui-text) 66%, transparent);
-    transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard), transform var(--ui-motion-fast) var(--ui-ease-standard);
+    transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard);
   }
   .appShell.bplus .bplusNavItem .bplusNavLabel { display: block; overflow: hidden; max-width: 100%; font-size: 9px; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
   .appShell.bplus .bplusNavItem svg { width: 20px; height: 20px; stroke-width: 1.8; }
-  .appShell.bplus .bplusNavItem.isActive:not(.isCenter) { background: rgb(255 255 255 / .64); color: var(--ui-accent); }
-  .appShell.bplus .bplusNavItem.isActive:not(.isCenter)::after { display: none; }
-  .appShell.bplus .bplusNavItem.isCenter { position: relative; }
-  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon {
-    position: static;
-    width: auto;
-    height: auto;
-    transform: none;
-    background: none;
-    color: inherit;
-    box-shadow: none;
-  }
-  .appShell.bplus .bplusNavItem.isCenter .bplusNavIcon svg { width: 20px; height: 20px; }
-  .appShell.bplus .bplusNavItem.isCenter.isActive { background: rgb(255 255 255 / .64); color: var(--ui-accent); }
-  .appShell.bplus .bplusNavItem.isCenter:active .bplusNavIcon { transform: translate(-50%, -50%); filter: none; }
+  .appShell.bplus .bplusNavItem.isActive { background: rgb(255 255 255 / .64); color: var(--ui-accent); }
   html[data-glass="off"] .appShell.bplus .bplusNav { background: var(--ui-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .appShell.bplus .main { padding-bottom: calc(112px + max(var(--safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px))); }
-}
+}}
 
 /* The app bar already names the page: content starts at the same 12px rhythm as the cards below it. */
 .bplusProfile { padding-top: 12px; }

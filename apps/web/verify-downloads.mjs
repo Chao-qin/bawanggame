@@ -503,20 +503,27 @@ try {
       return (hi + 0.05) / (lo + 0.05)
     }
     const root = document.documentElement
-    const original = root.dataset.appTheme
+    const ball = document.querySelector('.downloadBall')
+    const originalTheme = root.dataset.appTheme
+    const originalTone = ball.dataset.tone
     const read = (theme) => {
       root.dataset.appTheme = theme
       const surface = rgb(getComputedStyle(root).getPropertyValue('--ui-surface'))
-      const iconColor = rgb(getComputedStyle(document.querySelector('.downloadBallIcon')).color)
-      return { contrast: contrast(iconColor, surface) }
+      const tones = {}
+      for (const tone of ['accent', 'warn', 'danger', 'ready']) {
+        ball.dataset.tone = tone
+        tones[tone] = contrast(rgb(getComputedStyle(document.querySelector('.downloadBallIcon')).color), surface)
+      }
+      return tones
     }
     const light = read('light')
     const dark = read('dark')
-    root.dataset.appTheme = original || 'dark'
+    root.dataset.appTheme = originalTheme || 'dark'
+    ball.dataset.tone = originalTone || 'accent'
     return { light, dark }
   })()`)
-  check('BALL-6 the docked icon keeps visible contrast in light and dark themes',
-    iconContrast.light.contrast >= 1.3 && iconContrast.dark.contrast >= 1.3, iconContrast)
+  check('BALL-6 the docked icon keeps visible contrast in light and dark themes for every tone',
+    ['accent', 'warn', 'danger', 'ready'].every((tone) => iconContrast.light[tone] >= 1.3 && iconContrast.dark[tone] >= 1.3), iconContrast)
 
   await evaluate(`document.querySelector('.downloadBall')?.click(); true`)
   await waitFor(`document.querySelector('.downloadCenter')`, 'the center after a tap')

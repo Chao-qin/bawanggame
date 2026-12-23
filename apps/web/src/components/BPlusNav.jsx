@@ -1,6 +1,4 @@
 import { SetOutline } from 'antd-mobile-icons'
-import { useLayoutEffect, useRef, useState } from 'react'
-import { navShapePath } from './nav-shape.js'
 
 // One drawn set for the five destinations: 24px grid, 1.7 stroke, round caps. The platform ships thin line icons;
 // mixing them with the app's own 1.8-stroke shapes made the bar look assembled from two families.
@@ -77,34 +75,14 @@ const EXTRAS = [
   { id: 'settings', label: '设置', Icon: SetOutline },
 ]
 
-/** B+ primary navigation: four destinations, glass bar, one active mint item. */
+/** B+ primary navigation: five equal destinations in one bar, with only the active colour changing. */
 export function BPlusNav({ active = 'home', onSelect }) {
-  const navRef = useRef(null)
-  const [width, setWidth] = useState(0)
-  // The bar is full-bleed, so the notch path is generated for the real width (before paint).
-  useLayoutEffect(() => {
-    const nav = navRef.current
-    if (!nav) return undefined
-    const measure = () => setWidth(Math.round(nav.getBoundingClientRect().width))
-    measure()
-    if (typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(measure)
-    observer.observe(nav)
-    return () => observer.disconnect()
-  }, [])
-  return <nav ref={navRef} className="bplusNav" aria-label="主导航">
-    {width > 0 && <svg className="bplusNavShape" viewBox={`0 0 ${width} 64`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      {/* The cradle is a hole in the bar; this bay keeps the scrolling page from showing through the gap around
-          the button (page colour, not content). */}
-      <rect className="bplusNavBay" x={width / 2 - 56} y="0" width="112" height="47" />
-      <path d={navShapePath(width)} />
-    </svg>}
+  return <nav className="bplusNav" aria-label="主导航">
     {ITEMS.map(({ id, label, Icon }) => <button key={id} type="button"
-      className={'bplusNavItem' + (active === id ? ' isActive' : '') + (id === 'library' ? ' isCenter' : '')}
+      className={'bplusNavItem' + (active === id ? ' isActive' : '')}
       aria-label={label}
       aria-current={active === id ? 'page' : undefined} onClick={() => onSelect?.(id)}>
-      {/* The icon sits in its own box so the library can lift its disc above the bar (see bplus.css). */}
-      <span className="bplusNavIcon" data-ripple-target={id === 'library' ? '' : undefined}><Icon aria-hidden="true" /></span>
+      <span className="bplusNavIcon"><Icon aria-hidden="true" /></span>
       <span className="bplusNavLabel">{label}</span>
     </button>)}
     <span className="bplusNavGroup" aria-hidden="true">你的</span>

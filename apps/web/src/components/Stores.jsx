@@ -1,6 +1,6 @@
 import { Button, Input, TextArea } from 'antd-mobile'
 import { RedoOutline } from 'antd-mobile-icons'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fetchArtwork, validArtwork } from '../artwork.js'
 import { bundledFlashForStoreCode } from '../flash-games.js'
 import { readBlob, withIdleWatch } from '../idle.js'
@@ -189,10 +189,6 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
   useEffect(() => { if (!active) setLinking(false) }, [active])
 
   async function download(game) {
-    if (bundledFlashForStoreCode(game.code)) {
-      setMessage({ text: `「${game.name}」已内置，无需下载。` })
-      return
-    }
     setBusy(game.code)
     setMessage(null)
     const jobId = `store:flash:${game.code}`
@@ -230,7 +226,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
       })
       await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(detail.coverUrl || game.coverUrl) }, fetchBlob)
       if (onlineMode() !== 'host') await downloads().ack(jobId).catch(() => {})
-      setMessage({ text: `已加入「${detail.name}」，${before('可以在', TAB_NAMES.flash)}页启动。` })
+      setMessage({ text: `已加入「${detail.name}」，点卡片即可启动。` })
       onLocalChange()
     } catch (cause) {
       if (cause.code === 'cancelled') return
@@ -356,7 +352,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher, layout, onPl
       const record = await installJar({ id, name: game.name, iconUrl: game.iconUrl, blob })
       if (queued) await downloads().ack(jobId).catch(() => {})
       setInstalled([...records, record])
-      setMessage({ text: `已加入「${game.name}」，${before('可以在', TAB_NAMES.j2me)}页启动。` })
+      setMessage({ text: `已加入「${game.name}」，点卡片即可启动。` })
       onLocalChange()
     } catch (error) {
       if (error.code === 'cancelled') return

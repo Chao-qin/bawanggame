@@ -13,6 +13,6 @@ export function NoticeToast({ notice }) {
     const timer = setTimeout(() => setShown(null), notice.duration ?? 2600)
     return () => clearTimeout(timer)
   }, [notice])
-  if (!shown || typeof document === 'undefined') return null
-  return createPortal(<div className="noticeToast" role="status" aria-live="polite">{shown.text}</div>, document.body)
+  if (typeof document === 'undefined') return null
+  return createPortal(<div className="noticeToast" role="status" aria-live="polite">{shown?.text || ''}</div>, document.body)
 }

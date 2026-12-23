@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { recordPlay } from '../cloud.js'
 import { SYSTEMS } from '../platform-tabs.js'
 import { duplicateMessage, useLocalRoms } from '../lobby-data.js'
@@ -85,7 +85,7 @@ export function HomebrewStore({ platform, localVersion, onLocalChange, refresher
       if (!blob?.size) throw new Error('下载内容为空')
       await addFromHomebrew(installer, blob)
       if (!host) await downloads().ack(jobId).catch(() => {})
-      setMessage({ text: `已加入「${game.name}」，${before('可以在', SYSTEMS[game.system] || '卡带')}页启动。` })
+      setMessage({ text: `已加入「${game.name}」，点卡片即可启动。` })
       onLocalChange?.()
     } catch (cause) {
       if (cause?.code === 'cancelled') return
