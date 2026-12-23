@@ -320,19 +320,29 @@ try {
   await evaluate(`[...document.querySelectorAll('.bplusDiscoverStoreTabs [role="tab"]')].find((node) => node.textContent.trim() === 'GB')?.click(); true`)
   await waitFor(`document.querySelector('.bplusDiscoverSlide[aria-label="GB"] .storePage .storeCard') && document.querySelector('.bplusDiscoverSlide[aria-label="GB"]')?.getAttribute('aria-hidden') === 'false'`, 'the GB tab after a click switch', 300)
   const switchStarted = Date.now()
-  await evaluate(`[...document.querySelectorAll('.bplusDiscoverStoreTabs [role="tab"]')].find((node) => node.textContent.trim() === 'HTML5')?.click(); true`)
+  const oldDuring = await evaluate(`new Promise((resolve) => {
+    [...document.querySelectorAll('.bplusDiscoverStoreTabs [role="tab"]')].find((node) => node.textContent.trim() === 'HTML5')?.click()
+    setTimeout(() => {
+      const old = document.querySelector('.bplusDiscoverSlide[aria-label="GB"]')
+      resolve({ ariaHidden: old.getAttribute('aria-hidden'), visibility: getComputedStyle(old).visibility,
+        height: old.getBoundingClientRect().height, contentWidth: old.querySelector('.storePage')?.getBoundingClientRect().width || 0 })
+    }, 0)
+  })`)
+  check('tab-switch-keeps-old-slide-visible', oldDuring.ariaHidden === 'true' && oldDuring.visibility === 'visible' && oldDuring.contentWidth > 0 && oldDuring.height === 0, oldDuring)
   await waitFor(`document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"] .storeCard') && document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')?.getAttribute('aria-hidden') === 'false' && getComputedStyle(document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')).visibility === 'visible'`, 'the visited HTML5 tab to become active', 20)
   const switchMs = Date.now() - switchStarted
   const hiddenState = await evaluate(`(() => {
     const hidden = document.querySelector('.bplusDiscoverSlide[aria-label="GB"]')
     const style = getComputedStyle(hidden)
     const active = document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')
+    const hiddenCard = hidden.querySelector('.storePage')
     return { ariaHidden: hidden.getAttribute('aria-hidden'), visibility: style.visibility, height: style.height,
+      hiddenContentWidth: hiddenCard?.getBoundingClientRect().width || 0,
       activeVisibility: getComputedStyle(active).visibility,
       activePages: document.querySelectorAll('.bplusDiscoverSlide[aria-hidden="false"] .storePage').length,
       transform: getComputedStyle(document.querySelector('.bplusDiscoverSwiperTrack')).transform }
   })()`)
-  check('visited-tab-switch-fast', switchMs < 1000 && hiddenState.ariaHidden === 'true' && hiddenState.visibility === 'hidden' && hiddenState.height === '0px' && hiddenState.activeVisibility === 'visible' && hiddenState.activePages === 1, { switchMs, ...hiddenState })
+  check('visited-tab-switch-fast', switchMs < 1000 && hiddenState.ariaHidden === 'true' && hiddenState.visibility === 'visible' && hiddenState.height === '0px' && hiddenState.hiddenContentWidth > 0 && hiddenState.activeVisibility === 'visible' && hiddenState.activePages === 1, { switchMs, ...hiddenState })
   await shot('unified-html5-store')
 
   // Phone / pad / PC layouts: the header entry adapts and no content or controls overflow.

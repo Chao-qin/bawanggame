@@ -1817,13 +1817,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .consoleCatalogueIntro h2 { margin: 0; }
 .consoleCatalogue .uiChip { min-height: 44px; }
 .consoleCatalogue .uiChip[aria-pressed="true"] { background: var(--ui-accent); color: var(--ui-accent-ink); }
-.consoleCatalogueSources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
-.consoleCatalogueSource { display: grid; align-content: center; gap: 4px; min-height: 64px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-raised); text-decoration: none; transition: transform var(--ui-motion-fast) var(--ui-ease-standard), box-shadow var(--ui-motion-fast) var(--ui-ease-standard); }
-.consoleCatalogueSource:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 
-@media (hover: hover) and (pointer: fine) {
-  .consoleCatalogueSource:hover { transform: translateY(-3px); box-shadow: var(--ui-shadow-1, 0 4px 10px rgb(31 45 38 / .16)); }
-}
 
 @media (hover: hover) and (pointer: fine) {
   .library .libraryCompactGrid .card:hover .gameArtwork { box-shadow: var(--ui-shadow-1, 0 4px 10px rgb(31 45 38 / .16)); }
@@ -1964,9 +1958,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusDiscoverStoreTabs button.isActive::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: currentColor; }
 .bplusDiscoverStoreTabs button:focus-visible { outline: 2px solid var(--ui-focus); }
 .bplusDiscoverSwiper { width: 100%; min-width: 0; overflow: hidden; touch-action: pan-y pinch-zoom; }
-.bplusDiscoverSwiperTrack { display: flex; width: 100%; align-items: flex-start; touch-action: pan-y pinch-zoom; will-change: transform; }
+.bplusDiscoverSwiperTrack { display: flex; width: 100%; align-items: flex-start; touch-action: pan-y pinch-zoom; }
 .bplusDiscoverSlide { flex: 0 0 100%; min-width: 0; }
-.bplusDiscoverSlide[aria-hidden="true"] { height: 0; visibility: hidden; pointer-events: none; }
+.bplusDiscoverSlide[aria-hidden="true"] { height: 0; pointer-events: none; }
 .bplusDiscover .storePageDiscovery { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0; }
 .storeHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-bottom: 14px; }
 .storeHeadCount {

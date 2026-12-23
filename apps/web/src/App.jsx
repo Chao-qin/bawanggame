@@ -714,9 +714,9 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (event) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
-      event.preventDefault()
-      // A game's player owns its input; opening search must not unmount it.
+      // A game's player owns its input; leave the browser shortcut alone while playing.
       if (location.pathname.startsWith('/play/')) return
+      event.preventDefault()
       if (location.pathname === '/search') {
         document.querySelector('.bplusSearchField input')?.focus()
         return
