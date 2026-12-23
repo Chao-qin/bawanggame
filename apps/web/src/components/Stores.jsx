@@ -26,7 +26,7 @@ import { Sheet } from './Sheet.jsx'
 
 /** A store's search, remembered, and the part of its catalogue it asks for. `onAdopt`: the store was opened
  *  with a query from elsewhere (the search page), so its own filters must not narrow that search. */
-function useStoreSearch(id, request, onAdopt) {
+export function useStoreSearch(id, request, onAdopt) {
   const [appliedQuery, setAppliedQuery] = useRemembered(`${id}.query`, '')
   const [query, setQuery] = useState(appliedQuery)
   const catalog = useInfiniteCatalog(request({ query: appliedQuery }))
@@ -62,7 +62,7 @@ function useStoreSearch(id, request, onAdopt) {
 
 /** The one page every store uses: heading, search row (`filters` beside it), what just happened, the games. `installed`:
  *  the games of this device it compares with ({ error, refresh }), read again along with the catalogue. */
-function StorePage({ id, refresher, store, installed, onOpenSearch, filters, filterKey = '', onClearFilters, actions, message, layout, children }) {
+export function StorePage({ id, refresher, store, installed, onOpenSearch, filters, filterKey = '', onClearFilters, actions, message, layout, intro, children }) {
   const { catalog, appliedQuery, search } = store
   const { pages, total } = catalog
   const refresh = async () => (await Promise.all([catalog.refresh(), installed.refresh()])).every(Boolean)
@@ -73,13 +73,14 @@ function StorePage({ id, refresher, store, installed, onOpenSearch, filters, fil
     <header className="storeHead">
       <span className="storeHeadCount" role="status">{count}</span>
       <div className="storeHeadSearch">
-        <button type="button" className="storeSearchEntry" onClick={onOpenSearch} aria-label="搜索游戏"><SearchOutline aria-hidden="true" /></button>
+        {onOpenSearch && <button type="button" className="storeSearchEntry" onClick={onOpenSearch} aria-label="搜索游戏"><SearchOutline aria-hidden="true" /></button>}
         {appliedQuery && <button type="button" className="storeQuery" onClick={() => search('')} aria-label={`清除搜索 ${appliedQuery}`}>{appliedQuery} ×</button>}
         {!catalog.offline && filters}
         {actions}
         {!catalog.offline && <button type="button" className="storeRefresh" aria-label="刷新" title="刷新" onClick={refresh}><RedoOutline /></button>}
       </div>
     </header>
+    {intro && <div className="storeIntro">{intro}</div>}
     {installed.error && <StatusBanner tone="error" onRetry={installed.refresh}>{installed.error}</StatusBanner>}
     {message && <StatusBanner tone={message.failed ? 'error' : 'success'}>{message.text}</StatusBanner>}
     <ListView Grid={layout === 'masonry' ? StoreMasonry : undefined} grid={`storeGrid${layout === 'masonry' ? ' storeMasonry' : ''}`} loading={catalog.loading} error={catalog.error} offline={catalog.offline} onRetry={catalog.refresh}
@@ -97,7 +98,7 @@ function StorePage({ id, refresher, store, installed, onOpenSearch, filters, fil
 // The app's host answers once the whole file is saved, within its own two minutes (online.js).
 const HOST_DOWNLOAD_MS = 130_000
 
-function installStatus(downloading, added, job, bundled = false) {
+export function installStatus(downloading, added, job, bundled = false) {
   const label = bundled ? '已内置' : downloading ? (job?.total ? `下载中 ${percentOf(job)}%` : '下载中…') : added ? '已加入' : '加入库'
   return { label, downloading, ready: !downloading && (bundled || added) }
 }

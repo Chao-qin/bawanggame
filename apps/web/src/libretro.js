@@ -3,6 +3,7 @@
 export const LIBRETRO_SRAM_PREFIX = 'xiaochao.libretro.sram.'
 export const LIBRETRO_STATE_PREFIX = 'xiaochao.libretro.state.'
 export const LIBRETRO_AT_PREFIX = 'xiaochao.libretro.at.'
+export const LIBRETRO_NAME_PREFIX = 'xiaochao.libretro.name.'
 
 export function libretroFile(file) {
   if (typeof file !== 'string' || !file || file.startsWith('/') || file.includes('\\') || file.includes('..')) return null
@@ -10,21 +11,61 @@ export function libretroFile(file) {
   return file
 }
 
-export function libretroRunnerUrl(file) {
-  const safe = libretroFile(file)
-  return safe ? `/libretro-runner.html?game=${encodeURIComponent(safe)}` : null
+/** A stored local record id is a generated id rather than a catalogue file name. */
+function localRecordId(value) {
+  const id = String(value || '')
+  return /^[A-Za-z0-9._-]{1,120}$/.test(id) ? id : null
 }
 
-export function libretroSramKey(file) {
-  return `${LIBRETRO_SRAM_PREFIX}${file}`
+/** The storage identity of a game's saves: catalogue games keep their file name (existing saves stay readable),
+ *  local imports and store downloads use their record id so equal file names never share a save. */
+export function libretroSaveKey(gameOrFile) {
+  if (typeof gameOrFile === 'string') return libretroFile(gameOrFile) || ''
+  if (!gameOrFile) return ''
+  if (gameOrFile.local === true) {
+    const id = localRecordId(gameOrFile.file)
+    return id ? `local:${id}` : ''
+  }
+  return libretroFile(gameOrFile.file) || ''
 }
 
-export function libretroStateKey(file) {
-  return `${LIBRETRO_STATE_PREFIX}${file}`
+export function libretroRunnerUrl(gameOrFile, options = {}) {
+  if (typeof gameOrFile === 'string') {
+    const safe = libretroFile(gameOrFile)
+    return safe ? `/libretro-runner.html?game=${encodeURIComponent(safe)}` : null
+  }
+  const game = gameOrFile || {}
+  const local = game.local === true
+  const safe = local ? localRecordId(game.file) : libretroFile(game.file)
+  if (!safe) return null
+  const params = new URLSearchParams({ game: safe })
+  if (local) {
+    const romUrl = String(options.romUrl || '')
+    if (!/^(blob:|https?:|\/)/.test(romUrl)) return null
+    params.set('rom', romUrl)
+    const saveKey = options.saveKey || libretroSaveKey(game)
+    if (!saveKey) return null
+    params.set('key', saveKey)
+    const system = options.system || game.system
+    if (system) params.set('system', String(system))
+  }
+  return `/libretro-runner.html?${params.toString()}`
 }
 
-export function libretroAtKey(file) {
-  return `${LIBRETRO_AT_PREFIX}${file}`
+export function libretroSramKey(key) {
+  return `${LIBRETRO_SRAM_PREFIX}${key}`
+}
+
+export function libretroStateKey(key) {
+  return `${LIBRETRO_STATE_PREFIX}${key}`
+}
+
+export function libretroAtKey(key) {
+  return `${LIBRETRO_AT_PREFIX}${key}`
+}
+
+export function libretroNameKey(key) {
+  return `${LIBRETRO_NAME_PREFIX}${key}`
 }
 
 export function readLibretroMessage(data) {

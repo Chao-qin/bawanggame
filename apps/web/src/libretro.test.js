@@ -103,6 +103,34 @@ test('runner archives an old state after battery import before resuming automati
   assert.equal(storage.getItem('xiaochao.libretro.state.a.nes'), 'T0xE')
 })
 
+test('runner uses the key parameter and blob ROM source for a local cartridge', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { runInNewContext } = await import('node:vm')
+  const values = new Map()
+  const storage = { get length() { return values.size }, key: i => [...values.keys()][i] ?? null, getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)), removeItem: k => values.delete(k) }
+  const events = {}, timers = []
+  const parent = { postMessage() {} }
+  const window = {
+    parent,
+    addEventListener: (name, cb) => { events[name] = cb },
+    setTimeout() {},
+    EJS_emulator: { gameManager: { saveSaveFiles() {}, getSaveFile: () => Uint8Array.from([1, 2]), getState: () => Uint8Array.from([3]) } },
+  }
+  const html = readFileSync(new URL('../../../runtime/libretro/libretro-runner.html', import.meta.url), 'utf8')
+  runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
+    window, localStorage: storage, location: { search: '?game=record-1&rom=blob%3Ahttp%3A%2F%2Flocalhost%2From&key=local%3Arecord-1&system=gb' },
+    URLSearchParams, Uint8Array, Date, JSON, console, btoa: s => Buffer.from(s, 'binary').toString('base64'), atob: s => Buffer.from(s, 'base64').toString('binary'),
+    setInterval: fn => { timers.push(fn); return timers.length },
+  })
+  assert.equal(window.EJS_core, 'mgba')
+  assert.equal(window.EJS_gameUrl, 'blob:http://localhost/rom')
+  window.EJS_onGameStart()
+  events.message({ source: parent, data: { source: 'xiaochao-app', type: 'save-data', payload: {} } })
+  timers[0]()
+  assert.equal(storage.getItem('xiaochao.libretro.sram.local:record-1'), 'AQI=')
+  assert.equal(storage.getItem('xiaochao.libretro.sram.input-save-demo.nes'), null)
+})
+
 test('battery import rolls back partial metadata writes on quota errors', async () => {
   const { importLibretroSave } = await import('./runtime/libretro-saves.js')
   for (const failAt of [1, 2, 3]) {

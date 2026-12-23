@@ -17,6 +17,6 @@ test('the library lists server-backed platform games and merges Java device inst
   assert.match(source, /kind === 'j2me' \|\| kind === 'maopao' \|\| kind === 'html5' \|\| kind === 'libretro'/)
   assert.match(source, /kind === 'flash' \? bundledFlashWithoutCopies\(localFlash\.games\)\.concat\(localFlash\.games\)/)
   assert.match(source, /serverKind \? server\.games : \[\]/)
-  assert.match(source, /for \(const game of \[\.\.\.local\.games, \.\.\.server\.games\]\)/)
-  assert.match(source, /const historySources = useMemo\(\(\) => \{[\s\S]*for \(const game of \[\.\.\.local\.games, \.\.\.server\.games\]\)/)
+  assert.match(source, /for \(const game of \[\.\.\.local\.games, \.\.\.\(kind === 'libretro' \? localRoms\.games : \[\]\), \.\.\.server\.games\]\)/)
+  assert.match(source, /const historySources = useMemo\(\(\) => \{[\s\S]*for \(const game of \[\.\.\.local\.games, \.\.\.\(kind === 'libretro' \? localRoms\.games : \[\]\), \.\.\.server\.games\]\)/)
 })

@@ -1852,8 +1852,18 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 
 /* Storefront. Keep the page controls above the swipeable catalog. */
 .appShell.bplus.is-discover-page .main { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+
+/* Classic console store channel: inline search and the upstream licence note. */
+.storeIntro { margin: -4px 0 12px; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.storeIntroText { margin: 0; }
+.storeIntroText a { color: var(--ui-accent); }
+.homebrewSearchForm { display: flex; flex: 1 1 220px; min-width: 0; gap: 6px; }
+.homebrewSearchInput { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-text); font-size: 13px; }
+.homebrewSearchInput:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.homebrewSearchSubmit { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--ui-raised); color: var(--ui-text); font-weight: 700; }
 @media (max-width: 767px), (max-height: 599px) {
   .storePageTitle { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+
 }
 @media (max-height: 599px) and (orientation: landscape) {
   /* The short landscape nav is already centered by auto margins. */

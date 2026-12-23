@@ -16,6 +16,9 @@
 <script>
   var params = new URLSearchParams(location.search)
   var game = params.get('game') || ''
+  var key = params.get('key') || game
+  var rom = params.get('rom') || ''
+  var system = (params.get('system') || (/\.(gb|gbc|gba)$/i.test(game) ? 'gba' : 'nes')).toLowerCase()
   var source = 'xiaochao-libretro'
   var app = 'xiaochao-app'
   var poll = 0
@@ -23,13 +26,13 @@
   var restoreComplete = false
   function post(type, payload) {
     if ((type === 'sram' || type === 'state') && payload) {
-      var timeKey = 'xiaochao.libretro.at.' + type + '.' + game
+      var timeKey = 'xiaochao.libretro.at.' + type + '.' + key
       var previousTime = null
       try {
         previousTime = localStorage.getItem(timeKey)
         localStorage.setItem(timeKey, String(Date.now()))
-        localStorage.setItem('xiaochao.libretro.' + type + '.' + game, payload)
-        if (type === 'state') localStorage.removeItem('xiaochao.libretro.at.prefer-sram.' + game)
+        localStorage.setItem('xiaochao.libretro.' + type + '.' + key, payload)
+        if (type === 'state') localStorage.removeItem('xiaochao.libretro.at.prefer-sram.' + key)
       } catch (error) {
         try { if (previousTime === null) localStorage.removeItem(timeKey); else localStorage.setItem(timeKey, previousTime) } catch (_) {}
         console.warn('save storage failed', error)
@@ -79,12 +82,12 @@
     if (!machine || !machine.getState) return
     try {
       var next = bytesToBase64(machine.getState())
-      if (localStorage.getItem('xiaochao.libretro.at.prefer-sram.' + game)) {
-        var old = localStorage.getItem('xiaochao.libretro.state.' + game)
+      if (localStorage.getItem('xiaochao.libretro.at.prefer-sram.' + key)) {
+        var old = localStorage.getItem('xiaochao.libretro.state.' + key)
         if (old) {
-          var stamp = Date.now(), key = 'xiaochao.libretro.archive.' + stamp + '.' + game, n = 0
-          while (localStorage.getItem(key)) key = 'xiaochao.libretro.archive.' + stamp + '.' + (++n) + '.' + game
-          localStorage.setItem(key, JSON.stringify({ file: game, value: old, at: Number(localStorage.getItem('xiaochao.libretro.at.state.' + game) || localStorage.getItem('xiaochao.libretro.at.' + game)) || 0 }))
+          var stamp = Date.now(), archiveKey = 'xiaochao.libretro.archive.' + stamp + '.' + key, n = 0
+          while (localStorage.getItem(archiveKey)) archiveKey = 'xiaochao.libretro.archive.' + stamp + '.' + (++n) + '.' + key
+          localStorage.setItem(archiveKey, JSON.stringify({ file: key, value: old, at: Number(localStorage.getItem('xiaochao.libretro.at.state.' + key) || localStorage.getItem('xiaochao.libretro.at.' + key)) || 0 }))
         }
       }
       post('state', next)
@@ -97,8 +100,10 @@
   })
   window.addEventListener('pagehide', function () { sendSave(); sendState() })
   window.EJS_player = '#game'
-  window.EJS_core = /\.(gb|gbc|gba)$/i.test(game) ? 'mgba' : 'nes'
-  if (/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(game) && !game.includes('..')) {
+  window.EJS_core = /^(gb|gbc|gba)$/i.test(system) ? 'mgba' : 'nes'
+  if (rom && /^(blob:|\/)/.test(rom)) {
+    window.EJS_gameUrl = rom
+  } else if (/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(game) && !game.includes('..')) {
     window.EJS_gameUrl = '/libretro-games/' + encodeURIComponent(game)
   }
   window.EJS_pathtodata = '/emulatorjs/data/'

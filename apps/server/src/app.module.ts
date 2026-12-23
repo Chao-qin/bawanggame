@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common'
+import { HomebrewModule } from './homebrew/homebrew.module.js'
 import { AssetsModule } from './assets/assets.module.js'
 import { CircleModule } from './circle/circle.module.js'
 import { AccountModule } from './account/account.module.js'
@@ -17,5 +18,5 @@ import { SyncModule } from './sync/sync.module.js'
 import { RecommendationsModule } from './recommendations/recommendations.module.js'
 
 // Routes register in import order; AssetsModule holds the catch-all route and must stay last.
-@Module({ imports: [ReportingModule, NoticesModule, CircleModule, AccountModule, JavaModule, FlashModule, RecommendationsModule, Html5Module, JarsModule, RealtimeModule, IceModule, LibretroModule, SeoModule, SharesModule, SyncModule, AssetsModule] })
+@Module({ imports: [HomebrewModule, ReportingModule, NoticesModule, CircleModule, AccountModule, JavaModule, FlashModule, RecommendationsModule, Html5Module, JarsModule, RealtimeModule, IceModule, LibretroModule, SeoModule, SharesModule, SyncModule, AssetsModule] })
 export class AppModule {}

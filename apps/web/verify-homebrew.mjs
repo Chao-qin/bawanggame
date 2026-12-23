@@ -1,0 +1,328 @@
+/* Browser check for the classic-console store channel, local ROM import, playback and save isolation.
+ * Start the Node server first (port 8080 by default):
+ *   PORT=8080 pnpm --filter @xiaochao/server start
+ *   pnpm verify:homebrew
+ * Optional env: VERIFY_BASE_URL, VERIFY_CHROME, VERIFY_SCREENSHOTS, VERIFY_MINIGB=0 to skip the live store download.
+ */
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const CHROME = process.env.VERIFY_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const CDP_PORT = Number(process.env.VERIFY_CDP_PORT || 9357)
+const BASE_URL = process.env.VERIFY_BASE_URL || 'http://127.0.0.1:8080/'
+const SHOTS = process.env.VERIFY_SCREENSHOTS || ''
+const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+const NES_FIXTURE = `${ROOT}/games/libretro/input-save-demo.nes`
+const PROFILE = `/tmp/xiaochao-homebrew-${process.pid}`
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+fs.rmSync(PROFILE, { recursive: true, force: true })
+const chrome = spawn(CHROME, [
+  '--headless=new', '--no-sandbox', '--no-proxy-server', '--disable-gpu-sandbox', '--disable-dev-shm-usage',
+  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run', '--no-default-browser-check',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required',
+  `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${PROFILE}`, '--window-size=1280,900', '--lang=zh-CN', 'about:blank',
+], { stdio: 'ignore' })
+
+let ws
+let nextId = 0
+const pending = new Map()
+const results = []
+const errors = []
+const badResponses = []
+
+function send(method, params = {}) {
+  return new Promise((resolve, reject) => {
+    const id = ++nextId
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`timeout ${method}`)) }, 60_000)
+    pending.set(id, { resolve, reject, timer })
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+}
+
+async function evaluate(expression) {
+  const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text || 'browser evaluation failed')
+  return result.result.value
+}
+
+async function waitFor(expression, description, attempts = 300) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (await evaluate(`!!(${expression})`)) return true
+    await sleep(100)
+  }
+  throw new Error(`timeout waiting for ${description}`)
+}
+
+function check(id, ok, detail) {
+  results.push({ id, ok })
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${id}${detail === undefined ? '' : ` ${JSON.stringify(detail)}`}`)
+}
+
+async function shot(name) {
+  if (!SHOTS) return
+  fs.mkdirSync(SHOTS, { recursive: true })
+  const { data } = await send('Page.captureScreenshot', { format: 'png' })
+  fs.writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(data, 'base64'))
+}
+
+async function navigate(hash) {
+  await send('Page.navigate', { url: new URL(hash, BASE_URL).toString() })
+  await waitFor(`document.getElementById('root')?.childElementCount > 0 && location.hash === ${JSON.stringify(hash)}`, `the app at ${hash}`)
+  await sleep(700)
+}
+
+async function clickCard(title) {
+  return evaluate(`(() => {
+    const card = [...document.querySelectorAll('.card, .storeCard')].find((node) => node.textContent.includes(${JSON.stringify(title)}))
+    if (!card) return false
+    if (card.tagName === 'BUTTON') card.click()
+    else card.querySelector('button')?.click() || card.click()
+    return true
+  })()`)
+}
+
+async function clickButton(text) {
+  return evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')].find((node) => node.textContent.trim() === ${JSON.stringify(text)})
+    if (!button) return false
+    button.click()
+    return true
+  })()`)
+}
+
+async function startCard(title) {
+  await waitFor(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes(${JSON.stringify(title)}))`, `card ${title}`)
+  check(`card-${title}-visible`, await clickCard(title), { title })
+  await waitFor(`document.querySelector('.gameMenu') || [...document.querySelectorAll('button')].some((node) => node.textContent.trim() === '启动')`, `game menu ${title}`)
+  await sleep(250)
+  check(`start-${title}-clicked`, await clickButton('启动'), { title })
+}
+
+async function waitForRunner() {
+  for (let attempt = 0; attempt < 600; attempt += 1) {
+    const state = await evaluate(`(() => {
+      const frame = document.querySelector('iframe.libretroFrame')
+      return { ready: Boolean(document.querySelector('.libretroStage[data-status="ready"]') && frame), failed: document.querySelector('.libretroStage')?.dataset.status === 'failed',
+        frameText: frame?.contentDocument?.body?.innerText?.slice(0, 300) || '', error: frame?.contentDocument?.querySelector('.ejs_error_text')?.textContent || '' }
+    })()`)
+    if (state.ready) { await sleep(600); return }
+    if (state.failed) throw new Error(`libretro runner failed: ${JSON.stringify(state)}`)
+    await sleep(100)
+  }
+  throw new Error('timeout waiting for libretro runner ready')
+}
+
+async function pressA(count = 1) {
+  await evaluate(`(async () => {
+    const frame = document.querySelector('iframe.libretroFrame')
+    const manager = frame.contentWindow.EJS_emulator.gameManager
+    for (let i = 0; i < ${count}; i += 1) {
+      manager.simulateInput(0, 8, 1)
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      manager.simulateInput(0, 8, 0)
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+  })()`)
+}
+
+async function waitForSave(key, expectedFirstByte) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const value = await evaluate(`(() => {
+      const raw = localStorage.getItem(${JSON.stringify(key)})
+      if (!raw) return { value: null, firstByte: null }
+      try { return { value: raw, firstByte: atob(raw).charCodeAt(0) } } catch { return { value: raw, firstByte: null } }
+    })()`)
+    if (value?.value && (expectedFirstByte === undefined || value.firstByte === expectedFirstByte)) return value.value
+    await sleep(150)
+  }
+  return null
+}
+
+try {
+  let tabs
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try { tabs = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json(); if (tabs.length) break } catch {}
+    await sleep(100)
+  }
+  ws = new WebSocket(tabs[0].webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
+  ws.onmessage = (event) => {
+    const message = JSON.parse(event.data)
+    if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails?.text || message.params.exceptionDetails?.exception?.description || 'exception')
+    if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+      errors.push(`console.error: ${message.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ')}`)
+    }
+    if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') errors.push(message.params.entry.text)
+    if (message.method === 'Network.responseReceived' && message.params.response.status >= 400) badResponses.push(`${message.params.response.status} ${message.params.response.url}`)
+    const entry = message.id && pending.get(message.id)
+    if (!entry) return
+    pending.delete(message.id)
+    clearTimeout(entry.timer)
+    if (message.error) entry.reject(new Error(message.error.message))
+    else entry.resolve(message.result)
+  }
+  await send('Runtime.enable')
+  await send('Log.enable')
+  await send('Network.enable')
+  await send('Page.enable')
+  await send('DOM.enable')
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+
+  const liveStore = process.env.VERIFY_MINIGB !== '0'
+  if (liveStore) {
+    await navigate('#/discover?store=gb')
+    await waitFor(`document.querySelector('.homebrewSearchForm')`, 'the GB homebrew store')
+    check('store-source-note', await evaluate(`document.querySelector('.storeIntroText')?.textContent.includes('Homebrew Hub')`), undefined)
+    await evaluate(`(() => {
+      const input = document.querySelector('.homebrewSearchInput')
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      setter.call(input, 'pocket')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await sleep(100)
+    await evaluate(`document.querySelector('.homebrewSearchForm').requestSubmit()`)
+    await waitFor(`[...document.querySelectorAll('.storeCard .storeInfoTitle')].some((node) => node.textContent.trim() === 'Pocket Dragster')`, 'the searched store card')
+    check('store-search-results', await evaluate(`[...document.querySelectorAll('.storeCard .storeInfoTitle')].some((node) => node.textContent.trim() === 'Pocket Dragster')`), undefined)
+    check('store-card-license', await evaluate(`[...document.querySelectorAll('.storeCard')].some((node) => node.textContent.includes('Pocket Dragster') && node.textContent.includes('GPL-3.0-only'))`), undefined)
+    const clicked = await evaluate(`(() => {
+      const card = [...document.querySelectorAll('.storeCard')].find((node) => node.querySelector('.storeInfoTitle')?.textContent.trim() === 'Pocket Dragster')
+      card?.querySelector('button.downloadButton')?.click()
+      return Boolean(card)
+    })()`)
+    check('store-download-clicked', clicked, undefined)
+    await waitFor(`(() => {
+      const card = [...document.querySelectorAll('.storeCard')].find((node) => node.querySelector('.storeInfoTitle')?.textContent.trim() === 'Pocket Dragster')
+      return card?.querySelector('button.downloadButton')?.getAttribute('aria-label')?.startsWith('已加入')
+    })()`, 'the downloaded store card to become installed', 600)
+    const record = await evaluate(`new Promise((resolve, reject) => {
+      const request = indexedDB.open('rom-local')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction('roms', 'readonly')
+        const get = tx.objectStore('roms').getAll()
+        get.onsuccess = () => resolve(get.result.map((item) => ({ id: item.id, slug: item.slug, file: item.filename, system: item.system, core: item.core, size: item.size, source: item.source, dedupeKey: item.dedupeKey })))
+        get.onerror = () => reject(get.error)
+      }
+    })`)
+    const downloaded = (record || []).find((item) => item.slug === 'pocket-dragster')
+    check('store-download-saved-to-library', downloaded?.system === 'gb' && downloaded?.core === 'mgba' && downloaded?.size === 32768 && downloaded?.source === 'homebrew', downloaded)
+    await navigate('#/library/gb')
+    await waitFor(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes('Pocket Dragster'))`, 'the downloaded game in the GB library')
+    check('store-game-in-library', await evaluate(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes('Pocket Dragster') && node.textContent.includes('本机已安装'))`), undefined)
+    await startCard('Pocket Dragster')
+    await waitForRunner()
+    const info = await evaluate(`(() => {
+      const frame = document.querySelector('iframe.libretroFrame')
+      return { src: frame.src, core: frame.contentWindow.EJS_core, blob: String(frame.contentWindow.EJS_gameUrl).startsWith('blob:'), canvas: Boolean(frame.contentDocument.querySelector('#game canvas')) }
+    })()`)
+    check('store-rom-runs-with-mgba', info.core === 'mgba' && info.blob && info.canvas && info.src.includes(`key=local%3A`) && info.src.includes('system=gb'), info)
+    await shot('gb-store-game')
+  }
+
+  // Import the self-built NES cartridge into the local NES library.
+  await navigate('#/library/nes')
+  await waitFor(`document.querySelector('.library input[type=file]')`, 'the library file picker')
+  const { root } = await send('DOM.getDocument')
+  const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '.library input[type=file]' })
+  await send('DOM.setFileInputFiles', { nodeId, files: [NES_FIXTURE] })
+  await waitFor(`document.body.innerText.includes('已导入 1 款')`, 'the import success notice')
+  await waitFor(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes('input-save-demo'))`, 'the imported NES game')
+  const imported = await evaluate(`new Promise((resolve, reject) => {
+    const request = indexedDB.open('rom-local')
+    request.onsuccess = () => {
+      const get = request.result.transaction('roms', 'readonly').objectStore('roms').getAll()
+      get.onsuccess = () => resolve(get.result.map((item) => ({ id: item.id, filename: item.filename, system: item.system, core: item.core, source: item.source, size: item.size })))
+      get.onerror = () => reject(get.error)
+    }
+    request.onerror = () => reject(request.error)
+  })`)
+  const localNes = (imported || []).find((item) => item.source === 'file' && item.filename === 'input-save-demo.nes')
+  check('local-rom-import-saved', localNes?.system === 'nes' && localNes?.core === 'fceumm' && localNes?.size === 16400, localNes)
+  await startCard('input-save-demo')
+  await waitForRunner()
+  const localInfo = await evaluate(`(() => {
+    const frame = document.querySelector('iframe.libretroFrame')
+    return { src: frame.src, core: frame.contentWindow.EJS_core, blob: String(frame.contentWindow.EJS_gameUrl).startsWith('blob:'), canvas: Boolean(frame.contentDocument.querySelector('#game canvas')) }
+  })()`)
+  check('local-rom-runs-with-fceumm', localInfo.core === 'nes' && localInfo.blob && localInfo.canvas && localInfo.src.includes(`key=local%3A${localNes.id}`) && localInfo.src.includes('system=nes'), localInfo)
+  await pressA(2)
+  const localSave = await waitForSave(`xiaochao.libretro.sram.local:${localNes.id}`, 2)
+  check('local-rom-save-written-under-local-key', Boolean(localSave) && !(await evaluate(`localStorage.getItem('xiaochao.libretro.sram.input-save-demo.nes')`)), { key: `xiaochao.libretro.sram.local:${localNes.id}`, bytes: localSave?.length || 0 })
+  await shot('nes-local-import')
+
+  // The bundled server NES cartridge has the same file name but keeps the legacy catalogue save key.
+  await navigate('#/library/nes')
+  await startCard('输入与存档测试')
+  await waitForRunner()
+  const bundledSrc = await evaluate(`document.querySelector('iframe.libretroFrame').src`)
+  check('bundled-rom-keeps-catalogue-source', bundledSrc.endsWith('/libretro-runner.html?game=input-save-demo.nes'), { src: bundledSrc })
+  await pressA(1)
+  const bundledSave = await waitForSave('xiaochao.libretro.sram.input-save-demo.nes', 1)
+  const localAfter = await evaluate(`localStorage.getItem(${JSON.stringify(`xiaochao.libretro.sram.local:${localNes.id}`)})`)
+  check('bundled-and-local-saves-are-isolated', Boolean(bundledSave) && localAfter === localSave && Buffer.from(bundledSave, 'base64')[0] === 1 && Buffer.from(localSave, 'base64')[0] === 2,
+    { bundledFirstByte: bundledSave ? Buffer.from(bundledSave, 'base64')[0] : null, localFirstByte: localSave ? Buffer.from(localSave, 'base64')[0] : null })
+  await shot('nes-bundled-save')
+
+  // Every classic system boots its own core in the browser.
+  for (const [tab, title, core] of [['gb', 'Acid2 显示测试', 'mgba'], ['gbc', 'Acid2 彩色显示测试', 'mgba'], ['gba', 'Stripes 显示测试', 'mgba']]) {
+    await navigate(`#/library/${tab}`)
+    await startCard(title)
+    await waitForRunner()
+    const detail = await evaluate(`(() => { const frame = document.querySelector('iframe.libretroFrame'); return { core: frame.contentWindow.EJS_core, canvas: Boolean(frame.contentDocument.querySelector('#game canvas')) } })()`)
+    check(`platform-${tab}-boots-${core}`, detail.core === core && detail.canvas, detail)
+  }
+
+  // Mobile and desktop layouts do not overflow with the channel's search row and cards.
+  for (const [width, height, hash, label] of [[390, 844, '#/discover?store=gb', 'mobile-store'], [1440, 900, '#/discover?store=nes', 'desktop-store'], [390, 844, '#/library/nes', 'mobile-library']]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 768 ? 2 : 1, mobile: width < 768 })
+    await navigate(hash)
+    await sleep(600)
+    const layout = await evaluate(`(() => {
+      const rectOf = (node) => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height } }
+      const form = document.querySelector('.homebrewSearchForm')
+      const store = [...document.querySelectorAll('.bplusDiscoverSlide:not([aria-hidden="true"]) .storePage')].find((node) => node.getClientRects().length)
+      const cards = store ? [...store.querySelectorAll('.storeCard')].map(rectOf).filter((rect) => rect.width > 0).slice(0, 6) : []
+      const libraryCards = [...document.querySelectorAll('.library .card')].slice(0, 4).map(rectOf)
+      const inside = (r) => r.left >= -1 && r.right <= innerWidth + 1
+      return {
+        scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
+        form: form ? { rect: rectOf(form), ok: inside(rectOf(form)) } : null,
+        cardsInside: cards.every(inside), libraryCardsInside: libraryCards.every(inside),
+      }
+    })()`)
+    check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && (!layout.form || layout.form.ok) && layout.cardsInside && layout.libraryCardsInside, layout)
+    await shot(label)
+  }
+  const hardErrors = errors.filter((text) => !/favicon|Failed to load resource|Failed to load emulator\.min/.test(text))
+  check('no-console-errors', hardErrors.length === 0, hardErrors.slice(0, 5))
+} catch (error) {
+  check('verification-completed', false, error instanceof Error ? error.message : String(error))
+  try {
+    const debug = await evaluate(`(() => {
+      const frame = document.querySelector('iframe.libretroFrame')
+      return {
+        stage: document.querySelector('.libretroStage')?.dataset.status,
+        src: frame?.src,
+        frameText: frame?.contentDocument?.body?.innerText?.slice(0, 600),
+        frameError: frame?.contentDocument?.querySelector('.ejs_error_text')?.textContent || '',
+        emulator: Boolean(frame?.contentWindow?.EJS_emulator),
+        failed: frame?.contentWindow?.EJS_emulator?.failedToStart,
+      }
+    })()`)
+    console.log('DEBUG', JSON.stringify(debug))
+  } catch (debugError) { console.log('DEBUG-ERROR', debugError?.message) }
+  console.log('PAGE-ERRORS', JSON.stringify(errors.slice(0, 20)))
+  console.log('BAD-RESPONSES', JSON.stringify(badResponses.slice(0, 20)))
+} finally {
+  try { ws?.close() } catch {}
+  chrome.kill('SIGTERM')
+  await new Promise((resolve) => { chrome.once('close', resolve); setTimeout(resolve, 2000) })
+  fs.rmSync(PROFILE, { recursive: true, force: true })
+}
+const failed = results.filter((item) => !item.ok)
+console.log(`${results.length - failed.length} passed / ${failed.length} failed`)
+if (!results.length || failed.length) process.exitCode = 1

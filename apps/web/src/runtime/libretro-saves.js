@@ -1,4 +1,4 @@
-import { LIBRETRO_AT_PREFIX, LIBRETRO_SRAM_PREFIX, LIBRETRO_STATE_PREFIX } from '../libretro.js'
+import { LIBRETRO_AT_PREFIX, LIBRETRO_NAME_PREFIX, LIBRETRO_SRAM_PREFIX, LIBRETRO_STATE_PREFIX } from '../libretro.js'
 
 export const LIBRETRO_FORMAT = 'xiaochao-libretro-saves'
 const ARCHIVE_PREFIX = 'xiaochao.libretro.archive.'
@@ -41,14 +41,47 @@ export function removeLibretroSave(key, storage = store()) {
   return true
 }
 
+export function libretroDisplayName(file, storage = store()) {
+  const saved = storage?.getItem?.(`${LIBRETRO_NAME_PREFIX}${file}`)
+  if (saved) return saved
+  if (String(file || '').startsWith('local:')) return '本机卡带'
+  return String(file || '').replace(/\.\w+$/i, '')
+}
+
 export function exportLibretroSave(key, storage = store()) {
   const row = listLibretroSaves(storage).find((item) => item.key === key)
   if (!row) throw new Error('这个存档已经不存在')
   return {
-    platform: 'libretro', gameKey: row.file, gameName: row.file.replace(/\.\w+$/i, ''), slot: row.name,
+    platform: 'libretro', gameKey: row.file, gameName: libretroDisplayName(row.file, storage), slot: row.name,
     kind: 'manual', at: row.at, format: LIBRETRO_FORMAT, formatVersion: 1,
     files: [{ path: row.name.startsWith('即时存档') ? 'state.bin' : 'save.srm', data: row.value, encoding: 'binary' }],
   }
+}
+
+/** Removes every battery/state/archive slot of one game key; used when a local ROM is uninstalled. */
+export function removeLibretroSavesFor(file, storage = store()) {
+  if (!storage || !file) return false
+  const keys = []
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index)
+    if (!key) continue
+    if (key.startsWith(ARCHIVE_PREFIX)) {
+      try {
+        const archive = JSON.parse(storage.getItem(key))
+        if (archive?.file === file) keys.push(key)
+      } catch {}
+      continue
+    }
+    if (key.startsWith(LIBRETRO_SRAM_PREFIX) && key.slice(LIBRETRO_SRAM_PREFIX.length) === file) keys.push(key)
+    else if (key.startsWith(LIBRETRO_STATE_PREFIX) && key.slice(LIBRETRO_STATE_PREFIX.length) === file) keys.push(key)
+  }
+  for (const key of keys) storage.removeItem(key)
+  storage.removeItem(`${LIBRETRO_AT_PREFIX}${file}`)
+  storage.removeItem(`${LIBRETRO_AT_PREFIX}sram.${file}`)
+  storage.removeItem(`${LIBRETRO_AT_PREFIX}state.${file}`)
+  storage.removeItem(`${LIBRETRO_AT_PREFIX}prefer-sram.${file}`)
+  storage.removeItem(`${LIBRETRO_NAME_PREFIX}${file}`)
+  return true
 }
 
 export function importLibretroSave(payload, { storage = store() } = {}) {

@@ -1,3 +1,4 @@
+import { HomebrewStore } from './HomebrewStore.jsx'
 import { Library } from './Library.jsx'
 import { SYSTEMS, DIRECTORY_TABS, STORE_TABS, storeIndex, revealTab } from '../platform-tabs.js'
 import { Toast } from 'antd-mobile'
@@ -10,6 +11,8 @@ import { fetchServerGames } from '../games.js'
 import { onlineFetch } from '../online.js'
 import { hasLocalJars } from '../lobby-data.js'
 import { list as listLocalFlash } from '../localFlash.js'
+import { gameFromRecord, list as listLocalRoms } from '../localRoms.js'
+import { libretroSaveKey } from '../libretro.js'
 import { shownText } from '../names.js'
 import { FLASH_GAMES } from '../flash-games.js'
 import { j2meStorageId, resolveGameForSave } from '../continue-playing.js'
@@ -29,7 +32,7 @@ const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 
 const SAVE_PLATFORM = { j2me: 'j2me', maopao: 'mrp', flash: 'flash', html5: 'html5', libretro: 'libretro' }
 const saveIdentity = (game) => ({
   platform: SAVE_PLATFORM[game.kind] || game.kind,
-  gameKey: game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.kind === 'flash' ? `flash:${game.file}` : game.file,
+  gameKey: game.kind === 'j2me' ? j2meStorageId(game.file) : game.kind === 'maopao' ? `mrp:${game.file}` : game.kind === 'flash' ? `flash:${game.file}` : game.kind === 'libretro' ? libretroSaveKey(game) : game.file,
 })
 const savedToday = (game, rows) => {
   const { platform, gameKey } = saveIdentity(game)
@@ -94,6 +97,14 @@ async function mergeLocalGames() {
         kind: 'flash', file: record.id, name: record.name, vendor: '', desc: record.description || '', size: record.size,
         iconUrl: old?.iconUrl || (validArtwork(record.artwork) ? URL.createObjectURL(record.artwork) : null), local: true,
       })
+    }
+  } catch {}
+  try {
+    const { records } = await listLocalRoms()
+    for (const record of records || []) {
+      const game = gameFromRecord(record)
+      const old = known.get(`${game.kind}:${game.file}`)
+      next.push(old ? Object.assign(old, game) : game)
     }
   } catch {}
   const nextKeys = new Set(next.map((game) => `${game.kind}:${game.file}`))
@@ -490,7 +501,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
             {visitedStores.has('store') && <JavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" onOpenSearch={onOpenSearch} />}
           </section>
           {DIRECTORY_TABS.map(([id, label]) => <section key={id} className="bplusDiscoverSlide" aria-label={label} aria-hidden={storeTab !== id} inert={storeTab !== id ? '' : undefined}>
-            {visitedStores.has(id) && <Library kind={id} storefront active={storeTab === id} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} onOpenSearch={onOpenSearch} />}
+            {visitedStores.has(id) && (SYSTEMS[id] ? <HomebrewStore platform={id.toUpperCase()} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" /> : <Library kind={id} storefront active={storeTab === id} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} onOpenSearch={onOpenSearch} />)}
           </section>)}
         </div>
       </div>

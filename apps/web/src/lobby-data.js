@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { validArtwork } from './artwork.js'
 import { fetchServerGames, SERVER_LISTS } from './games.js'
 import { addFromFile, list as listLocalFlash, remove as removeLocalFlash } from './localFlash.js'
+import { addFromFile as addRomFile, gameFromRecord, list as listLocalRoms, remove as removeLocalRom } from './localRoms.js'
 import { removeGameFlashSaves } from './runtime/flash-saves.js'
+import { removeLibretroSavesFor } from './runtime/libretro-saves.js'
 import { onlineAvailable, onlineFetch } from './online.js'
 import { explain, readable } from './readable.js'
 
@@ -469,6 +471,9 @@ export async function uninstallLocalGame(game) {
   if (game.kind === 'flash') {
     await removeLocalFlash(game.file)
     await removeGameFlashSaves(game).catch(() => {})
+  } else if (game.kind === 'libretro') {
+    await removeLocalRom(game.file)
+    removeLibretroSavesFor(`local:${game.file}`)
   } else {
     if (!hasLocalJars()) throw new Error('本机存储不可用')
     const files = game.localFiles || [game.file]
@@ -530,6 +535,49 @@ export function useLocalFlash(enabled, version) {
     ...state,
     games: Array.isArray(state.games) ? state.games : [],
     addFiles: (files) => addEach(files, (file) => addFromFile(file, { name: file.name.replace(/\.swf$/i, '') })),
+    refresh: () => {
+      if (!enabled) return Promise.resolve(true)
+      setTick((value) => value + 1)
+      return wait()
+    },
+  }
+}
+
+
+
+/** ROMs installed in this browser: user-imported files and Homebrew Hub downloads. */
+export function useLocalRoms(enabled, version) {
+  const [state, setState] = useState({ loading: enabled, error: null, skipped: 0, games: [] })
+  const [tick, setTick] = useState(0)
+  const { wait, settle } = useWaiters()
+
+  useEffect(() => {
+    if (!enabled) return
+    let alive = true
+    setState((current) => ({ ...current, loading: true, error: null }))
+    listLocalRoms()
+      .then(({ records, skipped }) => {
+        if (!alive) return
+        setState({
+          loading: false,
+          error: skipped ? `${skipped} 个本机 ROM 记录已损坏，没有列出` : null,
+          skipped,
+          games: records.map(gameFromRecord),
+        })
+        settle(true)
+      })
+      .catch((error) => {
+        if (!alive) return
+        setState((current) => ({ ...current, loading: false, error: explain(error, '无法读取本机 ROM，本机存储可能不可用或已被禁止', 'local games') }))
+        settle(false)
+      })
+    return () => { alive = false }
+  }, [enabled, version, tick])
+
+  return {
+    ...state,
+    games: Array.isArray(state.games) ? state.games : [],
+    addFiles: (files) => addEach(files, (file) => addRomFile(file)),
     refresh: () => {
       if (!enabled) return Promise.resolve(true)
       setTick((value) => value + 1)

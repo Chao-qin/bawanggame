@@ -22,6 +22,7 @@ const proxyTargets = [
   '/__jars',
   '/__html5',
   '/__libretro',
+  '/__homebrew',
   '/__52java',
   '/__flash',
   '/__recommendations',

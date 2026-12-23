@@ -1,6 +1,6 @@
 import { base64ToText, parseSavePackage, textToBase64 } from '../save-package.js'
 import { exportHtml5Save, HTML5_FORMAT, importHtml5Save, listHtml5Saves, removeHtml5Saves } from './html5-saves.js'
-import { exportLibretroSave, importLibretroSave, LIBRETRO_FORMAT, listLibretroSaves, removeLibretroSave } from './libretro-saves.js'
+import { exportLibretroSave, importLibretroSave, LIBRETRO_FORMAT, libretroDisplayName, listLibretroSaves, removeLibretroSave } from './libretro-saves.js'
 import { copyFlashSlot, exportFlashSlot, importFlashSlot, listAllFlashSaves, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
 import { saveRow, createSaveCatalog } from '../save-catalog.js'
 import { createJ2meIndexedAdapter, createMrpIndexedAdapter } from './save-stores.js'
@@ -182,7 +182,7 @@ export function createLibretroLibraryAdapter({ storage = globalThis.localStorage
     capabilities,
     async list() {
       return (listLibretroSaves(storage) || []).map((slot) => saveRow({
-        platform: 'libretro', id: slot.key, gameKey: slot.file, gameName: slot.file.replace(/\.\w+$/i, ''),
+        platform: 'libretro', id: slot.key, gameKey: slot.file, gameName: libretroDisplayName(slot.file, storage),
         slot: slot.name, kind: 'manual', at: slot.at, bytes: slot.bytes,
         format: LIBRETRO_FORMAT, formatVersion: 1, fileCount: 1, capabilities,
       }))

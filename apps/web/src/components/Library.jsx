@@ -10,7 +10,7 @@ import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
 import { PAGE_SIZE } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { copyShareLink, warmShortLink } from '../short-links.js'
-import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
+import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useLocalRoms, useServerGames } from '../lobby-data.js'
 import { backupFileName, exportGames, importGames, saveText } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
@@ -27,9 +27,10 @@ import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
 const HISTORY_ROW_SIZE = 12
 const SAVE_PLATFORM = { j2me: 'j2me', maopao: 'mrp', flash: 'flash', html5: 'html5', libretro: 'libretro' }
 // The libraries games can be added to, from which files and from which store.
-const INSTALL_FILES = { j2me: '.jar', flash: '.swf' }
-const INSTALL_ACCEPT = { j2me: '.jar,.json,application/json', flash: '.swf,.json,application/x-shockwave-flash,application/json' }
+const INSTALL_FILES = { j2me: '.jar', flash: '.swf', libretro: '.nes / .gb / .gbc / .gba' }
+const INSTALL_ACCEPT = { j2me: '.jar,.json,application/json', flash: '.swf,.json,application/x-shockwave-flash,application/json', libretro: '.nes,.gb,.gbc,.gba' }
 const STORE_OF = { j2me: 'store', flash: 'flash-store' }
+const BACKUPABLE = new Set(['j2me', 'flash'])
 /** Where a page puts actions that stay below the list (App.jsx). */
 export const SHELL_ACTIONS_ID = 'app-shell-actions'
 
@@ -60,6 +61,7 @@ export function Library({ kind: platform, storefront = false, active, localVersi
   const kind = consoleFilter === 'all' ? platform : 'libretro'
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
   const local = useLocalJars(kind === 'j2me', localVersion)
+  const localRoms = useLocalRoms(kind === 'libretro', localVersion)
   const serverKind = kind === 'j2me' || kind === 'maopao' || kind === 'html5' || kind === 'libretro' ? kind : null
   const server = useServerGames(serverKind)
 
@@ -73,7 +75,7 @@ export function Library({ kind: platform, storefront = false, active, localVersi
   const [notice, setNotice] = useState(null)
   const [saveCount, setSaveCount] = useState(null)
   const confirm = useConfirm(active)
-  const loading = local.loading || localFlash.loading || server.loading
+  const loading = local.loading || localFlash.loading || localRoms.loading || server.loading
   const savePlatform = SAVE_PLATFORM[kind]
   useEffect(() => {
     let alive = true
@@ -87,14 +89,14 @@ export function Library({ kind: platform, storefront = false, active, localVersi
     if (firstReady || loading) return
     setFirstReady(true)
   }, [firstReady, loading])
-  const failed = [local, localFlash, server].filter((source) => source.error)
+  const failed = [local, localFlash, localRoms, server].filter((source) => source.error)
   const settled = useRef(false)
   const shareRun = useRef(0)
   if (!loading) settled.current = true
   const javaGames = useMemo(() => {
     if (kind !== 'j2me') return []
     const groups = new Map()
-    for (const game of [...local.games, ...server.games]) {
+    for (const game of [...local.games, ...(kind === 'libretro' ? localRoms.games : []), ...server.games]) {
       const identity = window.LocalJars?.identity?.(game) || gameKey(game)
       const group = groups.get(identity)
       if (!group) groups.set(identity, { ...game, identity, localFiles: game.local ? [game.file] : [] })
@@ -103,15 +105,18 @@ export function Library({ kind: platform, storefront = false, active, localVersi
     return [...groups.values()]
   }, [kind, local.games, server.games])
   const installable = Boolean(INSTALL_FILES[kind])
-  const localGames = kind === 'flash' ? localFlash.games : javaGames.filter((game) => game.local)
+  const backupable = BACKUPABLE.has(kind)
+  const storeTab = kind === 'libretro' ? platform : STORE_OF[kind]
+  const storeName = kind === 'libretro' ? `${SYSTEMS[platform]} 商城` : TAB_NAMES[storeTab]
+  const localGames = kind === 'flash' ? localFlash.games : kind === 'libretro' ? localRoms.games : javaGames.filter((game) => game.local)
   const historySources = useMemo(() => {
     const entries = new Map()
-    for (const game of [...local.games, ...server.games]) {
+    for (const game of [...local.games, ...(kind === 'libretro' ? localRoms.games : []), ...server.games]) {
       const key = `${game.kind}:${game.local ? 'local' : 'server'}:${game.file}`
       if ((consoleFilter === 'all' || game.system === consoleFilter) && !entries.has(key)) entries.set(key, game)
     }
     return entries
-  }, [local.games, server.games, consoleFilter])
+  }, [local.games, localRoms.games, server.games, consoleFilter, kind])
   // Play history only records what was opened; the game itself comes from this tab's library, which says where it
   // lives (a browser-installed JAR is not on the server). Records of other tabs and of games no longer in the library
   // (uninstalled, or older records the library cannot place) are left out instead of opening a game that fails to load.
@@ -141,7 +146,7 @@ export function Library({ kind: platform, storefront = false, active, localVersi
   useEffect(refreshHistory, [kind])
   async function refresh() {
     refreshHistory()
-    const sources = serverKind ? [local, localFlash, server] : [local, localFlash]
+    const sources = [local, localFlash, ...(kind === 'libretro' ? [localRoms] : []), ...(serverKind ? [server] : [])]
     const results = await Promise.all(sources.map((source) => source.refresh()))
     return results.every(Boolean)
   }
@@ -283,8 +288,9 @@ export function Library({ kind: platform, storefront = false, active, localVersi
   const all = useMemo(
     () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games)
       : kind === 'j2me' ? javaGames
-        : serverKind ? server.games : []),
-    [kind, javaGames, localFlash.games, server.games, serverKind],
+        : kind === 'libretro' ? [...localRoms.games, ...server.games]
+          : serverKind ? server.games : []),
+    [kind, javaGames, localFlash.games, localRoms.games, server.games, serverKind],
   )
   const games = useMemo(() => {
     return kind === 'libretro' && consoleFilter !== 'all' ? all.filter((game) => game.system === consoleFilter) : all
@@ -303,7 +309,7 @@ export function Library({ kind: platform, storefront = false, active, localVersi
         setNotice({ text: '备份文件请单独导入', failed: true })
         return
       }
-      if (!installable) {
+      if (!backupable) {
         setNotice({ text: '这个分类没有本机游戏备份', failed: true })
         return
       }
@@ -324,7 +330,7 @@ export function Library({ kind: platform, storefront = false, active, localVersi
     }
     setBusy(true)
     setNotice(null)
-    const source = kind === 'flash' ? localFlash : local
+    const source = kind === 'flash' ? localFlash : kind === 'libretro' ? localRoms : local
     source.addFiles(files)
       .then(({ added, duplicates, failed }) => {
         setNotice({
@@ -355,7 +361,7 @@ export function Library({ kind: platform, storefront = false, active, localVersi
             {consoleFilter === 'all' && saveCount > 0 ? ` · ${saveCount} 个存档` : ''}
           </Text>
           {installable && <div className="libraryToolbarActions">
-          <Button size="small" fill="outline" disabled={busy || !localGames.length} onClick={backupLocalGames}>备份</Button>
+          {backupable && <Button size="small" fill="outline" disabled={busy || !localGames.length} onClick={backupLocalGames}>备份</Button>}
           <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple data-library={kind} onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
           </FilePicker>
@@ -377,7 +383,7 @@ export function Library({ kind: platform, storefront = false, active, localVersi
         hasMore={firstReady && paging.hasMore} loadingMore={firstReady && paging.loadingMore} onLoadMore={paging.loadMore}
         endText={games.length > PAGE_SIZE ? `已显示全部 ${games.length} 款` : ''}
         empty={installable
-            ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件或之前的备份（.json），${before('或到', TAB_NAMES[STORE_OF[kind]])}下载。`, action: { label: before('去', TAB_NAMES[STORE_OF[kind]]), onClick: () => onOpenStore(STORE_OF[kind]) } }
+            ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件${backupable ? `或之前的备份（.json）` : ''}，${before('或到', storeName)}下载。`, action: onOpenStore ? { label: before('去', storeName), onClick: () => onOpenStore(storeTab) } : undefined }
             : serverKind
               ? { title: '目录暂时没有游戏', hint: '在线目录可能暂时为空，刷新后会重新读取。', action: { label: '刷新目录', onClick: refresh } }
               : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
@@ -417,7 +423,7 @@ export function Library({ kind: platform, storefront = false, active, localVersi
         }}
         onShortcut={pinGame}
         onSelect={selectGame}
-        onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : game.kind === 'flash' ? `卸载「${game.name}」及其存档？` : `卸载「${game.name}」？这会删除本机副本。`)}
+        onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : game.kind === 'flash' ? `卸载「${game.name}」及其存档？` : game.kind === 'libretro' ? `卸载「${game.name}」？这会删除本机 ROM 及其存档。` : `卸载「${game.name}」？这会删除本机副本。`)}
         onClose={() => setMenuGame(null)}
       />
     </section>

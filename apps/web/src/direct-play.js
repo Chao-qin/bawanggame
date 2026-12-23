@@ -9,6 +9,7 @@ import { installJar } from './game-install.js'
 import { readBlob, withIdleWatch } from './idle.js'
 import { localJarName } from './lobby-data.js'
 import { addFromUrl, list as listLocalFlash, normalizedSwfUrl } from './localFlash.js'
+import { gameFromRecord, get as getLocalRom } from './localRoms.js'
 import { onlineFetch, onlineMode, onlineSourceUrl } from './online.js'
 import { directSource, flashStoreCode } from './share-links.js'
 
@@ -263,6 +264,14 @@ async function ensureLocalGame(game) {
     const record = records.find((entry) => entry.id === game.file || (game.sourceUrl && entry.sourceUrl === game.sourceUrl))
     if (!record) throw directError('direct_link_missing')
     return installedFlash(game, record)
+  }
+  if (game.kind === 'libretro' && game.local) {
+    try {
+      const record = await getLocalRom(game.file)
+      return { ...game, ...gameFromRecord(record), name: record.name || game.name }
+    } catch (_) {
+      throw directError('direct_link_missing')
+    }
   }
   return game
 }

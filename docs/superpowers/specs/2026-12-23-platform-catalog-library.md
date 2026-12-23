@@ -15,7 +15,7 @@
 - HTML5：`/__html5`（嵌入式宿主用 `html5-games/manifest.json`）。
 - NES (FC)、GB、GBC、GBA：`/__libretro`（嵌入式宿主用 `libretro-games/manifest.json`）。NES 由 FCEUmm 启动；GB、GBC、GBA 由 mGBA 启动。
 - Java 与 Flash 是仓库中已有可下载商城。其他平台入口浏览本仓库当前的可玩目录，不声称它们提供购买或新增下载服务。
-- NES (FC)、GB、GBC、GBA随包内容仅限仓库 `games/libretro/CREDITS.md` 列出的、许可可查的演示卡带；第三方开放目录只提供外链，不抓取或镜像其 ROM。
+- NES (FC)、GB、GBC、GBA随包内容仅限仓库 `games/libretro/CREDITS.md` 列出的、许可可查的演示卡带；第三方开放目录按需提供外链与下载入口，不在仓库中预置或镜像其 ROM；下载内容只保存在用户本机。
 
 ## 不可破坏的现有行为
 

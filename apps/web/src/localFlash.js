@@ -164,6 +164,9 @@ async function digestHex(blob) {
   return sha256Fallback(new Uint8Array(bytes))
 }
 
+/** SHA-256 of a blob as lower-case hex, shared by the other local game stores. */
+export const sha256Blob = digestHex
+
 export async function validateSwf(blob) {
   if (!(blob instanceof Blob)) throw flashError('invalid_file', '请选择 SWF 文件')
   if (!blob.size) throw flashError('invalid_file', 'SWF 文件为空')
