@@ -1,5 +1,5 @@
 import { Button, Input, TextArea } from 'antd-mobile'
-import { LinkOutline, RedoOutline } from 'antd-mobile-icons'
+import { RedoOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchArtwork, validArtwork } from '../artwork.js'
 import { bundledFlashForStoreCode } from '../flash-games.js'
@@ -16,9 +16,10 @@ import { before, TAB_NAMES } from '../names.js'
 import { onlineFetch, onlineMode, onlineSourceUrl } from '../online.js'
 import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
+import { hasTouchInput } from '../responsive.js'
 import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
-import { StoreGameEntry } from './GameEntry.jsx'
+import { StoreActionCard, StoreGameEntry } from './GameEntry.jsx'
 import { ListView, StatusBanner } from './ListView.jsx'
 import { PickerSelect } from './PickerSelect.jsx'
 import { StoreMasonry } from './StoreMasonry.jsx'
@@ -62,14 +63,15 @@ export function useStoreSearch(id, request, onAdopt) {
 
 /** The one page every store uses: heading, search row (`filters` beside it), what just happened, the games. `installed`:
  *  the games of this device it compares with ({ error, refresh }), read again along with the catalogue. */
-export function StorePage({ id, refresher, store, installed, filters, filterKey = '', onClearFilters, actions, message, layout, intro, children }) {
+export function StorePage({ id, refresher, store, installed, filters, filterKey = '', onClearFilters, actions, message, layout, leading, children }) {
   const { catalog, appliedQuery, search } = store
   const { pages, total } = catalog
   const refresh = async () => (await Promise.all([catalog.refresh(), installed.refresh()])).every(Boolean)
   useRefresher(refresher, id, refresh)
   const count = catalog.offline ? '' : catalog.loading && !catalog.games.length ? '加载中' : catalog.error && !catalog.games.length ? '加载失败'
     : total != null ? `共 ${total.toLocaleString()} 款` : `共 ${pages} 页`
-  const hasHeadActions = Boolean(appliedQuery || filters || actions)
+  const showRefresh = !catalog.offline && !hasTouchInput()
+  const hasHeadActions = Boolean(appliedQuery || filters || actions || showRefresh)
   return <section className={`storePage${layout === 'masonry' ? ' storePageDiscovery' : ''}`}>
     <header className={`storeHead${hasHeadActions ? '' : ' storeHeadQuiet'}`}>
       <span className="storeHeadCount" role="status">{count}</span>
@@ -77,16 +79,15 @@ export function StorePage({ id, refresher, store, installed, filters, filterKey 
         {appliedQuery && <button type="button" className="storeQuery" onClick={() => search('')} aria-label={`清除搜索 ${appliedQuery}`}>{appliedQuery} ×</button>}
         {!catalog.offline && filters}
         {actions}
-        {!catalog.offline && <button type="button" className="storeRefresh" aria-label="刷新" title="刷新" onClick={refresh}><RedoOutline /></button>}
+        {showRefresh && <button type="button" className="storeRefresh" aria-label="刷新" title="刷新" onClick={refresh}><RedoOutline /></button>}
       </div>
     </header>
-    {intro && <div className="storeIntro">{intro}</div>}
     {installed.error && <StatusBanner tone="error" onRetry={installed.refresh}>{installed.error}</StatusBanner>}
     {message && <StatusBanner tone={message.failed ? 'error' : 'success'}>{message.text}</StatusBanner>}
     <ListView Grid={layout === 'masonry' ? StoreMasonry : undefined} grid={`storeGrid${layout === 'masonry' ? ' storeMasonry' : ''}`} loading={catalog.loading} error={catalog.error} offline={catalog.offline} onRetry={catalog.refresh}
       items={catalog.games} total={total ?? undefined} resetKey={`${appliedQuery}|${filterKey}`}
       hasMore={catalog.hasMore} loadingMore={catalog.loadingMore} moreError={catalog.moreError}
-      onLoadMore={() => catalog.loadMore()} onRetryMore={() => catalog.loadMore(true)} endText={catalog.hasMore || pages > 1 ? '没有更多了' : ''}
+      leading={leading} onLoadMore={() => catalog.loadMore()} onRetryMore={() => catalog.loadMore(true)} endText={catalog.hasMore || pages > 1 ? '没有更多了' : ''}
       empty={appliedQuery || filterKey
         ? { title: appliedQuery ? `没有找到「${appliedQuery}」` : '没有匹配的游戏', hint: filters ? '换个关键词或分类再试。' : '换个关键词再试。', action: { label: filterKey ? '清除筛选' : '清除搜索', onClick: () => { search(''); onClearFilters?.() } } }
         : { title: '目录暂时没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
@@ -243,8 +244,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
   return <>
     <StorePage id="flash-store" refresher={refresher} store={store} layout={layout}
       message={message} installed={local}
-      intro={<p className="storeIntroText">Flash 小游戏 · 加入游戏库后可离线启动</p>}
-      actions={<button type="button" className="storeDirect" onClick={() => setLinking(true)}><LinkOutline aria-hidden="true" />直链添加</button>}>
+      leading={!store.appliedQuery ? <StoreActionCard key="flash-direct-link" title="直链添加" metadata="粘贴 .swf 地址加入游戏库" onClick={() => setLinking(true)} /> : null}>
       {(game) => {
         const bundled = bundledFlashForStoreCode(game.code)
         const job = jobs.find((job) => job.id === `store:flash:${game.code}`)
@@ -358,7 +358,6 @@ export function JavaStore({ localVersion, onLocalChange, refresher, layout }) {
   }
 
   return <StorePage id="store" refresher={refresher} store={store} layout={layout} installed={{ error: installedError, refresh: readInstalled }} message={message}
-    intro={<p className="storeIntroText">Java 游戏 · 加入游戏库后可离线启动</p>}
     filterKey={category} onClearFilters={() => chooseCategory('')}
     filters={<PickerSelect className="categorySelect" value={category} options={CATEGORY_OPTIONS} onChange={chooseCategory}
       title="选择分类" aria-label="游戏分类" />}>

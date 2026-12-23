@@ -5,11 +5,6 @@ import { mrpBadges } from '../maopao.js'
 import { StorePage } from './Stores.jsx'
 import { StoreGameEntry } from './GameEntry.jsx'
 
-const INTRO = {
-  maopao: '冒泡在线目录 · 点开即玩',
-  html5: 'HTML5 在线目录 · 点开即玩',
-}
-
 const PLAYABLE = new Set(['maopao', 'html5'])
 
 /** A playable platform catalogue shown in the same store page shell and masonry cards as the download stores. */
@@ -30,8 +25,7 @@ export const CatalogStore = memo(function CatalogStore({ kind, refresher, onPlay
   }), [kind, server.games, server.loading, server.error, server.refresh])
   const store = useMemo(() => ({ catalog, appliedQuery: '', query: '', setQuery: () => {}, search: () => {} }), [catalog])
   const installed = useMemo(() => ({ error: null, refresh: () => Promise.resolve(true) }), [])
-  return <StorePage id={kind} refresher={refresher} store={store} installed={installed} layout="masonry"
-    intro={<p className="storeIntroText">{INTRO[kind] || '在线目录 · 点开即玩'}</p>}>
+  return <StorePage id={kind} refresher={refresher} store={store} installed={installed} layout="masonry">
     {(game) => <StoreGameEntry key={gameKey(game)}
       cover={{ src: game.iconUrl || undefined, fallback: game.name }}
       title={game.name}

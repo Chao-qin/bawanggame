@@ -1,5 +1,5 @@
 import { Button, Card } from 'antd-mobile'
-import { AddOutline, CheckOutline, PlayOutline } from 'antd-mobile-icons'
+import { AddOutline, CheckOutline, LinkOutline, PlayOutline } from 'antd-mobile-icons'
 import { useEffect, useRef, useState } from 'react'
 import { mrpBadges } from '../maopao.js'
 import { onlineFetch } from '../online.js'
@@ -111,6 +111,23 @@ export function RecentGameEntry({ game, onOpen }) {
     <span className="gameEntryInfo">
       <span className="cardName">{game.name}</span>
       {plays && <span className="cardMeta">{plays}</span>}
+    </span>
+  </button>
+}
+
+/** A first-class masonry card for an action that is not a catalogue game (for example adding a direct URL). */
+export function StoreActionCard({ title, metadata, onClick }) {
+  return <button type="button" className="storeCard storeActionCard" onClick={onClick} aria-label={title}>
+    <span className="storeCardBody">
+      <span className="storeCover storeActionCover" aria-hidden="true" style={{ '--hue': 168 }}>
+        <span className="storeBackdrop" aria-hidden="true">+</span>
+        <span className="gameArtwork flashCover"><LinkOutline aria-hidden="true" /></span>
+      </span>
+      <span className="storeInfo">
+        <span className="storeInfoTitle">{title}</span>
+        <span className="storeInfoMeta">{metadata}</span>
+      </span>
+      <span className="storeActionAdd" aria-hidden="true"><AddOutline /></span>
     </span>
   </button>
 }

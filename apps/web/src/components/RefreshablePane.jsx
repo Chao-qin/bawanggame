@@ -1,8 +1,9 @@
 import { PullToRefresh } from 'antd-mobile'
 import { useState } from 'react'
+import { hasTouchInput } from '../responsive.js'
 
 // A mouse has the pages' 刷新 button; without touch the gesture would answer its drags.
-const TOUCH = 'ontouchstart' in window
+const TOUCH = hasTouchInput()
 
 /** One tab's page, which stays mounted, and its own pull to refresh. `onRefresh` resolves to whether it worked. */
 export function RefreshablePane({ hidden, onRefresh, children }) {

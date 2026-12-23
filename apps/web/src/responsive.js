@@ -33,6 +33,15 @@ function coarsePointer(win) {
 // Chrome's 「桌面版网站」 (Request desktop site) ignores <meta name="viewport"> and lays the page out about 980px wide,
 // so a phone gets the desktop layout and the page cannot switch back by itself. Seen from the page: a touch phone
 // whose layout is much wider than its screen.
+/** Touch capability shared by the pull-to-refresh gesture and the store refresh button. */
+export function hasTouchInput(win = globalThis) {
+  try {
+    return Boolean(win && ('ontouchstart' in win || Number(win.navigator?.maxTouchPoints) > 0))
+  } catch {
+    return false
+  }
+}
+
 export function desktopSiteOnPhone(win = window) {
   const screenWidth = Number(win.screen?.width) || 0
   const screenHeight = Number(win.screen?.height) || 0

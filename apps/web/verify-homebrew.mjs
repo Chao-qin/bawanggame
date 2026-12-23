@@ -311,13 +311,13 @@ try {
       storePage: Boolean(slide?.querySelector('.storePage')),
       masonry: Boolean(slide?.querySelector('.storeGrid.storeMasonry')),
       card: Boolean(card),
-      intro: Boolean(slide?.querySelector('.storeIntroText')?.textContent),
+      intro: Boolean(slide?.querySelector('.storeIntroText')),
       action: card?.querySelector('button.downloadButton')?.getAttribute('aria-label') || '',
       library: Boolean(slide?.querySelector('.library')),
       icon: (() => { const art = slide?.querySelector('.storeCover .gameArtwork')?.getBoundingClientRect(); const cover = slide?.querySelector('.storeCover')?.getBoundingClientRect(); return art && cover ? { width: art.width, ratio: art.width / cover.width } : null })(),
     }
   })()`)
-  check('catalog-tab-unified-card-layout', unified.storePage && unified.masonry && unified.card && unified.intro && unified.action.startsWith('启动') && !unified.library, unified)
+  check('catalog-tab-unified-card-layout', unified.storePage && unified.masonry && unified.card && !unified.intro && unified.action.startsWith('启动') && !unified.library, unified)
   check('store-icon-enlarged', unified.icon && unified.icon.width >= 70 && unified.icon.ratio >= 0.42, unified.icon)
   const desktopTabs = await evaluate(`(() => {
     const swiper = document.querySelector('.bplusDiscoverSwiper')
@@ -383,6 +383,26 @@ try {
   check('responsive-tabs-return-to-swiper', resizedMobile.isStatic === false && resizedMobile.display === 'flex' && resizedMobile.transform !== 'none' && resizedMobile.active === 'HTML5', resizedMobile)
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
 
+  // Flash's direct-link action is an ordinary masonry card, not an extra header row.
+  await navigate('#/discover?store=flash-store')
+  await waitFor(`document.querySelector('.bplusDiscoverSlide[aria-label="Flash 商城"] .storeActionCard')`, 'the Flash direct-link card', 300)
+  const flashCard = await evaluate(`(() => {
+    const slide = document.querySelector('.bplusDiscoverSlide[aria-label="Flash 商城"]')
+    const card = slide?.querySelector('.storeActionCard')
+    const rect = card?.getBoundingClientRect()
+    return { card: Boolean(card), title: card?.querySelector('.storeInfoTitle')?.textContent || '',
+      meta: card?.querySelector('.storeInfoMeta')?.textContent || '',
+      inMasonry: Boolean(card?.closest('.storeGrid.storeMasonry')),
+      headDirect: Boolean(slide?.querySelector('.storeDirect')),
+      intro: Boolean(slide?.querySelector('.storeIntroText')),
+      size: rect ? { width: rect.width, height: rect.height } : null }
+  })()`)
+  check('flash-direct-link-card', flashCard.card && flashCard.title === '直链添加' && flashCard.meta.includes('.swf') && flashCard.inMasonry && !flashCard.headDirect && !flashCard.intro && flashCard.size.width > 100 && flashCard.size.height > 100, flashCard)
+  await shot('flash-direct-link-card')
+  await evaluate(`document.querySelector('.bplusDiscoverSlide[aria-label="Flash 商城"] .storeActionCard')?.click(); true`)
+  await waitFor(`document.querySelector('.adm-popup-body')?.textContent.includes('直链添加')`, 'the direct-link sheet', 200)
+  check('flash-direct-link-card-opens-sheet', true, undefined)
+
   // Phone / pad / PC layouts: the header entry adapts and no content or controls overflow.
   for (const [width, height, hash, label, expectText] of [
     [390, 844, '#/discover?store=gb', 'phone-store', false],
@@ -390,6 +410,8 @@ try {
     [1440, 900, '#/discover?store=nes', 'desktop-store', true],
     [390, 844, '#/library/nes', 'phone-library', false],
   ]) {
+    const touch = label !== 'desktop-store'
+    await send('Emulation.setTouchEmulationEnabled', touch ? { enabled: true, maxTouchPoints: 1 } : { enabled: false })
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 768 ? 2 : 1, mobile: width < 768 })
     await navigate(hash)
     if (label.endsWith('-store')) await waitFor(`document.querySelectorAll('.bplusDiscoverSlide:not([aria-hidden="true"]) .storeCard').length > 0`, `${label} cards`, 300)
@@ -414,27 +436,48 @@ try {
       const inside = (r) => !!r && r.left >= -1 && r.right <= innerWidth + 1
       const swiper = document.querySelector('.bplusDiscoverSwiper')
       const track = swiper?.querySelector('.bplusDiscoverSwiperTrack')
-      const refresh = [...document.querySelectorAll('.storeRefresh')].find((node) => node.getClientRects().length || node.closest('.bplusDiscoverSlide:not([aria-hidden="true"])'))
+      const refresh = [...document.querySelectorAll('.storeRefresh')].find((node) => node.closest('.bplusDiscoverSlide:not([aria-hidden="true"])'))
       return {
         scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
         search: search ? { rect: searchRect, ok: inside(searchRect), textVisible: getComputedStyle(searchText).display !== 'none', label: search.getAttribute('aria-label') } : null,
         cardsInside: cards.every(inside), libraryCardsInside: libraryCards.every(inside),
         tabs: swiper ? { isStatic: swiper.classList.contains('isStatic'), display: track ? getComputedStyle(track).display : '',
           transform: track ? getComputedStyle(track).transform : '' } : null,
-        refreshDisplay: refresh ? getComputedStyle(refresh).display : '',
+        refreshDisplay: refresh ? getComputedStyle(refresh).display : 'absent',
       }
     })()`)
-    const expectedSearch = layout.search?.ok && layout.search.textVisible === expectText && layout.search.label === '搜索游戏'
-      && (expectText ? layout.search.rect.width > 200 : layout.search.rect.width <= 48)
+    const expectedSearch = layout.search?.ok && layout.search.label === '搜索游戏'
+      && (width < 768
+        ? layout.search.textVisible && layout.search.rect.width > 90 && layout.search.rect.height >= 38
+        : width < 1024
+          ? !layout.search.textVisible && layout.search.rect.width <= 48
+          : layout.search.textVisible && layout.search.rect.width > 200)
     const expectedTabs = label === 'phone-store'
       ? layout.tabs?.isStatic === false && layout.tabs.display === 'flex'
       : label.endsWith('-store')
         ? layout.tabs?.isStatic === true && layout.tabs.display === 'block' && layout.tabs.transform === 'none'
         : layout.tabs === null
-    const expectedRefresh = label === 'desktop-store' ? layout.refreshDisplay !== 'none' : label.endsWith('-store') ? layout.refreshDisplay === 'none' : true
+    const expectedRefresh = label === 'desktop-store' ? layout.refreshDisplay === 'flex' : label.endsWith('-store') ? layout.refreshDisplay === 'absent' : true
     check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && expectedSearch && layout.cardsInside && layout.libraryCardsInside && expectedTabs && expectedRefresh, layout)
     await shot(label)
   }
+
+  // Desktop mouse windows narrowed below tablet/phone widths must keep a clickable refresh button.
+  await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+  const narrowRefresh = []
+  for (const [width, height] of [[900, 700], [500, 800]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await navigate('#/discover?store=gb')
+    await waitFor(`document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"]) .storeCard')`, `the narrow desktop store at ${width}px`, 300)
+    narrowRefresh.push(await evaluate(`(() => {
+      const button = [...document.querySelectorAll('.bplusDiscoverSlide:not([aria-hidden="true"]) .storeRefresh')][0]
+      const head = button?.closest('.storeHead')
+      const rect = button?.getBoundingClientRect()
+      return { width: innerWidth, button: Boolean(button), display: button ? getComputedStyle(button).display : 'absent',
+        headDisplay: head ? getComputedStyle(head).display : 'absent', size: rect ? { width: rect.width, height: rect.height } : null }
+    })()`))
+  }
+  check('desktop-narrow-refresh-available', narrowRefresh.every((item) => item.button && item.display !== 'none' && item.headDisplay !== 'none' && item.size.width >= 40 && item.size.height >= 40), narrowRefresh)
 
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await navigate('#/home')

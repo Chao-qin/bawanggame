@@ -1847,11 +1847,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 /* Storefront. Keep the page controls above the swipeable catalog. */
 .appShell.bplus.is-discover-page .main { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 
-/* Classic console store channel: the upstream licence note; keyword search lives in the header/search page. */
-.storeIntro { margin: -4px 0 12px; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
-.storeIntroText { margin: 0; }
-.storeIntroText a { color: var(--ui-accent); }
-
 /* Global search entry in the app bar: a field on desktop, a touch-sized icon on tablet and phone. */
 .bplusGlobalSearch {
   display: inline-flex;
@@ -1872,8 +1867,28 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusGlobalSearch svg { width: 20px; height: 20px; font-size: 20px; }
 .bplusGlobalSearchText, .bplusGlobalSearchKey { display: none; }
 @media (max-width: 767px) {
-  .appShell.bplus .bplusGlobalSearch { width: 38px; min-height: 38px; border-radius: 12px; }
-  .appShell.bplus .bplusGlobalSearch svg { width: 18px; height: 18px; }
+  .appShell.bplus .bplusHeaderCluster { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+  .appShell.bplus .bplusGlobalSearch {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 240px;
+    min-height: 38px;
+    padding: 0 11px;
+    justify-content: flex-start;
+    gap: 6px;
+    border-radius: 12px;
+  }
+  .appShell.bplus .bplusGlobalSearch svg { flex: none; width: 18px; height: 18px; }
+  .appShell.bplus .bplusGlobalSearchText {
+    display: inline;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 @media (min-width: 1024px) and (min-height: 600px) {
   .appShell.bplus .bplusGlobalSearch {
@@ -1996,7 +2011,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 
 .storeHeadSearch .selectAnchor { width: auto; }
 .storeHeadSearch .selectPopover { left: auto; right: 0; min-width: 140px; }
-.storeHeadSearch .categorySelect, .storeDirect, .storeRefresh {
+.storeHeadSearch .categorySelect, .storeRefresh {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -2023,14 +2038,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   font-size: 17px;
 }
 .storeRefresh { padding: 0; font-size: 18px; }
-/* Pull-to-refresh already calls this same store refresh on phones, tablets and touch devices. */
-body.viewport-compact .storeRefresh,
-body.viewport-mobile .storeRefresh,
-body.viewport-tablet .storeRefresh { display: none; }
-@media (pointer: coarse) {
-  .storeRefresh { display: none; }
-}
-.storeDirect svg { font-size: 17px; }
 .bplusDiscover .storeGrid.storeMasonry {
   --store-columns: 2;
   --store-gap: 12px;
@@ -2056,7 +2063,8 @@ body.viewport-tablet .storeRefresh { display: none; }
 .storeMasonry .skeletonCard:nth-child(7n) > .skeletonArtwork { aspect-ratio: 1.24; }
 .storeMasonry .skeletonCard > span { min-height: 56px; box-sizing: border-box; padding: 9px 55px 10px 11px; gap: 5px; align-content: center; }
 
-.storeMasonry .storeCard.adm-card {
+.storeMasonry .storeCard.adm-card,
+.storeMasonry .storeCard.storeActionCard {
   position: absolute;
   width: calc((100% + var(--store-gap)) / var(--store-columns) - var(--store-gap));
   box-sizing: border-box;
@@ -2076,6 +2084,28 @@ body.viewport-tablet .storeRefresh { display: none; }
   align-items: center;
   padding: 0;
 }
+.storeMasonry .storeCard.storeActionCard {
+  display: block;
+  color: var(--ui-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.storeMasonry .storeCard.storeActionCard:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.storeMasonry .storeCard.storeActionCard .storeActionCover { --hue: 168; }
+.storeMasonry .storeCard.storeActionCard .storeCover .gameArtwork svg { width: 48%; height: 48%; }
+.storeMasonry .storeActionCard .storeActionAdd {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.storeMasonry .storeActionCard .storeActionAdd svg { width: 16px; height: 16px; }
 .storeCover {
   grid-column: 1 / -1;
   position: relative;
@@ -2160,8 +2190,7 @@ body.viewport-tablet .storeRefresh { display: none; }
 }
 @media (max-width: 359px) {
   .storeHeadSearch { gap: 5px; }
-  .storeDirect svg { display: none; }
-  .storeDirect, .storeHeadSearch .categorySelect { padding-inline: 8px; }
+  .storeHeadSearch .categorySelect { padding-inline: 8px; }
   .storeMasonry .storeInfoTitle { font-size: 13px; }
   .storeMasonry .storeInfoMeta { font-size: 10px; }
 }
@@ -2199,4 +2228,5 @@ body.viewport-tablet .storeRefresh { display: none; }
   .bplusDiscover .storeHeadCount { display: none; }
   .bplusDiscover .storeHeadQuiet { display: none; }
   .bplusDiscover .storeHeadSearch { margin-top: 10px; }
+  .bplusDiscover .storePageDiscovery { padding-top: 12px; }
 }
