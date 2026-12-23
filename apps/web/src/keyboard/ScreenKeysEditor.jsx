@@ -14,6 +14,7 @@ const PARTS = { up: '轮盘上', down: '轮盘下', left: '轮盘左', right: '�
 // The whole wheel at once.
 const WHEELS = {
   flash: [['方向键', ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']], ['W A S D', ['KeyW', 'KeyS', 'KeyA', 'KeyD']]],
+  libretro: [['方向键', ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']]],
   phone: [['方向键', ['up', 'down', 'left', 'right']], ['2 4 6 8', ['num2', 'num8', 'num4', 'num6']]],
 }
 
@@ -29,7 +30,7 @@ export function ScreenKeysEditor({ family, keypad, keys, triggers, defaults, cap
   const targets = editable ? keys[keypad] : null
   const base = useMemo(() => familyLayout(family, drawn, keypadLayout(drawn, 'portrait'), touch, window.TouchLayout?.visualDpad), [family, drawn, touch])
   const layout = useMemo(() => withKeyTargets(base, targets, family), [base, targets, family])
-  const bindings = useMemo(() => ({ ...defaults.keyboard, ...(family === 'phone' ? keyboardBindings(triggers) : null) }), [defaults, triggers, family])
+  const bindings = useMemo(() => ({ ...defaults?.keyboard, ...(family === 'phone' ? keyboardBindings(triggers) : null) }), [defaults, triggers, family])
   const targetOf = (unit) => screenTargetOf(family, unit, bindings)
   const own = useMemo(() => new Map(base.keys.flatMap(keyUnits).map((unit) => [unit.id, unit])), [base])
   const size = layoutSize(layout)
@@ -90,7 +91,7 @@ export function ScreenKeysEditor({ family, keypad, keys, triggers, defaults, cap
       </li>)}
     </ul>}
     {onCapture && moreInputs && <Fold className="triggerGroup" title="更多实体输入" meta="包含未显示在键盘上的按键">
-      <TriggerEditor runtime={family === 'phone' ? 'j2me' : 'flash'} triggers={triggers} names={names} disabled={disabled}
+      <TriggerEditor runtime={family === 'phone' ? 'j2me' : family === 'libretro' ? 'libretro' : 'flash'} triggers={triggers} names={names} disabled={disabled}
         targetFilter={editable && family === 'phone' ? missingActions : null}
         onCapture={onCapture} onRemove={onRemoveTrigger} getContainer={getContainer} />
     </Fold>}
@@ -103,7 +104,7 @@ export function ScreenKeysEditor({ family, keypad, keys, triggers, defaults, cap
       </div>}
       {open && current && onCapture && <section className="keyInputMapping" aria-label="实体输入映射">
         <h3>触发「{targetLabel(family, current)}」的实体按键</h3>
-        <TriggerEditor runtime={family === 'phone' ? 'j2me' : 'flash'} triggers={triggers} names={names} disabled={disabled}
+        <TriggerEditor runtime={family === 'phone' ? 'j2me' : family === 'libretro' ? 'libretro' : 'flash'} triggers={triggers} names={names} disabled={disabled}
           targetFilter={[current]} onCapture={(target) => { setOpen(null); onCapture(target) }} onRemove={onRemoveTrigger} getContainer={getContainer} />
       </section>}
     </TargetPicker>

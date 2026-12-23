@@ -1,3 +1,5 @@
+import { LIBRETRO_ACTIONS } from './libretro-input.js'
+
 // The native keys a drawn or physical key can be set to: a standard keyboard, its numeric keypad, a phone keypad and a
 // standard gamepad, as the pickers draw them (KeyPicker.jsx). No scheme changes them. Keyboard keys are event.code values.
 // A row is [key, width, height] cells from its left edge; a null key is a gap.
@@ -51,9 +53,17 @@ const KEYBOARD_GROUPS = [
   group('main', '字母数字', MAIN), group('numpad', '数字小键盘', NUMPAD), group('navigation', '方向与功能', NAVIGATION), group('symbols', '符号', SYMBOLS),
 ]
 const PHONE_GROUP = group('phone', '九宫格', PHONE)
+const CONSOLE_ROWS = [
+  [['KeyQ'], ['KeyV'], ['Enter'], ['KeyE']],
+  [[null, 1], ['ArrowUp', 2], [null, 1]],
+  [['ArrowLeft'], ['ArrowDown'], ['ArrowRight']],
+  LIBRETRO_ACTIONS.filter(([id]) => ['KeyZ', 'KeyX', 'KeyS', 'KeyA'].includes(id)).map(([id]) => [id]),
+]
+const CONSOLE_GROUP = group('console', '主机按键', CONSOLE_ROWS)
 
 /** The keyboards a key's target is picked on, the family's own first. */
-export const targetGroups = (family) => (family === 'phone' ? [PHONE_GROUP, ...KEYBOARD_GROUPS] : KEYBOARD_GROUPS)
+export const targetGroups = (family) => (family === 'phone' ? [PHONE_GROUP, ...KEYBOARD_GROUPS]
+  : family === 'libretro' ? [CONSOLE_GROUP] : KEYBOARD_GROUPS)
 /** Where a control (a key or button of a device) is picked when the device is not at hand. */
 export const CONTROL_GROUPS = Object.freeze([...KEYBOARD_GROUPS, group('pad', '手柄', PAD)])
 

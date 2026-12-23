@@ -6,6 +6,8 @@ test('every runtime belongs to one keyboard family', () => {
   assert.equal(familyForRuntime('j2me').id, 'phone')
   assert.equal(familyForRuntime('maopao').id, 'phone')
   assert.equal(familyForRuntime('flash').id, 'flash')
+  assert.equal(familyForRuntime('html5').id, 'flash')
+  assert.equal(familyForRuntime('libretro').id, 'libretro')
   assert.equal(familyForRuntime('local-revival'), null)
 })
 
@@ -225,4 +227,28 @@ test('gamepads show only their key letters in phone and Flash games', async () =
       assert.ok(!shown.keys.some((key) => 'secondaryLegend' in key))
     }
   }
+})
+
+
+test('classic consoles map drawn gamepad keys and keyboard keys to libretro buttons', async () => {
+  const { applyLibretroTargets, libretroTargetOf, LIBRETRO_DEFAULT_TRIGGERS } = await import('./libretro-input.js')
+  const { screenTargetOf, targetLabel } = await import('./system.js')
+  assert.equal(screenTargetOf('libretro', { id: 'flash-a', keyId: 'flash-a', value: 'Space' }), 'KeyZ')
+  assert.equal(screenTargetOf('libretro', { id: 'flash-b', keyId: 'flash-b', value: 'KeyX' }), 'KeyX')
+  assert.equal(screenTargetOf('libretro', { id: 'gamepad-x', keyId: 'gamepad-x', value: 'KeyZ' }), 'KeyS')
+  assert.equal(screenTargetOf('libretro', { id: 'gamepad-y', keyId: 'gamepad-y', value: 'KeyC' }), 'KeyA')
+  assert.equal(screenTargetOf('libretro', { id: 'gamepad-select', keyId: 'gamepad-select', value: 'Escape' }), 'KeyV')
+  assert.equal(libretroTargetOf({ id: 'key-z', keyId: 'key-z', value: 'KeyZ' }), 'KeyZ')
+  assert.equal(libretroTargetOf({ id: 'key-space', keyId: 'key-space', value: 'Space' }), null)
+  assert.equal(targetLabel('libretro', 'KeyZ'), 'A')
+  assert.equal(targetLabel('libretro', 'Enter'), '开始')
+  assert.equal(screenTargetOf('flash', { id: 'flash-a', value: 'Space' }), 'Space')
+  const { getLayout } = await import('./layouts.js')
+  const mapped = applyLibretroTargets(getLayout('flash-six-portrait'), {})
+  const values = Object.fromEntries(mapped.keys.map((key) => [key.id, [key.value, key.secondaryLegend]]))
+  assert.deepEqual(values['flash-a'], ['KeyZ', undefined])
+  assert.deepEqual(values['gamepad-x'], ['KeyS', undefined])
+  assert.deepEqual(values['gamepad-y'], ['KeyA', undefined])
+  assert.deepEqual(values['gamepad-select'], ['KeyV', undefined])
+  assert.equal(LIBRETRO_DEFAULT_TRIGGERS.KeyZ.some((chord) => chord.includes('button:0')), true)
 })

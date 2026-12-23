@@ -5,7 +5,7 @@ import { flashSaveScope, flashSaveStamp, listFlashSaves, removeFlashSaves, resto
 /** Emulator-level save slots: a slot is the game's own save area (J2ME record stores and memory card, the MRP virtual
  *  file system, Ruffle's SharedObjects), so it works whether or not the game offers a save menu. A restore restarts the
  *  game, because all three runtimes apply the area at start. `runtime`: j2me, maopao or flash. */
-const RUNTIME_SAVES = { j2me: 'Saves', maopao: 'MrpSaves' }
+const RUNTIME_SAVES = { j2me: 'Saves', maopao: 'MrpSaves', libretro: '__XIAOCHAO_LIBRETRO_SAVES__' }
 const POLL_MS = 200
 const POLL_TRIES = 150
 
@@ -144,7 +144,7 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
   return <div className="emulatorSaves">
     <section className="runtimeSheetSection">
       <h3>保存当前进度</h3>
-      <p className="emulatorSavesNote">存档记录模拟器里的游戏数据（存档记录、虚拟文件系统或 Flash 本地存档），读取后会重新启动游戏。</p>
+      <p className="emulatorSavesNote">存档记录模拟器里的游戏数据（存档记录、虚拟文件系统、Flash 本地存档或经典主机即时存档）；经典主机读档会立即回到保存时的画面。</p>
       <p className="emulatorSavesNote">存档槽保存在本机，卸载或清除站点数据会一起清空；重装前请先用游戏库的「备份」保留游戏本体。</p>
       <div className="emulatorSaveNew">
         <Input className="field" value={name} onChange={setName} placeholder={`存档 ${stamp(Date.now())}`} maxLength={40} clearable />

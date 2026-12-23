@@ -143,3 +143,68 @@ test('battery import rolls back partial metadata writes on quota errors', async 
     assert.equal(values.has('xiaochao.libretro.at.prefer-sram.a.nes'), false)
   }
 })
+
+
+function memoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial))
+  return {
+    get length() { return values.size },
+    key: (index) => [...values.keys()][index] ?? null,
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+  }
+}
+
+test('libretro manual slots save, restore, export/import and remove', async () => {
+  const { exportLibretroSave, importLibretroSave, listLibretroSaves, removeLibretroSave, removeLibretroSavesFor, restoreLibretroSave, saveLibretroSlot } = await import('./runtime/libretro-saves.js')
+  const storage = memoryStorage()
+  const slot = saveLibretroSlot('demo.nes', ' 通关前 ', { state: 'AQI=', sram: 'AwQ=' }, storage)
+  assert.equal(slot.name, '通关前')
+  assert.equal(slot.bytes, Math.floor((4 + 4) * 0.75))
+  const [row] = listLibretroSaves(storage)
+  assert.deepEqual([row.file, row.name, row.kind, row.value], ['demo.nes', '通关前', 'manual', 'AQI='])
+  const pack = exportLibretroSave(row.key, storage)
+  assert.deepEqual(pack.files.map((file) => [file.path, file.data]), [['save.srm', 'AwQ='], ['state.bin', 'AQI=']])
+  restoreLibretroSave(row.key, storage)
+  assert.equal(storage.getItem('xiaochao.libretro.state.demo.nes'), 'AQI=')
+  assert.equal(storage.getItem('xiaochao.libretro.sram.demo.nes'), 'AwQ=')
+  assert.ok(Number(storage.getItem('xiaochao.libretro.at.state.demo.nes')) > 0)
+  assert.equal(storage.getItem('xiaochao.libretro.at.prefer-sram.demo.nes'), null)
+  removeLibretroSave(row.key, storage)
+  assert.equal(listLibretroSaves(storage).some((item) => item.key === row.key), false)
+
+  const imported = importLibretroSave({ gameKey: 'other.gb', slot: '导入档', files: pack.files }, { storage })
+  const importedRow = listLibretroSaves(storage).find((item) => item.key === imported.key)
+  assert.deepEqual([importedRow.name, importedRow.file, importedRow.state, importedRow.sram], ['导入档', 'other.gb', 'AQI=', 'AwQ='])
+  assert.equal(removeLibretroSavesFor('other.gb', storage), true)
+  assert.equal(listLibretroSaves(storage).some((item) => item.file === 'other.gb'), false)
+
+  const sramOnly = saveLibretroSlot('battery.nes', '电池', { sram: 'BQ==' }, storage)
+  restoreLibretroSave(sramOnly.key, storage)
+  assert.equal(storage.getItem('xiaochao.libretro.sram.battery.nes'), 'BQ==')
+  assert.equal(storage.getItem('xiaochao.libretro.at.prefer-sram.battery.nes'), '1')
+})
+
+test('libretro library adapter exposes restore and lists manual slots', async () => {
+  const { createLibretroLibraryAdapter } = await import('./runtime/save-adapters.js')
+  const { saveLibretroSlot } = await import('./runtime/libretro-saves.js')
+  const storage = memoryStorage()
+  const slot = saveLibretroSlot('demo.nes', '手动', { state: 'AQI=' }, storage)
+  const adapter = createLibretroLibraryAdapter({ storage })
+  assert.ok(adapter.capabilities.includes('restore'))
+  const rows = await adapter.list()
+  assert.equal(rows[0].id, slot.key)
+  assert.equal(rows[0].slot, '手动')
+  await adapter.restore(slot.key)
+  assert.equal(storage.getItem('xiaochao.libretro.state.demo.nes'), 'AQI=')
+})
+
+test('the libretro runner hides EmulatorJS controls and disables its default bindings', async () => {
+  const { readFileSync } = await import('node:fs')
+  const html = readFileSync(new URL('../../../runtime/libretro/libretro-runner.html', import.meta.url), 'utf8')
+  assert.match(html, /#game \.ejs_menu_bar,[\s\S]*?#game \.ejs_popup_container \{ display: none !important; \}/)
+  assert.match(html, /window\.EJS_defaultControls = \{ 0: \{\}, 1: \{\}, 2: \{\}, 3: \{\} \}/)
+  assert.match(html, /window\.EJS_Buttons\[name\] = false/)
+  assert.match(html, /'virtual-gamepad': 'disabled'/)
+})

@@ -162,7 +162,7 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const toolbarRoom = isFullscreen ? 'fullscreen' : viewportOrientation
   const [toolbarChoice, setToolbarChoice] = useState(null)
   const phoneRuntime = game.kind === 'j2me' || game.kind === 'maopao'
-  const keypadFamily = phoneRuntime ? 'phone' : game.kind === 'flash' ? 'flash' : null
+  const keypadFamily = phoneRuntime ? 'phone' : game.kind === 'flash' ? 'flash' : game.kind === 'libretro' ? 'libretro' : null
   // The one 设置 sheet: the open tab, or null while closed. It reopens on the tab last shown.
   const [sheetTab, setSheetTab] = useState(null)
   const [lastSheetTab, setLastSheetTab] = useState(keypadFamily ? 'mapping' : 'emulator')
@@ -412,6 +412,10 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const overlayOpen = Boolean(sheetTab) || adjustingScreen || confirming
   const focusGame = useCallback(() => {
     if (game.kind === 'flash') playerRef.current?.querySelector('ruffle-player')?.focus({ preventScroll: true })
+    if (game.kind === 'libretro') {
+      const frame = playerRef.current?.querySelector('iframe.libretroFrame')
+      try { frame?.focus({ preventScroll: true }) } catch {}
+    }
   }, [game.kind])
   const exit = async () => {
     if (exitStartedRef.current) return

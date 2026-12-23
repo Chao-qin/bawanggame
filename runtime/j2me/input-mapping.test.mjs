@@ -909,3 +909,25 @@ test('a chord recorded with * or # in any place fires when it is played', () => 
     input.destroy()
   }
 })
+
+
+test('the libretro family accepts console targets and matches the UI defaults', async () => {
+  const { LIBRETRO_DEFAULT_TRIGGERS } = await import('../../apps/web/src/keyboard/libretro-input.js')
+  const { window, document } = createEnvironment()
+  const edges = []
+  const input = window.InputMapping.create({
+    family: 'libretro', gameId: 'libretro:demo.nes', keyboard: true, gamepad: true, trustedOnly: true, repeat: false,
+    sink: { press: (action) => edges.push(`P:${action}`), release: (action) => edges.push(`R:${action}`) },
+  })
+  document.dispatch('keydown', { ...keyEvent('KeyZ', 'z'), isTrusted: true })
+  document.dispatch('keyup', { ...keyEvent('KeyZ', 'z'), isTrusted: true })
+  document.dispatch('keydown', { ...keyEvent('KeyM', 'm'), isTrusted: true })
+  assert.deepEqual(edges, ['P:KeyZ', 'R:KeyZ'], 'only console targets take effect')
+  assert.deepEqual(JSON.parse(JSON.stringify(window.InputMapping.family('libretro').defaults.triggers)), JSON.parse(JSON.stringify(LIBRETRO_DEFAULT_TRIGGERS)))
+  input.setTriggers({ KeyZ: [['KeyM']] })
+  document.dispatch('keydown', { ...keyEvent('KeyM', 'm'), isTrusted: true })
+  document.dispatch('keyup', { ...keyEvent('KeyM', 'm'), isTrusted: true })
+  assert.deepEqual(edges.slice(-2), ['P:KeyZ', 'R:KeyZ'], 'physical keys can be remapped to a console button')
+  assert.deepEqual(Object.keys(input.triggers()), ['KeyZ'], 'unknown targets are dropped')
+  input.destroy()
+})

@@ -48,6 +48,13 @@ export const KEYPAD_FAMILIES = Object.freeze({
     // A mouse-and-keyboard device keeps a clear screen until the player asks for the keys.
     fineVisible: false,
   }),
+  libretro: Object.freeze({
+    storageKey: 'xiaochao.libretroKeypad.v1',
+    styles: firstThen('gamepad-6'),
+    floating: Object.freeze(CANVAS_STYLES),
+    defaults: Object.freeze({ style: 'gamepad-6', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, scales: Object.freeze({}), swap: false, offsets: Object.freeze({}) }),
+    fineVisible: false,
+  }),
 })
 
 export const KEYPAD_PREFS_KEY = KEYPAD_FAMILIES.phone.storageKey

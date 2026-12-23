@@ -11,7 +11,7 @@ const FLASH_KEYPAD_CLASSES = { base: 'flashKeypad', full: 'flashKeypadFull', lef
  * the keyboard key it carries, or the one the scheme set it to, through the input controller, which the player turns into
  * keyboard events; a key held by two fingers is released only when both lift.
  */
-export function FlashKeypad({ input, target, visible, layout, opacity, prefs, update }) {
+export function FlashKeypad({ input, target, visible, layout, opacity, prefs, update, family = 'flash', mapLayout = null }) {
   // The controller source each finger's key pressed, so it releases the same one even if the scheme changes meanwhile.
   const held = useRef(new Map())
   const session = useContext(SchemeContext)
@@ -34,7 +34,7 @@ export function FlashKeypad({ input, target, visible, layout, opacity, prefs, up
     }
   }, [target, input])
 
-  const transformLayout = useCallback((piece) => withKeyTargets(piece, keys, 'flash'), [keys])
+  const transformLayout = useCallback((piece) => (mapLayout ? mapLayout(piece, keys) : withKeyTargets(piece, keys, family)), [keys, mapLayout, family])
   const keyDown = useCallback((unit, pointerId, event) => {
     const code = flashCodeOf(unit)
     if (!target || !input || !code) return
@@ -42,7 +42,7 @@ export function FlashKeypad({ input, target, visible, layout, opacity, prefs, up
     if (!capturing.current) target.focus({ preventScroll: true })
     const id = `${pointerId}:${unit.id}`
     held.current.set(id, [`t9:${id}`, code])
-    input.press(`t9:${id}`, code, screenKeyOf('flash', unit, code))
+    input.press(`t9:${id}`, code, screenKeyOf(family, unit, code))
   }, [target])
   const keyUp = useCallback((unit, pointerId) => {
     const id = `${pointerId}:${unit.id}`
@@ -53,6 +53,7 @@ export function FlashKeypad({ input, target, visible, layout, opacity, prefs, up
   }, [])
 
   if (!target || !visible) return null
-  return <ScreenKeypad style={prefs.style} orientation={layout} family="flash" prefs={prefs} update={update}
-    classes={FLASH_KEYPAD_CLASSES} opacity={opacity} transformLayout={transformLayout} onPress={keyDown} onRelease={keyUp} control="flash-keypad" />
+  return <ScreenKeypad style={prefs.style} orientation={layout} family={family} prefs={prefs} update={update}
+    classes={FLASH_KEYPAD_CLASSES} opacity={opacity} transformLayout={transformLayout} onPress={keyDown} onRelease={keyUp}
+    control={family === 'libretro' ? 'libretro-keypad' : 'flash-keypad'} />
 }

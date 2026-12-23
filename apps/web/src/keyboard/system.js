@@ -8,6 +8,7 @@ import {
 } from './layouts.js'
 import { isNativeCode, keyName } from './native-keys.js'
 import { RUNTIME_NAMES } from '../names.js'
+import { LIBRETRO_ACTIONS, LIBRETRO_KEYS, LIBRETRO_LABELS, libretroTargetOf } from './libretro-input.js'
 
 export const INPUT_ENGINE_URL = '/runtime/j2me/input-mapping.js'
 // How many controls a combination can have, as the engine counts them.
@@ -134,12 +135,22 @@ export const KEYBOARD_FAMILIES = Object.freeze({
   flash: Object.freeze({
     id: 'flash',
     name: `${RUNTIME_NAMES.flash}键盘`,
-    runtimes: Object.freeze(['flash', 'libretro', 'html5']),
+    runtimes: Object.freeze(['flash', 'html5']),
     runtimeLabel: RUNTIME_NAMES.flash,
     actions: null,
     preview: 'gamepad',
   }),
+  libretro: Object.freeze({
+    id: 'libretro',
+    name: '经典主机键盘',
+    runtimes: Object.freeze(['libretro']),
+    runtimeLabel: RUNTIME_NAMES.libretro,
+    actions: LIBRETRO_ACTIONS,
+    preview: 'gamepad-6',
+  }),
 })
+
+const isKeyFamily = (family) => family === 'flash' || family === 'libretro'
 
 export function familyForRuntime(kind) {
   return Object.values(KEYBOARD_FAMILIES).find((family) => family.runtimes.includes(kind)) || null
@@ -147,10 +158,12 @@ export function familyForRuntime(kind) {
 
 const PHONE_LABELS = new Map(PHONE_ACTIONS)
 
-export const isTarget = (family, target) => (family === 'flash' ? isNativeCode(target) : PHONE_LABELS.has(target))
+export const isTarget = (family, target) => (family === 'libretro' ? Object.hasOwn(LIBRETRO_KEYS, target)
+  : family === 'flash' ? isNativeCode(target) : PHONE_LABELS.has(target))
 
 /** What a target is called; `cap`: short, as printed on a key. */
-export const targetLabel = (family, target, options) => (family === 'flash' ? keyName(target, options) : PHONE_LABELS.get(target) || target)
+export const targetLabel = (family, target, options) => (family === 'libretro' ? LIBRETRO_LABELS[target] || keyName(target, options)
+  : family === 'flash' ? keyName(target, options) : PHONE_LABELS.get(target) || target)
 
 // The standard gamepad mapping (https://w3c.github.io/gamepad/#remapping): what is printed on the controller.
 const GAMEPAD_BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', '选择键', '开始键', '左摇杆按下', '右摇杆按下', '十字键上', '十字键下', '十字键左', '十字键右', '主页键']
@@ -159,7 +172,7 @@ const GAMEPAD_AXES = [['左摇杆左', '左摇杆右'], ['左摇杆上', '左摇
 /** A readable name for a control: a keyboard code or key, a gamepad button or axis direction, or a screen key.
  *  `standard: false` for a controller whose buttons the browser could not identify. */
 export function controlName(control, { family = 'phone', standard = true } = {}) {
-  if (control.startsWith('screen:')) return `屏幕 ${family === 'flash' ? flashKeyLabel(control.slice(7)) : targetLabel(family, control.slice(7))}`
+  if (control.startsWith('screen:')) return `屏幕 ${isKeyFamily(family) ? flashKeyLabel(control.slice(7)) : targetLabel(family, control.slice(7))}`
   if (control.startsWith('button:')) {
     const index = Number(control.slice(7))
     return (standard && GAMEPAD_BUTTONS[index]) || `手柄按钮 ${index + 1}`
@@ -304,7 +317,7 @@ export const FLASH_ROLES = Object.freeze({
 const ROLE_LABELS = { up: '上', down: '下', left: '左', right: '右', ok: 'OK', a: 'A 键', b: 'B 键', x: 'X 键', y: 'Y 键', start: '开始键', select: '选择键' }
 
 /** The name a screen key has as a control, whatever it presses: a phone's action, or for Flash the key itself. */
-export const screenKeyOf = (family, unit, target) => (family === 'flash' ? FLASH_ROLES[unit.id] || unit.id : target)
+export const screenKeyOf = (family, unit, target) => (isKeyFamily(family) ? FLASH_ROLES[unit.id] || unit.id : target)
 
 function flashKeyLabel(key) {
   if (Object.hasOwn(ROLE_LABELS, key)) return ROLE_LABELS[key]
@@ -316,7 +329,8 @@ function flashKeyLabel(key) {
 }
 
 /** What a screen key presses; `bindings`: the scheme's physical keyboard, which a phone's drawn letter keys follow. */
-export const screenTargetOf = (family, unit, bindings) => (family === 'flash' ? flashCodeOf(unit) : phoneActionOf(unit, bindings))
+export const screenTargetOf = (family, unit, bindings) => (family === 'libretro' ? libretroTargetOf(unit)
+  : family === 'flash' ? flashCodeOf(unit) : phoneActionOf(unit, bindings))
 
 const unitIds = new Map()
 

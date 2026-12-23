@@ -1,6 +1,6 @@
 import { base64ToText, parseSavePackage, textToBase64 } from '../save-package.js'
 import { exportHtml5Save, HTML5_FORMAT, importHtml5Save, listHtml5Saves, removeHtml5Saves } from './html5-saves.js'
-import { exportLibretroSave, importLibretroSave, LIBRETRO_FORMAT, libretroDisplayName, listLibretroSaves, removeLibretroSave } from './libretro-saves.js'
+import { exportLibretroSave, importLibretroSave, LIBRETRO_FORMAT, libretroDisplayName, listLibretroSaves, removeLibretroSave, restoreLibretroSave } from './libretro-saves.js'
 import { copyFlashSlot, exportFlashSlot, importFlashSlot, listAllFlashSaves, listFlashSaves, removeFlashSaves, restoreFlashSaves, saveFlashSaves } from './flash-saves.js'
 import { saveRow, createSaveCatalog } from '../save-catalog.js'
 import { createJ2meIndexedAdapter, createMrpIndexedAdapter } from './save-stores.js'
@@ -174,20 +174,21 @@ export function createHtml5LibraryAdapter({ storage = globalThis.localStorage } 
   }
 }
 
-/** Browser libretro saves are one battery file per ROM, owned by the runner's parent. */
+/** Browser libretro saves are per ROM, owned by the runner's parent: battery/quick saves plus our manual slots. */
 export function createLibretroLibraryAdapter({ storage = globalThis.localStorage } = {}) {
-  const capabilities = ['list', 'remove', 'export', 'import']
+  const capabilities = ['list', 'remove', 'restore', 'export', 'import']
   return {
     platform: 'libretro',
     capabilities,
     async list() {
       return (listLibretroSaves(storage) || []).map((slot) => saveRow({
         platform: 'libretro', id: slot.key, gameKey: slot.file, gameName: libretroDisplayName(slot.file, storage),
-        slot: slot.name, kind: 'manual', at: slot.at, bytes: slot.bytes,
-        format: LIBRETRO_FORMAT, formatVersion: 1, fileCount: 1, capabilities,
+        slot: slot.name, kind: slot.kind === 'auto' ? 'auto' : 'manual', at: slot.at, bytes: slot.bytes,
+        format: LIBRETRO_FORMAT, formatVersion: 1, fileCount: slot.state && slot.sram ? 2 : 1, capabilities,
       }))
     },
     async remove(id) { return removeLibretroSave(id, storage) },
+    async restore(id) { return restoreLibretroSave(id, storage) },
     async exportSlot(id) { return exportLibretroSave(id, storage) },
     async importSlot(payload) { return importLibretroSave(payload, { storage }) },
   }

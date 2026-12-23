@@ -7,8 +7,15 @@
 <style>
   html, body { margin: 0; height: 100%; background: #05080d; overflow: hidden; }
   #game { width: 100%; height: 100%; }
-  #game .ejs_parent { width: 100% !important; height: 100% !important; }
+  #game .ejs_parent { width: 100% !important; height: 100% !important; outline: none !important; }
   #game canvas { image-rendering: pixelated; }
+  /* The app owns the toolbar, on-screen gamepad, saving and sharing; EmulatorJS's own controls must not cover the game
+     or compete with our input/save panels. */
+  #game .ejs_menu_bar,
+  #game .ejs_virtualGamepad_parent,
+  #game .ejs_virtualGamepad_open,
+  #game .ejs_context_menu,
+  #game .ejs_popup_container { display: none !important; }
 </style>
 </head>
 <body>
@@ -101,6 +108,13 @@
   window.addEventListener('pagehide', function () { sendSave(); sendState() })
   window.EJS_player = '#game'
   window.EJS_core = /^(gb|gbc|gba)$/i.test(system) ? 'mgba' : 'nes'
+  // Our keyboard scheme, keypad and save bridge replace EmulatorJS's own controls, menu bar and save buttons.
+  window.EJS_Buttons = {}
+  ;['playPause', 'play', 'pause', 'restart', 'mute', 'unmute', 'settings', 'fullscreen', 'enterFullscreen', 'exitFullscreen',
+    'saveState', 'loadState', 'screenRecord', 'gamepad', 'cheat', 'volumeSlider', 'saveSavFiles', 'loadSavFiles', 'quickSave',
+    'quickLoad', 'screenshot', 'cacheManager', 'exitEmulation', 'netplay', 'diskButton'].forEach(function (name) { window.EJS_Buttons[name] = false })
+  window.EJS_defaultControls = { 0: {}, 1: {}, 2: {}, 3: {} }
+  window.EJS_defaultOptions = Object.assign({}, window.EJS_defaultOptions || {}, { 'virtual-gamepad': 'disabled', 'menu-bar-button': 'hidden' })
   if (rom && /^(blob:|\/)/.test(rom)) {
     window.EJS_gameUrl = rom
   } else if (/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(game) && !game.includes('..')) {

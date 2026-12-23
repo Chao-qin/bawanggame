@@ -58,14 +58,14 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
   const session = useContext(SchemeContext)
   // A tab remembered from another game type (the emulator tab of a Java game, opened now over Flash) is not in this
   // sheet; without a fallback the sheet would open with no active tab and no content.
-  const available = [family && 'mapping', family && 'display', runtime === 'j2me' && 'emulator', game && 'saves'].filter(Boolean)
+  const available = [family && 'mapping', family && runtime !== 'libretro' && 'display', runtime === 'j2me' && 'emulator', game && 'saves'].filter(Boolean)
   const active = available.includes(tab) ? tab : available[0]
   return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
     <Tabs className="runtimeSettingsTabs" activeKey={active} onChange={onTabChange}>
       {family && <Tabs.Tab key="mapping" title="操作方案">
         {session && <InputMappingPanel container={getContainer} active={visible && active === 'mapping'} />}
       </Tabs.Tab>}
-      {family && <Tabs.Tab key="display" title="画面">
+      {family && runtime !== 'libretro' && <Tabs.Tab key="display" title="画面">
         <ScreenPlaceFields family={family} screen={screen} onAdjust={onAdjustScreen} getContainer={getContainer} />
         <section className="runtimeSheetSection">
           <h3>方向和缩放</h3>

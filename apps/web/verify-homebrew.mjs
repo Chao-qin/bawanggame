@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { getLayout } from './src/keyboard/layouts.js'
 
 const CHROME = process.env.VERIFY_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const CDP_PORT = Number(process.env.VERIFY_CDP_PORT || 9357)
@@ -470,6 +471,139 @@ try {
     check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && expectedSearch && layout.cardsInside && layout.libraryCardsInside && expectedTabs && expectedRefresh, layout)
     await shot(label)
   }
+
+  // Classic console runtime: our keyboard scheme, on-screen gamepad and save panel drive the game; EmulatorJS's own
+  // menu/virtual gamepad stay hidden and its default bindings stay off.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  await navigate('#/library/nes')
+  await startCard('输入与存档测试')
+  await waitForRunner()
+  await sleep(2500)
+  const libretroUi = await evaluate(`(() => {
+    const frame = document.querySelector('iframe.libretroFrame')
+    const doc = frame?.contentDocument
+    const style = (selector) => doc?.querySelector(selector) ? getComputedStyle(doc.querySelector(selector)).display : null
+    return {
+      toolbar: [...document.querySelectorAll('.runtimeToolbar button')].map((node) => node.getAttribute('aria-label')),
+      menu: style('.ejs_menu_bar'), gamepad: style('.ejs_virtualGamepad_parent'), openButton: style('.ejs_virtualGamepad_open'),
+      pieces: [...document.querySelectorAll('.keypadFloat')].map((node) => node.dataset.keypadPiece),
+      controller: window.__XIAOCHAO_INPUT_CONTROLLER__?.family || '',
+      stageReady: document.querySelector('.libretroStage')?.dataset.status === 'ready',
+    }
+  })()`)
+  check('libretro-uses-app-toolbar-and-keypad',
+    libretroUi.stageReady && libretroUi.toolbar.includes('设置') && libretroUi.toolbar.includes('隐藏屏幕键盘')
+    && libretroUi.menu === 'none' && libretroUi.gamepad === 'none' && libretroUi.openButton === 'none'
+    && libretroUi.pieces.length === 2 && libretroUi.controller === 'libretro', libretroUi)
+  // Hide/show the on-screen gamepad from the toolbar.
+  await evaluate(`document.querySelector('.runtimeToolbar [aria-label="隐藏屏幕键盘"]')?.click(); true`)
+  await waitFor(`!document.querySelector('.keypadFloat')`, 'the classic console keypad to hide', 100)
+  await evaluate(`document.querySelector('.runtimeToolbar [aria-label="显示屏幕键盘"]')?.click(); true`)
+  await waitFor(`document.querySelectorAll('.keypadFloat').length === 2`, 'the classic console keypad to return', 100)
+
+  const currentNesByte = () => evaluate(`(() => {
+    const raw = localStorage.getItem('xiaochao.libretro.sram.input-save-demo.nes')
+    return raw ? atob(raw).charCodeAt(0) : 0
+  })()`)
+  let nesByte = await currentNesByte()
+  await evaluate(`(() => {
+    const frame = document.querySelector('iframe.libretroFrame')
+    frame.focus()
+    frame.contentDocument?.querySelector('.ejs_parent')?.focus()
+    return true
+  })()`)
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyZ', key: 'z', windowsVirtualKeyCode: 90, nativeVirtualKeyCode: 90 })
+  await sleep(150)
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyZ', key: 'z', windowsVirtualKeyCode: 90, nativeVirtualKeyCode: 90 })
+  const keySave = await waitForSave('xiaochao.libretro.sram.input-save-demo.nes', (nesByte + 1) % 256)
+  check('libretro-physical-key-uses-our-scheme', Boolean(keySave), { from: nesByte, to: (nesByte + 1) % 256 })
+  nesByte = (nesByte + 1) % 256
+
+  const padKeyPoint = async (keyId) => {
+    const portrait = getLayout('flash-six-portrait')
+    const keys = portrait.keys.filter((key) => key.group === 'actions')
+    const left = Math.min(...keys.map(({ x }) => x))
+    const top = Math.min(...keys.map(({ y }) => y))
+    const width = Math.max(...keys.map(({ x, width: w }) => x + w)) - left
+    const height = Math.max(...keys.map(({ y, height: h }) => y + h)) - top
+    const host = await evaluate(`(() => {
+      const node = document.querySelector('.keypadFloat[data-keypad-piece="portrait:actions"] .keyboardCanvas')
+      if (!node) return null
+      const rect = node.getBoundingClientRect()
+      return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+    })()`)
+    const key = keys.find((item) => item.id === keyId)
+    const scale = Math.min(host.width / width, host.height / height)
+    return {
+      x: host.left + (host.width - width * scale) / 2 + (key.x - left + key.width / 2) * scale,
+      y: host.top + (host.height - height * scale) / 2 + (key.y - top + key.height / 2) * scale,
+    }
+  }
+  const tapPadKey = async (keyId) => {
+    const point = await padKeyPoint(keyId)
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...point, id: 1, radiusX: 1, radiusY: 1, force: 1 }] })
+    await sleep(100)
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await tapPadKey('flash-a')
+  const padSave = await waitForSave('xiaochao.libretro.sram.input-save-demo.nes', (nesByte + 1) % 256)
+  check('libretro-screen-keypad-uses-our-scheme', Boolean(padSave), { from: nesByte, to: (nesByte + 1) % 256 })
+  nesByte = (nesByte + 1) % 256
+
+  await evaluate(`document.querySelector('.runtimeToolbar [aria-label="设置"]')?.click(); true`)
+  await waitFor(`document.querySelector('.runtimeSheet')?.getBoundingClientRect().height > 0`, 'the classic console settings sheet')
+  await sleep(400)
+  const libretroTabs = await evaluate(`[...document.querySelectorAll('.adm-tabs-tab')].map((node) => node.textContent.trim())`)
+  check('libretro-settings-only-our-tabs', libretroTabs.includes('操作方案') && libretroTabs.includes('存档') && !libretroTabs.includes('画面'), libretroTabs)
+  await evaluate(`[...document.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '存档')?.click(); true`)
+  await waitFor(`document.querySelector('.emulatorSaveNew')`, 'the classic console saves tab')
+  await sleep(600)
+  await evaluate(`(() => {
+    const input = document.querySelector('.emulatorSaveNew input')
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    setter.call(input, '验证存档')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    return true
+  })()`)
+  await evaluate(`[...document.querySelectorAll('.emulatorSaveNew button')].find((node) => node.textContent.trim() === '保存')?.click(); true`)
+  await waitFor(`[...document.querySelectorAll('.emulatorSaveRow')].some((node) => node.textContent.includes('验证存档'))`, 'the classic console manual slot')
+  check('libretro-manual-save-slot', await evaluate(`Object.keys(localStorage).some((key) => key.startsWith('xiaochao.libretro.slot.'))`), undefined)
+  await evaluate(`[...document.querySelectorAll('.runtimeSheet button')].find((node) => node.textContent.trim() === '关闭')?.click(); true`)
+  await waitFor(`!document.querySelector('.runtimeSheet')?.getBoundingClientRect().height`, 'the classic console settings sheet to close', 100)
+  await sleep(300)
+  await tapPadKey('flash-a')
+  const advanced = await waitForSave('xiaochao.libretro.sram.input-save-demo.nes', (nesByte + 1) % 256)
+  check('libretro-progress-after-save', Boolean(advanced), { from: nesByte, to: (nesByte + 1) % 256 })
+  nesByte = (nesByte + 1) % 256
+  await evaluate(`document.querySelector('.runtimeToolbar [aria-label="设置"]')?.click(); true`)
+  await waitFor(`document.querySelector('.runtimeSheet')?.getBoundingClientRect().height > 0`, 'the settings sheet again')
+  await sleep(300)
+  await evaluate(`[...document.querySelectorAll('.adm-tabs-tab')].find((node) => node.textContent.trim() === '存档')?.click(); true`)
+  await waitFor(`document.querySelector('.emulatorSaveRow')`, 'the saved slot list')
+  await evaluate(`(() => {
+    const row = [...document.querySelectorAll('.emulatorSaveRow')].find((node) => node.textContent.includes('验证存档'))
+    row?.querySelector('button')?.click()
+    return Boolean(row)
+  })()`)
+  await waitFor(`!document.querySelector('.runtimeSheet')?.getBoundingClientRect().height`, 'the sheet to close after loading', 100)
+  const restored = await waitForSave('xiaochao.libretro.sram.input-save-demo.nes', (nesByte - 1) % 256, 80)
+  check('libretro-load-slot-restores-progress', Boolean(restored) && await evaluate(`Boolean(document.querySelector('iframe.libretroFrame')?.contentDocument?.querySelector('#game canvas'))`), { before: nesByte, restored: (nesByte - 1) % 256 })
+  await shot('libretro-phone-integrated')
+
+  // The unified save centre lists the manual slot beside the battery/quick saves and offers restore.
+  await navigate('#/saves')
+  await waitFor(`document.querySelector('.saveCenter') && [...document.querySelectorAll('.saveCenterGame')].some((node) => node.textContent.includes('经典主机'))`, 'the classic console saves in the save centre', 200)
+  const saveCentre = await evaluate(`(() => {
+    const group = [...document.querySelectorAll('.saveCenterGame')].find((node) => node.textContent.includes('经典主机'))
+    const rows = group ? [...group.querySelectorAll('.saveCenterRow')] : []
+    const row = rows.find((node) => decodeURIComponent(node.querySelector('.saveCenterSlot')?.getAttribute('href') || '').includes('验证存档'))
+    return {
+      platform: Boolean(group), slots: rows.length,
+      restore: Boolean(row && [...row.querySelectorAll('button')].some((node) => node.textContent.trim() === '恢复')),
+    }
+  })()`)
+  check('libretro-save-centre-row-and-restore', saveCentre.platform && saveCentre.slots >= 3 && saveCentre.restore, saveCentre)
 
   // Desktop mouse windows narrowed below tablet/phone widths must keep a clickable refresh button.
   await send('Emulation.setTouchEmulationEnabled', { enabled: false })

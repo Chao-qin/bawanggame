@@ -1,6 +1,7 @@
 // The one input engine of every runtime keyboard family (apps/web/src/keyboard/system.js describes them for the UI):
 //   phone  J2ME and MRP: the T9 keypad's 21 actions;
-//   flash  a Flash game reads a keyboard, so an action is the code of the key the game gets (ArrowUp, Numpad0, ...).
+//   flash  a Flash game reads a keyboard, so an action is the code of the key the game gets (ArrowUp, Numpad0, ...);
+//   libretro  a classic console has fixed joypad targets (KeyZ = A, KeyX = B, …) that keys/pads/gamepads map to.
 // Every input is a control: a key (event.code or event.key), a gamepad button:N or axis:N:+/-, or a key of the on-screen
 // keyboard (screen:<action>; for Flash screen:<key>, as several of its keys may send one code). Triggers say which controls, held together, press an action. They come from the scheme
 // the page chose (window.__XIAOCHAO_INPUT_PROFILE__), else from the older single-key bindings: this game's
@@ -30,6 +31,7 @@
   };
 
   var KEY_CODE = /^[A-Z][A-Za-z0-9]{0,30}$/;
+  var LIBRETRO_ACTIONS = ["KeyX", "KeyA", "KeyV", "Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyZ", "KeyS", "KeyQ", "KeyE"];
   var FAMILIES = {
     phone: { valid: function (action) { return ACTIONS.indexOf(action) >= 0; }, keyboard: KEY_DEFAULTS, gamepad: GAMEPAD_DEFAULTS },
     // A Flash game reads the real keyboard itself, so no keyboard key is taken over unless the player binds one.
@@ -38,6 +40,21 @@
       keyboard: {},
       gamepad: {
         "button:0": "Space", "button:1": "KeyX", "button:2": "Space", "button:3": "KeyX", "button:9": "Enter",
+        "button:12": "ArrowUp", "button:13": "ArrowDown", "button:14": "ArrowLeft", "button:15": "ArrowRight",
+        "axis:0:-": "ArrowLeft", "axis:0:+": "ArrowRight", "axis:1:-": "ArrowUp", "axis:1:+": "ArrowDown"
+      }
+    },
+    // Classic consoles accept the fixed libretro joypad actions; keyboard keys, the gamepad and the on-screen keypad
+    // all map to these targets (keyboard/libretro-input.js owns the same defaults for the UI).
+    libretro: {
+      valid: function (action) { return LIBRETRO_ACTIONS.indexOf(action) >= 0; },
+      keyboard: {
+        KeyZ: "KeyZ", KeyX: "KeyX", KeyS: "KeyS", KeyA: "KeyA", KeyV: "KeyV", Enter: "Enter",
+        ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", KeyQ: "KeyQ", KeyE: "KeyE"
+      },
+      gamepad: {
+        "button:0": "KeyZ", "button:1": "KeyX", "button:2": "KeyS", "button:3": "KeyA",
+        "button:4": "KeyQ", "button:5": "KeyE", "button:8": "KeyV", "button:9": "Enter",
         "button:12": "ArrowUp", "button:13": "ArrowDown", "button:14": "ArrowLeft", "button:15": "ArrowRight",
         "axis:0:-": "ArrowLeft", "axis:0:+": "ArrowRight", "axis:1:-": "ArrowUp", "axis:1:+": "ArrowDown"
       }
