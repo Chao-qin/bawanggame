@@ -144,7 +144,7 @@ export function EmulatorSavesPanel({ runtime, game, onClose }) {
   return <div className="emulatorSaves">
     <section className="runtimeSheetSection">
       <h3>保存当前进度</h3>
-      <p className="emulatorSavesNote">存档记录模拟器里的游戏数据（存档记录、虚拟文件系统、Flash 本地存档或经典主机即时存档）；经典主机读档会立即回到保存时的画面。</p>
+      <p className="emulatorSavesNote">存档记录模拟器里的游戏数据（存档记录、虚拟文件系统、Flash 本地存档或经典主机即时存档）；经典主机的即时存档和手动槽会立即读回，电池存档会重新启动游戏并载入。</p>
       <p className="emulatorSavesNote">存档槽保存在本机，卸载或清除站点数据会一起清空；重装前请先用游戏库的「备份」保留游戏本体。</p>
       <div className="emulatorSaveNew">
         <Input className="field" value={name} onChange={setName} placeholder={`存档 ${stamp(Date.now())}`} maxLength={40} clearable />

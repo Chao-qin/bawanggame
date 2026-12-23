@@ -1276,6 +1276,19 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .flashRuntimeView[data-orientation="portrait"][data-keypad-style="gamepad-6"] .flashKeypadFull {
   aspect-ratio: 8.6 / 5.8;
 }
+/* Classic-console pads: each docked box matches its own key bounds (keyboard/layouts.js) so the keys fill the width. */
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="retro-nes"] .flashKeypadFull {
+  aspect-ratio: 8.55 / 2.4;
+}
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="retro-gb"] .flashKeypadFull {
+  aspect-ratio: 8.5 / 2.95;
+}
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="retro-gba"] .flashKeypadFull {
+  aspect-ratio: 8.9 / 3.45;
+}
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="retro-six"] .flashKeypadFull {
+  aspect-ratio: 8.9 / 4.35;
+}
 .flashRuntimeView[data-orientation="landscape"] { flex-direction: row; }
 .flashRuntimeView[data-orientation="landscape"] :is(.flashKeypadNav, .flashKeypadActions) {
   align-self: center;

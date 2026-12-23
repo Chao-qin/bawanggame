@@ -30,9 +30,10 @@ export function FlashKeypad({ input, target, visible, layout, opacity, prefs, up
     return () => {
       document.removeEventListener('fullscreenchange', releaseAll)
       document.removeEventListener('webkitfullscreenchange', releaseAll)
+      // Hiding the keypad unmounts its keys without calling their pointer release: let go of everything still held.
       releaseAll()
     }
-  }, [target, input])
+  }, [target, input, visible])
 
   const transformLayout = useCallback((piece) => (mapLayout ? mapLayout(piece, keys) : withKeyTargets(piece, keys, family)), [keys, mapLayout, family])
   const keyDown = useCallback((unit, pointerId, event) => {

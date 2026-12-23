@@ -9,16 +9,17 @@ export function createWebSocketRuntime() {
   const wss = new WebSocketServer({ noServer: true })
   function handleUpgrade(req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) {
     const path = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname
-    if (path === '/__proxy' || path === '/__bt' || path === '/__play') {
+    if (path === '/__proxy' || path === '/__bt' || path === '/__play' || path === '/__lobby') {
       wss.handleUpgrade(req, socket, head, ws => handleSocket(path, req, ws))
     } else socket.destroy()
   }
 
   type Radio = { ws: WebSocket; addr: string; name: string; services: Map<string, string>; links: Set<number>; room: string }
-  const rooms = new Map<string, { pass: string; net: string; peers: Map<string, Radio> }>()
+  const rooms = new Map<string, { pass: string; net: string; createdAt: number; peers: Map<string, Radio> }>()
   const links = new Map<number, [Radio, Radio]>()
   let nextLink = 0
   const proxySockets = new Set<import('node:net').Socket>()
+  const lobbyClients = new Set<WebSocket>()
 
   function send(r: Radio, message: object) { if (r.ws.readyState === WebSocket.OPEN) r.ws.send(JSON.stringify(message)) }
   /** Tells the lobby why it cannot enter before closing: a silent close looks like a dead button in the UI. */
@@ -28,7 +29,9 @@ export function createWebSocketRuntime() {
   }
   function notifyPeers(room: { peers: Map<string, Radio> }) {
     const list = [...room.peers.keys()]
-    for (const peer of room.peers.values()) send(peer, { t: 'peers', n: list.length, list })
+    const names = Object.fromEntries([...room.peers.entries()].map(([addr, peer]) => [addr, String(peer.name || '').slice(0, 24)]))
+    for (const peer of room.peers.values()) send(peer, { t: 'peers', n: list.length, list, names })
+    lobbyBroadcast()
   }
 
   function handleBt(req: IncomingMessage, ws: WebSocket) {
@@ -39,7 +42,7 @@ export function createWebSocketRuntime() {
     let room = rooms.get(roomKey)
     if (!room) {
       if (mode === 'join') return btFail(ws, 'notfound')
-      room = { pass, net: url.searchParams.get('net') === 'turn' ? 'turn' : 'auto', peers: new Map() }
+      room = { pass, net: url.searchParams.get('net') === 'turn' ? 'turn' : 'auto', createdAt: Date.now(), peers: new Map() }
       rooms.set(roomKey, room)
     // Keep the keys the shipped J2ME client already translates (`taken`/`badpass`): an installed APK cannot be
     // updated with the server.
@@ -68,7 +71,7 @@ export function createWebSocketRuntime() {
     const room = rooms.get(r.room); if (!room) return
     room.peers.delete(r.addr)
     for (const link of r.links) { const pair = links.get(link); if (!pair) continue; const other = pair[0] === r ? pair[1] : pair[0]; other.links.delete(link); send(other, { t: 'close', link, gone: 1 }); links.delete(link) }
-    if (!room.peers.size) rooms.delete(r.room); else notifyPeers(room)
+    if (!room.peers.size) { rooms.delete(r.room); lobbyBroadcast() } else notifyPeers(room)
   }
 
   function btControl(r: Radio, m: any) {
@@ -96,6 +99,7 @@ export function createWebSocketRuntime() {
     code: string
     pass: string | null
     gameId: string
+    createdAt: number
     host: PlayPeer | null
     guests: Map<string, PlayPeer>
     pending: Map<string, { ws: WebSocket; id: string; name: string }>
@@ -165,6 +169,7 @@ export function createWebSocketRuntime() {
     const message = { t: 'peers', n: list.length, list }
     playSend(room.host, message)
     for (const guest of room.guests.values()) playSend(guest, message)
+    lobbyBroadcast()
   }
 
   // Every join/approval/signal is activity: the room closes only after the last action, not 30 minutes after creation.
@@ -189,6 +194,7 @@ export function createWebSocketRuntime() {
     room.host = null
     room.guests.clear()
     room.pending.clear()
+    lobbyBroadcast()
   }
 
   function playLeave(room: PlayRoom, peer: PlayPeer) {
@@ -223,7 +229,7 @@ export function createWebSocketRuntime() {
         const code = requested && /^[a-z0-9]{6}$/.test(requested) ? requested : playCode()
         if (playRooms.has(code)) return fail('full')
         room = {
-          code, pass: pass ? playHash(pass) : null, gameId, host: null, guests: new Map(), pending: new Map(),
+          code, pass: pass ? playHash(pass) : null, gameId, createdAt: Date.now(), host: null, guests: new Map(), pending: new Map(),
           lastActiveAt: Date.now(), timer: null, mediaTokens: PLAY_MEDIA_BURST, mediaRefilledAt: Date.now(), lastMediaAt: 0,
         }
         playRooms.set(code, room)
@@ -238,6 +244,7 @@ export function createWebSocketRuntime() {
         room.pending.set(pending.id, pending)
         playSend(room.host, { t: 'joinreq', id: pending.id, name })
         playSend({ ws }, { t: 'wait' })
+        lobbyBroadcast()
       }
       if (!room) return
       if (mode === 'create') {
@@ -252,7 +259,7 @@ export function createWebSocketRuntime() {
       const pending = room.pending.get(String(message.id))
       if (!pending) return
       room.pending.delete(pending.id)
-      if (room.guests.size >= MAX_GUESTS) { playSend({ ws: pending.ws }, { t: 'err', msg: 'full' }); return }
+      if (room.guests.size >= MAX_GUESTS) { playSend({ ws: pending.ws }, { t: 'err', msg: 'full' }); lobbyBroadcast(); return }
       const guest: PlayPeer = { ws: pending.ws, id: pending.id, name: pending.name, role: 'guest', room: room.code }
       room.guests.set(guest.id, guest)
       playSend(guest, { t: 'hi', id: guest.id, role: 'guest', room: room.code, gameId: room.gameId, ice: null })
@@ -299,6 +306,7 @@ export function createWebSocketRuntime() {
         room.pending.delete(pending.id)
         playSend({ ws: pending.ws }, { t: 'err', msg: 'rejected' })
         try { pending.ws.close() } catch {}
+        lobbyBroadcast()
         return
       }
       if (message.t === 'kick') {
@@ -332,7 +340,7 @@ export function createWebSocketRuntime() {
       closed = true
       if (!room || !playRooms.has(room.code)) return
       if (peer) { playLeave(room, peer); return }
-      for (const [id, pending] of room.pending) if (pending.ws === ws) room.pending.delete(id)
+      for (const [id, pending] of room.pending) if (pending.ws === ws) { room.pending.delete(id); lobbyBroadcast() }
       // A guest is approved from the host's closure, so this socket's own `peer` may still be null.
       for (const [id, guest] of room.guests) {
         if (guest.ws !== ws) continue
@@ -344,8 +352,75 @@ export function createWebSocketRuntime() {
     ws.on('error', () => { try { ws.close() } catch {} })
   }
 
+  /* ---------- Public lobby directory: /__lobby ---------- */
+  // The lobby only lists rooms that are public and have a free seat: password-protected and full rooms are never
+  // exposed, and same-network (near) rooms are not listed at all. Member names are display names only; passwords,
+  // addresses, sockets and room tokens stay on the server.
+  const LOBBY_MAX_CLIENTS = 200
+  const lobbyName = (name: unknown) => String(name || '玩家').trim().slice(0, 24) || '玩家'
+
+  function lobbySnapshot() {
+    const list: Array<Record<string, unknown>> = []
+    for (const [key, room] of rooms) {
+      if (!key.startsWith('r:') || room.pass || room.peers.size >= 8) continue
+      list.push({
+        mode: 'bt', id: key.slice(2), count: room.peers.size, max: 8, net: room.net, createdAt: room.createdAt,
+        players: [...room.peers.values()].map(peer => ({ name: lobbyName(peer.name) })),
+      })
+    }
+    for (const room of playRooms.values()) {
+      if (!room.host || room.pass || room.guests.size >= MAX_GUESTS) continue
+      list.push({
+        mode: 'stream', id: room.code, count: 1 + room.guests.size, max: 1 + MAX_GUESTS, pending: room.pending.size,
+        createdAt: room.createdAt, game: String(room.gameId || '').slice(0, 120),
+        players: [
+          { name: lobbyName(room.host.name), role: 'host' },
+          ...[...room.guests.values()].map(guest => ({ name: lobbyName(guest.name), role: 'guest' })),
+        ],
+      })
+    }
+    list.sort((a, b) => String(a.mode).localeCompare(String(b.mode)) || String(a.id).localeCompare(String(b.id)))
+    const count = (mode: string) => list.filter(room => room.mode === mode).length
+    const players = list.reduce((total, room) => total + Number(room.count), 0)
+    const openSeats = list.reduce((total, room) => total + Math.max(0, Number(room.max) - Number(room.count)), 0)
+    return {
+      t: 'lobby', v: 1, at: Date.now(), rooms: list,
+      counts: { rooms: list.length, players, bt: count('bt'), stream: count('stream'), openSeats },
+    }
+  }
+
+  function lobbyBroadcast() {
+    if (!lobbyClients.size) return
+    let payload = ''
+    for (const client of lobbyClients) {
+      if (client.readyState !== WebSocket.OPEN) { lobbyClients.delete(client); continue }
+      if (!payload) payload = JSON.stringify(lobbySnapshot())
+      try { client.send(payload) } catch { lobbyClients.delete(client) }
+    }
+  }
+
+  function handleLobby(ws: WebSocket) {
+    if (lobbyClients.size >= LOBBY_MAX_CLIENTS) { try { ws.close() } catch {} return }
+    lobbyClients.add(ws)
+    try { ws.send(JSON.stringify(lobbySnapshot())) } catch {}
+    ws.on('message', (raw) => {
+      const data = Buffer.isBuffer(raw) ? raw : Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw)
+      if (data.length > 1024) { try { ws.close() } catch {} ; return }
+      try {
+        const message: any = JSON.parse(data.toString())
+        if (message?.t === 'ping' && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'pong', at: Date.now() }))
+      } catch { try { ws.close() } catch {} }
+    })
+    ws.on('close', () => lobbyClients.delete(ws))
+    ws.on('error', () => lobbyClients.delete(ws))
+  }
+
   function handleSocket(path: string, req: IncomingMessage, ws: WebSocket) {
     ws.on('error', () => ws.terminate())
+    if (path === '/__lobby') {
+      handleLobby(ws)
+      return
+    }
     if (path === '/__bt') {
       handleBt(req, ws)
       return
@@ -374,6 +449,7 @@ export function createWebSocketRuntime() {
       for (const client of wss.clients) client.terminate()
       for (const socket of proxySockets) socket.destroy()
       proxySockets.clear()
+      lobbyClients.clear()
       rooms.clear()
       links.clear()
       nextLink = 0

@@ -190,7 +190,7 @@ export function createLibretroLibraryAdapter({ storage = globalThis.localStorage
     async remove(id) { return removeLibretroSave(id, storage) },
     async restore(id) { return restoreLibretroSave(id, storage) },
     async exportSlot(id) { return exportLibretroSave(id, storage) },
-    async importSlot(payload) { return importLibretroSave(payload, { storage }) },
+    async importSlot(payload, { name, replace = false } = {}) { return importLibretroSave(payload, { storage, name, replace }) },
   }
 }
 

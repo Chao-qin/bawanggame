@@ -115,6 +115,9 @@
     'quickLoad', 'screenshot', 'cacheManager', 'exitEmulation', 'netplay', 'diskButton'].forEach(function (name) { window.EJS_Buttons[name] = false })
   window.EJS_defaultControls = { 0: {}, 1: {}, 2: {}, 3: {} }
   window.EJS_defaultOptions = Object.assign({}, window.EJS_defaultOptions || {}, { 'virtual-gamepad': 'disabled', 'menu-bar-button': 'hidden' })
+  // EmulatorJS persists its controls/settings under `ejs-…-settings` and lets those stored values override the empty
+  // defaults above. Our app owns every input, so its own setting store must stay off.
+  window.EJS_disableLocalStorage = true
   if (rom && /^(blob:|\/)/.test(rom)) {
     window.EJS_gameUrl = rom
   } else if (/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(game) && !game.includes('..')) {

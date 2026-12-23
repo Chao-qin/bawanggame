@@ -67,7 +67,7 @@ export function listLibretroSaves(storage = store()) {
     if (key.startsWith(ARCHIVE_PREFIX)) {
       try {
         const archive = JSON.parse(storage.getItem(key))
-        if (archive.file && archive.value) rows.push({ key, file: archive.file, value: archive.value, name: '即时存档备份', at: archive.at || 0, bytes: Math.floor(archive.value.length * 0.75) })
+        if (archive.file && archive.value) rows.push({ key, file: archive.file, value: archive.value, name: '即时存档备份', kind: 'auto', at: archive.at || 0, bytes: Math.floor(archive.value.length * 0.75) })
       } catch {}
       continue
     }
@@ -75,7 +75,7 @@ export function listLibretroSaves(storage = store()) {
     const value = storage.getItem(key)
     if (!value) continue
     const file = fileOf(key)
-    rows.push({ key, file, value, name: prefixOf(key) === LIBRETRO_STATE_PREFIX ? '即时存档' : '电池存档', at: Number(storage.getItem(`${LIBRETRO_AT_PREFIX}${prefixOf(key) === LIBRETRO_STATE_PREFIX ? 'state.' : 'sram.'}${file}`) || storage.getItem(`${LIBRETRO_AT_PREFIX}${file}`)) || 0, bytes: Math.max(0, Math.floor(value.length * 0.75)) })
+    rows.push({ key, file, value, name: prefixOf(key) === LIBRETRO_STATE_PREFIX ? '即时存档' : '电池存档', kind: 'auto', at: Number(storage.getItem(`${LIBRETRO_AT_PREFIX}${prefixOf(key) === LIBRETRO_STATE_PREFIX ? 'state.' : 'sram.'}${file}`) || storage.getItem(`${LIBRETRO_AT_PREFIX}${file}`)) || 0, bytes: Math.max(0, Math.floor(value.length * 0.75)) })
   }
   return rows
 }
@@ -86,7 +86,9 @@ export function saveLibretroSlot(file, name, { state = '', sram = '' } = {}, sto
   if (!file) throw new Error('缺少游戏标识')
   if (!state && !sram) throw new Error('当前没有可保存的进度')
   const at = Date.now()
-  const clean = String(name || '').trim().slice(0, 80) || `存档 ${at}`
+  let clean = String(name || '').trim().slice(0, 80) || `存档 ${at}`
+  // The automatic rows keep the reserve names; a manual slot must not impersonate one in the save lists.
+  if (RESERVED_SLOT_NAMES.has(clean)) clean = `${clean}（手动）`.slice(0, 80)
   let key = `${LIBRETRO_SLOT_PREFIX}${at}.${file}`
   for (let suffix = 0; storage.getItem(key); suffix += 1) key = `${LIBRETRO_SLOT_PREFIX}${at}-${suffix}.${file}`
   try {
@@ -221,7 +223,7 @@ export function restoreLibretroSave(key, storage = store()) {
   throw new Error('这个存档已经不存在')
 }
 
-export function importLibretroSave(payload, { storage = store() } = {}) {
+export function importLibretroSave(payload, { storage = store(), name: importName, replace = false } = {}) {
   if (!storage) throw new Error('本机存储不可用')
   const file = String(payload?.gameKey || '')
   if (!file) throw new Error('存档包缺少游戏标识')
@@ -229,13 +231,27 @@ export function importLibretroSave(payload, { storage = store() } = {}) {
   if (!files.length) throw new Error('存档包没有电池存档内容')
   const statePart = files.find((item) => item.path === 'state.bin')
   const sramPart = files.find((item) => item.path !== 'state.bin')
-  const slotName = String(payload.slot || '').trim()
+  const slotName = String(importName || payload.slot || '').trim()
   const manualName = slotName && !RESERVED_SLOT_NAMES.has(slotName)
   if (manualName || (statePart && sramPart)) {
-    const name = (slotName || '手动存档').slice(0, 80)
-    const existing = slotKeys(storage).map((key) => parseSlot(key, storage.getItem(key))).find((slot) => slot?.file === file && slot.name === name)
+    const baseName = (slotName || '手动存档').slice(0, 80)
+    const slots = slotKeys(storage).map((key) => parseSlot(key, storage.getItem(key))).filter((slot) => slot?.file === file)
+    let name = baseName
+    let existing = slots.find((slot) => slot.name === name)
+    if (existing && !replace) {
+      // Importing (or copying) into a name that already exists keeps both slots instead of overwriting the source.
+      existing = undefined
+      for (let index = 2; index < 100; index += 1) {
+        const candidate = `${baseName} ${index}`.slice(0, 80)
+        if (!slots.some((slot) => slot.name === candidate)) { name = candidate; break }
+      }
+    }
     const at = Date.now()
-    const key = existing?.key || `${LIBRETRO_SLOT_PREFIX}${at}.${file}`
+    let key = existing?.key
+    if (!key) {
+      key = `${LIBRETRO_SLOT_PREFIX}${at}.${file}`
+      for (let suffix = 0; storage.getItem(key); suffix += 1) key = `${LIBRETRO_SLOT_PREFIX}${at}-${suffix}.${file}`
+    }
     const record = { file, name, at, state: statePart?.data || '', sram: sramPart?.data || '' }
     try { storage.setItem(key, JSON.stringify(record)) } catch (error) { throw new Error('保存失败：本机存储空间不足或不可用。', { cause: error }) }
     return { key, name }

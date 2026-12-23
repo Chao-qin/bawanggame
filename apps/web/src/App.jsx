@@ -63,6 +63,7 @@ import { installResponsiveContract } from './responsive.js'
 import { isEmbeddedHost } from './online.js'
 import { requestOrientation } from './orientation.js'
 import { RUNTIME_SHEET_EVENT } from './runtime/KeypadPiece.jsx'
+import { GAME_REFRESH_REQUEST_EVENT, installGameUnloadGuard, isReloadShortcut, reloadPage } from './runtime/refresh-guard.js'
 import { trackPlay } from './analytics.js'
 import { startPlayClock } from './playtime.js'
 import { readText, writeText } from './storage.js'
@@ -142,8 +143,34 @@ function exitFullscreen() {
 
 function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
   const [confirming, setConfirming] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [fullscreenProblem, setFullscreenProblem] = useState('')
+  // A refresh throws the running emulator away: guard browser reload/close, and catch F5 / Ctrl+R / Cmd+R ourselves
+  // so the confirmation speaks in the app's own words before the native prompt can appear.
+  useEffect(() => installGameUnloadGuard(window), [])
+  useEffect(() => {
+    const askRefresh = () => {
+      setConfirming(false)
+      setRefreshing(true)
+    }
+    const onKeyDown = (event) => {
+      if (!isReloadShortcut(event)) return
+      event.preventDefault()
+      event.stopPropagation?.()
+      askRefresh()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener(GAME_REFRESH_REQUEST_EVENT, askRefresh)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener(GAME_REFRESH_REQUEST_EVENT, askRefresh)
+    }
+  }, [])
+  const confirmRefresh = useCallback(() => {
+    setRefreshing(false)
+    reloadPage(window)
+  }, [])
   // A save slot was read: a frame reloads its document (the slot is applied at start), the Flash player remounts.
   const [runtimeEpoch, setRuntimeEpoch] = useState(0)
   useEffect(() => {
@@ -510,6 +537,18 @@ function Player({ game, onBack, onCancelBack, nativeBackSignal }) {
           </div>
         </div>
       )}
+      {refreshing && (
+        <div className="exitConfirm" role="dialog" aria-modal="true" aria-label="刷新当前游戏？" tabIndex={-1}>
+          <div className="exitBox">
+            <strong>刷新当前游戏？</strong>
+            <span>刷新会重置模拟器并中断当前游戏，未保存的进度可能丢失。需要保留进度请先到「设置 → 存档」保存。</span>
+            <div>
+              <Button className="optionButton" onClick={() => setRefreshing(false)}>继续游戏</Button>
+              <Button className="optionButton optionDanger" color="danger" fill="outline" onClick={confirmRefresh}>刷新</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
     </SchemeContext.Provider>
   )
@@ -672,7 +711,7 @@ export default function App() {
       if (seen) return
       try { sessionStorage.setItem(key, '1') } catch {}
       event.preventDefault?.()
-      window.location.reload()
+      reloadPage(window)
     }
     window.addEventListener('vite:preloadError', onPreloadError)
     return () => { clearTimeout(reset); window.removeEventListener('vite:preloadError', onPreloadError) }
@@ -962,10 +1001,10 @@ export default function App() {
   const searchPage = route.type === 'search'
   const gameDetailPage = route.type === 'game-detail'
   const onboardingShown = welcome && ['home', 'library'].includes(route.type)
-  const shellPage = Boolean(lobbyTab) || homePage || discoverPage || circlePage || profilePage
+  const shellPage = Boolean(lobbyTab) || homePage || discoverPage || netplayPage || circlePage || profilePage
   // Deep pages mount outside the shell. On desktop/tablet the shell stays behind them for the rail; on phones it
   // is hidden and the page is the whole screen.
-  const subPageOpen = Boolean(savesPage || settingsPage || downloadsPage || backupPage || noticesPage || netplayPage ||
+  const subPageOpen = Boolean(savesPage || settingsPage || downloadsPage || backupPage || noticesPage ||
     flashRoomPage || statsPage || profileEditPage || favoritesPage || achievementsPage || annualPage || tidePage ||
     collectionsPage || aboutPage || privacyPage || devicePage || loginPage || gamesPage || keyboardSystem || keyboardTest || adminPage)
   const [openedTabs, setOpenedTabs] = useState([])
@@ -980,7 +1019,7 @@ export default function App() {
   const pendingRestore = useRef(null)
   const cancelRestore = useRef(() => {})
   // Home, discover and me share the same scroll container with the library tabs, so each shell page keeps its own place.
-  const scrollKey = lobbyTab || (homePage ? 'home' : discoverPage ? 'discover' : circlePage ? 'circle' : profilePage ? 'me' : null)
+  const scrollKey = lobbyTab || (homePage ? 'home' : discoverPage ? 'discover' : netplayPage ? 'netplay' : circlePage ? 'circle' : profilePage ? 'me' : null)
   useLayoutEffect(() => {
     if (!scrollKey) {
       // The hidden lobby lets go of the focus now, not in the middle of the game's player taking it.
@@ -1160,7 +1199,7 @@ export default function App() {
           let frameFailure = false
           try { frameFailure = Boolean(frame?.contentDocument?.querySelector('.runtimeFailure')) } catch (_) {}
           if (frameFailure) frame?.contentWindow?.location.reload()
-          else if (document.querySelector('.runtimeFailure')) window.location.reload()
+          else if (document.querySelector('.runtimeFailure')) reloadPage(window)
         }
         acknowledge()
         return
@@ -1446,11 +1485,12 @@ export default function App() {
           </div>
         </div>
       </header>
-      {(shellPage || subPageOpen) && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : circlePage ? 'circle' : profilePage ? 'me' : savesPage ? 'saves' : settingsPage ? 'settings' : 'library'}
+      {(shellPage || subPageOpen) && <BPlusNav active={homePage ? 'home' : discoverPage ? 'discover' : netplayPage ? 'netplay' : circlePage ? 'circle' : profilePage ? 'me' : savesPage ? 'saves' : settingsPage ? 'settings' : 'library'}
         onSelect={(id) => {
           if (id === 'home') navigate('/home', { replace: true })
           else if (id === 'discover') navigate('/discover', { replace: true })
           else if (id === 'library') navigate('/library/' + lastShelfTab.current, { replace: true })
+          else if (id === 'netplay') navigate('/netplay', { replace: true })
           else if (id === 'circle') navigate('/circle', { replace: true })
           else if (id === 'saves') navigate('/saves')
           else if (id === 'settings') navigate('/settings')
@@ -1474,6 +1514,12 @@ export default function App() {
           <DesktopSiteNotice />
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
           {discoverPage && <RefreshablePane onRefresh={() => refresher.current.discover?.() ?? false}><BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} /></RefreshablePane>}
+          {netplayPage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><NetplayPage
+            onOpenGames={() => navigate('/library/j2me', { replace: true })}
+            onOpenFlashGames={() => navigate('/library/flash')}
+            onOpenClassicGames={() => navigate('/library/nes')}
+            onOpenFlashRoom={(room) => navigate('/flash-room' + (room ? `?room=${encodeURIComponent(room)}` : ''))}
+          /></Suspense>}
           {circlePage && <RefreshablePane onRefresh={() => refresher.current.circle?.() ?? false}><CirclePage refresher={refresher} /></RefreshablePane>}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
 
@@ -1507,7 +1553,6 @@ export default function App() {
     {backupPage && <SubPage title="备份与恢复" onBack={closeSubPage}><Suspense fallback={pageLoading}><BackupPage onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={pageLoading}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={pageLoading}><DownloadsPage /></Suspense></SubPage>}
-    {netplayPage && <SubPage title="联机大厅" onBack={closeSubPage}><Suspense fallback={pageLoading}><NetplayPage onOpenGames={() => navigate('/library/j2me', { replace: true })} /></Suspense></SubPage>}
     {flashRoomPage && <SubPage title="游戏共享" onBack={closeSubPage}><Suspense fallback={pageLoading}><FlashNetplayPage key={location.key} invite={query.get('room') || ''} onOpenGames={() => navigate('/library/flash')} /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />

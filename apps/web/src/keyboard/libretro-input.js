@@ -39,7 +39,15 @@ export const LIBRETRO_UNIT_TARGETS = Object.freeze({
   'flash-b': 'KeyX', 'button-b': 'KeyX',
   'gamepad-x': 'KeyS', 'button-x': 'KeyS',
   'gamepad-y': 'KeyA', 'button-y': 'KeyA',
+  'gamepad-l': 'KeyQ', 'gamepad-r': 'KeyE',
   'gamepad-start': 'Enter', 'gamepad-select': 'KeyV',
+  'console-up': 'ArrowUp', 'console-down': 'ArrowDown', 'console-left': 'ArrowLeft', 'console-right': 'ArrowRight',
+})
+
+// Phone-action values of the shared T9 keypad that carry a keyboard code in the Flash/low-level layout. Only the
+// ones that exist in LIBRETRO_KEYS become console buttons; the rest stay unmapped in both editor and runtime.
+const LIBRETRO_ACTION_TARGETS = Object.freeze({
+  up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', ok: 'Enter', back: 'KeyX',
 })
 
 /** The console button target a drawn screen key or a keyboard key sends. */
@@ -47,7 +55,8 @@ export function libretroTargetOf(unit) {
   if (!unit) return null
   const byKey = LIBRETRO_UNIT_TARGETS[unit.keyId || unit.id]
   if (byKey) return byKey
-  return Object.hasOwn(LIBRETRO_KEYS, unit.value) ? unit.value : null
+  if (Object.hasOwn(LIBRETRO_KEYS, unit.value)) return unit.value
+  return LIBRETRO_ACTION_TARGETS[unit.value] || null
 }
 
 export function createLibretroInput(gameFile, simulate, engine = globalThis.InputMapping) {

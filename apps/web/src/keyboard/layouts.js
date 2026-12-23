@@ -263,6 +263,63 @@ const flashSix = [
   padSmall('gamepad-select', '选择', 'Escape', 'Esc', 6.3, 0),
 ]
 
+// Classic-console keypads for the NES / GB / GBC / GBA games (keyboard/libretro-input.js reads the codes these keys
+// carry). All four reuse the same control ids as the Flash gamepads for shared controls, so a scheme's screen-key
+// mapping survives a switch between styles. A D-pad is four boxes instead of the wheel: console cross pads are not
+// round, and a separate direction key can be pressed with another direction without sliding through a hub.
+const consoleKey = (id, label, value, x, y, width, height, block, group, extra = {}) => ({
+  ...key(id, label, value, x, y, width, block, 0), height, group, ...extra,
+})
+const consoleDpad = (x, y, unit = 1.1, gap = 0.1) => [
+  consoleKey('console-up', '↑', 'ArrowUp', x + unit + gap, y, unit, unit, 'dpad', 'nav', { radius: 0.22 }),
+  consoleKey('console-left', '←', 'ArrowLeft', x, y + unit + gap, unit, unit, 'dpad', 'nav', { radius: 0.22 }),
+  consoleKey('console-down', '↓', 'ArrowDown', x + unit + gap, y + unit + gap, unit, unit, 'dpad', 'nav', { radius: 0.22 }),
+  consoleKey('console-right', '→', 'ArrowRight', x + (unit + gap) * 2, y + unit + gap, unit, unit, 'dpad', 'nav', { radius: 0.22 }),
+]
+const consoleFace = (id, label, value, x, y, size = 1.15) =>
+  consoleKey(id, label, value, x, y, size, size, 'abxy', 'actions', { radius: size / 2 })
+const consolePill = (id, label, value, x, y, width = 1.6, height = 0.72, group = 'actions') =>
+  consoleKey(id, label, value, x, y, width, height, 'soft', group, { radius: Math.min(0.35, height / 2) })
+
+// NES / FC：十字方向键、挡位的选择 / 开始、横向排列的 B / A。
+const retroNes = [
+  ...consoleDpad(0, 0.55, 1.15, 0.1),
+  consolePill('gamepad-select', '选择', 'KeyV', 3.95, 1.1, 1.7, 0.78),
+  consolePill('gamepad-start', '开始', 'Enter', 3.95, 2.1, 1.7, 0.78),
+  consoleFace('flash-b', 'B', 'KeyX', 6.0, 1.7, 1.25),
+  consoleFace('flash-a', 'A', 'KeyZ', 7.3, 1.7, 1.25),
+]
+// GB / GBC：更紧凑的掌机排布，A / B 斜向错开。
+const retroGb = [
+  ...consoleDpad(0, 0.55, 1.15, 0.1),
+  consolePill('gamepad-select', '选择', 'KeyV', 3.95, 1.35, 1.5, 0.68),
+  consolePill('gamepad-start', '开始', 'Enter', 3.95, 2.2, 1.5, 0.68),
+  consoleFace('flash-b', 'B', 'KeyX', 5.95, 2.25, 1.25),
+  consoleFace('flash-a', 'A', 'KeyZ', 7.25, 1.25, 1.25),
+]
+// GBA：肩键 L / R 在顶部两角，中间是选择 / 开始，右侧 A / B 斜向排布。
+const retroGba = [
+  consolePill('gamepad-l', 'L', 'KeyQ', 0, 0, 1.8, 0.68, 'nav'),
+  ...consoleDpad(0.25, 0.95, 1.1, 0.1),
+  consolePill('gamepad-select', '选择', 'KeyV', 4.05, 1.45, 1.35, 0.68),
+  consolePill('gamepad-start', '开始', 'Enter', 4.05, 2.3, 1.35, 0.68),
+  consoleFace('flash-b', 'B', 'KeyX', 6.05, 2.25, 1.2),
+  consoleFace('flash-a', 'A', 'KeyZ', 7.35, 1.25, 1.2),
+  consolePill('gamepad-r', 'R', 'KeyE', 7.1, 0, 1.8, 0.68),
+]
+// 六键经典手柄：方向键、菱形 A / B / X / Y、肩键 L / R；GBA 用不到 X / Y 时也能当通用六键。
+const retroSix = [
+  consolePill('gamepad-l', 'L', 'KeyQ', 0, 0, 1.8, 0.68, 'nav'),
+  ...consoleDpad(0.25, 1.0, 1.05, 0.1),
+  consolePill('gamepad-select', '选择', 'KeyV', 3.85, 1.35, 1.4, 0.68),
+  consolePill('gamepad-start', '开始', 'Enter', 3.85, 2.2, 1.4, 0.68),
+  consoleFace('gamepad-x', 'X', 'KeyS', 6.6, 0.85, 1.1),
+  consoleFace('gamepad-y', 'Y', 'KeyA', 5.4, 2.05, 1.1),
+  consoleFace('flash-a', 'A', 'KeyZ', 7.8, 2.05, 1.1),
+  consoleFace('flash-b', 'B', 'KeyX', 6.6, 3.25, 1.1),
+  consolePill('gamepad-r', 'R', 'KeyE', 7.1, 0, 1.8, 0.68),
+]
+
 export const T9_PORTRAIT = 't9-portrait'
 export const T9_LANDSCAPE = 't9-landscape'
 export const FLASH_PORTRAIT = 'flash-portrait'
@@ -271,6 +328,14 @@ export const FLASH_FOUR_PORTRAIT = 'flash-four-portrait'
 export const FLASH_FOUR_LANDSCAPE = 'flash-four-landscape'
 export const FLASH_SIX_PORTRAIT = 'flash-six-portrait'
 export const FLASH_SIX_LANDSCAPE = 'flash-six-landscape'
+export const RETRO_NES_PORTRAIT = 'retro-nes-portrait'
+export const RETRO_NES_LANDSCAPE = 'retro-nes-landscape'
+export const RETRO_GB_PORTRAIT = 'retro-gb-portrait'
+export const RETRO_GB_LANDSCAPE = 'retro-gb-landscape'
+export const RETRO_GBA_PORTRAIT = 'retro-gba-portrait'
+export const RETRO_GBA_LANDSCAPE = 'retro-gba-landscape'
+export const RETRO_SIX_PORTRAIT = 'retro-six-portrait'
+export const RETRO_SIX_LANDSCAPE = 'retro-six-landscape'
 
 export const KEYBOARD_LAYOUTS = [
   { id: 'full-size', label: '全尺寸 104 键', type: 'physical', keys: fullSize },
@@ -287,6 +352,14 @@ export const KEYBOARD_LAYOUTS = [
   { id: FLASH_FOUR_LANDSCAPE, label: '四键游戏手柄（横屏）', type: 'controller', keys: flashFour },
   { id: FLASH_SIX_PORTRAIT, label: '六键游戏手柄（竖屏）', type: 'controller', keys: flashSix },
   { id: FLASH_SIX_LANDSCAPE, label: '六键游戏手柄（横屏）', type: 'controller', keys: flashSix },
+  { id: RETRO_NES_PORTRAIT, label: '红白机手柄（竖屏）', type: 'controller', keys: retroNes },
+  { id: RETRO_NES_LANDSCAPE, label: '红白机手柄（横屏）', type: 'controller', keys: retroNes },
+  { id: RETRO_GB_PORTRAIT, label: 'GB / GBC 掌机手柄（竖屏）', type: 'controller', keys: retroGb },
+  { id: RETRO_GB_LANDSCAPE, label: 'GB / GBC 掌机手柄（横屏）', type: 'controller', keys: retroGb },
+  { id: RETRO_GBA_PORTRAIT, label: 'GBA 掌机手柄（竖屏）', type: 'controller', keys: retroGba },
+  { id: RETRO_GBA_LANDSCAPE, label: 'GBA 掌机手柄（横屏）', type: 'controller', keys: retroGba },
+  { id: RETRO_SIX_PORTRAIT, label: '六键经典手柄（竖屏）', type: 'controller', keys: retroSix },
+  { id: RETRO_SIX_LANDSCAPE, label: '六键经典手柄（横屏）', type: 'controller', keys: retroSix },
 ]
 
 export const getLayout = (id) => KEYBOARD_LAYOUTS.find((layout) => layout.id === id)

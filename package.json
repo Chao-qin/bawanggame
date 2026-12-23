@@ -30,6 +30,7 @@
     "verify:direct-links": "node apps/web/verify-direct-links.mjs",
     "verify:libretro-core": "node apps/web/verify-libretro-core.mjs",
     "verify:homebrew": "node apps/web/verify-homebrew.mjs",
+    "verify:lobby": "node apps/web/verify-lobby.mjs",
     "verify:turn": "node apps/web/verify-turn.mjs"
   },
   "devDependencies": {

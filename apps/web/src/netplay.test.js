@@ -24,6 +24,8 @@ test('room codes stay short and readable', () => {
 test('room messages normalise to ready, peers and errors', () => {
   assert.deepEqual(readNetplayMessage('{"t":"hi","addr":"A1","name":"P","net":"auto"}'), { type: 'ready', addr: 'A1', name: 'P', net: 'auto' })
   assert.deepEqual(readNetplayMessage('{"t":"peers","n":2,"list":["A","B"]}'), { type: 'peers', count: 2, list: ['A', 'B'] })
+  assert.deepEqual(readNetplayMessage('{"t":"peers","n":2,"list":["A","B"],"names":{"A":"阿潮","B":"小满"}}'),
+    { type: 'peers', count: 2, list: ['A', 'B'], names: { A: '阿潮', B: '小满' } })
   assert.equal(readNetplayMessage('{"t":"err","msg":"notfound"}').message, '房间不存在，或密码不对')
   assert.equal(readNetplayMessage('{"t":"err","msg":"pass"}').message, '密码不对，请重新输入')
   assert.equal(readNetplayMessage('{"t":"err","msg":"exists"}').message, '这个房间名已被占用，换一个再试')

@@ -38,6 +38,16 @@ function GamepadIcon(props) {
   </svg>
 }
 
+/** Two players: the lobby matches people into a room together. */
+function NetplayIcon(props) {
+  return <svg {...iconProps} {...props}>
+    <circle cx="8.6" cy="8.1" r="2.8" />
+    <path d="M3.3 18.8c.5-2.7 2.5-4.4 5.3-4.4s4.8 1.7 5.3 4.4" />
+    <circle cx="16.7" cy="9.4" r="2.2" />
+    <path d="M15.2 14.6c2.5-.2 4.4 1.3 5 3.7" />
+  </svg>
+}
+
 /** The community: one round speech bubble with three dots. */
 function CircleIcon(props) {
   return <svg {...iconProps} {...props}>
@@ -66,6 +76,7 @@ const ITEMS = [
   { id: 'home', label: '首页', Icon: HomeIcon },
   { id: 'discover', label: '游戏商城', Icon: StoreIcon },
   { id: 'library', label: '游戏库', Icon: GamepadIcon },
+  { id: 'netplay', label: '联机大厅', Icon: NetplayIcon },
   { id: 'circle', label: '游戏圈', Icon: CircleIcon },
   { id: 'me', label: '我的', Icon: UserIcon },
 ]
@@ -75,7 +86,7 @@ const EXTRAS = [
   { id: 'settings', label: '设置', Icon: SetOutline },
 ]
 
-/** B+ primary navigation: five equal destinations in one bar, with only the active colour changing. */
+/** B+ primary navigation: equal destinations in one bar, with only the active colour changing. */
 export function BPlusNav({ active = 'home', onSelect }) {
   return <nav className="bplusNav" aria-label="主导航">
     {ITEMS.map(({ id, label, Icon }) => <button key={id} type="button"

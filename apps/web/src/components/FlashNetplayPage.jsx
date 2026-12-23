@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
 import { readProfile } from '../profile.js'
 import { acceptCandidate, acceptGuestOffer, FLASH_FRAME_VIDEO, keyMessage, loadFlashIceServers, parseFlashFrame } from '../runtime/flash-share.js'
-import { ListRow } from './ListRow.js'
 import { StateView } from './StateView.js'
 import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
+import { Badge } from './Badge.js'
 import './settings-page.css'
+import './netplay-lobby.css'
 
 const savedName = () => {
   try { return localStorage.getItem('feplayname') || readProfile().name } catch { return readProfile().name }
@@ -196,8 +197,28 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
     {status === 'waiting' && <StateView state="loading" title="等候房主确认" description="房主同意后会自动进入房间。" />}
     {error && <StateView state="error" title="加入房间遇到问题" description={error} />}
     {status === 'ready' && <>
-      <SurfaceCard padding="none">
-        <ListRow title={`房间 ${room}`} subtitle={peers.map((peer) => peer.role === 'host' ? peer.name + '（房主）' : peer.name).join(' · ') || '已连接'} meta={`${peers.length} 人`} />
+      <SurfaceCard padding="md" className="netplayReadyCard">
+        <div className="netplayReadyHead">
+          <div>
+            <Text as="h3" size="title">房间 {room}</Text>
+            <Text size="meta" tone="muted">房主共享画面，已批准的客人可以用自己的键盘和手柄操作</Text>
+          </div>
+          <Badge tone="success">{peers.length} / 4 人</Badge>
+        </div>
+        <div className="netplaySeatGrid" aria-label="房间座位">
+          {Array.from({ length: 4 }, (_, index) => {
+            const peer = peers[index]
+            return peer
+              ? <div key={peer.id || index} className={`netplaySeat${peer.role === 'host' ? ' isMe' : ''}`}>
+                <span className="netplaySeatAvatar" aria-hidden="true">{[...String(peer.name || '?')][0].toUpperCase()}</span>
+                <span className="netplaySeatText"><b>{peer.name}</b><small>{peer.role === 'host' ? '房主' : '客人'}</small></span>
+              </div>
+              : <div key={`empty-${index}`} className="netplaySeat isEmpty" aria-label="空位">
+                <span className="netplaySeatAvatar" aria-hidden="true">+</span>
+                <span className="netplaySeatText"><b>空位</b><small>{index + 1}</small></span>
+              </div>
+          })}
+        </div>
       </SurfaceCard>
       <SurfaceCard padding="md">
         {playing ? <div role="group" tabIndex={0} aria-label="房主画面，聚焦后用键盘操作" onBlur={releaseKeys} onKeyDown={(event) => {

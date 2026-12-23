@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { libretroFile, libretroRunnerUrl, libretroSramKey, libretroStateKey, readLibretroMessage } from './libretro.js'
+import { isPageReload, libretroFile, libretroRunnerUrl, libretroSramKey, libretroStateKey, readLibretroMessage } from './libretro.js'
 
 test('libretro runner URLs stay inside the catalogue', () => {
   assert.equal(libretroFile('input-save-demo.nes'), 'input-save-demo.nes')
@@ -17,6 +17,13 @@ test('libretro saves are per ROM and messages are bounded to three types', () =>
   assert.deepEqual(readLibretroMessage({ source: 'xiaochao-libretro', type: 'sram', payload: 'AA==' }), { type: 'sram', payload: 'AA==' })
   assert.equal(readLibretroMessage({ source: 'other', type: 'sram' }), null)
   assert.equal(readLibretroMessage({ source: 'xiaochao-libretro', type: 'eval' }), null)
+})
+
+test('a hard page reload is recognized so a refreshed game starts fresh from its battery save', () => {
+  assert.equal(isPageReload({ performance: { getEntriesByType: () => [{ type: 'reload' }] } }), true)
+  assert.equal(isPageReload({ performance: { getEntriesByType: () => [{ type: 'navigate' }] } }), false)
+  assert.equal(isPageReload({}), false)
+  assert.equal(isPageReload({ performance: { getEntriesByType: () => { throw new Error('blocked') } } }), false)
 })
 test('libretro battery saves list, export and import through the save centre', async () => {
   const { exportLibretroSave, importLibretroSave, listLibretroSaves, removeLibretroSave } = await import('./runtime/libretro-saves.js')
@@ -191,13 +198,50 @@ test('libretro library adapter exposes restore and lists manual slots', async ()
   const { saveLibretroSlot } = await import('./runtime/libretro-saves.js')
   const storage = memoryStorage()
   const slot = saveLibretroSlot('demo.nes', '手动', { state: 'AQI=' }, storage)
+  storage.setItem('xiaochao.libretro.sram.demo.nes', 'BQ==')
   const adapter = createLibretroLibraryAdapter({ storage })
   assert.ok(adapter.capabilities.includes('restore'))
   const rows = await adapter.list()
-  assert.equal(rows[0].id, slot.key)
-  assert.equal(rows[0].slot, '手动')
+  const manual = rows.find((row) => row.id === slot.key)
+  assert.equal(manual.slot, '手动')
+  assert.equal(manual.kind, 'manual')
+  const auto = rows.find((row) => row.slot === '电池存档')
+  assert.equal(auto.kind, 'auto', 'battery saves are listed as automatic rows')
   await adapter.restore(slot.key)
   assert.equal(storage.getItem('xiaochao.libretro.state.demo.nes'), 'AQI=')
+})
+
+test('copying a libretro manual slot through the adapter keeps both slots and uses the requested name', async () => {
+  const { createLibretroLibraryAdapter } = await import('./runtime/save-adapters.js')
+  const { listLibretroSaves, saveLibretroSlot } = await import('./runtime/libretro-saves.js')
+  const storage = memoryStorage()
+  const source = saveLibretroSlot('demo.nes', '通关前', { state: 'AQI=', sram: 'AwQ=' }, storage)
+  const adapter = createLibretroLibraryAdapter({ storage })
+  const payload = await adapter.exportSlot(source.key)
+  const copied = await adapter.importSlot(payload, { name: '通关前 副本', replace: false })
+  assert.equal(copied.name, '通关前 副本')
+  assert.notEqual(copied.key, source.key)
+  const slots = listLibretroSaves(storage).filter((row) => row.kind === 'manual')
+  assert.deepEqual(slots.map((row) => row.name).sort(), ['通关前', '通关前 副本'])
+  // A same-name import without replace keeps the existing slot and creates a numbered copy instead of overwriting it.
+  const again = await adapter.importSlot(payload, { name: '通关前', replace: false })
+  assert.equal(again.name, '通关前 2')
+  assert.equal(listLibretroSaves(storage).filter((row) => row.kind === 'manual').length, 3)
+  // Replacing is explicit and keeps one slot under that name.
+  const replaced = await adapter.importSlot(payload, { name: '通关前', replace: true })
+  assert.equal(replaced.name, '通关前')
+  assert.equal(listLibretroSaves(storage).filter((row) => row.kind === 'manual' && row.name === '通关前').length, 1)
+})
+
+test('a manual slot cannot take an automatic save name', async () => {
+  const { listLibretroSaves, saveLibretroSlot } = await import('./runtime/libretro-saves.js')
+  const storage = memoryStorage()
+  storage.setItem('xiaochao.libretro.sram.demo.nes', 'BQ==')
+  const slot = saveLibretroSlot('demo.nes', '电池存档', { state: 'AQI=' }, storage)
+  assert.equal(slot.name, '电池存档（手动）')
+  const rows = listLibretroSaves(storage)
+  assert.equal(rows.find((row) => row.key === slot.key).kind, 'manual')
+  assert.equal(rows.find((row) => row.name === '电池存档').kind, 'auto')
 })
 
 test('the libretro runner hides EmulatorJS controls and disables its default bindings', async () => {
@@ -207,4 +251,5 @@ test('the libretro runner hides EmulatorJS controls and disables its default bin
   assert.match(html, /window\.EJS_defaultControls = \{ 0: \{\}, 1: \{\}, 2: \{\}, 3: \{\} \}/)
   assert.match(html, /window\.EJS_Buttons\[name\] = false/)
   assert.match(html, /'virtual-gamepad': 'disabled'/)
+  assert.match(html, /window\.EJS_disableLocalStorage = true/)
 })

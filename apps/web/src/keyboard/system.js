@@ -4,7 +4,8 @@
 import { keyUnits } from './hit-test.js'
 import {
   FLASH_FOUR_LANDSCAPE, FLASH_FOUR_PORTRAIT, FLASH_LANDSCAPE, FLASH_PORTRAIT, FLASH_SIX_LANDSCAPE, FLASH_SIX_PORTRAIT,
-  getLayout, T9_DIGIT_LEGENDS, T9_ICON, T9_LANDSCAPE, T9_PORTRAIT,
+  getLayout, RETRO_GB_LANDSCAPE, RETRO_GB_PORTRAIT, RETRO_GBA_LANDSCAPE, RETRO_GBA_PORTRAIT, RETRO_NES_LANDSCAPE,
+  RETRO_NES_PORTRAIT, RETRO_SIX_LANDSCAPE, RETRO_SIX_PORTRAIT, T9_DIGIT_LEGENDS, T9_ICON, T9_LANDSCAPE, T9_PORTRAIT,
 } from './layouts.js'
 import { isNativeCode, keyName } from './native-keys.js'
 import { RUNTIME_NAMES } from '../names.js'
@@ -23,6 +24,10 @@ export const SCREEN_KEYPADS = Object.freeze([
   { id: 'gamepad-4', name: '游戏手柄 · 四键', description: '方向轮盘与 A / B / X / Y 四键', portrait: FLASH_FOUR_PORTRAIT, landscape: FLASH_FOUR_LANDSCAPE, values: 'code', split: true, splitPortrait: true, corner: true },
   { id: 'gamepad-6', name: '游戏手柄 · 六键', description: '方向轮盘与 A / B / X / Y、开始、选择六键', portrait: FLASH_SIX_PORTRAIT, landscape: FLASH_SIX_LANDSCAPE, values: 'code', split: true, splitPortrait: true, corner: true },
   { id: 'dpad-abxy', name: '方向键 + ABXY', description: '十字方向键与 A、B、X、Y', portrait: 'dpad-abxy', landscape: 'dpad-abxy', values: 'code', split: true },
+  { id: 'retro-nes', name: '红白机手柄', description: '十字方向键、A / B、选择与开始', portrait: RETRO_NES_PORTRAIT, landscape: RETRO_NES_LANDSCAPE, values: 'code', split: true, splitPortrait: true, corner: true },
+  { id: 'retro-gb', name: 'GB / GBC 掌机手柄', description: '十字方向键、斜排 A / B、选择与开始', portrait: RETRO_GB_PORTRAIT, landscape: RETRO_GB_LANDSCAPE, values: 'code', split: true, splitPortrait: true, corner: true },
+  { id: 'retro-gba', name: 'GBA 掌机手柄', description: '十字方向键、A / B、L / R 肩键、选择与开始', portrait: RETRO_GBA_PORTRAIT, landscape: RETRO_GBA_LANDSCAPE, values: 'code', split: true, splitPortrait: true, corner: true },
+  { id: 'retro-six', name: '六键经典手柄', description: '十字方向键、A / B / X / Y、L / R 肩键、选择与开始', portrait: RETRO_SIX_PORTRAIT, landscape: RETRO_SIX_LANDSCAPE, values: 'code', split: true, splitPortrait: true, corner: true },
   { id: 'numpad', name: '数字小键盘', description: '0–9 与运算键', portrait: 'numpad', landscape: 'numpad', values: 'code', split: false },
   { id: '60-percent', name: '60% 键盘', description: '61 键：字母、数字与常用键', portrait: '60-percent', landscape: '60-percent', values: 'code', split: false },
   { id: '75-percent', name: '75% 键盘', description: '82 键：加功能键与方向键', portrait: '75-percent', landscape: '75-percent', values: 'code', split: false },
@@ -282,7 +287,8 @@ export function captureChord({ family = 'phone', onDone, onChange, win = globalT
 // that key on a physical keyboard (the family's 按键映射), and controller-style buttons have a fixed meaning.
 const PHONE_BUTTON_ACTIONS = Object.freeze({
   'flash-a': 'ok', 'flash-b': 'back', 'button-a': 'ok', 'button-b': 'back', 'button-x': 'choice', 'button-y': 'clear',
-  'gamepad-x': 'choice', 'gamepad-y': 'clear', 'gamepad-start': 'ret', 'gamepad-select': 'star', multiply: 'star', add: 'pound',
+  'gamepad-x': 'choice', 'gamepad-y': 'clear', 'gamepad-start': 'ret', 'gamepad-select': 'star',
+  'console-up': 'up', 'console-down': 'down', 'console-left': 'left', 'console-right': 'right', multiply: 'star', add: 'pound',
 })
 const PHONE_ACTION_IDS = new Set(PHONE_ACTIONS.map(([id]) => id))
 
@@ -311,10 +317,15 @@ export function flashCodeOf({ value }) {
 // Drawn keys that are one control, whichever keyboard they are on: the gamepad's, and the phone keypad's in their place.
 export const FLASH_ROLES = Object.freeze({
   'flash-dpad:up': 'up', 'flash-dpad:down': 'down', 'flash-dpad:left': 'left', 'flash-dpad:right': 'right', 'flash-dpad:center': 'ok',
-  'flash-a': 'a', 'flash-b': 'b', 'gamepad-x': 'x', 'gamepad-y': 'y', 'gamepad-start': 'start', 'gamepad-select': 'select',
+  'flash-a': 'a', 'flash-b': 'b', 'gamepad-x': 'x', 'gamepad-y': 'y', 'gamepad-l': 'l', 'gamepad-r': 'r',
+  'gamepad-start': 'start', 'gamepad-select': 'select',
+  'console-up': 'up', 'console-down': 'down', 'console-left': 'left', 'console-right': 'right',
   'dpad:up': 'up', 'dpad:down': 'down', 'dpad:left': 'left', 'dpad:right': 'right', 'dpad:center': 'ok', choice: 'a', back: 'b',
 })
-const ROLE_LABELS = { up: '上', down: '下', left: '左', right: '右', ok: 'OK', a: 'A 键', b: 'B 键', x: 'X 键', y: 'Y 键', start: '开始键', select: '选择键' }
+const ROLE_LABELS = {
+  up: '上', down: '下', left: '左', right: '右', ok: 'OK', a: 'A 键', b: 'B 键', x: 'X 键', y: 'Y 键',
+  l: 'L 键', r: 'R 键', start: '开始键', select: '选择键',
+}
 
 /** The name a screen key has as a control, whatever it presses: a phone's action, or for Flash the key itself. */
 export const screenKeyOf = (family, unit, target) => (isKeyFamily(family) ? FLASH_ROLES[unit.id] || unit.id : target)

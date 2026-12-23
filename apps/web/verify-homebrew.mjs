@@ -156,6 +156,11 @@ try {
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
   ws.onmessage = (event) => {
     const message = JSON.parse(event.data)
+    // A full navigation while a game is running hits the player's beforeunload guard; accept it for the test's own
+    // route changes so Page.navigate can proceed.
+    if (message.method === 'Page.javascriptDialogOpening') {
+      ws.send(JSON.stringify({ id: ++nextId, method: 'Page.handleJavaScriptDialog', params: { accept: true } }))
+    }
     if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails?.text || message.params.exceptionDetails?.exception?.description || 'exception')
     if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
       errors.push(`console.error: ${message.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ')}`)
@@ -635,7 +640,7 @@ try {
   })()`)
   check('phone-search-landing-redesigned', searchLanding.welcome && !searchLanding.introCard && searchLanding.suggestions > 0 && searchLanding.noOverflow, searchLanding)
   await shot('phone-search-page')
-  const hardErrors = errors.filter((text) => !/favicon|Failed to load resource|Failed to load emulator\.min/.test(text))
+  const hardErrors = errors.filter((text) => !/favicon|Failed to load resource|Failed to load emulator\.min|beforeunload' confirmation panel for a frame that never had a user gesture/.test(text))
   check('no-console-errors', hardErrors.length === 0, hardErrors.slice(0, 5))
 } catch (error) {
   check('verification-completed', false, error instanceof Error ? error.message : String(error))

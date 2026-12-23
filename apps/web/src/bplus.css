@@ -432,7 +432,7 @@
   left: 50%;
   bottom: calc(10px + var(--safe-area-bottom, 0px));
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   width: min(calc(100% - 24px), 560px);
   padding: 6px;
   transform: translateX(-50%);
@@ -1600,7 +1600,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
     width: min(calc(100% - 28px), 430px);
     height: 66px;
     max-width: 430px;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 4px;
     padding: 6px;
     transform: translateX(-50%);

@@ -68,6 +68,15 @@ export function libretroNameKey(key) {
   return `${LIBRETRO_NAME_PREFIX}${key}`
 }
 
+/** Whether this document was opened by a browser reload. A reload starts the game afresh from its battery save instead
+ *  of restoring the automatic quick state, which is the snapshot that can leave some games on a blank picture. */
+export function isPageReload(win = globalThis) {
+  try {
+    const entry = win?.performance?.getEntriesByType?.('navigation')?.[0]
+    return entry?.type === 'reload'
+  } catch { return false }
+}
+
 export function readLibretroMessage(data) {
   if (!data || data.source !== 'xiaochao-libretro' || typeof data.type !== 'string') return null
   if (data.type !== 'ready' && data.type !== 'sram' && data.type !== 'state') return null

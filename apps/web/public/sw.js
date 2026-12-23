@@ -1,4 +1,4 @@
-const CACHE = 'xiaochao-bawang-v7'
+const CACHE = 'xiaochao-bawang-v8'
 
 self.addEventListener('install', event => {
   // Keep one app-shell copy so a navigation that cannot reach the server still gets the page instead of a blank tab.

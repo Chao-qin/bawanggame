@@ -50,7 +50,8 @@ export const KEYPAD_FAMILIES = Object.freeze({
   }),
   libretro: Object.freeze({
     storageKey: 'xiaochao.libretroKeypad.v1',
-    styles: firstThen('gamepad-6'),
+    // The classic-console pads lead (NES / GB-GBC / GBA / six-button), followed by the generic gamepad and keyboards.
+    styles: Object.freeze([...new Set(['retro-nes', 'retro-gb', 'retro-gba', 'retro-six', 'gamepad-6', ...CANVAS_STYLES])]),
     floating: Object.freeze(CANVAS_STYLES),
     defaults: Object.freeze({ style: 'gamepad-6', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, scales: Object.freeze({}), swap: false, offsets: Object.freeze({}) }),
     fineVisible: false,

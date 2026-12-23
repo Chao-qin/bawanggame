@@ -17,6 +17,16 @@ const styleOptions = (ids) => ids.map((id) => ({ label: keypadOf(id)?.name || id
  *  A Flash game reads a keyboard, so all of its styles are one group. */
 export function keypadStyleGroups(family) {
   const styles = KEYPAD_FAMILIES[family]?.styles || []
+  if (family === 'libretro') {
+    const consolePads = styles.filter((id) => id.startsWith('retro-'))
+    const gamepads = styles.filter((id) => !consolePads.includes(id) && id.startsWith('gamepad'))
+    const keyboards = styles.filter((id) => !consolePads.includes(id) && !gamepads.includes(id))
+    return [
+      { id: 'console', label: '经典主机手柄', styles: consolePads },
+      { id: 'gamepad', label: '通用手柄', styles: gamepads },
+      { id: 'keyboard', label: '键盘布局', styles: keyboards },
+    ].filter((group) => group.styles.length)
+  }
   if (family !== 'phone') return [{ id: 'all', label: '', styles }]
   const phone = styles.filter((id) => id === CLASSIC_KEYPAD.id || keypadOf(id)?.values === 'action')
   const gamepad = styles.filter((id) => { const keypad = keypadOf(id); return keypad?.values === 'code' && keypad.split })

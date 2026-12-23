@@ -1,6 +1,7 @@
 import { ExclamationTriangleOutline } from 'antd-mobile-icons'
 import { useEffect } from 'react'
 import { BrandMark } from '../brand/Brand.jsx'
+import { reloadPage } from './refresh-guard.js'
 
 // The player paints the whole surface while a runtime is starting or has failed, not only the stage box: the stage is
 // the player minus the safe-area insets, and the boot/failure layer should read as one screen (mobile-ui.css).
@@ -37,7 +38,7 @@ export function RuntimeFailure({ message, onAction, actionLabel = '重试', onLe
       <strong className="runtimeFailureTitle">游戏暂时没有启动</strong>
       <span className="runtimeFailureMessage">{message || '请检查网络后重试。'}</span>
       <div className="runtimeFailureActions">
-        {onAction !== null && <button className="runtimeFailureButton" type="button" onClick={onAction || (() => window.location.reload())}>{actionLabel}</button>}
+        {onAction !== null && <button className="runtimeFailureButton" type="button" onClick={onAction || (() => reloadPage(window))}>{actionLabel}</button>}
         {onLeave && <button className="runtimeFailureButton runtimeFailureButtonSecondary" type="button" onClick={onLeave}>返回大厅</button>}
       </div>
     </div>

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { libretroAtKey, libretroNameKey, libretroRunnerUrl, libretroSaveKey, libretroSramKey, libretroStateKey, readLibretroMessage } from '../libretro.js'
+import { isPageReload, libretroAtKey, libretroNameKey, libretroRunnerUrl, libretroSaveKey, libretroSramKey, libretroStateKey, readLibretroMessage } from '../libretro.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { applyLibretroTargets, createLibretroInput, LIBRETRO_KEYS } from '../keyboard/libretro-input.js'
 import { FlashKeypad } from './FlashKeypad.jsx'
 import { FlashSharePanel } from './FlashSharePanel.jsx'
 import { createControllerInputBridge } from './input-host.js'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
+import { GAME_REFRESH_REQUEST_EVENT, isReloadShortcut } from './refresh-guard.js'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { INPUT_ENGINE_URL, screenKeypad } from '../keyboard/system.js'
 import { loadClassic } from './loadScript.js'
@@ -41,6 +42,10 @@ export function LibretroPlayer({ game, onExit }) {
   const [shareCanvas, setShareCanvas] = useState(null)
   const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs('libretro')
   const layout = effectiveLayout(keypadPrefs, useViewportOrientation())
+  // A browser reload (or a stalled core recovered below) starts from the battery save, never the quick state that can
+  // restore into a blank screen. Explicit continue/direct entries still restore the quick state as before.
+  const skipAutoRestore = useRef(isPageReload())
+  const recoverAttempts = useRef(0)
 
   useEffect(() => {
     loadClassic(INPUT_ENGINE_URL).catch(() => {})
@@ -110,6 +115,22 @@ export function LibretroPlayer({ game, onExit }) {
   // One scheme controller in the parent document handles physical keys, gamepads and the on-screen keypad. Keys pressed
   // while the frame has the focus are forwarded into it; EmulatorJS's own keyboard/gamepad bindings are disabled in the
   // runner so a key is never handled twice.
+  // Keyboard shortcuts pressed while the game frame has the focus never reach the parent window: forward F5 / Ctrl+R /
+  // Cmd+R from the frame document to the player's own refresh confirmation.
+  useEffect(() => {
+    if (status !== 'ready') return undefined
+    const doc = frame.current?.contentDocument
+    if (!doc) return undefined
+    const onKeyDown = (event) => {
+      if (!isReloadShortcut(event)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      window.dispatchEvent(new CustomEvent(GAME_REFRESH_REQUEST_EVENT))
+    }
+    doc.addEventListener('keydown', onKeyDown, true)
+    return () => doc.removeEventListener('keydown', onKeyDown, true)
+  }, [status, attempt])
+
   useEffect(() => {
     if (status !== 'ready') return undefined
     let active = true
@@ -186,7 +207,7 @@ export function LibretroPlayer({ game, onExit }) {
           .sort((a, b) => b.at - a.at)
           .map((row) => ({
             key: row.key, name: row.name, at: row.at, size: row.bytes,
-            auto: row.name === '电池存档' || row.name === '即时存档' || row.name === '即时存档备份',
+            auto: row.kind === 'auto',
           }))
       },
       async save(name) {
@@ -229,9 +250,10 @@ export function LibretroPlayer({ game, onExit }) {
       if (!message) return
       if (message.type === 'ready') {
         setStatus('ready')
+        const preferSram = store?.getItem(libretroAtKey('prefer-sram.' + saveKey))
         const payload = {
           sram: store?.getItem(libretroSramKey(saveKey)) || '',
-          state: store?.getItem(libretroAtKey('prefer-sram.' + saveKey)) ? '' : store?.getItem(libretroStateKey(saveKey)) || '',
+          state: skipAutoRestore.current || preferSram ? '' : store?.getItem(libretroStateKey(saveKey)) || '',
         }
         frame.current?.contentWindow?.postMessage({ source: 'xiaochao-app', type: 'save-data', payload }, '*')
         return
@@ -248,10 +270,48 @@ export function LibretroPlayer({ game, onExit }) {
     return () => clearTimeout(timeout)
   }, [src, status, attempt])
 
+  // A core that accepted the restored state but stopped advancing frames would otherwise stay a frozen picture with the
+  // keypad over it. Detect it and reconnect once from a fresh start; if it still does not run, show the retry screen.
+  useEffect(() => {
+    if (status !== 'ready') return undefined
+    let cancelled = false
+    let firstTimer = 0
+    let secondTimer = 0
+    const frameNumber = () => {
+      try { return Number(frame.current?.contentWindow?.EJS_emulator?.gameManager?.getFrameNum?.()) || 0 } catch { return 0 }
+    }
+    firstTimer = setTimeout(() => {
+      if (cancelled || document.visibilityState === 'hidden') return
+      const first = frameNumber()
+      if (!first) return
+      secondTimer = setTimeout(() => {
+        if (cancelled || document.visibilityState === 'hidden') return
+        const emulator = frame.current?.contentWindow?.EJS_emulator
+        if (emulator?.paused || emulator?.failedToStart) return
+        if (frameNumber() > first) return
+        if (recoverAttempts.current >= 1) { setStatus('failed'); return }
+        recoverAttempts.current += 1
+        skipAutoRestore.current = true
+        setStatus('loading')
+        setAttempt((value) => value + 1)
+      }, 900)
+    }, 2200)
+    return () => {
+      cancelled = true
+      clearTimeout(firstTimer)
+      clearTimeout(secondTimer)
+    }
+  }, [status, attempt])
+
   if (local && !localRecord && !localError) return <div className="runtime-view flashRuntimeView libretroStage" data-status="loading"><RuntimeLoading label="正在准备经典主机…" /></div>
   if (localError) return <RuntimeFailure message={localError} onAction={null} onLeave={onExit} />
   if (!src) return <RuntimeFailure message="这个经典主机游戏的入口无效。" onAction={null} onLeave={onExit} />
-  const retry = () => { setStatus('loading'); setAttempt((value) => value + 1) }
+  const retry = () => {
+    recoverAttempts.current = 0
+    skipAutoRestore.current = true
+    setStatus('loading')
+    setAttempt((value) => value + 1)
+  }
   const placement = effectivePlacement(keypadPrefs, 'libretro')
   const halves = keypadPrefs.visible && placement === 'docked' && screenKeypad(keypadPrefs.style)?.split === true
   return <div className="runtime-view flashRuntimeView libretroStage" data-status={status} data-orientation={layout} data-halves={halves}

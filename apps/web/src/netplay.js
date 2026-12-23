@@ -33,7 +33,17 @@ export function readNetplayMessage(message) {
   try { value = typeof message === 'string' ? JSON.parse(message) : message } catch { return null }
   if (!value || typeof value !== 'object') return null
   if (value.t === 'hi') return { type: 'ready', addr: value.addr, name: value.name, net: value.net }
-  if (value.t === 'peers') return { type: 'peers', count: Math.max(0, Number(value.n) || 0), list: Array.isArray(value.list) ? value.list.map(String) : [] }
+  if (value.t === 'peers') {
+    const names = value.names && typeof value.names === 'object' && !Array.isArray(value.names)
+      ? Object.fromEntries(Object.entries(value.names).slice(0, 64).map(([addr, name]) => [String(addr), String(name).slice(0, 24)]))
+      : null
+    return {
+      type: 'peers',
+      count: Math.max(0, Number(value.n) || 0),
+      list: Array.isArray(value.list) ? value.list.map(String) : [],
+      ...(names ? { names } : {}),
+    }
+  }
   if (value.t === 'err') return { type: 'error', message: NETPLAY_ERRORS[value.msg] || '无法加入房间' }
   return { type: value.t || 'unknown' }
 }
