@@ -1977,6 +1977,7 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .storeMasonry .storeCard.adm-card,
 .storeMasonry .storeCard.storeActionCard {
   position: absolute;
+  transition: box-shadow var(--ui-motion-fast) var(--ui-ease-standard);
   width: calc((100% + var(--store-gap)) / var(--store-columns) - var(--store-gap));
   box-sizing: border-box;
   overflow: hidden;

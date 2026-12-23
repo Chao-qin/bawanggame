@@ -73,7 +73,7 @@ export function StorePage({ id, refresher, store, installed, filters, filterKey 
   const count = catalog.offline ? '' : catalog.loading && !catalog.games.length ? '加载中' : catalog.error && !catalog.games.length ? '加载失败'
     : total != null ? `共 ${total.toLocaleString()} 款` : `共 ${pages} 页`
   const showRefresh = !catalog.offline && !hasTouchInput()
-  const hasHeadActions = Boolean(appliedQuery || filters || actions || showRefresh)
+  const hasHeadActions = Boolean(appliedQuery || actions || (!catalog.offline && filters) || showRefresh)
   return <section className={`storePage${layout === 'masonry' ? ' storePageDiscovery' : ''}`}>
     <header className={`storeHead${hasHeadActions ? '' : ' storeHeadQuiet'}`}>
       <span className="storeHeadCount" role="status">{count}</span>
