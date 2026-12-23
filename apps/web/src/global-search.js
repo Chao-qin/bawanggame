@@ -1,5 +1,5 @@
 // One search over three places a game can come from: this device, the platform catalogues the lobby loads, and the
-// two stores. The page shows them apart, so 「本机」 never reads like 「商城」.
+// online stores. The page shows them apart, so 「本机」 never reads like 「商城」.
 import { useEffect, useState } from 'react'
 import { shownText } from './names.js'
 import { onlineAvailable, onlineFetch } from './online.js'
@@ -36,6 +36,26 @@ export function searchGames(games, query) {
 
 const KILOBYTE = 1024
 
+/** Classic console store channels share one upstream API, one platform per tab. */
+const HOMEBREW_STORES = [
+  ['nes', 'NES (FC) 商城', 'NES'],
+  ['gb', 'GB 商城', 'GB'],
+  ['gbc', 'GBC 商城', 'GBC'],
+  ['gba', 'GBA 商城', 'GBA'],
+]
+
+const homebrewStore = ([, label, platform]) => ({
+  label,
+  path: (query) => `/__homebrew/catalog?${new URLSearchParams({ platform, query, page: '1' })}`,
+  read: (body) => (Array.isArray(body?.games) ? body.games : []).map((game) => ({
+    id: String(game?.slug || game?.id || ''),
+    name: String(game?.name || game?.title || ''),
+    meta: [game?.license ? `授权 ${game.license}` : '授权未注明', game?.developer].filter(Boolean).join(' · '),
+    coverUrl: typeof game?.coverUrl === 'string' ? game.coverUrl : null,
+  })),
+  total: (body) => Number(body?.total) || null,
+})
+
 /** How a store's answer becomes result rows. Each store names games its own way; the search does not care which. */
 export const STORE_SEARCH = Object.freeze({
   'flash-store': {
@@ -60,6 +80,7 @@ export const STORE_SEARCH = Object.freeze({
     })),
     total: (body) => Number(body?.total) || null,
   },
+  ...Object.fromEntries(HOMEBREW_STORES.map((entry) => [entry[0], homebrewStore(entry)])),
 })
 
 /** One store's answer as rows, without the entries that name no game. `total` is null when the store does not say
@@ -81,7 +102,7 @@ function withDeadline(promise, deadlineMs) {
   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer))
 }
 
-/** Both stores' answers to one term. Each store fails on its own, so one broken catalogue never hides the other. */
+/** Every store's answer to one term. Each store fails on its own, so one broken catalogue never hides the other. */
 export async function askStores(term, { fetchImpl = onlineFetch, signal, deadlineMs = 12_000, shouldCancel = (error) => error?.name === 'AbortError' } = {}) {
   const ask = async ([id, source]) => {
     try {

@@ -178,18 +178,38 @@ try {
   const liveStore = process.env.VERIFY_MINIGB !== '0'
   if (liveStore) {
     await navigate('#/discover?store=gb')
-    await waitFor(`document.querySelector('.homebrewSearchForm')`, 'the GB homebrew store')
+    await waitFor(`document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"]) .storePage')`, 'the GB homebrew store')
+    check('store-has-no-inline-search', await evaluate(`!document.querySelector('.homebrewSearchForm') && !document.querySelector('.homebrewSearchInput') && !document.querySelector('.storePage .storeSearchEntry') && !document.querySelector('.storeStickySearch')`), undefined)
     check('store-source-note', await evaluate(`document.querySelector('.storeIntroText')?.textContent.includes('Homebrew Hub')`), undefined)
+    const headerSearch = await evaluate(`(() => {
+      const button = document.querySelector('.bplusGlobalSearch')
+      if (!button) return null
+      const rect = button.getBoundingClientRect()
+      return { width: rect.width, height: rect.height, text: getComputedStyle(document.querySelector('.bplusGlobalSearchText')).display, label: button.getAttribute('aria-label') }
+    })()`)
+    check('header-global-search-desktop', headerSearch?.label === '搜索游戏' && headerSearch.width > 200 && headerSearch.text !== 'none' && headerSearch.height >= 44, headerSearch)
+    check('header-search-opens-global-search', await evaluate(`(() => { document.querySelector('.bplusGlobalSearch')?.click(); return true })()`), undefined)
+    await waitFor(`location.hash === '#/search' && document.querySelector('.bplusSearchField input')`, 'the global search page')
     await evaluate(`(() => {
-      const input = document.querySelector('.homebrewSearchInput')
+      const input = document.querySelector('.bplusSearchField input')
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
       setter.call(input, 'pocket')
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })()`)
-    await sleep(100)
-    await evaluate(`document.querySelector('.homebrewSearchForm').requestSubmit()`)
-    await waitFor(`[...document.querySelectorAll('.storeCard .storeInfoTitle')].some((node) => node.textContent.trim() === 'Pocket Dragster')`, 'the searched store card')
+    await waitFor(`(() => {
+      const row = [...document.querySelectorAll('.searchStoreRow')].find((node) => node.textContent.includes('GB 商城'))
+      return Boolean(row && row.textContent.includes('Pocket Dragster'))
+    })()`, 'the GB store row in global search', 300)
+    check('global-search-finds-homebrew-store', await evaluate(`[...document.querySelectorAll('.searchStoreRow')].some((node) => node.textContent.includes('GB 商城') && node.textContent.includes('Pocket Dragster'))`), undefined)
+    check('global-search-opens-gb-store', await evaluate(`(() => {
+      const row = [...document.querySelectorAll('.searchStoreRow')].find((node) => node.textContent.includes('GB 商城'))
+      row?.click()
+      return Boolean(row)
+    })()`), undefined)
+    await waitFor(`location.hash === '#/discover?store=gb' && [...document.querySelectorAll('.storeCard .storeInfoTitle')].some((node) => node.textContent.trim() === 'Pocket Dragster')`, 'the searched store card', 300)
+    await waitFor(`document.querySelector('.storeQuery')?.textContent.includes('pocket')`, 'the applied store query chip')
     check('store-search-results', await evaluate(`[...document.querySelectorAll('.storeCard .storeInfoTitle')].some((node) => node.textContent.trim() === 'Pocket Dragster')`), undefined)
+    check('store-applied-query-chip', await evaluate(`document.querySelector('.storeQuery')?.textContent.includes('pocket')`), undefined)
     check('store-card-license', await evaluate(`[...document.querySelectorAll('.storeCard')].some((node) => node.textContent.includes('Pocket Dragster') && node.textContent.includes('GPL-3.0-only'))`), undefined)
     const clicked = await evaluate(`(() => {
       const card = [...document.querySelectorAll('.storeCard')].find((node) => node.querySelector('.storeInfoTitle')?.textContent.trim() === 'Pocket Dragster')
@@ -280,33 +300,53 @@ try {
     check(`platform-${tab}-boots-${core}`, detail.core === core && detail.canvas, detail)
   }
 
-  // Mobile and desktop layouts do not overflow with the channel's search row and cards.
-  for (const [width, height, hash, label] of [[390, 844, '#/discover?store=gb', 'mobile-store'], [1440, 900, '#/discover?store=nes', 'desktop-store'], [390, 844, '#/library/nes', 'mobile-library']]) {
+  // Phone / pad / PC layouts: the header entry adapts and no content or controls overflow.
+  for (const [width, height, hash, label, expectText] of [
+    [390, 844, '#/discover?store=gb', 'phone-store', false],
+    [820, 1180, '#/discover?store=gb', 'pad-store', false],
+    [1440, 900, '#/discover?store=nes', 'desktop-store', true],
+    [390, 844, '#/library/nes', 'phone-library', false],
+  ]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 768 ? 2 : 1, mobile: width < 768 })
     await navigate(hash)
+    if (label.endsWith('-store')) await waitFor(`document.querySelectorAll('.bplusDiscoverSlide:not([aria-hidden="true"]) .storeCard').length > 0`, `${label} cards`, 300)
+    if (label.endsWith('-library')) await waitFor(`document.querySelectorAll('.library .card').length > 0`, `${label} cards`, 300)
     await waitFor(`(() => {
-      const form = document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"]) .homebrewSearchForm')
-      if (!form) return true
-      const rect = form.getBoundingClientRect()
-      return rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1
-    })()`, `${label} active store slide`, 80)
-    await sleep(300)
+      const nodes = [...document.querySelectorAll('.bplusDiscoverSlide:not([aria-hidden="true"]) .storeCard, .library .card')].filter((node) => node.getClientRects().length)
+      if (!nodes.length) return false
+      return nodes.every((node) => {
+        const rect = node.getBoundingClientRect()
+        return rect.width === 0 || (rect.left >= -1 && rect.right <= innerWidth + 1)
+      })
+    })()`, `${label} active content`, 200)
+    await sleep(200)
     const layout = await evaluate(`(() => {
       const rectOf = (node) => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height } }
-      const form = document.querySelector('.homebrewSearchForm')
+      const search = document.querySelector('.bplusGlobalSearch')
+      const searchRect = search ? rectOf(search) : null
+      const searchText = document.querySelector('.bplusGlobalSearchText')
       const store = [...document.querySelectorAll('.bplusDiscoverSlide:not([aria-hidden="true"]) .storePage')].find((node) => node.getClientRects().length)
       const cards = store ? [...store.querySelectorAll('.storeCard')].map(rectOf).filter((rect) => rect.width > 0).slice(0, 6) : []
       const libraryCards = [...document.querySelectorAll('.library .card')].slice(0, 4).map(rectOf)
-      const inside = (r) => r.left >= -1 && r.right <= innerWidth + 1
+      const inside = (r) => !!r && r.left >= -1 && r.right <= innerWidth + 1
       return {
         scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
-        form: form ? { rect: rectOf(form), ok: inside(rectOf(form)) } : null,
+        search: search ? { rect: searchRect, ok: inside(searchRect), textVisible: getComputedStyle(searchText).display !== 'none', label: search.getAttribute('aria-label') } : null,
         cardsInside: cards.every(inside), libraryCardsInside: libraryCards.every(inside),
       }
     })()`)
-    check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && (!layout.form || layout.form.ok) && layout.cardsInside && layout.libraryCardsInside, layout)
+    const expectedSearch = layout.search?.ok && layout.search.textVisible === expectText && layout.search.label === '搜索游戏'
+      && (expectText ? layout.search.rect.width > 200 : layout.search.rect.width <= 48)
+    check(`layout-${label}`, layout.scrollWidth <= layout.width + 1 && expectedSearch && layout.cardsInside && layout.libraryCardsInside, layout)
     await shot(label)
   }
+
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await navigate('#/home')
+  await evaluate(`(() => { document.querySelector('.bplusGlobalSearch')?.click(); return true })()`)
+  await waitFor(`location.hash === '#/search' && document.querySelector('.bplusSearchBar')`, 'mobile header search to open the search page')
+  check('phone-header-search-opens-search', await evaluate(`Boolean(document.querySelector('.bplusSearchField input') && document.querySelector('.searchScopes'))`), undefined)
+  await shot('phone-search-page')
   const hardErrors = errors.filter((text) => !/favicon|Failed to load resource|Failed to load emulator\.min/.test(text))
   check('no-console-errors', hardErrors.length === 0, hardErrors.slice(0, 5))
 } catch (error) {

@@ -2,7 +2,6 @@ import { HomebrewStore } from './HomebrewStore.jsx'
 import { Library } from './Library.jsx'
 import { SYSTEMS, DIRECTORY_TABS, STORE_TABS, storeIndex, revealTab } from '../platform-tabs.js'
 import { Toast } from 'antd-mobile'
-import { SearchOutline } from 'antd-mobile-icons'
 import useEmblaCarousel from 'embla-carousel-react'
 import { useRefresher } from '../refresher.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -408,7 +407,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
 }
 
 /** Keep each store mounted after its first visit so filters and loaded pages survive swipes. */
-export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay, onOpenSearch }) {
+export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refresher, onPlay }) {
   const [storeTab, setStoreTab] = useState(storeIndex(initialStore) >= 0 ? initialStore : 'flash-store')
   useRefresher(refresher, 'discover', () => refresher.current[storeTab]?.() ?? false)
   const [visitedStores, setVisitedStores] = useState(() => new Set([storeTab]))
@@ -490,18 +489,17 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     <section className="bplusDiscoverCatalog" aria-label="在线游戏商城">
       <div className="bplusDiscoverStoreTabs" role="tablist" aria-label="游戏平台" onKeyDown={onStoreTabKeyDown}>
         {STORE_TABS.map(([id, label]) => <button key={id} ref={storeTab === id ? revealTab : null} type="button" role="tab" tabIndex={storeTab === id ? 0 : -1} aria-selected={storeTab === id} className={storeTab === id ? 'isActive' : ''} onClick={() => selectStore(id)}>{label}</button>)}
-        <button type="button" className="storeStickySearch" aria-label="搜索商城" onClick={onOpenSearch}><SearchOutline aria-hidden="true" /></button>
       </div>
       <div className="bplusDiscoverSwiper" ref={storeViewportRef}>
         <div className="bplusDiscoverSwiperTrack">
           <section className="bplusDiscoverSlide" aria-label="Flash 商城" aria-hidden={storeTab !== 'flash-store'} inert={storeTab !== 'flash-store' ? '' : undefined}>
-            {visitedStores.has('flash-store') && <FlashStore active={storeTab === 'flash-store'} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" onOpenSearch={onOpenSearch} />}
+            {visitedStores.has('flash-store') && <FlashStore active={storeTab === 'flash-store'} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}
           </section>
           <section className="bplusDiscoverSlide" aria-label="Java 商城" aria-hidden={storeTab !== 'store'} inert={storeTab !== 'store' ? '' : undefined}>
-            {visitedStores.has('store') && <JavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" onOpenSearch={onOpenSearch} />}
+            {visitedStores.has('store') && <JavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}
           </section>
           {DIRECTORY_TABS.map(([id, label]) => <section key={id} className="bplusDiscoverSlide" aria-label={label} aria-hidden={storeTab !== id} inert={storeTab !== id ? '' : undefined}>
-            {visitedStores.has(id) && (SYSTEMS[id] ? <HomebrewStore platform={id.toUpperCase()} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" /> : <Library kind={id} storefront active={storeTab === id} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} onOpenSearch={onOpenSearch} />)}
+            {visitedStores.has(id) && (SYSTEMS[id] ? <HomebrewStore platform={id.toUpperCase()} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" /> : <Library kind={id} storefront active={storeTab === id} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} />)}
           </section>)}
         </div>
       </div>

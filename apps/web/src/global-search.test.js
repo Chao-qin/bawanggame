@@ -45,7 +45,20 @@ test('each store is asked for the first page of the query', () => {
     const params = new URLSearchParams(search)
     assert.equal(params.get('query'), '仙 剑')
     assert.equal(params.get('page'), '1')
-    assert.match(path, /^\/__(flash|52java)\/catalog$/)
+    assert.match(path, /^\/__(flash|52java|homebrew)\/catalog$/)
+    if (path === '/__homebrew/catalog') assert.ok(['NES', 'GB', 'GBC', 'GBA'].includes(params.get('platform')))
+  }
+})
+
+test('each Homebrew platform answers with its own store group', () => {
+  for (const [id, platform] of [['nes', 'NES'], ['gb', 'GB'], ['gbc', 'GBC'], ['gba', 'GBA']]) {
+    const source = STORE_SEARCH[id]
+    assert.ok(source)
+    assert.match(source.path('pocket'), new RegExp(`platform=${platform}`))
+    const rows = readStoreGames(id, { games: [{ slug: 'pocket-dragster', name: 'Pocket Dragster', license: 'GPL-3.0-only', developer: 'Jaensche', coverUrl: 'https://example.test/cover.png' }], pages: 3, total: null })
+    assert.equal(rows.total, null)
+    assert.equal(rows.pages, 3)
+    assert.deepEqual(rows.games, [{ id: 'pocket-dragster', name: 'Pocket Dragster', meta: '授权 GPL-3.0-only · Jaensche', coverUrl: 'https://example.test/cover.png' }])
   }
 })
 
@@ -63,21 +76,27 @@ test('each store answer becomes the same result row', () => {
   assert.equal(readStoreGames('store', { games: [], page: 1, pages: 2, total: null }).pages, 2)
 })
 
-test('one store failing never takes the other answer with it', async () => {
+test('one store failing never takes the other answers with it', async () => {
   const answer = (body, ok = true) => ({ ok, status: ok ? 200 : 502, json: async () => body })
   const groups = await askStores('仙剑', {
     fetchImpl: async (path) => {
       if (path.startsWith('/__52java/')) return answer({ games: [{ id: '10388', name: '仙剑奇侠传' }], page: 1, pages: 2, total: null })
+      if (path.startsWith('/__homebrew/')) return answer({ games: [{ slug: 'demo', name: 'Demo' }], page: 1, pages: 1, total: 1 })
       return answer({ error: 'flash_catalog_unavailable' }, false)
     },
   })
-  assert.deepEqual(groups.map((group) => [group.id, group.failed, group.total, group.pages]), [['flash-store', true, null, 1], ['store', false, null, 2]])
-  assert.deepEqual(groups[1].games.map((game) => game.name), ['仙剑奇侠传'])
+  assert.equal(groups.length, Object.keys(STORE_SEARCH).length)
+  const byId = Object.fromEntries(groups.map((group) => [group.id, group]))
+  assert.equal(byId['flash-store'].failed, true)
+  assert.deepEqual([byId.store.failed, byId.store.total, byId.store.pages], [false, null, 2])
+  assert.deepEqual(byId.store.games.map((game) => game.name), ['仙剑奇侠传'])
+  for (const id of ['nes', 'gb', 'gbc', 'gba']) assert.deepEqual([byId[id].failed, byId[id].total], [false, 1])
 })
 
 test('a store that never answers fails after the deadline', async () => {
   const groups = await askStores('仙剑', { deadlineMs: 10, fetchImpl: () => new Promise(() => {}) })
-  assert.deepEqual(groups.map((group) => [group.id, group.failed]), [['flash-store', true], ['store', true]])
+  assert.equal(groups.length, Object.keys(STORE_SEARCH).length)
+  assert.ok(groups.every((group) => group.failed))
 })
 
 test('a replaced query is cancelled, a timed-out one is a failure', async () => {
@@ -85,7 +104,8 @@ test('a replaced query is cancelled, a timed-out one is a failure', async () => 
   const groups = await askStores('仙剑', { fetchImpl: async () => { throw abort }, shouldCancel: () => true })
   assert.deepEqual(groups, [])
   const timedOut = await askStores('仙剑', { fetchImpl: async () => { throw abort }, shouldCancel: () => false })
-  assert.deepEqual(timedOut.map((group) => [group.failed, group.cancelled]), [[true, false], [true, false]])
+  assert.equal(timedOut.length, Object.keys(STORE_SEARCH).length)
+  assert.ok(timedOut.every((group) => group.failed && group.cancelled === false))
 })
 
 test('a store tab takes the waiting query once, and hears about it when already open', () => {
@@ -111,13 +131,14 @@ test('a pending or offline search keeps the store count unknown and discards sta
   assert.deepEqual(offline, { pending: false, offline: true, failed: false, count: 0, known: false, label: '—' })
 })
 
-test('both empty answers are exact and one failed catalogue preserves the known lower bound', () => {
+test('all empty answers are exact and one failed catalogue preserves the known lower bound', () => {
   const empty = { games: [], total: null, pages: 1 }
-  const known = deriveStoreSummary({ term: 'q', groups: [empty, empty] }, 'q')
+  const emptyGroups = Object.keys(STORE_SEARCH).map(() => ({ ...empty }))
+  const known = deriveStoreSummary({ term: 'q', groups: emptyGroups }, 'q')
   assert.equal(known.label, '0')
   assert.equal(known.known, true)
   const partial = deriveStoreSummary({
-    term: 'q', groups: [{ games: [{ id: 'x' }], total: null, pages: 2 }, { ...empty, failed: true }],
+    term: 'q', groups: [{ games: [{ id: 'x' }], total: null, pages: 2 }, { ...empty, failed: true }, ...emptyGroups.slice(2)],
   }, 'q')
   assert.equal(partial.label, '1+')
   assert.equal(partial.known, false)

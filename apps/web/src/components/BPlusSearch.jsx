@@ -46,7 +46,7 @@ const storeRowCount = (group) => group.total != null
   ? `${group.total} 款`
   : group.pages > 1 ? `首页 ${group.games.length} 款 · 共 ${group.pages} 页` : `${group.games.length} 款`
 
-/** B+ global search: one field over this device, the platform catalogues and both stores — each answer shown apart. */
+/** B+ global search: one field over this device, the platform catalogues and every store — each answer shown apart. */
 export function BPlusSearch({ onPlay, onBack, onOpenStore, resume }) {
   const games = useBPlusGames()
   const [query, setQuery] = useState(resume?.query || '')
@@ -104,7 +104,7 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore, resume }) {
         <dl className="searchScopeList">
           <div><dt>本机</dt><dd>已经装在这台设备上，点开即玩。</dd></div>
           <div><dt>在线</dt><dd>各平台目录里的游戏，同样点开即玩。</dd></div>
-          <div><dt>商城</dt><dd>Flash 商城和 Java 商城，找的是能加入本机的游戏。</dd></div>
+          <div><dt>商城</dt><dd>Flash、Java 与经典主机商城，找的是能加入本机的游戏。</dd></div>
         </dl>
       </section>
       {recent.length > 0 && <section className="searchRecent">
@@ -129,7 +129,7 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore, resume }) {
       {offline
         ? <p className="searchNote">当前离线，只能搜索本机与在线目录。</p>
         : storePending
-          ? <p className="searchNote" role="status">正在搜索两个商城…</p>
+          ? <p className="searchNote" role="status">正在搜索商城…</p>
           : <>
             {stores.groups.map((group) => group.failed
               ? <div key={group.id} className="searchStoreRow isFailed">
@@ -144,7 +144,7 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore, resume }) {
                 <span className="searchStoreGo">去商城</span>
               </button>)}
             {storeKnown && storeCount === 0 && (
-              <p className="searchNote">两个商城都没有「{needle}」，换个关键词再试。</p>
+              <p className="searchNote">商城都没有「{needle}」，换个关键词再试。</p>
             )}
           </>}
     </SearchSection>}

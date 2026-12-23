@@ -1853,14 +1853,64 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 /* Storefront. Keep the page controls above the swipeable catalog. */
 .appShell.bplus.is-discover-page .main { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 
-/* Classic console store channel: inline search and the upstream licence note. */
+/* Classic console store channel: the upstream licence note; keyword search lives in the header/search page. */
 .storeIntro { margin: -4px 0 12px; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
 .storeIntroText { margin: 0; }
 .storeIntroText a { color: var(--ui-accent); }
-.homebrewSearchForm { display: flex; flex: 1 1 220px; min-width: 0; gap: 6px; }
-.homebrewSearchInput { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-text); font-size: 13px; }
-.homebrewSearchInput:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
-.homebrewSearchSubmit { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--ui-raised); color: var(--ui-text); font-weight: 700; }
+
+/* Global search entry in the app bar: a field on desktop, a touch-sized icon on tablet and phone. */
+.bplusGlobalSearch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  width: var(--ui-control-size, 44px);
+  min-height: var(--ui-control-size, 44px);
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.bplusGlobalSearch svg { width: 20px; height: 20px; font-size: 20px; }
+.bplusGlobalSearchText, .bplusGlobalSearchKey { display: none; }
+@media (max-width: 767px) {
+  .appShell.bplus .bplusGlobalSearch { width: 38px; min-height: 38px; border-radius: 12px; }
+  .appShell.bplus .bplusGlobalSearch svg { width: 18px; height: 18px; }
+}
+@media (min-width: 1024px) and (min-height: 600px) {
+  .appShell.bplus .bplusGlobalSearch {
+    width: clamp(220px, 24vw, 320px);
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+  .appShell.bplus .bplusGlobalSearchText {
+    display: inline;
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .appShell.bplus .bplusGlobalSearchKey {
+    display: inline-flex;
+    margin-left: auto;
+    padding: 2px 6px;
+    border: 1px solid var(--ui-border);
+    border-radius: 6px;
+    background: var(--ui-surface);
+    font: 600 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .appShell.bplus .bplusGlobalSearch:hover {
+    border-color: color-mix(in srgb, var(--ui-accent) 35%, var(--ui-border));
+    color: var(--ui-text);
+  }
+}
 @media (max-width: 767px), (max-height: 599px) {
   .storePageTitle { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -2138,18 +2188,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   .bplusDiscover .storeGrid.storeMasonry { --store-columns: 5; }
 }
 
-.storeStickySearch { display: none; }
+.storeQuery { min-height: 44px; border: 0; background: transparent; color: var(--ui-muted); cursor: pointer; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) {
   .bplusDiscoverStoreTabs { position: sticky; top: 0; z-index: 5; width: 100%; justify-content: flex-start; gap: 24px; background: var(--ui-background); border-bottom: 1px solid var(--ui-border); }
-  .bplusDiscoverStoreTabs .storeStickySearch { display: grid; place-items: center; margin-left: auto; font-size: 25px; color: var(--ui-muted); }
   .bplusDiscover .storeHeadCount { display: none; }
   .bplusDiscover .storeHeadSearch { margin-top: 10px; }
 }
-
-.storeSearchEntry, .storeQuery { min-height: 44px; border: 0; background: transparent; color: var(--ui-muted); cursor: pointer; }
-.storeSearchEntry { width: 44px; display: grid; place-items: center; font-size: 20px; }
-.storeQuery { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 767px) { .storeSearchEntry { display: none; } }
-
-.librarySearchEntry { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); text-align: left; font: inherit; cursor: pointer; }
-.librarySearchEntry svg { font-size: 18px; }

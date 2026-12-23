@@ -474,8 +474,8 @@ try {
   await navigate('#/library/j2me', 350)
 
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true })
-  requireCheck(await evaluate(`[...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar > button')].length === 2 &&
-    [...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar > button')].every((button) => {
+  requireCheck(await evaluate(`[...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar .adm-button')].length >= 2 &&
+    [...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar .adm-button')].every((button) => {
       const range = document.createRange()
       range.selectNodeContents(button)
       const label = range.getBoundingClientRect()

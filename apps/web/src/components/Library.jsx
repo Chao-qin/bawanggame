@@ -1,6 +1,6 @@
 import { SYSTEMS } from '../platform-tabs.js'
 import { Button } from 'antd-mobile'
-import { CloseOutline, SearchOutline } from 'antd-mobile-icons'
+import { CloseOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { copyText, copyTextDeferred } from '../clipboard.js'
@@ -56,7 +56,7 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDe
 
 /** One game type's library. `active`: its tab is the one on screen (a tab that was opened stays mounted). `localVersion`
  *  changes when any page installs or removes a game, which this page reports with `onLocalChange`. */
-export function Library({ kind: platform, storefront = false, active, localVersion, onLocalChange, onPlay, onOpenStore, onOpenSearch, refresher }) {
+export function Library({ kind: platform, storefront = false, active, localVersion, onLocalChange, onPlay, onOpenStore, refresher }) {
   const consoleFilter = SYSTEMS[platform] ? platform : 'all'
   const kind = consoleFilter === 'all' ? platform : 'libretro'
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
@@ -354,7 +354,6 @@ export function Library({ kind: platform, storefront = false, active, localVersi
         <a href="#/flash-room">Flash 共享</a>
       </nav>
       <div className="libraryToolbar">
-        <button type="button" className="librarySearchEntry" onClick={onOpenSearch}><SearchOutline aria-hidden="true" />搜索游戏</button>
         <div className="libraryToolbarMeta">
           <Text size="meta" tone="muted" className="libraryCounts" role="status">
             {firstReady ? `${games.length} 款` : '正在读取游戏…'}

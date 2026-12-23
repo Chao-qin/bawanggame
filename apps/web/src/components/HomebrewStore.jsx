@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { SYSTEMS } from '../platform-tabs.js'
-import { duplicateMessage, useInfiniteCatalog, useLocalRoms } from '../lobby-data.js'
+import { duplicateMessage, useLocalRoms } from '../lobby-data.js'
 import { downloads } from '../downloads.js'
 import { withIdleWatch, readBlob } from '../idle.js'
 import { onlineFetch, onlineMode, onlineSourceUrl } from '../online.js'
@@ -8,7 +8,7 @@ import { explain } from '../readable.js'
 import { useDownloads } from '../use-downloads.js'
 import { addFromHomebrew, list as listLocalRoms } from '../localRoms.js'
 import { StoreGameEntry } from './GameEntry.jsx'
-import { StorePage, installStatus } from './Stores.jsx'
+import { StorePage, installStatus, useStoreSearch } from './Stores.jsx'
 import { before } from '../names.js'
 
 const HOST_DOWNLOAD_MS = 130_000
@@ -32,25 +32,11 @@ function errorText(error) {
   return explain(error, '请检查网络后重试', 'homebrew store')
 }
 
-/** The Homebrew Hub store channel for one classic console. Search is local to this tab because the channel can be
- *  queried upstream; the download button installs the ROM into this device and the library starts it locally. */
-export function HomebrewStore({ platform, localVersion, onLocalChange, refresher, layout, onOpenSearch }) {
-  const [query, setQuery] = useState('')
-  const [appliedQuery, setAppliedQuery] = useState('')
-  const base = useMemo(() => `/__homebrew/catalog?${new URLSearchParams({ platform, query: appliedQuery })}`, [platform, appliedQuery])
-  const catalog = useInfiniteCatalog(base)
-  const store = useMemo(() => ({
-    catalog,
-    appliedQuery,
-    query,
-    setQuery,
-    search: (value) => {
-      const next = value.trim()
-      if (next === appliedQuery && catalog.error) catalog.refresh()
-      setQuery(value)
-      setAppliedQuery(next)
-    },
-  }), [catalog, appliedQuery, query])
+/** The Homebrew Hub store channel for one classic console. Keyword search is owned by the app's global search
+ *  entry; the store applies the handoff query through useStoreSearch. Downloading installs the ROM on this device. */
+export function HomebrewStore({ platform, localVersion, onLocalChange, refresher, layout }) {
+  const storeId = platform.toLowerCase()
+  const store = useStoreSearch(storeId, ({ query }) => `/__homebrew/catalog?${new URLSearchParams({ platform, query })}`)
   const local = useLocalRoms(true, localVersion)
   const [jobs] = useDownloads()
   const [busy, setBusy] = useState('')
@@ -58,13 +44,6 @@ export function HomebrewStore({ platform, localVersion, onLocalChange, refresher
   const addedKeys = useMemo(() => new Set((local.games || []).map((game) => game.dedupeKey)), [local.games])
   const keyOf = (game) => `homebrew:${game.slug}:${game.file}`
   const isAdded = (game) => addedKeys.has(keyOf(game))
-
-  const search = (value) => {
-    const next = value.trim()
-    if (next === appliedQuery && catalog.error) catalog.refresh()
-    setQuery(value)
-    setAppliedQuery(next)
-  }
 
   async function download(game) {
     const key = keyOf(game)
@@ -119,13 +98,9 @@ export function HomebrewStore({ platform, localVersion, onLocalChange, refresher
     }
   }
 
-  return <StorePage id={platform.toLowerCase()} refresher={refresher} store={store} installed={local} layout={layout}
-    onOpenSearch={onOpenSearch} message={message}
-    intro={<p className="storeIntroText">来源：<a href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Homebrew Hub</a>。下载前请核对每款游戏的授权；ROM 仅保存在本机，不随项目分发。</p>}
-    filters={<form className="homebrewSearchForm" onSubmit={(event) => { event.preventDefault(); search(query) }}>
-      <input className="homebrewSearchInput" aria-label="搜索游戏" placeholder="搜索游戏" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <button type="submit" className="homebrewSearchSubmit">搜索</button>
-    </form>}>
+  return <StorePage id={storeId} refresher={refresher} store={store} installed={local} layout={layout}
+    message={message}
+    intro={<p className="storeIntroText">来源：<a href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Homebrew Hub</a>。下载前请核对每款游戏的授权；ROM 仅保存在本机，不随项目分发。</p>}>
     {(game) => <StoreGameEntry key={game.id || game.slug}
       cover={{ src: game.coverUrl || undefined, fallback: game.name }}
       title={game.name}
