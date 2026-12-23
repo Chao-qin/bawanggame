@@ -13,14 +13,17 @@ export function StoreMasonry({ className, children, ...props }) {
       const width = parseFloat(css.width)
       if (!columns || !width) return
       const stride = (width + gap) / columns
-      const heights = cards.map((card) => parseFloat(getComputedStyle(card).height))
+      const heights = cards.map((card) => card.getBoundingClientRect().height)
       const { positions, height } = packStoreCards(heights, columns, gap)
       cards.forEach((card, i) => {
-        card.style.left = positions[i].column * stride + 'px'
-        card.style.top = positions[i].top + 'px'
+        const left = positions[i].column * stride + 'px'
+        const top = positions[i].top + 'px'
+        if (card.style.left !== left) card.style.left = left
+        if (card.style.top !== top) card.style.top = top
       })
-      // The infinite-scroll sentinel must follow the tallest column, including after a resize.
-      wall.style.height = height + 'px'
+      // The infinite-scroll sentinel follows the tallest column, including after a resize.
+      const nextHeight = `${height}px`
+      if (wall.style.height !== nextHeight) wall.style.height = nextHeight
     }
     layout()
     if (typeof ResizeObserver === 'undefined') {

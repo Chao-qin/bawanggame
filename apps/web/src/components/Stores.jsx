@@ -85,7 +85,7 @@ export function StorePage({ id, refresher, store, installed, filters, filterKey 
     <ListView Grid={layout === 'masonry' ? StoreMasonry : undefined} grid={`storeGrid${layout === 'masonry' ? ' storeMasonry' : ''}`} loading={catalog.loading} error={catalog.error} offline={catalog.offline} onRetry={catalog.refresh}
       items={catalog.games} total={total ?? undefined} resetKey={`${appliedQuery}|${filterKey}`}
       hasMore={catalog.hasMore} loadingMore={catalog.loadingMore} moreError={catalog.moreError}
-      onLoadMore={() => catalog.loadMore()} onRetryMore={() => catalog.loadMore(true)} endText="没有更多了"
+      onLoadMore={() => catalog.loadMore()} onRetryMore={() => catalog.loadMore(true)} endText={catalog.hasMore || pages > 1 ? '没有更多了' : ''}
       empty={appliedQuery || filterKey
         ? { title: appliedQuery ? `没有找到「${appliedQuery}」` : '没有匹配的游戏', hint: filters ? '换个关键词或分类再试。' : '换个关键词再试。', action: { label: filterKey ? '清除筛选' : '清除搜索', onClick: () => { search(''); onClearFilters?.() } } }
         : { title: '目录暂时没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
@@ -242,6 +242,7 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
   return <>
     <StorePage id="flash-store" refresher={refresher} store={store} layout={layout}
       message={message} installed={local}
+      intro={<p className="storeIntroText">Flash 小游戏 · 加入游戏库后可离线启动</p>}
       actions={<button type="button" className="storeDirect" onClick={() => setLinking(true)}><LinkOutline aria-hidden="true" />直链添加</button>}>
       {(game) => {
         const bundled = bundledFlashForStoreCode(game.code)
@@ -356,6 +357,7 @@ export function JavaStore({ localVersion, onLocalChange, refresher, layout }) {
   }
 
   return <StorePage id="store" refresher={refresher} store={store} layout={layout} installed={{ error: installedError, refresh: readInstalled }} message={message}
+    intro={<p className="storeIntroText">Java 游戏 · 加入游戏库后可离线启动</p>}
     filterKey={category} onClearFilters={() => chooseCategory('')}
     filters={<PickerSelect className="categorySelect" value={category} options={CATEGORY_OPTIONS} onChange={chooseCategory}
       title="选择分类" aria-label="游戏分类" />}>

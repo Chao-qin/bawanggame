@@ -100,7 +100,7 @@ export function HomebrewStore({ platform, localVersion, onLocalChange, refresher
 
   return <StorePage id={storeId} refresher={refresher} store={store} installed={local} layout={layout}
     message={message}
-    intro={<p className="storeIntroText">来源：<a href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Homebrew Hub</a>。下载前请核对每款游戏的授权；ROM 仅保存在本机，不随项目分发。</p>}>
+    intro={<p className="storeIntroText">来源 <a href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Homebrew Hub</a> · 下载前请核对授权，ROM 仅保存在本机</p>}>
     {(game) => <StoreGameEntry key={game.id || game.slug}
       cover={{ src: game.coverUrl || undefined, fallback: game.name }}
       title={game.name}

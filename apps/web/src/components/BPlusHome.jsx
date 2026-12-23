@@ -1,10 +1,10 @@
 import { HomebrewStore } from './HomebrewStore.jsx'
-import { Library } from './Library.jsx'
+import { CatalogStore } from './CatalogStore.jsx'
 import { SYSTEMS, DIRECTORY_TABS, STORE_TABS, storeIndex, revealTab } from '../platform-tabs.js'
 import { Toast } from 'antd-mobile'
 import useEmblaCarousel from 'embla-carousel-react'
 import { useRefresher } from '../refresher.js'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { validArtwork } from '../artwork.js'
 import { fetchServerGames } from '../games.js'
 import { onlineFetch } from '../online.js'
@@ -26,6 +26,11 @@ import { InstallGuideCard } from './InstallGuideCard.jsx'
 import { WeeklyChallengeCard } from './WeeklyChallengeCard.jsx'
 import { FlashStore, JavaStore } from './Stores.jsx'
 import '../bplus.css'
+
+const MemoFlashStore = memo(FlashStore)
+const MemoJavaStore = memo(JavaStore)
+const MemoHomebrewStore = memo(HomebrewStore)
+const MemoHeroCarousel = memo(BPlusHeroCarousel)
 
 const PLATFORM_LABEL = { j2me: 'Java', flash: 'Flash', maopao: '冒泡', html5: 'HTML5', libretro: '卡带', 'local-revival': 'MRP' }
 const SAVE_PLATFORM = { j2me: 'j2me', maopao: 'mrp', flash: 'flash', html5: 'html5', libretro: 'libretro' }
@@ -352,7 +357,7 @@ export function BPlusHome({ onPlay, onOpenSaves, onOpenLibrary }) {
   return <div className="bplusHome">
     <h1 className="uiVisuallyHidden">首页</h1>
     {rows === null ? <div className="bplusHero bplusHeroLoading" aria-label="正在读取存档" /> : slides.length
-      ? <BPlusHeroCarousel slides={slides} onPlay={onPlay} stats={{ games: games?.length || 0, saves: rows?.length || 0, today: Math.floor(dailyMs / 60000) }} />
+      ? <MemoHeroCarousel slides={slides} onPlay={onPlay} stats={{ games: games?.length || 0, saves: rows?.length || 0, today: Math.floor(dailyMs / 60000) }} />
       : <div className="bplusHero bplusHeroEmpty"><strong className="bplusHeroTitle">还没有游戏</strong><span className="bplusHeroSub">去游戏库添加第一款游戏</span></div>}
 
     {hero?.row && hero?.game && <button type="button" className="bplusResume" onClick={() => onPlay?.(hero.game)}>
@@ -414,6 +419,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
   const [storeViewportRef, storeSwiper] = useEmblaCarousel({
     align: 'start',
     containScroll: false,
+    duration: 18,
     watchDrag: (_api, event) => !event.target?.closest?.('button, input, textarea, select, a, [data-no-swipe]'),
   })
   const games = useBPlusGames()
@@ -441,29 +447,28 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     return () => { active = false }
   }, [])
   useEffect(() => {
-    if (storeIndex(initialStore) >= 0) {
-      setStoreTab(initialStore)
-      setVisitedStores((visited) => visited.has(initialStore) ? visited : new Set([...visited, initialStore]))
-    }
-  }, [initialStore])
+    if (storeIndex(initialStore) < 0) return
+    setStoreTab(initialStore)
+    setVisitedStores((visited) => visited.has(initialStore) ? visited : new Set([...visited, initialStore]))
+    storeSwiper?.scrollTo(storeIndex(initialStore), true)
+  }, [initialStore, storeSwiper])
   useEffect(() => {
     if (!storeSwiper) return undefined
     const syncStore = () => {
-      const id = STORE_TABS[storeSwiper.selectedScrollSnap()][0]
+      const id = STORE_TABS[storeSwiper.selectedScrollSnap()]?.[0]
+      if (!id) return
       setStoreTab(id)
       setVisitedStores((visited) => visited.has(id) ? visited : new Set([...visited, id]))
     }
     storeSwiper.on('select', syncStore)
     return () => storeSwiper.off('select', syncStore)
   }, [storeSwiper])
-  useEffect(() => {
-    storeSwiper?.scrollTo(storeIndex(storeTab))
-  }, [storeSwiper, storeTab])
   const selectStore = useCallback((id) => {
+    if (id === storeTab) return
     setVisitedStores((visited) => visited.has(id) ? visited : new Set([...visited, id]))
     setStoreTab(id)
     storeSwiper?.scrollTo(storeIndex(id))
-  }, [storeSwiper])
+  }, [storeSwiper, storeTab])
   const onStoreTabKeyDown = (event) => {
     const index = storeIndex(storeTab)
     const last = STORE_TABS.length - 1
@@ -485,7 +490,7 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
     return requested.slice(0, 4).map((game, index) => ({ key: `${game.kind}:${game.file}`, chip: chips[index], game, meta: SYSTEMS[game.system] || PLATFORM_LABEL[game.kind] || game.kind, sub: game.desc || '再来一局，重温经典。' }))
   }, [games, featuredFlash])
   return <div className="bplusHome bplusDiscover">
-    {discoverSlides.length > 0 && <BPlusHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
+    {discoverSlides.length > 0 && <MemoHeroCarousel slides={discoverSlides} onPlay={onPlay} />}
     <section className="bplusDiscoverCatalog" aria-label="在线游戏商城">
       <div className="bplusDiscoverStoreTabs" role="tablist" aria-label="游戏平台" onKeyDown={onStoreTabKeyDown}>
         {STORE_TABS.map(([id, label]) => <button key={id} ref={storeTab === id ? revealTab : null} type="button" role="tab" tabIndex={storeTab === id ? 0 : -1} aria-selected={storeTab === id} className={storeTab === id ? 'isActive' : ''} onClick={() => selectStore(id)}>{label}</button>)}
@@ -493,13 +498,13 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
       <div className="bplusDiscoverSwiper" ref={storeViewportRef}>
         <div className="bplusDiscoverSwiperTrack">
           <section className="bplusDiscoverSlide" aria-label="Flash 商城" aria-hidden={storeTab !== 'flash-store'} inert={storeTab !== 'flash-store' ? '' : undefined}>
-            {visitedStores.has('flash-store') && <FlashStore active={storeTab === 'flash-store'} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}
+            {visitedStores.has('flash-store') && <MemoFlashStore active={storeTab === 'flash-store'} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}
           </section>
           <section className="bplusDiscoverSlide" aria-label="Java 商城" aria-hidden={storeTab !== 'store'} inert={storeTab !== 'store' ? '' : undefined}>
-            {visitedStores.has('store') && <JavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}
+            {visitedStores.has('store') && <MemoJavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}
           </section>
           {DIRECTORY_TABS.map(([id, label]) => <section key={id} className="bplusDiscoverSlide" aria-label={label} aria-hidden={storeTab !== id} inert={storeTab !== id ? '' : undefined}>
-            {visitedStores.has(id) && (SYSTEMS[id] ? <HomebrewStore platform={id.toUpperCase()} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" /> : <Library kind={id} storefront active={storeTab === id} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} />)}
+            {visitedStores.has(id) && (SYSTEMS[id] ? <MemoHomebrewStore platform={id.toUpperCase()} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" /> : <CatalogStore kind={id} refresher={refresher} onPlay={onPlay} />)}
           </section>)}
         </div>
       </div>

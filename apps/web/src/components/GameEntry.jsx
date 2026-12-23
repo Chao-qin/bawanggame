@@ -1,5 +1,5 @@
 import { Button, Card } from 'antd-mobile'
-import { AddOutline, CheckOutline } from 'antd-mobile-icons'
+import { AddOutline, CheckOutline, PlayOutline } from 'antd-mobile-icons'
 import { useEffect, useRef, useState } from 'react'
 import { mrpBadges } from '../maopao.js'
 import { onlineFetch } from '../online.js'
@@ -116,7 +116,7 @@ export function RecentGameEntry({ game, onOpen }) {
 }
 
 export function StoreGameEntry({ title, metadata, action, cover, size }) {
-  const { ready, downloading } = action
+  const { ready, downloading, play } = action
   return <Card className="storeCard" bodyClassName="storeCardBody">
     <StoreArtwork key={cover.src || cover.lookup || title} src={cover.src} lookup={cover.lookup} name={cover.fallback} />
     <div className="storeInfo">
@@ -126,7 +126,7 @@ export function StoreGameEntry({ title, metadata, action, cover, size }) {
     <Button className="downloadButton" aria-label={action.label + ' · ' + title} title={action.label}
       fill="none" size="small" type="button" onClick={action.onClick} disabled={action.disabled}>
       <span className="uiVisuallyHidden">{action.label}</span>
-      {ready ? <CheckOutline aria-hidden="true" /> : <AddOutline aria-hidden="true" />}
+      {play ? <PlayOutline aria-hidden="true" /> : ready ? <CheckOutline aria-hidden="true" /> : <AddOutline aria-hidden="true" />}
     </Button>
   </Card>
 }

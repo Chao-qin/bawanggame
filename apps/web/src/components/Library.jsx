@@ -56,7 +56,7 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDe
 
 /** One game type's library. `active`: its tab is the one on screen (a tab that was opened stays mounted). `localVersion`
  *  changes when any page installs or removes a game, which this page reports with `onLocalChange`. */
-export function Library({ kind: platform, storefront = false, active, localVersion, onLocalChange, onPlay, onOpenStore, refresher }) {
+export function Library({ kind: platform, active, localVersion, onLocalChange, onPlay, onOpenStore, refresher }) {
   const consoleFilter = SYSTEMS[platform] ? platform : 'all'
   const kind = consoleFilter === 'all' ? platform : 'libretro'
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
@@ -371,11 +371,6 @@ export function Library({ kind: platform, storefront = false, active, localVersi
           </div>}
         </div>
       </div>
-      {storefront && kind === 'libretro' && <nav className="consoleCatalogueSources" aria-label="卡带来源">
-        {['gb', 'gbc'].includes(platform) && <a className="consoleCatalogueSource" href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Homebrew Hub</a>}
-        {platform === 'gba' && <a className="consoleCatalogueSource" href="https://github.com/gbadev-org/games" target="_blank" rel="noopener noreferrer">GBA Dev 目录</a>}
-        <a className="consoleCatalogueSource" href="/libretro-games/CREDITS.md" target="_blank" rel="noopener noreferrer">卡带来源与许可</a>
-      </nav>}
       {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
       <ListView grid="gameGrid libraryCompactGrid" loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
         items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={listKey}

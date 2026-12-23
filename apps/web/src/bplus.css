@@ -1964,9 +1964,9 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusDiscoverStoreTabs button.isActive::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: currentColor; }
 .bplusDiscoverStoreTabs button:focus-visible { outline: 2px solid var(--ui-focus); }
 .bplusDiscoverSwiper { width: 100%; min-width: 0; overflow: hidden; touch-action: pan-y pinch-zoom; }
-.bplusDiscoverSwiperTrack { display: flex; width: 100%; align-items: flex-start; touch-action: pan-y pinch-zoom; }
+.bplusDiscoverSwiperTrack { display: flex; width: 100%; align-items: flex-start; touch-action: pan-y pinch-zoom; will-change: transform; }
 .bplusDiscoverSlide { flex: 0 0 100%; min-width: 0; }
-.bplusDiscoverSlide[aria-hidden="true"] { height: 0; }
+.bplusDiscoverSlide[aria-hidden="true"] { height: 0; visibility: hidden; pointer-events: none; }
 .bplusDiscover .storePageDiscovery { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0; }
 .storeHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-bottom: 14px; }
 .storeHeadCount {

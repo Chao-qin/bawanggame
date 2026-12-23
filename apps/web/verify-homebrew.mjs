@@ -300,6 +300,41 @@ try {
     check(`platform-${tab}-boots-${core}`, detail.core === core && detail.canvas, detail)
   }
 
+  // All discover tabs share the store page shell and masonry cards; switching back to a visited tab is immediate.
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await navigate('#/discover?store=html5')
+  await waitFor(`document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"]) .storePage .storeCard')`, 'the unified HTML5 store card', 300)
+  const unified = await evaluate(`(() => {
+    const slide = document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"])')
+    const card = slide?.querySelector('.storeCard')
+    return {
+      storePage: Boolean(slide?.querySelector('.storePage')),
+      masonry: Boolean(slide?.querySelector('.storeGrid.storeMasonry')),
+      card: Boolean(card),
+      intro: Boolean(slide?.querySelector('.storeIntroText')?.textContent),
+      action: card?.querySelector('button.downloadButton')?.getAttribute('aria-label') || '',
+      library: Boolean(slide?.querySelector('.library')),
+    }
+  })()`)
+  check('catalog-tab-unified-card-layout', unified.storePage && unified.masonry && unified.card && unified.intro && unified.action.startsWith('启动') && !unified.library, unified)
+  await evaluate(`[...document.querySelectorAll('.bplusDiscoverStoreTabs [role="tab"]')].find((node) => node.textContent.trim() === 'GB')?.click(); true`)
+  await waitFor(`document.querySelector('.bplusDiscoverSlide[aria-label="GB"] .storePage .storeCard') && document.querySelector('.bplusDiscoverSlide[aria-label="GB"]')?.getAttribute('aria-hidden') === 'false'`, 'the GB tab after a click switch', 300)
+  const switchStarted = Date.now()
+  await evaluate(`[...document.querySelectorAll('.bplusDiscoverStoreTabs [role="tab"]')].find((node) => node.textContent.trim() === 'HTML5')?.click(); true`)
+  await waitFor(`document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"] .storeCard') && document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')?.getAttribute('aria-hidden') === 'false' && getComputedStyle(document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')).visibility === 'visible'`, 'the visited HTML5 tab to become active', 20)
+  const switchMs = Date.now() - switchStarted
+  const hiddenState = await evaluate(`(() => {
+    const hidden = document.querySelector('.bplusDiscoverSlide[aria-label="GB"]')
+    const style = getComputedStyle(hidden)
+    const active = document.querySelector('.bplusDiscoverSlide[aria-label="HTML5"]')
+    return { ariaHidden: hidden.getAttribute('aria-hidden'), visibility: style.visibility, height: style.height,
+      activeVisibility: getComputedStyle(active).visibility,
+      activePages: document.querySelectorAll('.bplusDiscoverSlide[aria-hidden="false"] .storePage').length,
+      transform: getComputedStyle(document.querySelector('.bplusDiscoverSwiperTrack')).transform }
+  })()`)
+  check('visited-tab-switch-fast', switchMs < 1000 && hiddenState.ariaHidden === 'true' && hiddenState.visibility === 'hidden' && hiddenState.height === '0px' && hiddenState.activeVisibility === 'visible' && hiddenState.activePages === 1, { switchMs, ...hiddenState })
+  await shot('unified-html5-store')
+
   // Phone / pad / PC layouts: the header entry adapts and no content or controls overflow.
   for (const [width, height, hash, label, expectText] of [
     [390, 844, '#/discover?store=gb', 'phone-store', false],

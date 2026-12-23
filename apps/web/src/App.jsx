@@ -95,6 +95,10 @@ const RUNTIME_READY_MESSAGE = 'xiaochao:runtime-ready'
 const RUNTIME_CANCEL_EXIT_MESSAGE = 'xiaochao:runtime-cancel-exit'
 const FRAME_TIMEOUT_MS = 30_000
 const noopCleanup = () => {}
+const SEARCH_SHORTCUT = (() => {
+  const platform = String(globalThis.navigator?.platform || globalThis.navigator?.userAgent || '')
+  return /Mac|iPhone|iPad|iPod/i.test(platform) ? '⌘K' : 'Ctrl K'
+})()
 const decodeRouteParam = (value) => {
   if (!value) return ''
   try { return decodeURIComponent(value) } catch { return value }
@@ -711,11 +715,17 @@ export default function App() {
     const onKeyDown = (event) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
+      // A game's player owns its input; opening search must not unmount it.
+      if (location.pathname.startsWith('/play/')) return
+      if (location.pathname === '/search') {
+        document.querySelector('.bplusSearchField input')?.focus()
+        return
+      }
       navigate('/search')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [navigate])
+  }, [navigate, location.pathname])
   const routeType = location.pathname === '/stats'
     ? 'stats'
     : location.pathname === '/favorites'
@@ -1424,7 +1434,7 @@ export default function App() {
             <button type="button" className="bplusGlobalSearch" onClick={() => navigate('/search')} aria-label="搜索游戏">
               <SearchOutline aria-hidden="true" />
               <span className="bplusGlobalSearchText">搜索游戏、平台或商城</span>
-              <kbd className="bplusGlobalSearchKey" aria-hidden="true">⌘K</kbd>
+              <kbd className="bplusGlobalSearchKey" aria-hidden="true">{SEARCH_SHORTCUT}</kbd>
             </button>
             <div className="headerActions" role="group" aria-label="快捷操作">
               <NoticeCenter notices={notices} open={showNoticeCenter} onOpenChange={setNoticeCenterOpen} />
