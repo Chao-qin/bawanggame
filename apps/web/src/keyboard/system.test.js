@@ -73,6 +73,9 @@ test('every screen keyboard yields its pieces: whole in portrait, halves or whol
   assert.ok(KEYPAD_FAMILIES.flash.styles.includes('gamepad-4') && KEYPAD_FAMILIES.flash.styles.includes('gamepad-6'))
   assert.deepEqual(KEYPAD_FAMILIES.libretro.styles.slice(0, 5), ['retro-nes', 'retro-gb', 'retro-gba', 'retro-six', 'gamepad-6'])
   assert.equal(new Set(KEYPAD_FAMILIES.libretro.styles).size, KEYPAD_FAMILIES.libretro.styles.length, 'libretro styles have no duplicates')
+  for (const family of ['phone', 'flash']) {
+    assert.equal(KEYPAD_FAMILIES[family].styles.some((id) => id.startsWith('retro-')), false, `${family} keeps its own keypad list`)
+  }
   for (const keypad of SCREEN_KEYPADS) {
     const portrait = keypadPieces(keypad.id, 'portrait')
     assert.equal(portrait.length, 1, keypad.id)

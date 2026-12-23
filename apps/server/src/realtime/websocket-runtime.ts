@@ -395,7 +395,7 @@ export function createWebSocketRuntime() {
     for (const client of lobbyClients) {
       if (client.readyState !== WebSocket.OPEN) { lobbyClients.delete(client); continue }
       if (!payload) payload = JSON.stringify(lobbySnapshot())
-      try { client.send(payload) } catch { lobbyClients.delete(client) }
+      try { client.send(payload) } catch { lobbyClients.delete(client); try { client.terminate() } catch {} }
     }
   }
 
@@ -403,12 +403,18 @@ export function createWebSocketRuntime() {
     if (lobbyClients.size >= LOBBY_MAX_CLIENTS) { try { ws.close() } catch {} return }
     lobbyClients.add(ws)
     try { ws.send(JSON.stringify(lobbySnapshot())) } catch {}
+    let lastPingAt = 0
     ws.on('message', (raw) => {
       const data = Buffer.isBuffer(raw) ? raw : Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw)
       if (data.length > 1024) { try { ws.close() } catch {} ; return }
       try {
         const message: any = JSON.parse(data.toString())
-        if (message?.t === 'ping' && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'pong', at: Date.now() }))
+        if (message?.t === 'ping' && ws.readyState === WebSocket.OPEN) {
+          const now = Date.now()
+          if (now - lastPingAt < 1000) return
+          lastPingAt = now
+          ws.send(JSON.stringify({ t: 'pong', at: now }))
+        }
       } catch { try { ws.close() } catch {} }
     })
     ws.on('close', () => lobbyClients.delete(ws))

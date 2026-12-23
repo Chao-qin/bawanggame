@@ -23,7 +23,9 @@ import { browserStorage } from '../storage.js'
 export const KEYPAD_PREFS_EVENT = 'xiaochao:keypadprefs'
 
 const CANVAS_STYLES = SCREEN_KEYPADS.map((keypad) => keypad.id)
-const firstThen = (first) => Object.freeze([first, ...CANVAS_STYLES.filter((id) => id !== first)])
+// Classic-console pads are for the classic-host family only; Java/Flash keep their existing keypad lists.
+const GENERIC_STYLES = SCREEN_KEYPADS.filter((keypad) => !keypad.id.startsWith('retro-')).map((keypad) => keypad.id)
+const firstThen = (first) => Object.freeze([first, ...GENERIC_STYLES.filter((id) => id !== first)])
 
 export const PLACEMENTS = Object.freeze(['auto', 'docked', 'floating'])
 export const OPACITIES = Object.freeze(['auto', '1', '0.8', '0.6', '0.4'])
@@ -51,7 +53,7 @@ export const KEYPAD_FAMILIES = Object.freeze({
   libretro: Object.freeze({
     storageKey: 'xiaochao.libretroKeypad.v1',
     // The classic-console pads lead (NES / GB-GBC / GBA / six-button), followed by the generic gamepad and keyboards.
-    styles: Object.freeze([...new Set(['retro-nes', 'retro-gb', 'retro-gba', 'retro-six', 'gamepad-6', ...CANVAS_STYLES])]),
+    styles: Object.freeze([...new Set(['retro-nes', 'retro-gb', 'retro-gba', 'retro-six', 'gamepad-6', ...GENERIC_STYLES])]),
     floating: Object.freeze(CANVAS_STYLES),
     defaults: Object.freeze({ style: 'gamepad-6', visible: true, placement: 'auto', opacity: 'auto', layout: 'auto', fit: 'contain', scale: 1, scales: Object.freeze({}), swap: false, offsets: Object.freeze({}) }),
     fineVisible: false,

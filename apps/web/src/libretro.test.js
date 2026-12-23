@@ -258,6 +258,13 @@ test('importing a same-name slot beyond the numbered range still gets a unique n
   assert.notEqual(imported.name, '同名')
   const manual = listLibretroSaves(storage).filter((row) => row.kind === 'manual')
   assert.equal(new Set(manual.map((row) => row.name)).size, manual.length)
+
+  // An 80-character name that fills the field still gets a distinct name instead of looping forever.
+  const longName = '长'.repeat(80)
+  storage.setItem('xiaochao.libretro.slot.long.demo.nes', JSON.stringify({ file: 'demo.nes', name: longName, at: 1, state: 'AQI=', sram: '' }))
+  const longImport = importLibretroSave({ gameKey: 'demo.nes', slot: longName, files: [{ path: 'state.bin', data: 'Ag==' }] }, { storage, name: longName, replace: false })
+  assert.notEqual(longImport.name, longName)
+  assert.ok(longImport.name.length <= 80)
 })
 
 test('the libretro runner hides EmulatorJS controls and disables its default bindings', async () => {

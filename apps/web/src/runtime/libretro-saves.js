@@ -251,10 +251,13 @@ export function importLibretroSave(payload, { storage = store(), name: importNam
       }
       if (!picked) {
         // Even a pathological list full of numbered copies gets a unique timestamped name rather than a duplicate.
-        for (let suffix = 0; !picked; suffix += 1) {
-          const candidate = `${baseName} ${Date.now() + suffix}`.slice(0, 80)
-          if (!slots.some((slot) => slot.name === candidate)) picked = candidate
+        // Keep the timestamp suffix inside the 80-character field even when the incoming name already fills it.
+        const stem = baseName.slice(0, 60)
+        for (let suffix = 0; suffix < 1000; suffix += 1) {
+          const candidate = `${stem} ${Date.now() + suffix}`.slice(0, 80)
+          if (!slots.some((slot) => slot.name === candidate)) { picked = candidate; break }
         }
+        if (!picked) picked = `存档 ${Date.now()}`.slice(0, 80)
       }
       name = picked
     }

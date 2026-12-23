@@ -107,10 +107,14 @@ function externalSocket(path, payloads = []) {
     else messages.push(message)
   })
   client.addEventListener('open', () => { for (const payload of payloads) client.send(JSON.stringify(payload)) })
+  client.addEventListener('error', () => {
+    const index = waiters.length ? 0 : -1
+    if (index >= 0) waiters.splice(index, 1)[0].reject(new Error(`external socket failed: ${path}`))
+  })
   const next = (predicate = () => true) => {
     const index = messages.findIndex(predicate)
     if (index >= 0) return Promise.resolve(messages.splice(index, 1)[0])
-    return new Promise((resolve) => waiters.push({ predicate, resolve }))
+    return new Promise((resolve, reject) => waiters.push({ predicate, resolve, reject }))
   }
   return { client, next }
 }

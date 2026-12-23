@@ -156,10 +156,12 @@ try {
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
   ws.onmessage = (event) => {
     const message = JSON.parse(event.data)
-    // A full navigation while a game is running hits the player's beforeunload guard; accept it for the test's own
-    // route changes so Page.navigate can proceed.
+    // A full navigation while a game is running hits the player's beforeunload guard; accept only that dialog for the
+    // test's own route changes. Any unexpected alert/confirm is recorded instead of silently passing.
     if (message.method === 'Page.javascriptDialogOpening') {
-      ws.send(JSON.stringify({ id: ++nextId, method: 'Page.handleJavaScriptDialog', params: { accept: true } }))
+      const expected = message.params?.type === 'beforeunload'
+      if (!expected) errors.push(`unexpected dialog: ${message.params?.type} ${message.params?.message || ''}`)
+      ws.send(JSON.stringify({ id: ++nextId, method: 'Page.handleJavaScriptDialog', params: { accept: expected } }))
     }
     if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails?.text || message.params.exceptionDetails?.exception?.description || 'exception')
     if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {

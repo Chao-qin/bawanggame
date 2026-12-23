@@ -605,6 +605,9 @@ function RuntimeFrame({ route, nativeBackSignal, onBack, onCancelBack }) {
   const frame = useRef(null)
   const lastBackSignal = useRef(nativeBackSignal)
   const pendingBack = useRef(false)
+  // The player inside a framed Java/MRP document cannot register the top-level beforeunload dialog; the host window
+  // owns the unload guard while the frame is mounted.
+  useEffect(() => installGameUnloadGuard(window), [])
   // The frame loads the whole app before its own loading screen can render; cover that time here.
   const [frameReady, setFrameReady] = useState(false)
   const [stalled, setStalled] = useState(false)
