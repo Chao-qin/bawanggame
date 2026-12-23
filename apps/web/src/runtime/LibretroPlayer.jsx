@@ -283,7 +283,9 @@ export function LibretroPlayer({ game, onExit }) {
     firstTimer = setTimeout(() => {
       if (cancelled || document.visibilityState === 'hidden') return
       const first = frameNumber()
-      if (!first) return
+      // A very slow first frame under software rendering is not a frozen core: require a couple of frames and give the
+      // sample window plenty of room before spending a restart.
+      if (first < 2) return
       secondTimer = setTimeout(() => {
         if (cancelled || document.visibilityState === 'hidden') return
         const emulator = frame.current?.contentWindow?.EJS_emulator
@@ -294,8 +296,8 @@ export function LibretroPlayer({ game, onExit }) {
         skipAutoRestore.current = true
         setStatus('loading')
         setAttempt((value) => value + 1)
-      }, 900)
-    }, 2200)
+      }, 2500)
+    }, 3000)
     return () => {
       cancelled = true
       clearTimeout(firstTimer)

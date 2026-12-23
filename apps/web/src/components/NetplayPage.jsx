@@ -111,27 +111,34 @@ export function NetplayPage({ onOpenGames, onOpenFlashGames, onOpenClassicGames,
     const connect = () => {
       if (!alive) return
       setLobbyStatus((current) => (current === 'live' ? 'reconnecting' : current === 'connecting' ? 'connecting' : 'reconnecting'))
-      try { ws = new WebSocket(lobbyUrl()) } catch { schedule(); return }
-      ws.onopen = () => {
-        if (!alive) { ws?.close(); return }
+      let current
+      let ping = 0
+      try { current = new WebSocket(lobbyUrl()) } catch { schedule(); return }
+      ws = current
+      current.onopen = () => {
+        if (!alive || ws !== current) { try { current.close() } catch {} ; return }
         retry = 0
         setLobbyStatus('live')
-        pingTimer = setInterval(() => {
-          if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'ping' }))
+        ping = setInterval(() => {
+          if (current.readyState === WebSocket.OPEN) current.send(JSON.stringify({ t: 'ping' }))
         }, 25_000)
+        pingTimer = ping
       }
-      ws.onmessage = (event) => {
-        if (!alive) return
+      current.onmessage = (event) => {
+        if (!alive || ws !== current) return
         const message = readLobbyMessage(event.data)
         if (!message || message.type !== 'lobby') return
         setRooms(message.rooms)
         setLobbyStatus('live')
       }
-      ws.onerror = () => { try { ws?.close() } catch {} }
-      ws.onclose = () => {
-        clearInterval(pingTimer)
-        pingTimer = 0
-        if (alive && ws) { ws = null; schedule() }
+      current.onerror = () => { try { current.close() } catch {} }
+      current.onclose = () => {
+        clearInterval(ping)
+        if (pingTimer === ping) pingTimer = 0
+        // A stale socket closing after a newer connection started must not touch the new ping or reconnect.
+        if (!alive || ws !== current) return
+        ws = null
+        schedule()
       }
     }
     connect()
@@ -236,7 +243,7 @@ export function NetplayPage({ onOpenGames, onOpenFlashGames, onOpenClassicGames,
   }
 
   const chooseMode = (nextMode) => {
-    if (active) return
+    if (active) { setNotice('请先离开当前房间'); return }
     setMode(nextMode)
     setError('')
     setNotice('')

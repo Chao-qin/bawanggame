@@ -21,6 +21,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
   const [peers, setPeers] = useState([])
+  const [selfId, setSelfId] = useState('')
   const [remote, setRemote] = useState(null)
   const [frameUrl, setFrameUrl] = useState(null)
   const socket = useRef(null)
@@ -53,6 +54,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
     setStatus('idle')
     setError('')
     setPeers([])
+    setSelfId('')
     setRemote(null)
     setFrameUrl(null)
   }
@@ -105,6 +107,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
       if (message.type === 'ready') {
         clearTimeout(handshake.current)
         accepted = true
+        setSelfId(message.id || '')
         setStatus('ready')
       } else if (message.type === 'wait') {
         clearTimeout(handshake.current)
@@ -209,7 +212,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
           {Array.from({ length: 4 }, (_, index) => {
             const peer = peers[index]
             return peer
-              ? <div key={peer.id || index} className={`netplaySeat${peer.role === 'host' ? ' isMe' : ''}`}>
+              ? <div key={peer.id || index} className={`netplaySeat${peer.id && peer.id === selfId ? ' isMe' : ''}`}>
                 <span className="netplaySeatAvatar" aria-hidden="true">{[...String(peer.name || '?')][0].toUpperCase()}</span>
                 <span className="netplaySeatText"><b>{peer.name}</b><small>{peer.role === 'host' ? '房主' : '客人'}</small></span>
               </div>

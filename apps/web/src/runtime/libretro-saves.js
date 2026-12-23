@@ -29,8 +29,11 @@ function parseSlot(key, raw) {
     const state = typeof slot.state === 'string' ? slot.state : ''
     const sram = typeof slot.sram === 'string' ? slot.sram : ''
     if (!state && !sram) return null
+    const rawName = String(slot.name || '手动存档').slice(0, 80)
+    // Slots saved before reserved names were blocked must not appear next to an automatic row with the same name.
+    const name = RESERVED_SLOT_NAMES.has(rawName) ? `${rawName}（手动）`.slice(0, 80) : rawName
     return {
-      key, file: slot.file, name: String(slot.name || '手动存档').slice(0, 80), at: Number(slot.at) || 0,
+      key, file: slot.file, name, at: Number(slot.at) || 0,
       state, sram, kind: 'manual', value: state || sram,
       bytes: Math.max(0, Math.floor((state.length + sram.length) * 0.75)),
     }
@@ -241,10 +244,19 @@ export function importLibretroSave(payload, { storage = store(), name: importNam
     if (existing && !replace) {
       // Importing (or copying) into a name that already exists keeps both slots instead of overwriting the source.
       existing = undefined
+      let picked = ''
       for (let index = 2; index < 100; index += 1) {
         const candidate = `${baseName} ${index}`.slice(0, 80)
-        if (!slots.some((slot) => slot.name === candidate)) { name = candidate; break }
+        if (!slots.some((slot) => slot.name === candidate)) { picked = candidate; break }
       }
+      if (!picked) {
+        // Even a pathological list full of numbered copies gets a unique timestamped name rather than a duplicate.
+        for (let suffix = 0; !picked; suffix += 1) {
+          const candidate = `${baseName} ${Date.now() + suffix}`.slice(0, 80)
+          if (!slots.some((slot) => slot.name === candidate)) picked = candidate
+        }
+      }
+      name = picked
     }
     const at = Date.now()
     let key = existing?.key

@@ -242,6 +242,22 @@ test('a manual slot cannot take an automatic save name', async () => {
   const rows = listLibretroSaves(storage)
   assert.equal(rows.find((row) => row.key === slot.key).kind, 'manual')
   assert.equal(rows.find((row) => row.name === '电池存档').kind, 'auto')
+  // Legacy slots created before the reserve check keep their payload but no longer show the automatic name.
+  storage.setItem('xiaochao.libretro.slot.1.demo.nes', JSON.stringify({ file: 'demo.nes', name: '电池存档', at: 1, state: 'AQI=', sram: '' }))
+  assert.equal(listLibretroSaves(storage).find((row) => row.key === 'xiaochao.libretro.slot.1.demo.nes').name, '电池存档（手动）')
+})
+
+test('importing a same-name slot beyond the numbered range still gets a unique name', async () => {
+  const { importLibretroSave, listLibretroSaves } = await import('./runtime/libretro-saves.js')
+  const storage = memoryStorage()
+  for (let index = 1; index < 100; index += 1) {
+    const name = index === 1 ? '同名' : `同名 ${index}`
+    storage.setItem(`xiaochao.libretro.slot.${index}.demo.nes`, JSON.stringify({ file: 'demo.nes', name, at: index, state: 'AQI=', sram: '' }))
+  }
+  const imported = importLibretroSave({ gameKey: 'demo.nes', slot: '同名', files: [{ path: 'state.bin', data: 'Ag==' }] }, { storage, name: '同名', replace: false })
+  assert.notEqual(imported.name, '同名')
+  const manual = listLibretroSaves(storage).filter((row) => row.kind === 'manual')
+  assert.equal(new Set(manual.map((row) => row.name)).size, manual.length)
 })
 
 test('the libretro runner hides EmulatorJS controls and disables its default bindings', async () => {

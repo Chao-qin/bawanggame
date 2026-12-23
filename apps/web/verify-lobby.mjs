@@ -197,6 +197,7 @@ try {
   await waitFor(`document.querySelector('.netplayMatchPreview')?.textContent.includes(${JSON.stringify(streamCode)})`, 'stream match preview', 100)
   await clickButton('快速匹配')
   await waitFor(`location.hash.startsWith('#/flash-room') && location.hash.includes(${JSON.stringify(streamCode)})`, 'stream match opens the join page', 100)
+  await waitFor(`document.querySelector('.settingsPage input[placeholder="六位房间号"]')?.value === ${JSON.stringify(streamCode)}`, 'the matched room code prefilled', 100)
   const flashPrefill = await evaluate(`document.querySelector('.settingsPage input[placeholder="六位房间号"]')?.value || ''`)
   check('lobby-match-stream-opens-room', flashPrefill === streamCode, flashPrefill)
 
@@ -314,7 +315,9 @@ try {
   })()`)
   check('player-installs-unload-guard', guarded, undefined)
 
-  // F5 opens the in-app confirmation; cancel keeps the same runner alive.
+  // F5 opens the in-app confirmation; cancel keeps the same runner alive. Wait for the core to advance a few frames
+  // before sampling so a slow software-rendered first frame cannot be mistaken for a reload.
+  await waitFor(`(document.querySelector('iframe.libretroFrame')?.contentWindow?.EJS_emulator?.gameManager?.getFrameNum?.() || 0) > 4`, 'the core frames to advance before the F5 test', 200)
   const beforeFrame = await evaluate(`document.querySelector('iframe.libretroFrame')?.contentWindow?.EJS_emulator?.gameManager?.getFrameNum?.() || 0`)
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'F5', code: 'F5', windowsVirtualKeyCode: 116, nativeVirtualKeyCode: 116 })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'F5', code: 'F5', windowsVirtualKeyCode: 116, nativeVirtualKeyCode: 116 })
@@ -355,6 +358,7 @@ try {
   for (const client of externalSockets) { try { client.close() } catch {} }
   try { ws?.close() } catch {}
   chrome.kill('SIGTERM')
+  try { fs.rmSync(PROFILE, { recursive: true, force: true }) } catch {}
   const failed = results.filter((item) => !item.ok)
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`)
   if (failed.length) process.exitCode = 1
