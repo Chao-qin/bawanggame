@@ -16,6 +16,7 @@ import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
 import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
+import { NoticeToast } from './NoticeToast.jsx'
 import { FilePicker } from './FilePicker.jsx'
 import { focusPage, Sheet } from './Sheet.jsx'
 import { useConfirm } from './use-confirm.js'
@@ -250,7 +251,7 @@ export function Library({ kind: platform, active, localVersion, onLocalChange, o
       setNotice({ text: '这款游戏没有在线来源，无法生成可恢复的链接。', failed: true })
       return
     }
-    setNotice({ text: `正在为「${game.name}」生成短链接…` })
+    setNotice({ text: `正在为「${game.name}」生成短链接…`, duration: 1200 })
     try {
       const result = await copyShareLink(route, {
         longUrl: absolutePlayUrl(route),
@@ -371,7 +372,8 @@ export function Library({ kind: platform, active, localVersion, onLocalChange, o
           </div>}
         </div>
       </div>
-      {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
+      {notice?.failed && <StatusBanner tone="error">{notice.text}</StatusBanner>}
+      <NoticeToast notice={notice} />
       <ListView grid="gameGrid libraryCompactGrid" loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
         items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={listKey}
         hasMore={firstReady && paging.hasMore} loadingMore={firstReady && paging.loadingMore} onLoadMore={paging.loadMore}

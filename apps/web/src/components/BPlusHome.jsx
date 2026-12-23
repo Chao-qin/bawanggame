@@ -527,13 +527,13 @@ export function BPlusDiscover({ initialStore, localVersion, onLocalChange, refre
       <div className={`bplusDiscoverSwiper${staticTabs ? ' isStatic' : ''}`} ref={staticTabs ? undefined : storeViewportRef}>
         <div className="bplusDiscoverSwiperTrack">
           <section className="bplusDiscoverSlide" aria-label="Flash 商城" aria-hidden={storeTab !== 'flash-store'} inert={storeTab !== 'flash-store' ? '' : undefined}>
-            {visitedStores.has('flash-store') && <MemoFlashStore active={storeTab === 'flash-store'} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}
+            {visitedStores.has('flash-store') && <MemoFlashStore active={storeTab === 'flash-store'} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} layout="masonry" />}
           </section>
           <section className="bplusDiscoverSlide" aria-label="Java 商城" aria-hidden={storeTab !== 'store'} inert={storeTab !== 'store' ? '' : undefined}>
-            {visitedStores.has('store') && <MemoJavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" />}
+            {visitedStores.has('store') && <MemoJavaStore localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} layout="masonry" />}
           </section>
           {DIRECTORY_TABS.map(([id, label]) => <section key={id} className="bplusDiscoverSlide" aria-label={label} aria-hidden={storeTab !== id} inert={storeTab !== id ? '' : undefined}>
-            {visitedStores.has(id) && (SYSTEMS[id] ? <MemoHomebrewStore platform={id.toUpperCase()} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} layout="masonry" /> : <CatalogStore kind={id} refresher={refresher} onPlay={onPlay} />)}
+            {visitedStores.has(id) && (SYSTEMS[id] ? <MemoHomebrewStore platform={id.toUpperCase()} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={onPlay} layout="masonry" /> : <CatalogStore kind={id} refresher={refresher} onPlay={onPlay} />)}
           </section>)}
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { recordPlay } from '../cloud.js'
 import { SYSTEMS } from '../platform-tabs.js'
 import { duplicateMessage, useLocalRoms } from '../lobby-data.js'
 import { downloads } from '../downloads.js'
@@ -34,16 +35,15 @@ function errorText(error) {
 
 /** The Homebrew Hub store channel for one classic console. Keyword search is owned by the app's global search
  *  entry; the store applies the handoff query through useStoreSearch. Downloading installs the ROM on this device. */
-export function HomebrewStore({ platform, localVersion, onLocalChange, refresher, layout }) {
+export function HomebrewStore({ platform, localVersion, onLocalChange, refresher, layout, onPlay }) {
   const storeId = platform.toLowerCase()
   const store = useStoreSearch(storeId, ({ query }) => `/__homebrew/catalog?${new URLSearchParams({ platform, query })}`)
   const local = useLocalRoms(true, localVersion)
   const [jobs] = useDownloads()
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState(null)
-  const addedKeys = useMemo(() => new Set((local.games || []).map((game) => game.dedupeKey)), [local.games])
   const keyOf = (game) => `homebrew:${game.slug}:${game.file}`
-  const isAdded = (game) => addedKeys.has(keyOf(game))
+  const installedGame = (game) => (local.games || []).find((item) => item.dedupeKey === keyOf(game))
 
   async function download(game) {
     const key = keyOf(game)
@@ -100,14 +100,18 @@ export function HomebrewStore({ platform, localVersion, onLocalChange, refresher
 
   return <StorePage id={storeId} refresher={refresher} store={store} installed={local} layout={layout}
     message={message}>
-    {(game) => <StoreGameEntry key={game.id || game.slug}
-      cover={{ src: game.coverUrl || undefined, fallback: game.name }}
-      title={game.name}
-      metadata={[SYSTEMS[game.system], game.developer || '未知作者', `授权 ${game.license || '未注明'}`].filter(Boolean).join(' · ')}
-      action={{
-        onClick: () => download(game),
-        disabled: busy !== '' || local.loading || !game.file,
-        ...installStatus(busy === keyOf(game), isAdded(game), jobs.find((job) => job.id === `store:homebrew:${game.slug}:${game.file}`)),
-      }} />}
+    {(game) => {
+      const installed = installedGame(game)
+      const action = installed
+        ? { label: '启动', play: true, ready: true, disabled: false,
+          onClick: () => { recordPlay(installed); onPlay?.(installed) } }
+        : { onClick: () => download(game), disabled: busy !== '' || local.loading || !game.file,
+          ...installStatus(busy === keyOf(game), false, jobs.find((job) => job.id === `store:homebrew:${game.slug}:${game.file}`)) }
+      return <StoreGameEntry key={game.id || game.slug}
+        cover={{ src: game.coverUrl || undefined, fallback: game.name }}
+        title={game.name}
+        metadata={[SYSTEMS[game.system], game.developer || '未知作者', `授权 ${game.license || '未注明'}`].filter(Boolean).join(' · ')}
+        action={action} />
+    }}
   </StorePage>
 }

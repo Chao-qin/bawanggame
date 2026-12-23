@@ -53,6 +53,18 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore, resume }) {
   const [scope, setScope] = useState(resume?.scope || 'all')
   const [recent, setRecent] = useState(readRecent)
   const matches = useMemo(() => searchGames(games, query), [games, query])
+  const suggestions = useMemo(() => {
+    const seen = new Set()
+    const rows = []
+    for (const game of [...(games || []).filter((item) => item.local === true), ...(games || [])]) {
+      const name = String(game?.name || '').trim()
+      if (!name || seen.has(name)) continue
+      seen.add(name)
+      rows.push(name)
+      if (rows.length >= 8) break
+    }
+    return rows
+  }, [games])
   const stores = useStoreSearch(query)
   const needle = query.trim()
   useNativeBack(true, onBack, { escape: true })
@@ -65,6 +77,10 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore, resume }) {
     const next = [value, ...recent.filter((item) => item !== value)].slice(0, 6)
     setRecent(next)
     try { globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(next)) } catch {}
+  }
+  const clearRecent = () => {
+    setRecent([])
+    try { globalThis.localStorage?.removeItem(RECENT_KEY) } catch {}
   }
   const play = (game) => { remember(query); onPlay?.(game) }
   const openStore = (id) => {
@@ -98,20 +114,23 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore, resume }) {
       </button>)}
     </div>
 
-    {!needle && <>
-      <section className="searchIntro">
-        <Text size="label" tone="muted">搜索范围</Text>
-        <dl className="searchScopeList">
-          <div><dt>本机</dt><dd>已经装在这台设备上，点开即玩。</dd></div>
-          <div><dt>在线</dt><dd>各平台目录里的游戏，同样点开即玩。</dd></div>
-          <div><dt>商城</dt><dd>Flash、Java 与经典主机商城，找的是能加入本机的游戏。</dd></div>
-        </dl>
+    {!needle && <div className="searchLanding">
+      <section className="searchWelcome">
+        <span className="searchWelcomeIcon" aria-hidden="true"><SearchOutline /></span>
+        <div>
+          <strong>搜索游戏、厂商或平台</strong>
+          <p>搜索本机、在线目录与商城的游戏。</p>
+        </div>
       </section>
       {recent.length > 0 && <section className="searchRecent">
-        <Text size="label" tone="muted">最近搜索</Text>
+        <div className="searchGroupHead"><Text size="label" tone="muted">最近搜索</Text><button type="button" className="searchClearRecent" onClick={clearRecent}>清空</button></div>
         <div>{recent.map((term) => <button key={term} type="button" onClick={() => setQuery(term)}>{term}</button>)}</div>
       </section>}
-    </>}
+      {suggestions.length > 0 && <section className="searchSuggest">
+        <Text size="label" tone="muted">热门搜索</Text>
+        <div>{suggestions.map((term) => <button key={term} type="button" onClick={() => { setQuery(term); remember(term) }}>{term}</button>)}</div>
+      </section>}
+    </div>}
 
     {!empty && needle && shows('local') && (matches.local.length > 0 || scope === 'local') && <SearchSection title="本机游戏" count={matches.local.length} note="已经在这台设备上，点开即玩。">
       {matches.local.length

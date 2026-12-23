@@ -99,7 +99,7 @@ test('the profile page starts one card gap below the app bar', () => {
 
 test('search controls keep the 44px touch target everywhere', () => {
   const css = read('./bplus.css')
-  for (const selector of ['.searchScopes button', '.searchRecent button', '.searchEmptyActions button', '.storeHeadSearch .storeSearchSubmit']) {
+  for (const selector of ['.searchScopes button', '.searchRecent button', '.searchSuggest button', '.searchEmptyActions button', '.storeHeadSearch .storeSearchSubmit']) {
     assert.equal(rules(css, selector).map((rule) => declaration(rule, 'min-height')).find(Boolean), '44px', `${selector} must keep a 44px hit box`)
   }
 })
@@ -156,7 +156,9 @@ test('Discover uses the same store page and masonry cards for every tab', () => 
   assert.match(discover, /DIRECTORY_TABS.map/)
   assert.match(discover, /<CatalogStore kind=\{id\} refresher=\{refresher\} onPlay=\{onPlay\} \/>/)
   assert.doesNotMatch(discover, /import \{ Library \}|<Library /)
-  assert.match(discover, /SYSTEMS\[id\] \? <MemoHomebrewStore platform=\{id\.toUpperCase\(\)\} localVersion=\{localVersion\} onLocalChange=\{onLocalChange\} refresher=\{refresher\} layout="masonry"/)
+  assert.match(discover, /SYSTEMS\[id\] \? <MemoHomebrewStore platform=\{id\.toUpperCase\(\)\} localVersion=\{localVersion\} onLocalChange=\{onLocalChange\} refresher=\{refresher\} onPlay=\{onPlay\} layout="masonry"/)
+  assert.match(discover, /<MemoJavaStore[^>]*onPlay=\{onPlay\}/)
+  assert.match(discover, /<MemoFlashStore[^>]*onPlay=\{onPlay\}/)
   assert.match(discover, /<MemoFlashStore active=/)
   assert.match(discover, /<MemoJavaStore localVersion=/)
   assert.match(discover, /const MemoFlashStore = memo\(FlashStore\)/)
@@ -203,6 +205,13 @@ test('Discover uses the same store page and masonry cards for every tab', () => 
   assert.doesNotMatch(read('./components/HomebrewStore.jsx'), /storeIntroText|来源 <a href="https:\/\/hh\.gbdev\.io\/"/)
   assert.doesNotMatch(read('./components/CatalogStore.jsx'), /storeIntroText|const INTRO/)
   assert.match(read('./components/GameEntry.jsx'), /export function StoreActionCard/)
+  assert.match(read('./components/GameEntry.jsx'), /storeCardStartOverlay/)
+  assert.match(read('./components/HomebrewStore.jsx'), /recordPlay\(installed\); onPlay\?\.\(installed\)/)
+  assert.match(read('./components/Stores.jsx'), /recordPlay\(installed\); onPlay\?\.\(installed\)/)
+  assert.match(read('./components/BPlusSearch.jsx'), /searchWelcome/)
+  assert.match(read('./components/BPlusSearch.jsx'), /searchSuggest/)
+  assert.match(read('./components/Stores.jsx'), /<NoticeToast notice=\{message\}/)
+  assert.match(read('./components/Library.jsx'), /<NoticeToast notice=\{notice\}/)
   assert.match(read('./components/ListView.jsx'), /\{leading\}\{items\.map\(children\)\}/)
   assert.match(read('./components/BPlusHome.jsx'), /const staticTabs = useStaticStoreTabs/)
   assert.match(catalog, /recordPlay\(game\)/)

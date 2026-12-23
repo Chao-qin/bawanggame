@@ -31,6 +31,6 @@ export const CatalogStore = memo(function CatalogStore({ kind, refresher, onPlay
       title={game.name}
       metadata={[kind === 'maopao' ? '冒泡游戏' : 'HTML5 小游戏', game.vendor, ...(kind === 'maopao' ? mrpBadges(game) : [])].filter(Boolean).join(' · ')}
       size={game.size}
-      action={{ label: '启动', play: true, onClick: () => { recordPlay(game); onPlay?.(game) }, disabled: false }} />}
+      action={{ label: '启动', play: true, ready: true, onClick: () => { recordPlay(game); onPlay?.(game) }, disabled: false }} />}
   </StorePage>
 })

@@ -217,10 +217,12 @@ try {
       return Boolean(card)
     })()`)
     check('store-download-clicked', clicked, undefined)
+    await waitFor(`document.querySelector('.noticeToast')?.textContent.includes('已加入「Pocket Dragster」')`, 'the download success toast', 600)
+    check('store-download-uses-toast', await evaluate(`Boolean(document.querySelector('.noticeToast')?.textContent.includes('已加入「Pocket Dragster」')) && !document.querySelector('.bplusDiscoverSlide:not([aria-hidden="true"]) .listBanner-success')`), undefined)
     await waitFor(`(() => {
       const card = [...document.querySelectorAll('.storeCard')].find((node) => node.querySelector('.storeInfoTitle')?.textContent.trim() === 'Pocket Dragster')
-      return card?.querySelector('button.downloadButton')?.getAttribute('aria-label')?.startsWith('已加入')
-    })()`, 'the downloaded store card to become installed', 600)
+      return card?.querySelector('button.storeCardStartOverlay')?.getAttribute('aria-label')?.startsWith('启动')
+    })()`, 'the downloaded store card to become startable', 600)
     const record = await evaluate(`new Promise((resolve, reject) => {
       const request = indexedDB.open('rom-local')
       request.onerror = () => reject(request.error)
@@ -234,10 +236,13 @@ try {
     })`)
     const downloaded = (record || []).find((item) => item.slug === 'pocket-dragster')
     check('store-download-saved-to-library', downloaded?.system === 'gb' && downloaded?.core === 'mgba' && downloaded?.size === 32768 && downloaded?.source === 'homebrew', downloaded)
-    await navigate('#/library/gb')
-    await waitFor(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes('Pocket Dragster'))`, 'the downloaded game in the GB library')
-    check('store-game-in-library', await evaluate(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes('Pocket Dragster') && node.textContent.includes('本机已安装'))`), undefined)
-    await startCard('Pocket Dragster')
+    await evaluate(`(() => {
+      const card = [...document.querySelectorAll('.storeCard')].find((node) => node.querySelector('.storeInfoTitle')?.textContent.trim() === 'Pocket Dragster')
+      card?.querySelector('button.storeCardStartOverlay')?.click()
+      return true
+    })()`)
+    await waitFor(`location.hash.startsWith('#/play/libretro/') && location.hash.includes('local=1')`, 'the installed store card to start directly', 200)
+    check('store-installed-card-starts-directly', await evaluate(`location.hash.startsWith('#/play/libretro/') && location.hash.includes('local=1')`), await evaluate(`location.hash`))
     await waitForRunner()
     const info = await evaluate(`(() => {
       const frame = document.querySelector('iframe.libretroFrame')
@@ -245,6 +250,9 @@ try {
     })()`)
     check('store-rom-runs-with-mgba', info.core === 'mgba' && info.blob && info.canvas && info.src.includes(`key=local%3A`) && info.src.includes('system=gb'), info)
     await shot('gb-store-game')
+    await navigate('#/library/gb')
+    await waitFor(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes('Pocket Dragster'))`, 'the downloaded game in the GB library')
+    check('store-game-in-library', await evaluate(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes('Pocket Dragster') && node.textContent.includes('本机已安装'))`), undefined)
   }
 
   // Import the self-built NES cartridge into the local NES library.
@@ -253,7 +261,8 @@ try {
   const { root } = await send('DOM.getDocument')
   const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '.library input[type=file]' })
   await send('DOM.setFileInputFiles', { nodeId, files: [NES_FIXTURE] })
-  await waitFor(`document.body.innerText.includes('已导入 1 款')`, 'the import success notice')
+  await waitFor(`document.querySelector('.noticeToast')?.textContent.includes('已导入 1 款')`, 'the import success toast')
+  check('library-import-success-uses-toast', await evaluate(`!document.querySelector('.library .listBanner-success')`), undefined)
   await waitFor(`[...document.querySelectorAll('.card')].some((node) => node.textContent.includes('input-save-demo'))`, 'the imported NES game')
   const imported = await evaluate(`new Promise((resolve, reject) => {
     const request = indexedDB.open('rom-local')
@@ -312,7 +321,7 @@ try {
       masonry: Boolean(slide?.querySelector('.storeGrid.storeMasonry')),
       card: Boolean(card),
       intro: Boolean(slide?.querySelector('.storeIntroText')),
-      action: card?.querySelector('button.downloadButton')?.getAttribute('aria-label') || '',
+      action: card?.querySelector('button.storeCardStartOverlay')?.getAttribute('aria-label') || card?.querySelector('button.downloadButton')?.getAttribute('aria-label') || '',
       library: Boolean(slide?.querySelector('.library')),
       icon: (() => { const art = slide?.querySelector('.storeCover .gameArtwork')?.getBoundingClientRect(); const cover = slide?.querySelector('.storeCover')?.getBoundingClientRect(); return art && cover ? { width: art.width, ratio: art.width / cover.width } : null })(),
     }
@@ -484,6 +493,13 @@ try {
   await evaluate(`(() => { document.querySelector('.bplusGlobalSearch')?.click(); return true })()`)
   await waitFor(`location.hash === '#/search' && document.querySelector('.bplusSearchBar')`, 'mobile header search to open the search page')
   check('phone-header-search-opens-search', await evaluate(`Boolean(document.querySelector('.bplusSearchField input') && document.querySelector('.searchScopes'))`), undefined)
+  const searchLanding = await evaluate(`(() => {
+    const page = document.querySelector('.bplusSearchPage')
+    const suggestions = [...document.querySelectorAll('.searchSuggest button')]
+    return { welcome: Boolean(document.querySelector('.searchWelcome')), introCard: Boolean(document.querySelector('.searchIntro')),
+      suggestions: suggestions.length, noOverflow: page ? page.scrollWidth <= page.clientWidth + 1 : false }
+  })()`)
+  check('phone-search-landing-redesigned', searchLanding.welcome && !searchLanding.introCard && searchLanding.suggestions > 0 && searchLanding.noOverflow, searchLanding)
   await shot('phone-search-page')
   const hardErrors = errors.filter((text) => !/favicon|Failed to load resource|Failed to load emulator\.min/.test(text))
   check('no-console-errors', hardErrors.length === 0, hardErrors.slice(0, 5))

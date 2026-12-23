@@ -12,11 +12,13 @@ import { installJar } from '../game-install.js'
 import { downloads } from '../downloads.js'
 import { percentOf } from '../DownloadTray.jsx'
 import { useDownloads } from '../use-downloads.js'
-import { before, TAB_NAMES } from '../names.js'
+import { before, shownText, TAB_NAMES } from '../names.js'
+import { recordPlay } from '../cloud.js'
 import { onlineFetch, onlineMode, onlineSourceUrl } from '../online.js'
 import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
 import { hasTouchInput } from '../responsive.js'
+import { NoticeToast } from './NoticeToast.jsx'
 import { useRemembered } from '../remembered.js'
 import { FilePicker } from './FilePicker.jsx'
 import { StoreActionCard, StoreGameEntry } from './GameEntry.jsx'
@@ -83,7 +85,8 @@ export function StorePage({ id, refresher, store, installed, filters, filterKey 
       </div>
     </header>
     {installed.error && <StatusBanner tone="error" onRetry={installed.refresh}>{installed.error}</StatusBanner>}
-    {message && <StatusBanner tone={message.failed ? 'error' : 'success'}>{message.text}</StatusBanner>}
+    {message?.failed && <StatusBanner tone="error">{message.text}</StatusBanner>}
+    <NoticeToast notice={message} />
     <ListView Grid={layout === 'masonry' ? StoreMasonry : undefined} grid={`storeGrid${layout === 'masonry' ? ' storeMasonry' : ''}`} loading={catalog.loading} error={catalog.error} offline={catalog.offline} onRetry={catalog.refresh}
       items={catalog.games} total={total ?? undefined} resetKey={`${appliedQuery}|${filterKey}`}
       hasMore={catalog.hasMore} loadingMore={catalog.loadingMore} moreError={catalog.moreError}
@@ -175,15 +178,14 @@ function DirectLinkSheet({ visible, onClose, onAdded, onFailed, onBuiltIn }) {
   </Sheet>
 }
 
-export function FlashStore({ active, localVersion, onLocalChange, refresher, layout }) {
+export function FlashStore({ active, localVersion, onLocalChange, refresher, layout, onPlay }) {
   const store = useStoreSearch('flash-store', ({ query }) => '/__flash/catalog?' + new URLSearchParams({ query }))
   const local = useLocalFlash(true, localVersion)
   const [jobs] = useDownloads()
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState(null)
   const [linking, setLinking] = useState(false)
-  const addedKeys = useMemo(() => new Set(local.games.map((game) => game.dedupeKey)), [local.games])
-  const isAdded = (game) => addedKeys.has(`url:/__flash/download/${game.code}`) || local.games.some((item) => item.sourceUrl.includes(`/__flash/download/${game.code}`))
+  const installedGame = (game) => local.games.find((item) => item.dedupeKey === `url:/__flash/download/${game.code}` || item.sourceUrl?.includes(`/__flash/download/${game.code}`))
   useEffect(() => { if (!active) setLinking(false) }, [active])
 
   async function download(game) {
@@ -247,12 +249,17 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
       leading={!store.appliedQuery ? <StoreActionCard key="flash-direct-link" title="直链添加" metadata="粘贴 .swf 地址加入游戏库" onClick={() => setLinking(true)} /> : null}>
       {(game) => {
         const bundled = bundledFlashForStoreCode(game.code)
+        const installed = installedGame(game)
+        const runnable = installed || bundled
         const job = jobs.find((job) => job.id === `store:flash:${game.code}`)
+        const action = runnable
+          ? { label: '启动', play: true, ready: true, disabled: false, onClick: () => onPlay?.(runnable) }
+          : { onClick: () => download(game), disabled: busy !== '' || local.loading,
+            ...installStatus(busy === game.code, false, job) }
         return <StoreGameEntry key={game.code}
           cover={{ src: game.coverUrl || bundled?.iconUrl, fallback: game.name }}
           title={game.name} metadata="Flash 小游戏" size={game.size}
-          action={{ onClick: () => download(game), disabled: busy !== '' || local.loading || Boolean(bundled),
-            ...installStatus(busy === game.code, isAdded(game), job, Boolean(bundled)) }} />
+          action={action} />
       }}
     </StorePage>
     <DirectLinkSheet visible={linking && active} onClose={() => setLinking(false)} onFailed={(text) => setMessage({ text, failed: true })} onBuiltIn={(name) => {
@@ -272,7 +279,7 @@ const CATEGORY_OPTIONS = [{ value: '', label: '全部分类' }, ...CATEGORIES.ma
 // The server's answers (apps/server/src/java) a player can do something about.
 const DOWNLOAD_ERRORS = { game_not_found: '游戏已下架', download_not_found: '游戏没有可用的下载', jar_too_large: '游戏文件太大', not_a_jar: '下载内容不是有效的游戏文件', invalid_game_id: '游戏编号无效' }
 
-export function JavaStore({ localVersion, onLocalChange, refresher, layout }) {
+export function JavaStore({ localVersion, onLocalChange, refresher, layout, onPlay }) {
   const [jobs] = useDownloads()
   const [category, setCategory] = useRemembered('store.category', '')
   const store = useStoreSearch('store', ({ query }) => {
@@ -301,10 +308,20 @@ export function JavaStore({ localVersion, onLocalChange, refresher, layout }) {
   }
   useEffect(() => { readInstalled() }, [localVersion])
 
-  function isInstalled(game, records = installed) {
+  function installedRecord(game, records = installed) {
     const id = String(game.id)
     const file = localJarName(game.name, id)
-    return records.some((record) => record.sourceId === id || record.file === file)
+    return records.find((record) => record.sourceId === id || record.file === file) || null
+  }
+  function isInstalled(game, records = installed) {
+    return Boolean(installedRecord(game, records))
+  }
+  function localJavaGame(record, game) {
+    return {
+      kind: 'j2me', file: record.file || localJarName(game.name, String(game.id)), name: record.name || game.name,
+      vendor: shownText(record.vendor), desc: '', size: record.data?.size || 0, local: true,
+      sourceId: record.sourceId,
+    }
   }
 
   async function download(game) {
@@ -361,9 +378,17 @@ export function JavaStore({ localVersion, onLocalChange, refresher, layout }) {
     filterKey={category} onClearFilters={() => chooseCategory('')}
     filters={<PickerSelect className="categorySelect" value={category} options={CATEGORY_OPTIONS} onChange={chooseCategory}
       title="选择分类" aria-label="游戏分类" />}>
-    {(game) => <StoreGameEntry key={game.id}
-      cover={{ src: game.iconUrl, lookup: '/__52java/screenshot?id=' + encodeURIComponent(game.id), fallback: game.name }} title={game.name} metadata={`${game.plays.toLocaleString()} 次下载`}
-      action={{ onClick: () => download(game), disabled: busy !== '',
-        ...installStatus(busy === String(game.id), isInstalled(game), jobs.find((job) => job.id === `store:j2me:${game.id}`)) }} />}
+    {(game) => {
+      const record = installedRecord(game)
+      const installed = record ? localJavaGame(record, game) : null
+      const action = installed
+        ? { label: '启动', play: true, ready: true, disabled: false,
+          onClick: () => { recordPlay(installed); onPlay?.(installed) } }
+        : { onClick: () => download(game), disabled: busy !== '',
+          ...installStatus(busy === String(game.id), false, jobs.find((job) => job.id === `store:j2me:${game.id}`)) }
+      return <StoreGameEntry key={game.id}
+        cover={{ src: game.iconUrl, lookup: '/__52java/screenshot?id=' + encodeURIComponent(game.id), fallback: game.name }} title={game.name} metadata={`${game.plays.toLocaleString()} 次下载`}
+        action={action} />
+    }}
   </StorePage>
 }

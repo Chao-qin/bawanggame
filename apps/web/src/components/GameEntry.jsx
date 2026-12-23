@@ -134,17 +134,22 @@ export function StoreActionCard({ title, metadata, onClick }) {
 
 export function StoreGameEntry({ title, metadata, action, cover, size }) {
   const { ready, downloading, play } = action
-  return <Card className="storeCard" bodyClassName="storeCardBody">
+  const startable = Boolean(play && ready && action.onClick)
+  return <Card className={`storeCard${startable ? ' isStartable' : ''}`} bodyClassName="storeCardBody">
     <StoreArtwork key={cover.src || cover.lookup || title} src={cover.src} lookup={cover.lookup} name={cover.fallback} />
     <div className="storeInfo">
       <h3 className="storeInfoTitle" title={title}>{title}</h3>
       <p className="storeInfoMeta">{downloading ? action.label : [metadata, formatSize(size)].filter(Boolean).join(' · ')}</p>
     </div>
-    <Button className="downloadButton" aria-label={action.label + ' · ' + title} title={action.label}
-      fill="none" size="small" type="button" onClick={action.onClick} disabled={action.disabled}>
-      <span className="uiVisuallyHidden">{action.label}</span>
-      {play ? <PlayOutline aria-hidden="true" /> : ready ? <CheckOutline aria-hidden="true" /> : <AddOutline aria-hidden="true" />}
-    </Button>
+    {startable
+      ? <span className="downloadButton storeStartBadge" aria-hidden="true"><PlayOutline /></span>
+      : <Button className="downloadButton" aria-label={action.label + ' · ' + title} title={action.label}
+        fill="none" size="small" type="button" onClick={action.onClick} disabled={action.disabled}>
+        <span className="uiVisuallyHidden">{action.label}</span>
+        {play ? <PlayOutline aria-hidden="true" /> : ready ? <CheckOutline aria-hidden="true" /> : <AddOutline aria-hidden="true" />}
+      </Button>}
+    {startable && <button type="button" className="storeCardStartOverlay" aria-label={action.label + ' · ' + title}
+      title={action.label} onClick={action.onClick}><span className="uiVisuallyHidden">{action.label}</span></button>}
   </Card>
 }
 

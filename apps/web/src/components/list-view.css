@@ -23,17 +23,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   margin-block: 0 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--ui-border);
-  border-left: 4px solid var(--listBanner-tone, var(--ui-muted));
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-surface);
-  color: var(--listBanner-tone, var(--ui-muted));
-  font-size: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--listBanner-tone, var(--ui-muted)) 32%, var(--ui-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--listBanner-tone, var(--ui-muted)) 8%, var(--ui-surface));
+  color: var(--ui-text);
+  font-size: 13px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
+.listBanner::before {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--listBanner-tone, var(--ui-muted));
+  content: "";
+}
+.listBanner > span { flex: 1; min-width: 0; }
 .listBanner-error { --listBanner-tone: var(--ui-danger); }
 .listBanner-success { --listBanner-tone: var(--ui-success); }
 .listBanner .adm-button { flex: none; }
