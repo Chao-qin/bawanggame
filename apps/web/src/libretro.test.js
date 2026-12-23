@@ -43,5 +43,75 @@ test('libretro battery saves list, export and import through the save centre', a
   assert.equal(listLibretroSaves(storage).length, 0)
   importLibretroSave(pack, { storage })
   assert.equal(storage.getItem('xiaochao.libretro.sram.demo.nes'), 'AQAAAA==')
-  assert.equal(storage.getItem('xiaochao.libretro.at.demo.nes'), '1700000000000')
+  assert.ok(Number(storage.getItem('xiaochao.libretro.at.sram.demo.nes')) > 0)
+})
+
+
+test('libretro state can be exported, removed and restored independently', async () => {
+  const { listLibretroSaves, exportLibretroSave, removeLibretroSave, importLibretroSave } = await import('./runtime/libretro-saves.js')
+  const values = new Map()
+  const storage = { get length() { return values.size }, key: i => [...values.keys()][i] ?? null,
+    getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)), removeItem: k => values.delete(k) }
+  storage.setItem('xiaochao.libretro.state.a.gb', 'AQ==')
+  const [row] = listLibretroSaves(storage)
+  assert.equal(row.name, '即时存档')
+  const pack = exportLibretroSave(row.key, storage)
+  assert.equal(pack.files[0].path, 'state.bin')
+  removeLibretroSave(row.key, storage)
+  importLibretroSave(pack, { storage })
+  assert.equal(storage.getItem(row.key), 'AQ==')
+})
+
+
+test('importing a battery save preserves state and timestamps are independent', async () => {
+  const { importLibretroSave, listLibretroSaves } = await import('./runtime/libretro-saves.js')
+  const values = new Map([['xiaochao.libretro.state.a.gb', 'AQ=='], ['xiaochao.libretro.at.state.a.gb', '10']])
+  const storage = { get length() { return values.size }, key: i => [...values.keys()][i] ?? null, getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)), removeItem: k => values.delete(k) }
+  importLibretroSave({ gameKey: 'a.gb', files: [{ path: 'save.srm', data: 'Ag==' }] }, { storage })
+  assert.equal(storage.getItem('xiaochao.libretro.state.a.gb'), 'AQ==')
+  assert.equal(storage.getItem('xiaochao.libretro.at.prefer-sram.a.gb'), '1')
+  const rows = listLibretroSaves(storage)
+  assert.equal(rows.find(row => row.name === '即时存档').at, 10)
+  assert.ok(rows.find(row => row.name === '电池存档').at > 10)
+})
+
+test('runner archives an old state after battery import before resuming automatic states', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { runInNewContext } = await import('node:vm')
+  const { listLibretroSaves, exportLibretroSave, removeLibretroSave, importLibretroSave } = await import('./runtime/libretro-saves.js')
+  const values = new Map([['xiaochao.libretro.state.a.nes', 'T0xE'], ['xiaochao.libretro.at.state.a.nes', '123'], ['xiaochao.libretro.at.prefer-sram.a.nes', '1']])
+  const storage = { get length() { return values.size }, key: i => [...values.keys()][i] ?? null, getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, String(v)), removeItem: k => values.delete(k) }
+  const events = {}, timers = []
+  const parent = { postMessage() {} }
+  const window = { parent, addEventListener: (name, cb) => { events[name] = cb }, setTimeout() {}, EJS_emulator: { gameManager: { getState: () => Uint8Array.from([1, 2]) } } }
+  const html = readFileSync(new URL('../../../runtime/libretro/libretro-runner.html', import.meta.url), 'utf8')
+  runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], { window, localStorage: storage, location: { search: '?game=a.nes' }, URLSearchParams, Uint8Array, Date, JSON, console, btoa: s => Buffer.from(s, 'binary').toString('base64'), atob: s => Buffer.from(s, 'base64').toString('binary'), setInterval: fn => { timers.push(fn); return timers.length } })
+  window.EJS_onGameStart()
+  timers[1]()
+  assert.equal(storage.getItem('xiaochao.libretro.state.a.nes'), 'T0xE')
+  events.message({ source: parent, data: { source: 'xiaochao-app', type: 'save-data', payload: {} } })
+  timers[1]()
+  assert.equal(storage.getItem('xiaochao.libretro.state.a.nes'), 'AQI=')
+  assert.equal(storage.getItem('xiaochao.libretro.at.prefer-sram.a.nes'), null)
+  const backup = listLibretroSaves(storage).find(row => row.name === '即时存档备份')
+  assert.equal(backup.value, 'T0xE')
+  assert.equal(backup.at, 123)
+  const pack = exportLibretroSave(backup.key, storage)
+  assert.equal(pack.files[0].path, 'state.bin')
+  removeLibretroSave(backup.key, storage)
+  importLibretroSave(pack, { storage })
+  assert.equal(storage.getItem('xiaochao.libretro.state.a.nes'), 'T0xE')
+})
+
+test('battery import rolls back partial metadata writes on quota errors', async () => {
+  const { importLibretroSave } = await import('./runtime/libretro-saves.js')
+  for (const failAt of [1, 2, 3]) {
+    const values = new Map([['xiaochao.libretro.sram.a.nes', 'OLD'], ['xiaochao.libretro.at.sram.a.nes', '10']])
+    let writes = 0
+    const storage = { getItem: k => values.get(k) ?? null, setItem: (k, v) => { if (++writes === failAt) throw Error('quota'); values.set(k, String(v)) }, removeItem: k => values.delete(k) }
+    assert.throws(() => importLibretroSave({ gameKey: 'a.nes', files: [{ path: 'save.srm', data: 'NEW' }] }, { storage }), /quota/)
+    assert.equal(values.get('xiaochao.libretro.sram.a.nes'), 'OLD')
+    assert.equal(values.get('xiaochao.libretro.at.sram.a.nes'), '10')
+    assert.equal(values.has('xiaochao.libretro.at.prefer-sram.a.nes'), false)
+  }
 })

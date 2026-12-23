@@ -173,7 +173,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
 
   return <div className="settingsPage">
     <SurfaceCard padding="md">
-      <Text as="h2" size="heading">加入朋友的 Flash 游戏</Text>
+      <Text as="h2" size="heading">加入朋友的共享游戏</Text>
       <Text size="meta" tone="muted">使用房主发来的链接或房间号。房主同意后，你可以在共享画面里操作游戏。</Text>
       <Button fill="outline" onClick={onOpenGames}>选择 Flash 游戏并主持</Button>
     </SurfaceCard>

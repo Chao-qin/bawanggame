@@ -82,7 +82,7 @@ test('the page description and the installed app name none either', () => {
 })
 
 test('one set of names everywhere', () => {
-  assert.deepEqual(RUNTIMES.map(([id]) => runtimeLabel(id)), ['Java 游戏', '冒泡游戏', 'Flash 游戏'])
+  assert.deepEqual(RUNTIMES.map(([id]) => runtimeLabel(id)), ['Java 游戏', '冒泡游戏', 'Flash 游戏', 'NES / GB / GBC / GBA 游戏', 'HTML5 游戏'])
   for (const [id, label] of RUNTIMES) assert.equal(TAB_NAMES[id], label)
   for (const { name, runtimeLabel: label = '' } of [...Object.values(KEYBOARD_FAMILIES), ...SCREEN_KEYPADS]) assert.doesNotMatch(name + label, OUTSIDE)
 })

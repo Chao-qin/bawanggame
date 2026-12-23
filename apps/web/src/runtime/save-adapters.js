@@ -183,7 +183,7 @@ export function createLibretroLibraryAdapter({ storage = globalThis.localStorage
     async list() {
       return (listLibretroSaves(storage) || []).map((slot) => saveRow({
         platform: 'libretro', id: slot.key, gameKey: slot.file, gameName: slot.file.replace(/\.\w+$/i, ''),
-        slot: '电池存档', kind: 'manual', at: slot.at, bytes: slot.bytes,
+        slot: slot.name, kind: 'manual', at: slot.at, bytes: slot.bytes,
         format: LIBRETRO_FORMAT, formatVersion: 1, fileCount: 1, capabilities,
       }))
     },

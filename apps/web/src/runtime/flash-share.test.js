@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  acquireShareStream,
   canRelayFlash,
   canShareFlash,
   FLASH_FRAME_VIDEO,
@@ -66,4 +67,24 @@ test('ICE defaults can be replaced by a deployment list', () => {
     if (previous) globalThis.__XIAOCHAO_ICE_SERVERS__ = previous
     else delete globalThis.__XIAOCHAO_ICE_SERVERS__
   }
+})
+
+test('late and duplicate room captures are stopped instead of leaking', async () => {
+  let finish
+  let open = true
+  let stopped = 0
+  const current = { current: null }
+  const pending = acquireShareStream(current, () => open, () => new Promise((resolve) => { finish = resolve }))
+  open = false
+  finish({ getTracks: () => [{ stop: () => { stopped += 1 } }] })
+  assert.equal(await pending, null)
+  assert.equal(stopped, 1)
+  assert.equal(current.current, null)
+  open = true
+  const existing = { getTracks: () => [] }
+  const duplicate = acquireShareStream(current, () => open, () => new Promise((resolve) => { finish = resolve }))
+  current.current = existing
+  finish({ getTracks: () => [{ stop: () => { stopped += 1 } }] })
+  assert.equal(await duplicate, existing)
+  assert.equal(stopped, 2)
 })

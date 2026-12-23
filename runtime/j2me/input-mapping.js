@@ -616,6 +616,14 @@
     announce();
 
     return {
+      // A cooperative sandboxed game can forward physical key events from its focused document.
+      physicalKey: function (event, pressed) {
+        if (!event || typeof event.code !== 'string' || event.code.length > 40 || typeof event.key !== 'string' || event.key.length > 40) return;
+        var proxy = { code: event.code, key: event.key, repeat: !!event.repeat, isTrusted: true,
+          target: null, preventDefault: function () {}, stopImmediatePropagation: function () {} };
+        if (pressed) onKeyDown(proxy); else onKeyUp(proxy);
+      },
+      releasePhysicalKeys: releaseAll,
       // A screen key presses its action directly, unless some trigger uses that key: then it is a control.
       press: function (source, action, key) {
         if (destroyed || !validAction(action)) return;

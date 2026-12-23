@@ -55,6 +55,20 @@ function keyEvent(code, key = code) {
   }
 }
 
+test('forwarded physical keys use the active mapping and release on blur', () => {
+  const { window } = createEnvironment()
+  const edges = []
+  const input = window.InputMapping.create({ family: 'flash', gameId: 'html5-forwarded', keyboard: true, trustedOnly: true, repeat: false,
+    sink: { press: (action) => edges.push(`P:${action}`), release: (action) => edges.push(`R:${action}`) } })
+  input.setTriggers({ ArrowUp: [['KeyQ']] })
+  input.physicalKey({ code: 'KeyQ', key: 'q' }, true)
+  input.physicalKey({ code: 'KeyQ', key: 'q' }, false)
+  input.physicalKey({ code: 'KeyQ', key: 'q' }, true)
+  input.releasePhysicalKeys()
+  assert.deepEqual(edges, ['P:ArrowUp', 'R:ArrowUp', 'P:ArrowUp', 'R:ArrowUp'])
+  input.destroy()
+})
+
 test('holds a logical action until both touch and keyboard sources release it', () => {
   const { window, document } = createEnvironment()
   const edges = []

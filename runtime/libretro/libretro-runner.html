@@ -19,7 +19,25 @@
   var source = 'xiaochao-libretro'
   var app = 'xiaochao-app'
   var poll = 0
-  function post(type, payload) { window.parent.postMessage({ source: source, type: type, payload: payload }, '*') }
+  var statePoll = 0
+  var restoreComplete = false
+  function post(type, payload) {
+    if ((type === 'sram' || type === 'state') && payload) {
+      var timeKey = 'xiaochao.libretro.at.' + type + '.' + game
+      var previousTime = null
+      try {
+        previousTime = localStorage.getItem(timeKey)
+        localStorage.setItem(timeKey, String(Date.now()))
+        localStorage.setItem('xiaochao.libretro.' + type + '.' + game, payload)
+        if (type === 'state') localStorage.removeItem('xiaochao.libretro.at.prefer-sram.' + game)
+      } catch (error) {
+        try { if (previousTime === null) localStorage.removeItem(timeKey); else localStorage.setItem(timeKey, previousTime) } catch (_) {}
+        console.warn('save storage failed', error)
+        payload = null
+      }
+    }
+    window.parent.postMessage({ source: source, type: type, payload: payload }, '*')
+  }
   function bytesToBase64(bytes) {
     var text = ''
     for (var i = 0; i < bytes.length; i += 1) text += String.fromCharCode(bytes[i])
@@ -46,6 +64,7 @@
     } catch (error) { console.warn('save restore failed', error) }
   }
   function sendSave() {
+    if (!restoreComplete) return
     var machine = manager()
     if (!machine) return
     try {
@@ -55,15 +74,28 @@
     } catch (error) { /* the core may still be booting */ }
   }
   function sendState() {
+    if (!restoreComplete) return
     var machine = manager()
     if (!machine || !machine.getState) return
-    try { post('state', bytesToBase64(machine.getState())) } catch (error) { /* not ready */ }
+    try {
+      var next = bytesToBase64(machine.getState())
+      if (localStorage.getItem('xiaochao.libretro.at.prefer-sram.' + game)) {
+        var old = localStorage.getItem('xiaochao.libretro.state.' + game)
+        if (old) {
+          var stamp = Date.now(), key = 'xiaochao.libretro.archive.' + stamp + '.' + game, n = 0
+          while (localStorage.getItem(key)) key = 'xiaochao.libretro.archive.' + stamp + '.' + (++n) + '.' + game
+          localStorage.setItem(key, JSON.stringify({ file: game, value: old, at: Number(localStorage.getItem('xiaochao.libretro.at.state.' + game) || localStorage.getItem('xiaochao.libretro.at.' + game)) || 0 }))
+        }
+      }
+      post('state', next)
+    } catch (error) { window.parent.postMessage({ source: source, type: 'state', payload: null }, '*') }
   }
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent || !event.data || event.data.source !== app) return
-    if (event.data.type === 'save-data') restore(event.data.payload || null)
+    if (event.data.type === 'save-data') { restore(event.data.payload || null); restoreComplete = true }
     if (event.data.type === 'save-now') { sendSave(); sendState() }
   })
+  window.addEventListener('pagehide', function () { sendSave(); sendState() })
   window.EJS_player = '#game'
   window.EJS_core = /\.(gb|gbc|gba)$/i.test(game) ? 'mgba' : 'nes'
   if (/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(game) && !game.includes('..')) {
@@ -75,6 +107,7 @@
   window.EJS_onGameStart = function () {
     post('ready')
     if (!poll) poll = setInterval(sendSave, 1000)
+    if (!statePoll) statePoll = setInterval(sendState, 5000)
     // Give the core a moment after start before writing a restored save file/state.
     window.setTimeout(function () { post('started') }, 300)
   }

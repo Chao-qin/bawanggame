@@ -134,7 +134,7 @@ export const KEYBOARD_FAMILIES = Object.freeze({
   flash: Object.freeze({
     id: 'flash',
     name: `${RUNTIME_NAMES.flash}键盘`,
-    runtimes: Object.freeze(['flash']),
+    runtimes: Object.freeze(['flash', 'libretro', 'html5']),
     runtimeLabel: RUNTIME_NAMES.flash,
     actions: null,
     preview: 'gamepad',

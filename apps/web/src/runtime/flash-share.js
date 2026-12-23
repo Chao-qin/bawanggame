@@ -26,6 +26,19 @@ export const FLASH_CHANNEL = CHANNEL
 export const FLASH_FRAME_VIDEO = 1
 const FRAME_HEADER_BYTES = 1
 
+/** Keep one capture per room and dispose captures that finish after the room closes. */
+export async function acquireShareStream(current, valid, capture) {
+  if (current.current) return current.current
+  const captured = await capture()
+  if (!valid() || current.current) {
+    if (captured.__xiaochaoFrameTimer) clearInterval(captured.__xiaochaoFrameTimer)
+    captured.getTracks().forEach((track) => track.stop())
+    return valid() ? current.current : null
+  }
+  current.current = captured
+  return captured
+}
+
 /** Binary WS frame payload: one kind byte followed by the JPEG bytes. */
 export function flashFrameMessage(bytes, kind = FLASH_FRAME_VIDEO) {
   const payload = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
@@ -91,7 +104,10 @@ export async function startRuffleFrameRelay(playerElement, { send, fps = 12, max
 }
 
 export function ruffleCanvas(playerElement) {
-  try { return playerElement?.shadowRoot?.querySelector('canvas') || null } catch { return null }
+  try {
+    if (playerElement?.tagName?.toLowerCase() === 'canvas') return playerElement
+    return playerElement?.shadowRoot?.querySelector('canvas') || null
+  } catch { return null }
 }
 
 /** Waits for Ruffle to create its canvas; a share can be started just after the movie becomes playable. */

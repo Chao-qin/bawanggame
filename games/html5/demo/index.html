@@ -65,6 +65,11 @@
   }
 
   canvas.addEventListener('pointerdown', function (event) { event.preventDefault(); bump() })
+  window.XiaochaoHTML5.onInput(function (input) {
+    if (!input.pressed) return
+    if (input.code === 'Space' || input.code === 'Enter' || input.code.indexOf('Arrow') === 0) bump()
+    if (input.code === 'Escape') window.XiaochaoHTML5.quit()
+  })
   window.addEventListener('keydown', function (event) {
     if (event.key === ' ' || event.key === 'Enter' || event.key.indexOf('Arrow') === 0) { event.preventDefault(); bump() }
     if (event.key === 'Escape') window.XiaochaoHTML5.quit()

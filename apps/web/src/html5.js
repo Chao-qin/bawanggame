@@ -60,7 +60,7 @@ export function writeHtml5Save(storage, file, value) {
   } catch { return false }
 }
 
-const TYPES = new Set(['ready', 'save-read', 'save-write', 'quit'])
+const TYPES = new Set(['ready', 'save-read', 'save-write', 'quit', 'physical-input', 'physical-release'])
 
 export function readHtml5Message(data) {
   if (!data || data.source !== HTML5_BRIDGE_SOURCE || !TYPES.has(data.type)) return null

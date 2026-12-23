@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { html5FileUrl, html5IsIsolatedOrigin, html5Sandbox, html5SaveKey, readHtml5Message, readHtml5Save, writeHtml5Save } from './html5.js'
 import { exportHtml5Save, importHtml5Save, listHtml5Saves, removeHtml5Saves } from './runtime/html5-saves.js'
 
@@ -13,6 +15,35 @@ function memoryStorage() {
     removeItem: (key) => data.delete(key),
   }
 }
+
+test('game bridge restores falsy saves only from its parent', () => {
+  let receive
+  const parent = { postMessage() {} }
+  const window = { parent, addEventListener: (name, handler) => { if (name === 'message') receive = handler } }
+  runInNewContext(readFileSync(new URL('../../../games/html5/bridge.js', import.meta.url), 'utf8'), { window })
+  const saves = []
+  window.XiaochaoHTML5.ready((save) => saves.push(save))
+  receive({ source: {}, data: { source: 'xiaochao-app', type: 'save-data', payload: 123 } })
+  for (const payload of [false, 0, '', null]) receive({ source: parent, data: { source: 'xiaochao-app', type: 'save-data', payload } })
+  assert.deepEqual(saves, [false, 0, '', null])
+})
+
+test('game bridge accepts mapped input only from the parent and unsubscribes', () => {
+  let receive
+  const parent = { postMessage() {} }
+  const window = { parent, addEventListener: (name, handler) => { if (name === 'message') receive = handler } }
+  runInNewContext(readFileSync(new URL('../../../games/html5/bridge.js', import.meta.url), 'utf8'), { window })
+  const received = []
+  const unsubscribe = window.XiaochaoHTML5.onInput((input) => received.push([input.code, input.pressed]))
+  const event = (source, payload) => receive({ source, data: { source: 'xiaochao-app', type: 'input', payload } })
+  event({}, { code: 'ArrowUp', pressed: true })
+  event(parent, { code: 'ArrowUp', pressed: true })
+  event(parent, { code: 'ArrowUp', pressed: false })
+  event(parent, { code: 'ArrowUp', pressed: 'true' })
+  unsubscribe()
+  event(parent, { code: 'ArrowUp', pressed: true })
+  assert.deepEqual(received, [['ArrowUp', true], ['ArrowUp', false]])
+})
 
 test('HTML5 frames stay inside the catalogue folder', () => {
   assert.equal(html5FileUrl('demo/index.html'), '/html5-games/demo/index.html')

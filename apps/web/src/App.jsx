@@ -1489,7 +1489,7 @@ export default function App() {
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={pageLoading}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={pageLoading}><DownloadsPage /></Suspense></SubPage>}
     {netplayPage && <SubPage title="联机大厅" onBack={closeSubPage}><Suspense fallback={pageLoading}><NetplayPage onOpenGames={() => navigate('/library/j2me', { replace: true })} /></Suspense></SubPage>}
-    {flashRoomPage && <SubPage title="Flash 共享" onBack={closeSubPage}><Suspense fallback={pageLoading}><FlashNetplayPage key={location.key} invite={query.get('room') || ''} onOpenGames={() => navigate('/library/flash')} /></Suspense></SubPage>}
+    {flashRoomPage && <SubPage title="游戏共享" onBack={closeSubPage}><Suspense fallback={pageLoading}><FlashNetplayPage key={location.key} invite={query.get('room') || ''} onOpenGames={() => navigate('/library/flash')} /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}
