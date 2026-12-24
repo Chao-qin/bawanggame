@@ -7,7 +7,7 @@ import { add as addRom, list as listLocalRoms } from './localRoms.js'
 
 export const BACKUP_FORMAT = 'xiaochao.local-games'
 export const BACKUP_VERSION = 1
-const MAX_JSON_BYTES = 256 * 1024 * 1024
+export const MAX_BACKUP_JSON_BYTES = 256 * 1024 * 1024
 
 function bytesToBase64(bytes) {
   let binary = ''
@@ -30,7 +30,7 @@ async function blobToBase64(blob) {
 }
 
 /** The installed games of one library tab, as the text of a backup file. */
-export async function exportGames(kind, { localJars = globalThis.LocalJars, listFlash = listLocalFlash, listRoms = listLocalRoms } = {}) {
+export async function exportGames(kind, { localJars = globalThis.LocalJars, listFlash = listLocalFlash, listRoms = listLocalRoms, system = '' } = {}) {
   if (kind === 'j2me') {
     if (!localJars || typeof localJars.list !== 'function') throw new Error('本机存储不可用')
     const records = await localJars.list()
@@ -69,6 +69,7 @@ export async function exportGames(kind, { localJars = globalThis.LocalJars, list
     const games = []
     for (const record of records || []) {
       if (!record?.data || !(record.data instanceof Blob)) continue
+      if (system && record.system !== system) continue
       games.push({
         file: record.id,
         filename: record.filename || '',
@@ -92,15 +93,24 @@ export async function exportGames(kind, { localJars = globalThis.LocalJars, list
   throw new Error('这个分类没有本机游戏')
 }
 
-/** Reads a backup and installs what is missing; a game already installed counts as a duplicate, not a failure. */
-export async function importGames(kind, text, { localJars = globalThis.LocalJars, addFlashGame = addFlash, addRomGame = addRom } = {}) {
-  if (String(text || '').length > MAX_JSON_BYTES) throw new Error('备份文件过大')
+/** Parse and size-check one backup text with a single JSON.parse; callers can preflight file.size first. */
+export function parseGamesBackup(text) {
+  const raw = String(text || '')
+  if (raw.length > MAX_BACKUP_JSON_BYTES) throw new Error('备份文件过大')
   let backup
   try {
-    backup = JSON.parse(String(text || ''))
+    backup = JSON.parse(raw)
   } catch {
     throw new Error('不是小潮霸王的游戏备份')
   }
+  if (!backup || backup.format !== BACKUP_FORMAT || backup.version !== BACKUP_VERSION || !Array.isArray(backup.games)) {
+    throw new Error('不是小潮霸王的游戏备份')
+  }
+  return backup
+}
+
+/** Install the valid entries of a parsed backup; one bad game never stops the entries after it. */
+export async function restoreGamesBackup(kind, backup, { localJars = globalThis.LocalJars, addFlashGame = addFlash, addRomGame = addRom } = {}) {
   if (!backup || backup.format !== BACKUP_FORMAT || backup.version !== BACKUP_VERSION || backup.kind !== kind || !Array.isArray(backup.games)) {
     throw new Error('这个备份不属于当前分类')
   }
@@ -108,7 +118,9 @@ export async function importGames(kind, text, { localJars = globalThis.LocalJars
   let duplicates = 0
   const failed = []
   for (const game of backup.games) {
+    const label = String(game?.name || game?.file || '?')
     try {
+      if (!game || typeof game !== 'object' || Array.isArray(game)) throw new Error('游戏数据已损坏')
       const bytes = base64ToBytes(game.data)
       if (!bytes.length) throw new Error('空文件')
       const name = String(game.name || game.file || 'game')
@@ -149,10 +161,17 @@ export async function importGames(kind, text, { localJars = globalThis.LocalJars
       added += 1
     } catch (error) {
       if (error?.code === 'already_exists' || error?.code === 'already_installed' || /已安装过/.test(error?.message || '')) duplicates += 1
-      else failed.push(`${game.name || game.file || '?'}：${error?.message || '导入失败'}`)
+      else failed.push(`${label}：${error?.message || '导入失败'}`)
     }
   }
   return { added, duplicates, failed, total: backup.games.length }
+}
+
+/** Reads a backup and installs what is missing; a game already installed counts as a duplicate, not a failure. */
+export async function importGames(kind, text, options = {}) {
+  const backup = parseGamesBackup(text)
+  if (backup.kind !== kind) throw new Error('这个备份不属于当前分类')
+  return restoreGamesBackup(kind, backup, options)
 }
 
 export function backupFileName(kind, at = Date.now()) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { BACKUP_FORMAT } from './local-backup.js'
+import { BACKUP_FORMAT, MAX_BACKUP_JSON_BYTES } from './local-backup.js'
 import { fileExtension, formatImportReport, importGameFiles, importKindForFile, UNIFIED_IMPORT_ACCEPT } from './unified-import.js'
 
 const file = (name) => ({ name })
@@ -60,7 +60,7 @@ test('a JSON backup is restored for the kind it names, even from another tab', a
   const text = JSON.stringify({ format: BACKUP_FORMAT, version: 1, kind: 'libretro', games: [{ filename: 'a.nes' }] })
   const backup = { name: 'games.json', text: async () => text }
   const report = await importGameFiles([backup], {
-    importBackup: async (kind, content) => { calls.push([kind, content === text]); return { added: 1, duplicates: 0, failed: [], total: 1 } },
+    importBackup: async (kind, parsed) => { calls.push([kind, parsed.kind === 'libretro' && parsed.games.length === 1]); return { added: 1, duplicates: 0, failed: [], total: 1 } },
   })
   assert.deepEqual(calls, [['libretro', true]])
   assert.equal(report.added, 1)
@@ -87,4 +87,30 @@ test('a backup with some bad entries counts them as failures', async () => {
   assert.equal(report.added, 1)
   assert.equal(report.byKind.flash.failed, 1)
   assert.equal(report.failed.length, 1)
+})
+
+
+test('a backup larger than the limit is rejected before it is read or parsed', async () => {
+  let read = false
+  const report = await importGameFiles([{
+    name: 'huge.json', size: MAX_BACKUP_JSON_BYTES + 1,
+    text: async () => { read = true; return '{}' },
+  }])
+  assert.equal(read, false)
+  assert.equal(report.failed.length, 1)
+  assert.equal(report.failed[0].reason, '备份文件过大')
+  assert.equal(formatImportReport(report), '导入失败：huge.json：备份文件过大')
+  const oversizedText = await importGameFiles([{ name: 'huge.json', text: async () => ' '.repeat(MAX_BACKUP_JSON_BYTES + 1) }])
+  assert.equal(oversizedText.failed[0].reason, '备份文件过大')
+})
+
+test('reader-facing errors keep Chinese messages and replace developer errors with the import fallback', async () => {
+  const report = await importGameFiles([file('broken.jar'), file('broken.nes')], {
+    addJar: async () => { throw new Error('not a zip') },
+    addRom: async () => { throw new Error('文件不是有效的 ROM') },
+  })
+  assert.deepEqual(report.failed, [
+    { name: 'broken.jar', reason: '文件损坏，或本机存储不可用' },
+    { name: 'broken.nes', reason: '文件不是有效的 ROM' },
+  ])
 })
