@@ -3,6 +3,7 @@
 // way back: one JSON holding the games themselves; the user can keep it anywhere and restore it after a reinstall.
 // Save slots are not games: Java slots have their own export in the emulator and the unified 存档 page has the rest.
 import { add as addFlash, list as listLocalFlash } from './localFlash.js'
+import { add as addRom, list as listLocalRoms } from './localRoms.js'
 
 export const BACKUP_FORMAT = 'xiaochao.local-games'
 export const BACKUP_VERSION = 1
@@ -29,7 +30,7 @@ async function blobToBase64(blob) {
 }
 
 /** The installed games of one library tab, as the text of a backup file. */
-export async function exportGames(kind, { localJars = globalThis.LocalJars, listFlash = listLocalFlash } = {}) {
+export async function exportGames(kind, { localJars = globalThis.LocalJars, listFlash = listLocalFlash, listRoms = listLocalRoms } = {}) {
   if (kind === 'j2me') {
     if (!localJars || typeof localJars.list !== 'function') throw new Error('本机存储不可用')
     const records = await localJars.list()
@@ -63,11 +64,36 @@ export async function exportGames(kind, { localJars = globalThis.LocalJars, list
     }
     return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, kind, at: Date.now(), games })
   }
+  if (kind === 'libretro') {
+    const { records } = await listRoms()
+    const games = []
+    for (const record of records || []) {
+      if (!record?.data || !(record.data instanceof Blob)) continue
+      games.push({
+        file: record.id,
+        filename: record.filename || '',
+        name: record.name || '',
+        developer: record.developer || '',
+        description: record.description || '',
+        license: record.license || '',
+        source: record.source,
+        sourceUrl: record.sourceUrl || '',
+        slug: record.slug || '',
+        storeFile: record.storeFile || '',
+        coverUrl: record.coverUrl || '',
+        dedupeKey: record.dedupeKey,
+        sha256: record.sha256 || '',
+        system: record.system || '',
+        data: await blobToBase64(record.data),
+      })
+    }
+    return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, kind, at: Date.now(), games })
+  }
   throw new Error('这个分类没有本机游戏')
 }
 
 /** Reads a backup and installs what is missing; a game already installed counts as a duplicate, not a failure. */
-export async function importGames(kind, text, { localJars = globalThis.LocalJars, addFlashGame = addFlash } = {}) {
+export async function importGames(kind, text, { localJars = globalThis.LocalJars, addFlashGame = addFlash, addRomGame = addRom } = {}) {
   if (String(text || '').length > MAX_JSON_BYTES) throw new Error('备份文件过大')
   let backup
   try {
@@ -91,7 +117,7 @@ export async function importGames(kind, text, { localJars = globalThis.LocalJars
         const file = String(game.file || name)
         const typed = file.toLowerCase().endsWith('.jar') ? file : `${file}.jar`
         await localJars.add(new File([bytes], typed, { type: 'application/java-archive' }))
-      } else {
+      } else if (kind === 'flash') {
         await addFlashGame({
           name,
           description: game.description || '',
@@ -99,6 +125,25 @@ export async function importGames(kind, text, { localJars = globalThis.LocalJars
           sourceUrl: game.sourceUrl || '',
           blob: new File([bytes], String(game.file || `${name}.swf`), { type: 'application/x-shockwave-flash' }),
           dedupeKey: game.dedupeKey || `backup:${game.file || name}`,
+        })
+      } else {
+        const filename = String(game.filename || '').trim()
+        if (!filename) throw new Error('ROM 备份缺少文件名')
+        if (typeof addRomGame !== 'function') throw new Error('本机存储不可用')
+        await addRomGame({
+          name,
+          filename,
+          developer: game.developer || '',
+          description: game.description || '',
+          license: game.license || '',
+          source: ['file', 'homebrew'].includes(game.source) ? game.source : 'file',
+          sourceUrl: game.sourceUrl || '',
+          slug: game.slug || '',
+          storeFile: game.storeFile || '',
+          coverUrl: game.coverUrl || '',
+          blob: new File([bytes], filename.split('/').pop() || filename, { type: 'application/octet-stream' }),
+          dedupeKey: game.dedupeKey || `backup:${game.file || filename}`,
+          sha256: game.sha256 || undefined,
         })
       }
       added += 1

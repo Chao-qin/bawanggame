@@ -29,7 +29,7 @@ pnpm build
 pnpm start
 ```
 
-Open http://localhost:8080. Put local JAR files into `games/jar/` or add them from the React lobby; browser-added games are stored locally.
+Open http://localhost:8080. Put local JAR files into `games/jar/` or add them from the React lobby; browser-added games are stored locally. `games/jar/` is gitignored, so a new Git worktree starts with an empty directory: copy the JARs there or start the server with `JARS_DIR=/path/to/games/jar` to reuse an existing folder. Bundled Flash games live in `games/flash/` and are staged into `public/flash/` by both dev and build.
 
 ### React Native mobile host
 
