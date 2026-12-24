@@ -37,10 +37,14 @@ const initReplacement = `    initGameCore(js, wasm, thread) {
         script.src = URL.createObjectURL(new Blob([js], { type: "application/javascript" }));`
 const startAnchor = '            this.Module.resumeMainLoop();'
 const startReplacement = '            if (window.__XIAOCHAO_MANUAL_LOOP__ && this.Module.__xiaochao) { this.Module.__xiaochao.pause(); this.paused = true; } else this.Module.resumeMainLoop();'
-if (!emulatorSource.includes(initAnchor) || !emulatorSource.includes(startAnchor)) {
+// A local ROM is handed in as a parent-owned blob URL and reused when the runner reloads (frame-sync start/epoch). Keep
+// that URL alive for the whole player lifetime; the parent revokes it when the game unmounts.
+const revokeAnchor = '                    if (path.startsWith("blob:")) URL.revokeObjectURL(path);'
+const revokeReplacement = '                    if (path.startsWith("blob:") && path !== this.config.gameUrl) URL.revokeObjectURL(path);'
+if (!emulatorSource.includes(initAnchor) || !emulatorSource.includes(startAnchor) || !emulatorSource.includes(revokeAnchor)) {
   throw new Error('EmulatorJS frontend shape changed; update scripts/stage-emulatorjs.mjs frame-sync hook')
 }
-emulatorSource = emulatorSource.replace(initAnchor, initReplacement).replace(startAnchor, startReplacement)
+emulatorSource = emulatorSource.replace(initAnchor, initReplacement).replace(startAnchor, startReplacement).replace(revokeAnchor, revokeReplacement)
 await writeFile(emulatorPath, emulatorSource)
 
 // Frame-sync rooms must boot with blank cartridge RAM: never mount the device's persistent IDBFS save directory.
