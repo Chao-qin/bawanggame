@@ -174,7 +174,12 @@
 }
 
 body {
-  background: var(--ui-background);
+  /* Full-viewport atmosphere: two theme-tinted glows stay seamless even when the V2 shell caps its width. */
+  background-color: var(--ui-background);
+  background-image:
+    radial-gradient(120% 80% at 100% 0%, var(--ui-bg-glow-a), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, var(--ui-bg-glow-b), transparent 55%);
+  background-repeat: no-repeat;
   color: var(--ui-text);
 }
 /* 应用界面不是文档：长按不选字、不弹系统菜单；输入控件保留选择和粘贴。JS 兜底见 selection-guard.js。
