@@ -3,11 +3,32 @@
 // way back: one JSON holding the games themselves; the user can keep it anywhere and restore it after a reinstall.
 // Save slots are not games: Java slots have their own export in the emulator and the unified 存档 page has the rest.
 import { add as addFlash, list as listLocalFlash } from './localFlash.js'
+import { explain } from './readable.js'
 import { add as addRom, list as listLocalRoms } from './localRoms.js'
 
 export const BACKUP_FORMAT = 'xiaochao.local-games'
 export const BACKUP_VERSION = 1
 export const MAX_BACKUP_JSON_BYTES = 256 * 1024 * 1024
+
+function backupTooLarge(maxBytes) {
+  return new Error(`备份文件过大（超过 ${Math.max(1, Math.round(maxBytes / 1024 / 1024))} MB），请减少本机游戏后分批备份`)
+}
+
+// Base64 expands each blob to 4/3 its size; 4096 bytes per entry covers the metadata the JSON format adds.
+function assertBackupFits(records, maxBytes) {
+  let total = 1024
+  for (const record of records) {
+    if (!record || (!record.data && record.file === undefined)) continue
+    if (record.data instanceof Blob) total += 4096 + 4 * Math.ceil(record.data.size / 3)
+    else total += 4096
+    if (Number.isFinite(maxBytes) && total > maxBytes) throw backupTooLarge(maxBytes)
+  }
+  return total
+}
+
+function reasonOf(error, fallback) {
+  try { return explain(error, fallback, 'restore') } catch { return fallback }
+}
 
 function bytesToBase64(bytes) {
   let binary = ''
@@ -29,11 +50,18 @@ async function blobToBase64(blob) {
   return bytesToBase64(new Uint8Array(await blob.arrayBuffer()))
 }
 
+function serializeBackup(kind, games, maxBytes) {
+  const text = JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, kind, at: Date.now(), games })
+  if (Number.isFinite(maxBytes) && text.length > maxBytes) throw backupTooLarge(maxBytes)
+  return text
+}
+
 /** The installed games of one library tab, as the text of a backup file. */
-export async function exportGames(kind, { localJars = globalThis.LocalJars, listFlash = listLocalFlash, listRoms = listLocalRoms, system = '' } = {}) {
+export async function exportGames(kind, { localJars = globalThis.LocalJars, listFlash = listLocalFlash, listRoms = listLocalRoms, system = '', maxBytes = MAX_BACKUP_JSON_BYTES } = {}) {
   if (kind === 'j2me') {
     if (!localJars || typeof localJars.list !== 'function') throw new Error('本机存储不可用')
-    const records = await localJars.list()
+    const records = (await localJars.list()) || []
+    assertBackupFits(records, maxBytes)
     const games = []
     for (const record of records || []) {
       if (!record?.file || !(record.data instanceof Blob)) continue
@@ -46,10 +74,11 @@ export async function exportGames(kind, { localJars = globalThis.LocalJars, list
         data: await blobToBase64(record.data),
       })
     }
-    return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, kind, at: Date.now(), games })
+    return serializeBackup(kind, games, maxBytes)
   }
   if (kind === 'flash') {
     const { records } = await listFlash()
+    assertBackupFits(records || [], maxBytes)
     const games = []
     for (const record of records || []) {
       games.push({
@@ -62,14 +91,15 @@ export async function exportGames(kind, { localJars = globalThis.LocalJars, list
         data: await blobToBase64(record.data),
       })
     }
-    return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, kind, at: Date.now(), games })
+    return serializeBackup(kind, games, maxBytes)
   }
   if (kind === 'libretro') {
     const { records } = await listRoms()
+    const scoped = (records || []).filter((record) => !system || record.system === system)
+    assertBackupFits(scoped, maxBytes)
     const games = []
-    for (const record of records || []) {
+    for (const record of scoped) {
       if (!record?.data || !(record.data instanceof Blob)) continue
-      if (system && record.system !== system) continue
       games.push({
         file: record.id,
         filename: record.filename || '',
@@ -88,7 +118,7 @@ export async function exportGames(kind, { localJars = globalThis.LocalJars, list
         data: await blobToBase64(record.data),
       })
     }
-    return JSON.stringify({ format: BACKUP_FORMAT, version: BACKUP_VERSION, kind, at: Date.now(), games })
+    return serializeBackup(kind, games, maxBytes)
   }
   throw new Error('这个分类没有本机游戏')
 }
@@ -161,7 +191,7 @@ export async function restoreGamesBackup(kind, backup, { localJars = globalThis.
       added += 1
     } catch (error) {
       if (error?.code === 'already_exists' || error?.code === 'already_installed' || /已安装过/.test(error?.message || '')) duplicates += 1
-      else failed.push(`${label}：${error?.message || '导入失败'}`)
+      else failed.push(`${label}：${reasonOf(error, '导入失败')}`)
     }
   }
   return { added, duplicates, failed, total: backup.games.length }
