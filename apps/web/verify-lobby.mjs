@@ -154,12 +154,12 @@ try {
   // --- Tab-level lobby + live public directory from external rooms ---
   const btHost = externalSocket('/__bt?mode=create&room=match-open&name=MatchHost&net=auto')
   await btHost.next((message) => message.t === 'hi')
-  const streamHost = externalSocket('/__play?mode=create&name=StreamHost', [{ t: 'auth', pass: '', gameId: 'demo.swf' }])
+  const streamHost = externalSocket('/__play?mode=create&name=StreamHost', [{ t: 'auth', pass: '', gameId: 'gold-miner.swf' }])
   const streamHi = await streamHost.next((message) => message.t === 'hi')
   const streamCode = String(streamHi.room)
 
   await navigate('#/netplay')
-  await waitFor(`document.querySelector('.netplayLobby') && document.querySelector('.netplayLive')?.textContent.includes('实时更新')`, 'the live lobby tab', 200)
+  await waitFor(`document.querySelector('.netplayLobby') && document.querySelector('.nlLive')?.textContent.includes('实时更新')`, 'the live lobby tab', 200)
   const navState = await evaluate(`(() => {
     const nav = document.querySelector('.bplusNav')
     const items = nav ? [...nav.querySelectorAll('.bplusNavItem:not(.bplusNavExtra)')].map((node) => ({ label: node.getAttribute('aria-label'), active: node.classList.contains('isActive') })) : []
@@ -167,88 +167,82 @@ try {
   })()`)
   check('lobby-is-top-level-nav-tab', navState.items === 6 && navState.active === '联机大厅' && !navState.subPage && !navState.hasSubpage, navState)
 
-  await waitFor(`document.querySelectorAll('.netplayRoom').length >= 2`, 'public rooms from /__lobby', 200)
-  const roomCards = await evaluate(`[...document.querySelectorAll('.netplayRoom')].map((node) => node.textContent.replace(/\\s+/g, ' ').trim())`)
-  check('lobby-lists-open-public-rooms', roomCards.some((text) => text.includes('match-open') && text.includes('MatchHost')) && roomCards.some((text) => text.includes(streamCode) && text.includes('demo')), roomCards)
+  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 1`, 'the shared-control room from /__lobby', 200)
+  const roomCards = await evaluate(`[...document.querySelectorAll('.nlRoomCard')].map((node) => node.textContent.replace(/\\s+/g, ' ').trim())`)
+  const lobbyCopy = await evaluate(`document.querySelector('.netplayLobby')?.textContent || ''`)
+  check('lobby-lists-shared-control-rooms-only', roomCards.some((text) => text.includes(streamCode) && text.includes('黄金矿工')) && !roomCards.some((text) => text.includes('match-open')) && !/蓝牙|共享控制/.test(lobbyCopy), roomCards)
   await shot('lobby-desktop')
 
-  // Search and clear, then mode filter.
-  await setInput('.netplayRoomSearch input', '不存在zzz')
-  await waitFor(`document.querySelector('.netplayEmptyNote')`, 'empty search note', 100)
-  check('lobby-search-empty-and-clear', await evaluate(`(() => {
-    const note = document.querySelector('.netplayEmptyNote')
-    const clear = note?.querySelector('.netplayTextButton')
-    if (!clear) return false
-    clear.click()
-    return true
-  })()`), undefined)
-  await waitFor(`document.querySelectorAll('.netplayRoom').length >= 2`, 'rooms after clearing search', 100)
-  await evaluate(`[...document.querySelectorAll('.netplayFilter .uiChip')].find((node) => node.textContent.includes('共享控制'))?.click(); true`)
-  await waitFor(`document.querySelectorAll('.netplayRoom').length === 1 && document.querySelector('.netplayRoom')?.textContent.includes(${JSON.stringify(streamCode)})`, 'the shared room filter', 100)
-  await evaluate(`[...document.querySelectorAll('.netplayFilter .uiChip')].find((node) => node.textContent.startsWith('全部'))?.click(); true`)
-  await waitFor(`document.querySelectorAll('.netplayRoom').length >= 2`, 'all rooms restored', 100)
-  const sortState = await evaluate(`(() => {
-    const chips = [...document.querySelectorAll('.netplaySort .uiChip')]
-    const labels = chips.map((node) => node.textContent.trim())
-    chips.find((node) => node.textContent.trim() === '最新')?.click()
-    return labels
-  })()`)
-  check('lobby-sort-controls', sortState.includes('推荐') && sortState.includes('最新') && sortState.includes('空位多'), sortState)
+  // Search games/rooms; no result state and clearing restore the shelf.
+  await setInput('.nlSearchBox input', '不存在zzz')
+  await waitFor(`document.querySelector('.nlSearchEmpty')`, 'empty search state', 100)
+  await evaluate(`[...document.querySelectorAll('.nlSearchEmpty button')].find((node) => node.textContent.includes('清空搜索'))?.click(); true`)
+  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 1 && document.querySelectorAll('.nlGameCard').length >= 1`, 'rooms and games after clearing search', 100)
+  await setInput('.nlSearchBox input', '黄金')
+  await waitFor(`document.querySelectorAll('.nlResultRow').length === 1 && document.querySelector('.nlResultRow')?.textContent.includes('黄金矿工')`, 'game search result row', 100)
+  const searchState = await evaluate(`({ rooms: document.querySelectorAll('.nlRoomCard').length, rows: document.querySelectorAll('.nlResultRow').length, shelf: document.querySelectorAll('.nlGameCard').length })`)
+  check('lobby-search-games-and-rooms', searchState.rooms === 1 && searchState.rows === 1 && searchState.shelf === 0, searchState)
+  await evaluate(`document.querySelector('.nlSearchClear')?.click(); true`)
+  await waitFor(`document.querySelectorAll('.nlGameCard').length >= 3`, 'the horizontal game shelf restored', 100)
 
-  // Stream quick match opens the join page with the code prefilled.
-  await evaluate(`[...document.querySelectorAll('[aria-label="匹配模式"] .uiChip')].find((node) => node.textContent.trim() === '共享控制')?.click(); true`)
-  await setInput('.netplayMatchQuery input', 'demo')
-  await waitFor(`document.querySelector('.netplayMatchPreview')?.textContent.includes(${JSON.stringify(streamCode)})`, 'stream match preview', 100)
-  await clickButton('快速匹配')
-  await waitFor(`location.hash.startsWith('#/flash-room') && location.hash.includes(${JSON.stringify(streamCode)})`, 'stream match opens the join page', 100)
-  await waitFor(`document.querySelector('.settingsPage input[placeholder="六位房间号"]')?.value === ${JSON.stringify(streamCode)}`, 'the matched room code prefilled', 100)
-  const flashPrefill = await evaluate(`document.querySelector('.settingsPage input[placeholder="六位房间号"]')?.value || ''`)
-  check('lobby-match-stream-opens-room', flashPrefill === streamCode, flashPrefill)
+  // Platform tab filters the horizontal shelf, not the live room list.
+  const platformTabs = await evaluate(`[...document.querySelectorAll('.nlTabs .uiChip')].map((node) => node.textContent.trim())`)
+  await evaluate(`[...document.querySelectorAll('.nlTabs .uiChip')].find((node) => node.textContent.trim() === 'FLASH')?.click(); true`)
+  await waitFor(`document.querySelectorAll('.nlGameCard').length >= 3 && [...document.querySelectorAll('.nlGameCard')].every((node) => node.textContent.includes('FLASH'))`, 'the FLASH platform shelf', 100)
+  check('lobby-platform-tabs', platformTabs.includes('全部') && platformTabs.includes('FLASH') && await evaluate(`document.querySelectorAll('.nlRoomCard').length === 1`), platformTabs)
+  await evaluate(`[...document.querySelectorAll('.nlTabs .uiChip')].find((node) => node.textContent.trim() === '全部')?.click(); true`)
+  await waitFor(`document.querySelectorAll('.nlGameCard').length >= 3`, 'all games restored', 100)
 
-  // Java quick match joins the open public room and shows its seats.
+  // Room card join opens the existing shared-room join page prefilled with the code.
+  await evaluate(`document.querySelector('.nlRoomCard .nlJoin')?.click(); true`)
+  await waitFor(`location.hash.startsWith('#/flash-room') && location.hash.includes(${JSON.stringify(streamCode)})`, 'room join opens /flash-room', 100)
+  await waitFor(`document.querySelector('.settingsPage input[placeholder="六位房间号"]')?.value === ${JSON.stringify(streamCode)}`, 'the room code prefilled', 100)
+  check('lobby-room-join-opens-shared-room', await evaluate(`document.querySelector('.settingsPage input[placeholder="六位房间号"]')?.value === ${JSON.stringify(streamCode)}`), streamCode)
+
+  // Game detail sheet lists its live room and can open the shared join flow.
   await navigate('#/netplay')
-  await waitFor(`document.querySelectorAll('.netplayRoom').length >= 2`, 'lobby rooms after returning', 200)
-  await evaluate(`[...document.querySelectorAll('[aria-label="匹配模式"] .uiChip')].find((node) => node.textContent.trim() === 'Java 蓝牙')?.click(); true`)
-  await setInput('.netplayMatchQuery input', 'match-open')
-  await clickButton('快速匹配')
-  await waitFor(`document.querySelector('.netplayReadyCard')?.textContent.includes('match-open')`, 'java match ready room', 150)
-  const matched = await evaluate(`(() => {
-    const card = document.querySelector('.netplayReadyCard')
-    const seats = [...card.querySelectorAll('.netplaySeat')]
-    return { title: card.textContent, occupied: seats.filter((node) => !node.classList.contains('isEmpty')).length, me: seats.filter((node) => node.classList.contains('isMe')).length,
-      names: seats.filter((node) => !node.classList.contains('isEmpty')).map((node) => node.querySelector('b')?.textContent), notice: document.querySelector('.netplayMatchNotice')?.textContent || '' }
-  })()`)
-  check('lobby-quick-match-joins-java-room', matched.occupied === 2 && matched.me === 1 && matched.names.includes('MatchHost') && matched.notice.includes('匹配成功'), matched)
-  await shot('lobby-matching')
+  await waitFor(`document.querySelectorAll('.nlGameCard').length >= 3`, 'lobby games after returning', 200)
+  await evaluate(`[...document.querySelectorAll('.nlGameCard')].find((node) => node.textContent.includes('黄金矿工'))?.click(); true`)
+  await waitFor(`document.querySelector('.optionSheet .nlGameHeroText h3')?.textContent === '黄金矿工'`, 'the game detail sheet', 100)
+  const gameSheet = await evaluate(`({ rooms: document.querySelectorAll('.optionSheet .nlRoomRow').length, create: [...document.querySelectorAll('.optionSheet button')].some((node) => node.textContent.includes('用这个游戏创建房间')) })`)
+  check('lobby-game-sheet-shows-rooms', gameSheet.rooms === 1 && gameSheet.create, gameSheet)
+  await evaluate(`document.querySelector('.optionSheet .nlRoomRow .nlJoin')?.click(); true`)
+  await waitFor(`location.hash.startsWith('#/flash-room') && location.hash.includes(${JSON.stringify(streamCode)})`, 'game sheet join opens /flash-room', 100)
 
-  // Leave it; closing the external room should remove it from the live directory.
-  await clickButton('离开房间')
-  await sleep(300)
+  // Create room sheet: searchable game picker → selected game → start game.
+  await navigate('#/netplay')
+  await waitFor(`document.querySelectorAll('.nlGameCard').length >= 3`, 'lobby games for create flow', 200)
+  await evaluate(`document.querySelector('.nlSearchRow .nlPrimary')?.click(); true`)
+  await waitFor(`document.querySelector('.optionSheet .nlPickSearch input')`, 'the create room game picker', 100)
+  await setInput('.optionSheet .nlPickSearch input', '黄金')
+  await waitFor(`document.querySelectorAll('.optionSheet .nlPickRow').length === 1`, 'the filtered game picker', 100)
+  await evaluate(`document.querySelector('.optionSheet .nlPickRow')?.click(); true`)
+  await waitFor(`document.querySelector('.optionSheet .nlSelectedText b')?.textContent === '黄金矿工'`, 'the selected game summary', 100)
+  const createSheet = await evaluate(`({ hint: document.querySelector('.optionSheet .nlStatusNote')?.textContent || '', start: [...document.querySelectorAll('.optionSheet button')].find((node) => node.textContent.trim() === '开始游戏并创建房间')?.textContent || '' })`)
+  check('lobby-create-sheet-searches-games', createSheet.hint.includes('共享') && createSheet.start === '开始游戏并创建房间', createSheet)
+  await evaluate(`document.querySelector('.optionSheet .nlSheetClose')?.click(); true`)
+  await waitFor(`!document.querySelector('.optionSheet .nlPickRow') && !document.querySelector('.optionSheet .nlSelected')`, 'create sheet closed', 100)
+
+  // Enter room number sheet opens the shared-room join page.
+  await evaluate(`[...document.querySelectorAll('.nlSearchRow button')].find((node) => node.textContent.trim() === '输入房间号')?.click(); true`)
+  await waitFor(`document.querySelector('.optionSheet input.mono')`, 'the room-number sheet', 100)
+  await setInput('.optionSheet input.mono', streamCode)
+  await evaluate(`[...document.querySelectorAll('.optionSheet button')].find((node) => node.textContent.trim() === '查找并加入')?.click(); true`)
+  await waitFor(`location.hash.startsWith('#/flash-room') && location.hash.includes(${JSON.stringify(streamCode)})`, 'room-number sheet opens /flash-room', 100)
+  check('lobby-room-code-opens-shared-room', await evaluate(`location.hash.includes(${JSON.stringify(streamCode)})`), streamCode)
+
+  // Closing the external room removes it and shows the empty state.
   btHost.client.close(); streamHost.client.close()
-  await waitFor(`![...document.querySelectorAll('.netplayRoom')].some((node) => node.textContent.includes('match-open') || node.textContent.includes(${JSON.stringify(streamCode)}))`, 'closed rooms removed from directory', 150)
-
-  // Java quick match with no available room creates a public waiting room that others can find.
-  await setInput('.netplayMatchQuery input', '')
-  await waitFor(`!document.querySelector('.netplayMatchPreview') || document.querySelector('.netplayMatchPreview.is-empty')`, 'the empty-match preview', 100)
-  await clickButton('快速匹配')
-  await waitFor(`document.querySelector('.netplayReadyCard') && document.querySelector('.netplayMatchNotice')?.textContent.includes('已创建并进入公开房间')`, 'auto-created public java room', 150)
-  const createdRoom = await evaluate(`document.querySelector('.netplayReadyCard strong, .netplayReadyCard .uiText--title')?.textContent.replace(/^房间\\s*/, '') || ''`)
-  await waitFor(`[...document.querySelectorAll('.netplayRoom')].some((node) => node.textContent.includes(${JSON.stringify(createdRoom)}) || node.textContent.includes('volk') || node.textContent.includes('lisa'))`, 'created public room in the live list', 150)
-  const createdListed = await evaluate(`(() => {
-    const card = document.querySelector('.netplayReadyCard')
-    const title = card?.textContent || ''
-    const room = [...document.querySelectorAll('.netplayRoom')].find((node) => title.includes(node.querySelector('.netplayRoomTitle b')?.textContent || '\\u0000'))
-    return { title, listed: Boolean(room), seats: card?.querySelectorAll('.netplaySeat').length || 0, isEmpty: card ? Boolean(card.querySelector('.netplaySeat.isMe')) : false }
-  })()`)
-  check('lobby-quick-match-creates-public-waiting-room', createdListed.listed && createdListed.seats === 8 && createdListed.isEmpty, createdListed)
-  await clickButton('离开房间')
-  await sleep(300)
+  await navigate('#/netplay')
+  await waitFor(`document.querySelector('.nlEmpty')?.textContent.includes('现在还没有公开房间')`, 'empty lobby state', 150)
+  const emptyState = await evaluate(`({ empty: document.querySelector('.nlEmpty')?.textContent || '', rooms: document.querySelectorAll('.nlRoomCard').length, games: document.querySelectorAll('.nlGameCard').length })`)
+  check('lobby-empty-state-keeps-game-shelf', emptyState.rooms === 0 && emptyState.games >= 3 && emptyState.empty.includes('创建房间'), emptyState)
 
   // Mobile: the sixth tab still fits with no horizontal overflow.
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
   await navigate('#/netplay')
-  await waitFor(`document.querySelector('.netplayLobby .netplayHero')`, 'the mobile lobby', 150)
+  await waitFor(`document.querySelector('.nlSearchBox')`, 'the mobile lobby', 150)
   await sleep(300)
   const mobileLobby = await evaluate(`(() => {
     const nav = document.querySelector('.bplusNav')

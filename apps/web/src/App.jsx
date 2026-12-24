@@ -1518,7 +1518,7 @@ export default function App() {
           {homePage && <BPlusHome onPlay={startGame} onOpenSaves={() => navigate('/saves')} onOpenLibrary={() => navigate('/library/' + tab)} />}
           {discoverPage && <RefreshablePane onRefresh={() => refresher.current.discover?.() ?? false}><BPlusDiscover initialStore={route.store} localVersion={localVersion} onLocalChange={onLocalChange} refresher={refresher} onPlay={startGame} /></RefreshablePane>}
           {netplayPage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><NetplayPage
-            onOpenGames={() => navigate('/library/j2me', { replace: true })}
+            onPlay={startGame}
             onOpenFlashGames={() => navigate('/library/flash')}
             onOpenClassicGames={() => navigate('/library/nes')}
             onOpenFlashRoom={(room) => navigate('/flash-room' + (room ? `?room=${encodeURIComponent(room)}` : ''))}

@@ -127,3 +127,164 @@ export function lobbyRoomSubtitle(room) {
   }
   return room.net === 'turn' ? 'Java 蓝牙 · TURN 中继' : 'Java 蓝牙 · 各自运行游戏'
 }
+
+/* ---------- Shared-control hub: games, rooms and search ---------- */
+// The lobby only exposes shared-control rooms. The game shelf is built from the games that can use the in-game
+// share panel: bundled/local Flash and the libretro console catalogue.
+export const HUB_PLATFORMS = Object.freeze(['FLASH', 'FC', 'GB', 'GBC', 'GBA'])
+export const HUB_PLATFORM_LABEL = Object.freeze({ all: '全部', FLASH: 'FLASH', FC: 'FC', GB: 'GB', GBC: 'GBC', GBA: 'GBA' })
+const SYSTEM_PLATFORM = Object.freeze({ nes: 'FC', fc: 'FC', gb: 'GB', gbc: 'GBC', gba: 'GBA' })
+const EXTENSION_PLATFORM = Object.freeze({ swf: 'FLASH', nes: 'FC', fds: 'FC', unf: 'FC', gb: 'GB', gbc: 'GBC', gba: 'GBA' })
+
+const roomFile = (value) => String(value || '').split(/[\\/]/).pop().toLowerCase()
+const roomStem = (value) => roomFile(value).replace(/\.[a-z0-9]{1,6}$/i, '')
+
+export function hubPlatformOf(game) {
+  if (!game) return ''
+  if (game.kind === 'flash' || game.platform === 'FLASH') return 'FLASH'
+  if (HUB_PLATFORMS.includes(game.platform)) return game.platform
+  return SYSTEM_PLATFORM[String(game.system || '').toLowerCase()] || ''
+}
+
+/** Whether a room's game identity (usually the host game's file name) belongs to a catalogue game. */
+export function roomGameMatches(roomGame, game) {
+  const target = roomFile(roomGame)
+  if (!target) return false
+  const targetStem = roomStem(target)
+  return [game?.file, game?.name].filter(Boolean).map(roomFile).some((candidate) => (
+    candidate === target || (Boolean(targetStem) && roomStem(candidate) === targetStem)
+  ))
+}
+
+/** The catalogue game behind one room, or a synthetic entry for a host running a game missing from the catalogue. */
+export function hubGameForRoom(room, games = []) {
+  const match = (games || []).find((game) => roomGameMatches(room?.game, game))
+  if (match) return match
+  const name = lobbyRoomGameName(room?.game) || '共享游戏'
+  const ext = roomFile(room?.game).split('.').pop()
+  const platform = EXTENSION_PLATFORM[ext] || ''
+  return {
+    key: `room:${roomFile(room?.game) || name}`,
+    file: room?.game || '',
+    name,
+    platform,
+    desc: '房主共享画面，朋友用自己的键盘操作。',
+    tag: '共享游戏',
+    iconUrl: null,
+    local: false,
+    game: null,
+    synthetic: true,
+  }
+}
+
+/** Build the de-duplicated game shelf from the bundled Flash, local and console catalogues. */
+export function buildHubGames({ flash = [], localFlash = [], libretro = [], localRoms = [] } = {}) {
+  const list = []
+  const seen = new Set()
+  const add = (entry) => {
+    if (!entry.key || seen.has(entry.key)) return
+    seen.add(entry.key)
+    list.push(entry)
+  }
+  const seenFLASH = new Set()
+  const addFlash = (game, local) => {
+    const file = String(game?.file || '')
+    const name = String(game?.name || file).trim()
+    if (!file && !name) return
+    const identity = `${local ? 'local' : 'bundled'}:${file || name}`
+    if (seen.has(identity)) return
+    const nameKey = name.toLocaleLowerCase()
+    if (seenFLASH.has(nameKey)) return
+    seenFLASH.add(nameKey)
+    add({
+      key: identity,
+      file,
+      name,
+      platform: 'FLASH',
+      desc: String(game?.desc || game?.vendor || 'Flash 游戏'),
+      tag: String(game?.vendor || (local ? '本机 Flash' : 'Flash 游戏')),
+      iconUrl: game?.iconUrl || null,
+      local,
+      game,
+    })
+  }
+  for (const game of flash) addFlash(game, false)
+  for (const game of localFlash) addFlash(game, true)
+
+  const addRom = (game, local) => {
+    const platform = hubPlatformOf(game)
+    if (!platform) return
+    const file = String(game?.file || '')
+    const name = String(game?.name || file).trim()
+    if (!file && !name) return
+    const identity = `${local ? 'local' : 'server'}:${platform}:${file || name}`
+    if (seen.has(identity)) return
+    const nameKey = `${platform}:${name.toLocaleLowerCase()}`
+    if (seenFLASH.has(nameKey)) return
+    seenFLASH.add(nameKey)
+    add({
+      key: identity,
+      file,
+      name,
+      platform,
+      desc: String(game?.desc || '经典主机游戏'),
+      tag: String(game?.vendor || '经典主机'),
+      iconUrl: game?.iconUrl || null,
+      local,
+      game,
+    })
+  }
+  for (const game of libretro) addRom(game, false)
+  for (const game of localRoms) addRom(game, true)
+  return list
+}
+
+export function roomsForHubGame(rooms, game) {
+  return (Array.isArray(rooms) ? rooms : []).filter((room) => (!room.mode || room.mode === 'stream') && roomGameMatches(room.game, game))
+}
+
+const searchWords = (query) => String(query || '').toLocaleLowerCase().replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+
+/** Lobby room list filtered by the shared search query (game, platform, host, player or room code). */
+export function filterHubRooms(rooms, games = [], query = '') {
+  const tokens = searchWords(query)
+  const streamRooms = (Array.isArray(rooms) ? rooms : []).filter((room) => !room.mode || room.mode === 'stream')
+  if (!tokens.length) return streamRooms
+  return streamRooms.filter((room) => {
+    const game = hubGameForRoom(room, games)
+    const text = [
+      room.id, room.game, game.name, game.platform, game.desc,
+      ...(room.players || []).map((player) => player?.name || player),
+    ].join(' ').toLocaleLowerCase()
+    return tokens.every((token) => text.includes(token))
+  })
+}
+
+/** Game shelf: platform tabs apply while browsing; typing a query searches every platform and puts live games first. */
+export function filterHubGames(games, rooms = [], { query = '', platform = 'all' } = {}) {
+  const tokens = searchWords(query)
+  const searching = tokens.length > 0
+  const list = (Array.isArray(games) ? games : [])
+    .filter((game) => searching || platform === 'all' || game.platform === platform)
+    .filter((game) => {
+      if (!tokens.length) return true
+      const live = roomsForHubGame(rooms, game)
+      const text = [
+        game.name, game.platform, game.desc, game.tag,
+        ...live.flatMap((room) => [room.id, room.host, ...(room.players || []).map((player) => player?.name || player)]),
+      ].join(' ').toLocaleLowerCase()
+      return tokens.every((token) => text.includes(token))
+    })
+  if (searching) return list
+  return list.sort((a, b) => Number(roomsForHubGame(rooms, b).length > 0) - Number(roomsForHubGame(rooms, a).length > 0))
+}
+
+/** Search inside the create-room game picker; independent of the lobby's platform tab. */
+export function searchHubGameCatalog(games, query = '') {
+  const tokens = searchWords(query)
+  if (!tokens.length) return Array.isArray(games) ? games : []
+  return (Array.isArray(games) ? games : []).filter((game) => {
+    const text = [game.name, game.platform, game.desc, game.tag].join(' ').toLocaleLowerCase()
+    return tokens.every((token) => text.includes(token))
+  })
+}

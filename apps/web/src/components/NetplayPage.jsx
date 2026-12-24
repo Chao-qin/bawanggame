@@ -1,106 +1,93 @@
-import { Button } from 'antd-mobile'
-import { useEffect, useRef, useState } from 'react'
-import { copyText } from '../clipboard.js'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { FLASH_GAMES } from '../flash-games.js'
+import { useLocalFlash, useLocalRoms, useServerGames } from '../lobby-data.js'
 import { prefersReducedMotion } from '../motion.js'
-import { NETPLAY_MODES, NETPLAY_NETS, netplayUrl, readNetplayMessage, roomCode } from '../netplay.js'
 import {
-  bestLobbyMatch, LOBBY_FILTERS, LOBBY_MODE_LABEL, LOBBY_SORTS, LOBBY_SORT_LABEL, lobbyRoomSubtitle, lobbyStats,
-  lobbyUrl, readLobbyMessage, searchLobbyRooms,
+  buildHubGames, filterHubGames, filterHubRooms, HUB_PLATFORMS, HUB_PLATFORM_LABEL, hubGameForRoom,
+  lobbyUrl, readLobbyMessage, roomsForHubGame, searchHubGameCatalog,
 } from '../netplay-lobby.js'
-import { readProfile } from '../profile.js'
-import { markNetplayRoom, readNetplay } from '../netplay-local.js'
-import { Badge } from './Badge.js'
 import { Chip } from './Chip.js'
-import { StateView } from './StateView.js'
-import { SurfaceCard } from './SurfaceCard.js'
-import { Text } from './Text.js'
-import './settings-page.css'
-import './netplay-lobby.css'
+import { Sheet } from './Sheet.jsx'
+import './netplay-page.css'
 
-const MODE_LABEL = { create: '创建房间', join: '加入房间', near: '与附近的人玩' }
-const LOBBY_FILTER_LABEL = { all: '全部', bt: 'Java 蓝牙', stream: '共享控制' }
+const ROOM_CODE = /^[a-z0-9]{6}$/
 
-function savedName() {
-  try { return localStorage.getItem('btname') || '' } catch { return '' }
+function glyphOf(name) {
+  const chars = [...String(name || '').trim()]
+  return chars[0] ? chars[0].toUpperCase() : '游'
 }
 
-function scrollToNode(node) {
-  node?.scrollIntoView?.({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+function Cover({ game, className = '', live = 0 }) {
+  const platform = game?.platform || 'UNKNOWN'
+  return <span className={`nlCover ${className} tone-${platform}`} aria-hidden="true">
+    {game?.iconUrl && <img src={game.iconUrl} alt="" loading="lazy" decoding="async" draggable={false} onError={(event) => {
+      event.currentTarget.style.display = 'none'
+      const glyph = event.currentTarget.nextElementSibling
+      if (glyph) glyph.style.display = 'grid'
+    }} />}
+    <span className="nlCoverGlyph" style={game?.iconUrl ? { display: 'none' } : undefined}>{glyphOf(game?.name)}</span>
+    {platform && <span className="nlCoverPlatform">{platform}</span>}
+    {live > 0 && <span className="nlCoverLive">{live} 房</span>}
+  </span>
 }
 
-function personInitial(name) {
-  const value = String(name || '').trim()
-  return value ? [...value][0].toUpperCase() : '?'
+function SeatDots({ room }) {
+  return <span className="nlSeatDots" aria-hidden="true">
+    {Array.from({ length: Math.max(0, Math.min(4, Number(room.max) || 4)) }, (_, index) => <i key={index} className={index < Number(room.count || 0) ? 'on' : ''} />)}
+  </span>
 }
 
-function RoomCard({ room, onJoin }) {
-  return <article className={`netplayRoom netplayRoom--${room.mode}`} data-room-mode={room.mode}>
-    <header className="netplayRoomHead">
-      <Badge tone={room.mode === 'bt' ? 'accent' : 'info'}>{LOBBY_MODE_LABEL[room.mode]}</Badge>
-      <span className="netplayRoomCount" aria-label={`${room.count} / ${room.max} 人`}>{room.count}/{room.max}</span>
-    </header>
-    <div className="netplayRoomTitle">
-      <b>{room.mode === 'bt' ? room.id : `房间 ${room.id}`}</b>
-      <small>{lobbyRoomSubtitle(room)}</small>
-    </div>
-    <div className="netplayRoomPeople">
-      {room.players.length
-        ? room.players.slice(0, 3).map((player, index) => <span key={`${player.name}-${index}`} className="netplayPerson">
-          {player.role === 'host' && <i aria-hidden="true">房主</i>}{player.name}
-        </span>)
-        : <span className="netplayPerson">{room.count} 人</span>}
-      {room.players.length > 3 && <span className="netplayPerson">+{room.players.length - 3}</span>}
-    </div>
-    <div className="netplayRoomFoot">
-      <span className="netplaySeatDots" aria-hidden="true">
-        {Array.from({ length: room.max }, (_, index) => <i key={index} className={index < room.count ? 'isOn' : ''} />)}
+function RoomCard({ room, game, onOpen, onJoin }) {
+  const players = room.players.length
+    ? room.players.slice(0, 3).map((player, index) => <span key={`${player.name}-${index}`} className="nlPlayerChip">{index === 0 ? <i>房主</i> : null}{player.name}</span>)
+    : <span className="nlPlayerChip">{room.count} 人</span>
+  return <article className="nlRoomCard">
+    <button type="button" className="nlRoomMain" onClick={onOpen} aria-label={`${game.name}，房间 ${room.id}，${room.count}/${room.max} 人`}>
+      <Cover game={game} className="nlRoomCover" />
+      <span className="nlRoomInfo">
+        <span className="nlRoomTitleLine"><h3>{game.name}</h3><span className="nlRoomCode">{room.id}</span></span>
+        <span className="nlRoomSub">{game.platform ? `${game.platform} · ` : ''}房主 {room.players[0]?.name || '房主'} · {room.count >= room.max ? '已满' : `还差 ${room.max - room.count} 人`}</span>
+        <span className="nlRoomPeople"><SeatDots room={room} />{players}{room.players.length > 3 && <span className="nlPlayerChip">+{room.players.length - 3}</span>}</span>
       </span>
-      {room.pending > 0 && <small className="netplayRoomPending">{room.pending} 人待确认</small>}
-      <Button size="small" color="primary" onClick={() => onJoin(room)}>加入</Button>
+    </button>
+    <div className="nlRoomSide">
+      <span className="nlRoomCount">{room.count}/{room.max} 人</span>
+      <button type="button" className="nlJoin" onClick={onJoin}>加入</button>
     </div>
   </article>
 }
 
-/** L1 联机大厅: an overall visual lobby for Java Bluetooth rooms and shared-control rooms. The public room directory
- *  comes from the read-only /__lobby WebSocket; entering a room still uses the existing /__bt and /__play services. */
-export function NetplayPage({ onOpenGames, onOpenFlashGames, onOpenClassicGames, onOpenFlashRoom }) {
+/** 联机大厅: shared-control rooms only. Level 1 browses/searches games and live rooms; creating/joining lives in
+ *  sheets and the existing in-game share panel + /flash-room join page. */
+export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenClassicGames }) {
   const [lobbyStatus, setLobbyStatus] = useState('connecting')
   const [rooms, setRooms] = useState([])
   const [lobbyRetry, setLobbyRetry] = useState(0)
-  const [filter, setFilter] = useState('all')
-  const [search, setSearch] = useState('')
-  const [sort, setSort] = useState('match')
-  const [matchMode, setMatchMode] = useState('all')
-  const [matchQuery, setMatchQuery] = useState('')
-  const [matchNotice, setMatchNotice] = useState(null)
-  const [mode, setMode] = useState('create')
-  const [name, setName] = useState(() => savedName() || readProfile().name)
-  const [createRoom, setCreateRoom] = useState(() => roomCode())
-  const [createPass, setCreatePass] = useState(() => String(Math.floor(Math.random() * 9000) + 1000))
-  const [joinRoom, setJoinRoom] = useState('')
-  const [joinPass, setJoinPass] = useState('')
-  const room = mode === 'create' ? createRoom : joinRoom
-  const pass = mode === 'create' ? createPass : joinPass
-  const [net, setNet] = useState('auto')
-  const [status, setStatus] = useState('idle')
+  const [query, setQuery] = useState('')
+  const [platform, setPlatform] = useState('all')
+  const [sheet, setSheet] = useState(null)
+  const [gameQuery, setGameQuery] = useState('')
+  const [codeInput, setCodeInput] = useState('')
   const [error, setError] = useState('')
-  const [peers, setPeers] = useState({ count: 0, list: [], names: null })
-  const [addr, setAddr] = useState('')
-  const [notice, setNotice] = useState('')
-  const [flashInvite, setFlashInvite] = useState('')
-  const [flashError, setFlashError] = useState('')
-  const actionRef = useRef(null)
-  const socket = useRef(null)
-  const handshake = useRef(0)
-  const active = status === 'ready' || status === 'connecting'
-  const stopHandshake = () => clearTimeout(handshake.current)
+  const shelfRef = useRef(null)
+  const [shelfEdges, setShelfEdges] = useState({ prev: true, next: false })
 
-  // Live public directory. Reconnects with backoff; a manual retry bumps lobbyRetry to start a fresh connection.
+  const serverGames = useServerGames('libretro')
+  const localFlash = useLocalFlash(true)
+  const localRoms = useLocalRoms(true)
+
+  const games = useMemo(() => buildHubGames({
+    flash: FLASH_GAMES,
+    localFlash: localFlash.games,
+    libretro: serverGames.games,
+    localRoms: localRoms.games,
+  }), [localFlash.games, serverGames.games, localRoms.games])
+
+  // Read-only public directory. Reconnects with backoff; a manual retry bumps lobbyRetry to start a fresh socket.
   useEffect(() => {
     let alive = true
     let retry = 0
     let retryTimer = 0
-    let pingTimer = 0
     let ws = null
     const schedule = () => {
       if (!alive) return
@@ -122,20 +109,18 @@ export function NetplayPage({ onOpenGames, onOpenFlashGames, onOpenClassicGames,
         ping = setInterval(() => {
           if (current.readyState === WebSocket.OPEN) current.send(JSON.stringify({ t: 'ping' }))
         }, 25_000)
-        pingTimer = ping
       }
       current.onmessage = (event) => {
         if (!alive || ws !== current) return
         const message = readLobbyMessage(event.data)
         if (!message || message.type !== 'lobby') return
-        setRooms(message.rooms)
+        // Shared control is the only lobby mode; older servers may still include bt rooms, so filter defensively.
+        setRooms(message.rooms.filter((room) => room.mode === 'stream'))
         setLobbyStatus('live')
       }
       current.onerror = () => { try { current.close() } catch {} }
       current.onclose = () => {
         clearInterval(ping)
-        if (pingTimer === ping) pingTimer = 0
-        // A stale socket closing after a newer connection started must not touch the new ping or reconnect.
         if (!alive || ws !== current) return
         ws = null
         schedule()
@@ -145,459 +130,298 @@ export function NetplayPage({ onOpenGames, onOpenFlashGames, onOpenClassicGames,
     return () => {
       alive = false
       clearTimeout(retryTimer)
-      clearInterval(pingTimer)
       try { ws?.close() } catch {}
     }
   }, [lobbyRetry])
 
-  const close = () => {
-    const previous = socket.current
-    socket.current = null
-    previous?.close()
-    stopHandshake()
-    setStatus('idle')
-    setError('')
-    setNotice('')
-    setAddr('')
-    setPeers({ count: 0, list: [], names: null })
-  }
-  useEffect(() => () => {
-    stopHandshake()
-    const previous = socket.current
-    socket.current = null
-    previous?.close()
-  }, [])
+  const searching = Boolean(query.trim())
+  const visibleRooms = useMemo(() => filterHubRooms(rooms, games, query), [rooms, games, query])
+  const visibleGames = useMemo(() => filterHubGames(games, rooms, { query, platform }), [games, rooms, query, platform])
+  const platformTabs = useMemo(() => ['all', ...HUB_PLATFORMS.filter((id) => games.some((game) => game.platform === id))], [games])
+  const pickerGames = useMemo(() => searchHubGameCatalog(games, gameQuery), [games, gameQuery])
+  const noResults = searching && visibleRooms.length === 0 && visibleGames.length === 0
 
-  const openRoomConnection = ({ nextMode, nextRoom, nextPass, nextName, nextNet, successNotice = '已进入房间大厅' }) => {
-    const cleanName = String(nextName || '').trim()
-    if (!cleanName || (nextMode !== 'near' && !String(nextRoom || '').trim())) {
-      setError(!cleanName ? '请填写游戏里的名字。' : '请填写房间名称。')
-      return false
-    }
-    if (cleanName !== name) setName(cleanName)
-    close()
-    setError('')
-    setNotice('')
-    setStatus('connecting')
-    try { localStorage.setItem('btname', cleanName) } catch {}
-    const url = netplayUrl({ mode: nextMode, room: nextMode === 'near' ? '' : String(nextRoom).trim(), pass: nextMode === 'near' ? '' : (nextPass || ''), name: cleanName, net: nextNet, addr })
-    let ws
-    try { ws = new WebSocket(url) } catch (why) { setError(why?.message || '无法连接联机服务'); setStatus('error'); return false }
-    socket.current = ws
-    const fail = (message) => {
-      if (socket.current !== ws) return
-      close()
-      setError(message)
-      setStatus('error')
-    }
-    handshake.current = setTimeout(() => fail('连接超时，请检查网络后重试。'), 12_000)
-    ws.onmessage = (event) => {
-      if (socket.current !== ws) return
-      const message = readNetplayMessage(event.data)
-      if (!message) return
-      if (message.type === 'ready') { stopHandshake(); setAddr(message.addr); setStatus('ready'); setNotice(successNotice); markNetplayRoom(); return }
-      if (message.type === 'peers') { setPeers({ count: message.count, list: message.list, names: message.names || null }); return }
-      if (message.type === 'error') fail(message.message)
-    }
-    ws.onerror = () => fail('联机服务连接失败，请检查网络。')
-    ws.onclose = () => fail('连接已断开，可以重新进入。')
-    return true
+  const updateShelfEdges = () => {
+    const shelf = shelfRef.current
+    if (!shelf) return
+    const max = shelf.scrollWidth - shelf.clientWidth
+    const next = { prev: shelf.scrollLeft <= 2, next: max <= 2 || shelf.scrollLeft >= max - 2 }
+    setShelfEdges((current) => (current.prev === next.prev && current.next === next.next ? current : next))
   }
 
-  const connect = (event) => {
+  useEffect(() => {
+    updateShelfEdges()
+    const shelf = shelfRef.current
+    if (!shelf) return undefined
+    const onScroll = () => updateShelfEdges()
+    shelf.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      shelf.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [visibleGames, searching])
+
+  const scrollShelf = (direction) => {
+    const shelf = shelfRef.current
+    const card = shelf?.querySelector('.nlGameCard')
+    if (!card) return
+    const gap = parseFloat(getComputedStyle(shelf).columnGap) || 12
+    shelf.scrollBy({ left: (card.getBoundingClientRect().width + gap) * 2 * direction, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }
+
+  const openSheet = (next) => {
+    setError('')
+    if (next.type === 'create') setGameQuery('')
+    if (next.type === 'code') setCodeInput('')
+    setSheet(next)
+  }
+  const closeSheet = () => { setSheet(null); setError('') }
+  const enterRoom = (code) => {
+    closeSheet()
+    onOpenFlashRoom?.(code)
+  }
+  const hostGame = (game) => {
+    setSheet(null)
+    setError('')
+    if (game?.game && onPlay) { onPlay(game.game); return }
+    if (game?.platform === 'FLASH') onOpenFlashGames?.()
+    else onOpenClassicGames?.()
+  }
+  const clearFilters = () => {
+    setQuery('')
+    setPlatform('all')
+  }
+
+  const submitCode = (event) => {
     event.preventDefault()
-    if (active) return
-    openRoomConnection({ nextMode: mode, nextRoom: room, nextPass: pass, nextName: name, nextNet: net, successNotice: '已进入房间大厅' })
-  }
-
-  const copyRoom = async () => {
-    try {
-      await copyText(`房间：${room}\n密码：${pass}\n名字：${name}`)
-      setNotice('房间信息已复制')
-    } catch {
-      setNotice('复制失败，请手动记录房间和密码')
-    }
-  }
-
-  const selectGame = () => {
-    if (socket.current && status === 'ready') {
-      const current = socket.current
-      // Retain the lobby seat until the emulator joins, with a short hard expiry.
-      const settings = { mode: mode === 'create' ? 'join' : mode, room, pass, name, expiresAt: Date.now() + 120_000 }
-      try {
-        sessionStorage.setItem('xiaochao.java-room-handoff', JSON.stringify(settings))
-        socket.current = null
-        const finish = () => {
-          clearTimeout(timer)
-          window.removeEventListener('xiaochao:java-room-joined', finish)
-          current.close()
-        }
-        const timer = setTimeout(() => {
-          try { sessionStorage.removeItem('xiaochao.java-room-handoff') } catch {}
-          finish()
-        }, 120_000)
-        window.addEventListener('xiaochao:java-room-joined', finish, { once: true })
-      } catch { close() }
-    }
-    onOpenGames?.()
-  }
-
-  const chooseMode = (nextMode) => {
-    if (active) { setNotice('请先离开当前房间'); return }
-    setMode(nextMode)
-    setError('')
-    setNotice('')
-    requestAnimationFrame(() => scrollToNode(actionRef.current))
-  }
-
-  const openFlashRoom = (code = '') => {
-    if (onOpenFlashRoom) onOpenFlashRoom(code)
-    else setFlashError('当前无法打开共享房间页面。')
-  }
-
-  const joinLobbyRoom = (item) => {
-    if (item.mode === 'stream') { openFlashRoom(item.id); return }
-    if (active) { setNotice('请先离开当前房间'); return }
-    setMode('join')
-    setJoinRoom(item.id)
-    setJoinPass('')
-    setError('')
-    setNotice(`已选择房间「${item.id}」，确认名字后点「加入房间」`)
-    requestAnimationFrame(() => scrollToNode(actionRef.current))
-  }
-
-  const submitFlash = (event) => {
-    event.preventDefault()
-    const code = flashInvite.trim().toLowerCase()
-    if (!/^[a-z0-9]{6}$/.test(code)) {
-      setFlashError('请输入房主发来的六位房间号（字母和数字）。')
+    const code = codeInput.trim().toLowerCase()
+    if (!ROOM_CODE.test(code)) {
+      setError('请输入房主发来的六位房间号（字母和数字）。')
       return
     }
-    setFlashError('')
-    openFlashRoom(code)
+    enterRoom(code)
   }
 
-  const createMatchRoom = () => {
-    if (active) return
-    if (lobbyStatus !== 'live') { setMatchNotice({ tone: 'error', text: '大厅还没连接好，稍后再试。' }); return }
-    const created = roomCode()
-    setMode('create')
-    setCreateRoom(created)
-    setCreatePass('')
-    setError('')
-    setNotice('')
-    setMatchNotice({ tone: 'success', text: `已创建并进入公开房间「${created}」，其他玩家点「快速匹配」就会匹配到这里。` })
-    openRoomConnection({
-      nextMode: 'create', nextRoom: created, nextPass: '', nextName: name.trim() || readProfile().name || '玩家', nextNet: net,
-      successNotice: '公开匹配房间已就绪，等待其他玩家加入',
-    })
-    requestAnimationFrame(() => scrollToNode(actionRef.current))
+  const sheetHead = (kicker, title) => <div className="nlSheetHead">
+    <div>
+      <span className="nlSheetKicker">{kicker}</span>
+      <h2 className="nlSheetTitle">{title}</h2>
+    </div>
+    <button type="button" className="nlSheetClose" onClick={closeSheet} aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+    </button>
+  </div>
+
+  const pickerHTML = () => {
+    if (!pickerGames.length) return <div className="nlPickEmpty">没有找到这个游戏，换个关键词试试。</div>
+    return pickerGames.map((game) => <button key={game.key} type="button" className="nlPickRow" onClick={() => { setError(''); setSheet({ type: 'create', game }) }}>
+      <Cover game={game} className="nlPickCover" />
+      <span className="nlPickText"><b>{game.name}</b><small>{game.platform} · {game.tag}</small></span>
+      <span className="nlPickGo">选择</span>
+    </button>)
   }
 
-  const startMatch = () => {
-    if (active) { setMatchNotice({ tone: 'error', text: '你已经在房间里，请先离开当前房间再快速匹配。' }); return }
-    if (lobbyStatus !== 'live') { setMatchNotice({ tone: 'error', text: '大厅还没连接好，稍后再试。' }); return }
-    setFlashError('')
-    const best = bestLobbyMatch(rooms, { mode: matchMode, query: matchQuery })
-    if (best) {
-      if (best.mode === 'stream') {
-        setMatchNotice({ tone: 'success', text: `匹配到共享房间「${best.id}」（${best.count}/${best.max} 人），正在打开加入页…` })
-        openFlashRoom(best.id)
-        return
-      }
-      setMode('join')
-      setJoinRoom(best.id)
-      setJoinPass('')
-      setError('')
-      setNotice('')
-      setMatchNotice({ tone: 'success', text: `匹配成功：加入「${best.id}」（${best.count}/${best.max} 人，还差 ${best.max - best.count} 人）` })
-      openRoomConnection({
-        nextMode: 'join', nextRoom: best.id, nextPass: '', nextName: name.trim() || readProfile().name || '玩家', nextNet: net,
-        successNotice: `已匹配并进入房间「${best.id}」`,
-      })
-      requestAnimationFrame(() => scrollToNode(actionRef.current))
-      return
-    }
-    if (matchMode === 'bt') { createMatchRoom(); return }
-    setMatchNotice({
-      tone: 'empty',
-      text: matchMode === 'stream'
-        ? '暂时没有可加入的共享房间。可以自己主持一个 Flash / 经典主机游戏，开启共享后再让朋友匹配加入。'
-        : '没有找到符合条件的公开房间。可以创建一个公开 Java 房间等人加入，或主持一个共享游戏。',
-    })
-  }
-
-  const clearRoomFilters = () => {
-    setFilter('all')
-    setSearch('')
-    setSort('match')
-  }
-
-  const stats = lobbyStats(rooms)
-  const visibleRooms = searchLobbyRooms(rooms, { mode: filter, query: search, sort })
-  const matchedPreview = bestLobbyMatch(rooms, { mode: matchMode, query: matchQuery })
-  const myNetplay = readNetplay().count
-  const label = MODE_LABEL[mode]
-  const seatPeople = (peers.list.length ? peers.list : (addr ? [addr] : [])).map((peerAddr) => ({
-    addr: peerAddr,
-    me: peerAddr === addr,
-    name: peerAddr === addr ? (name.trim() || '我') : (peers.names?.[peerAddr] || `玩家 ${peerAddr.slice(-4)}`),
-  }))
-  const seatSlots = Array.from({ length: 8 }, (_, index) => seatPeople[index] || null)
-
-  return <div className="settingsPage netplayLobby">
-    <SurfaceCard padding="md" className="netplayHero">
-      <div className="netplayHeroHead">
-        <div>
-          <span className="netplayKicker">PLAY TOGETHER</span>
-          <Text as="h2" size="heading">联机大厅</Text>
-          <Text size="meta" tone="muted">Java 蓝牙房间与 Flash / 经典主机共享房间的总览。公开、未满的房间实时显示在这里。</Text>
+  const renderSheet = () => {
+    if (!sheet) return null
+    if (sheet.type === 'code') {
+      return <>
+        {sheetHead('联机大厅', '输入房间号')}
+        <div className="nlSheetBody">
+          <p className="nlSheetHint">输入房主发来的六位房间号，进入后等待房主同意。</p>
+          <form className="nlForm" onSubmit={submitCode}>
+            <label className="nlField"><span>房间号</span>
+              <input className="mono" value={codeInput} maxLength={6} autoCapitalize="none" autoComplete="off" spellCheck={false}
+                placeholder="例如 a7k2m9" onChange={(event) => { setCodeInput(event.target.value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()); setError('') }} />
+            </label>
+            {error && <div className="nlError" role="alert">{error}</div>}
+            <div className="nlActions"><button type="submit" className="nlPrimary grow">查找并加入</button></div>
+          </form>
         </div>
-        <span className={`netplayLive is-${lobbyStatus}`} role="status">
-          <i aria-hidden="true" />
-          {lobbyStatus === 'live' ? '实时更新' : lobbyStatus === 'connecting' ? '正在连接' : '重连中'}
+      </>
+    }
+    if (sheet.type === 'create') {
+      if (!sheet.game) {
+        return <>
+          {sheetHead('联机大厅', '创建房间')}
+          <div className="nlSheetBody">
+            <p className="nlSheetHint">先选一个要一起玩的游戏。进入游戏后点工具栏的「共享」，就能生成房间号让朋友申请加入。</p>
+            <label className="nlPickSearch">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+              <input value={gameQuery} maxLength={30} autoComplete="off" spellCheck={false} placeholder="搜索游戏名或平台" aria-label="搜索要创建房间的游戏" onChange={(event) => setGameQuery(event.target.value)} />
+            </label>
+            <div className="nlPickList">{pickerHTML()}</div>
+          </div>
+        </>
+      }
+      const game = sheet.game
+      return <>
+        {sheetHead('联机大厅', '创建房间')}
+        <div className="nlSheetBody">
+          <div className="nlSelected">
+            <Cover game={game} className="nlSelectedCover" />
+            <div className="nlSelectedText"><b>{game.name}</b><small>{game.platform} · {game.tag}</small></div>
+            <button type="button" className="nlGhost nlSlim" onClick={() => { setError(''); setSheet({ type: 'create', game: null }); setGameQuery('') }}>更换</button>
+          </div>
+          <div className="nlStatusNote">开始游戏后，在游戏工具栏点「共享」创建房间；把房间号发给朋友，他们就能在联机大厅或输入房间号申请加入。</div>
+          <div className="nlActions">
+            <button type="button" className="nlPrimary grow" onClick={() => hostGame(game)}>开始游戏并创建房间</button>
+            <button type="button" className="nlGhost" onClick={closeSheet}>取消</button>
+          </div>
+        </div>
+      </>
+    }
+    if (sheet.type === 'game') {
+      const game = sheet.game
+      const gameRooms = roomsForHubGame(rooms, game)
+      return <>
+        {sheetHead(game.synthetic ? '共享房间' : '游戏详情', game.name)}
+        <div className="nlSheetBody">
+          <div className="nlGameHero">
+            <Cover game={game} className="nlGameHeroCover" />
+            <div className="nlGameHeroText">
+              {game.platform && <span className="nlPlatformTag">{game.platform}</span>}
+              <h3>{game.name}</h3>
+              <p>{game.desc || '房主运行游戏画面，朋友用自己的键盘一起操作。'}</p>
+            </div>
+          </div>
+          <div className="nlSheetBody" style={{ gap: 7 }}>
+            <div className="nlSectionRow">
+              <b>正在联机</b>
+              <span className="nlSectionHint">{gameRooms.length} 个公开房间</span>
+            </div>
+            <div className="nlRoomRows">
+              {gameRooms.length
+                ? gameRooms.map((room) => <div key={`${room.id}-${room.createdAt}`} className="nlRoomRow">
+                  <div className="nlRoomRowText"><b>房主 {room.players[0]?.name || '房主'}</b><small>房间 {room.id} · {room.count}/{room.max} 人</small></div>
+                  <button type="button" className="nlJoin" onClick={() => enterRoom(room.id)}>加入</button>
+                </div>)
+                : <div className="nlSheetEmpty">还没有人开这个游戏的房间，你可以开第一个。</div>}
+            </div>
+          </div>
+          {!game.synthetic && <div className="nlActions">
+            <button type="button" className="nlPrimary grow" onClick={() => { setError(''); setSheet({ type: 'create', game }) }}>用这个游戏创建房间</button>
+          </div>}
+        </div>
+      </>
+    }
+    return null
+  }
+
+  const offline = lobbyStatus !== 'live'
+  const statusLabel = lobbyStatus === 'live' ? '实时更新' : lobbyStatus === 'connecting' ? '正在连接' : '重连中'
+
+  return <div className="netplayLobby nlPage">
+    <header className="nlHead">
+      <div className="nlTitleRow">
+        <h1 className="nlTitle">联机大厅</h1>
+        <span className={`nlLive${offline ? ' is-offline' : ''}`} role="status">
+          <i aria-hidden="true" /><span>{statusLabel}</span>
         </span>
       </div>
-      <div className="netplayStats" aria-label="大厅概览">
-        <div><b>{stats.rooms}</b><span>公开房间</span></div>
-        <div><b>{stats.players}</b><span>在线玩家</span></div>
-        <div><b>{stats.bt}</b><span>Java 蓝牙</span></div>
-        <div><b>{stats.stream}</b><span>共享控制</span></div>
-        <div><b>{stats.openSeats}</b><span>空余座位</span></div>
-        <div><b>{myNetplay}</b><span>我的联机</span></div>
-      </div>
-    </SurfaceCard>
+      <p className="nlLede">找一个想一起玩的游戏：房主运行画面，朋友用自己的键盘一起操作。</p>
+    </header>
 
-    <div className="netplayModes">
-      <SurfaceCard padding="md" className="netplayModeCard is-bt">
-        <div className="netplayModeTop">
-          <span className="netplayModeIcon" aria-hidden="true">▣</span>
-          <div className="netplayModeText">
-            <Text as="h3" size="title">Java 蓝牙联机</Text>
-            <Text size="meta" tone="muted">每个玩家各自运行支持蓝牙对战的 Java 游戏</Text>
-          </div>
-          <Badge tone="accent">最多 8 人</Badge>
-        </div>
-        <ul className="netplayModeFacts">
-          <li>房间名 + 可选密码，创建后把房间信息发给朋友</li>
-          <li>进入游戏后，游戏里的「联机」会自动带入本次房间</li>
-          <li>支持自动 / P2P / TURN 连接方式</li>
-        </ul>
-        <div className="netplayModeActions">
-          <Button size="small" color="primary" onClick={() => chooseMode('create')}>创建房间</Button>
-          <Button size="small" fill="outline" onClick={() => chooseMode('join')}>加入房间</Button>
-        </div>
-      </SurfaceCard>
+    {offline && <div className="nlReconnect" role="alert">
+      <span><b>大厅连接断开，正在重连。</b> 房间列表可能不是最新的。</span>
+      <button type="button" className="nlGhost nlSlim" onClick={() => setLobbyRetry((value) => value + 1)}>立即重连</button>
+    </div>}
 
-      <SurfaceCard padding="md" className="netplayModeCard is-stream">
-        <div className="netplayModeTop">
-          <span className="netplayModeIcon" aria-hidden="true">◈</span>
-          <div className="netplayModeText">
-            <Text as="h3" size="title">共享控制</Text>
-            <Text size="meta" tone="muted">房主运行 Flash 或经典主机游戏，客人看画面并按键操作</Text>
-          </div>
-          <Badge tone="info">房主 + 3 人</Badge>
-        </div>
-        <ul className="netplayModeFacts">
-          <li>房主进入游戏后点「共享」，生成六位房间号与邀请链接</li>
-          <li>客人在自己的键盘上按键，直接控制房主的游戏</li>
-          <li>优先 WebRTC 画面，连不上时自动改用 WS 中继</li>
-        </ul>
-        <div className="netplayModeActions">
-          <Button size="small" color="primary" onClick={() => onOpenFlashGames?.()}>主持 Flash 游戏</Button>
-          <Button size="small" fill="outline" onClick={() => onOpenClassicGames?.()}>主持经典主机</Button>
-        </div>
-      </SurfaceCard>
-    </div>
-
-    <SurfaceCard padding="md" className="netplayMatchCard">
-      <div className="netplayRoomsHead">
-        <div className="netplayRoomsTitle">
-          <Text as="h3" size="title">快速匹配</Text>
-          <Text size="meta" tone="muted">按模式和关键词从公开房间里挑最合适的；选 Java 蓝牙而没有可加入的房间时，会直接开一个公开房间等人匹配。</Text>
-        </div>
-        <Badge tone={lobbyStatus === 'live' ? 'success' : 'warning'}>{lobbyStatus === 'live' ? '实时匹配' : '等待大厅连接'}</Badge>
-      </div>
-      <div className="netplayMatchControls">
-        <div className="netplayMatchField">
-          <Text size="meta" tone="muted">想玩的模式</Text>
-          <div className="settingsChips" role="group" aria-label="匹配模式">
-            {LOBBY_FILTERS.map((id) => <Chip key={id} selected={matchMode === id} onClick={() => { setMatchMode(id); setMatchNotice(null) }}>
-              {LOBBY_FILTER_LABEL[id]}
-            </Chip>)}
-          </div>
-        </div>
-        <label className="netplayField netplayMatchQuery"><Text size="meta" tone="muted">游戏 / 房间 / 玩家（可选）</Text>
-          <input value={matchQuery} maxLength={40} autoComplete="off" spellCheck={false} placeholder="例如：黄金矿工、Flash、房间名"
-            onChange={(event) => { setMatchQuery(event.target.value); setMatchNotice(null) }} />
+    <section className="nlSearchArea" aria-label="搜索和房间操作">
+      <div className="nlSearchRow">
+        <label className="nlSearchBox">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+          <input value={query} maxLength={40} autoComplete="off" spellCheck={false} placeholder="搜索游戏、平台或房主" aria-label="搜索游戏、平台或房主" onChange={(event) => setQuery(event.target.value)} />
+          {query && <button type="button" className="nlSearchClear" aria-label="清空搜索" onClick={() => setQuery('')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>}
         </label>
-        <Button color="primary" className="netplayMatchButton" disabled={lobbyStatus !== 'live' || active} onClick={startMatch}>
-          {active ? '已在房间中' : '快速匹配'}
-        </Button>
+        <button type="button" className="nlGhost" onClick={() => openSheet({ type: 'code' })}>输入房间号</button>
+        <button type="button" className="nlPrimary" onClick={() => openSheet({ type: 'create', game: null })}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>创建房间
+        </button>
       </div>
-      {matchedPreview
-        ? <div className="netplayMatchPreview">
-          <span>最合适</span>
-          <b>{matchedPreview.mode === 'bt' ? matchedPreview.id : `房间 ${matchedPreview.id}`}</b>
-          <small>{lobbyRoomSubtitle(matchedPreview)} · {matchedPreview.count}/{matchedPreview.max} 人 · 还差 {matchedPreview.max - matchedPreview.count} 人</small>
+    </section>
+
+    {noResults ? <div className="nlSearchEmpty">
+      <span className="nlEmptyMark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /><path d="M8.5 11h5" /></svg></span>
+      <b>没有找到“{query.trim()}”相关的游戏或房间</b>
+      <p>试试游戏名、平台（FLASH / FC / GB / GBC / GBA）或房主名字。</p>
+      <button type="button" className="nlGhost nlSlim" onClick={clearFilters}>清空搜索</button>
+    </div> : <>
+      {(!searching || visibleRooms.length > 0) && <section className="nlSection" aria-labelledby="nlRoomsTitle">
+        <div className="nlSectionHead">
+          <h2 className="nlSectionTitle" id="nlRoomsTitle"><span>{searching ? '匹配的房间' : '正在联机'}</span> <span className="nlCount">{visibleRooms.length}</span></h2>
+          <p className="nlSectionHint">公开且有空位的共享房间，点「加入」申请进入。</p>
         </div>
-        : lobbyStatus === 'live'
-          ? <div className="netplayMatchPreview is-empty"><span>当前没有符合条件的公开房间</span><small>创建公开 Java 房间或主持一个共享游戏后，其他玩家就能匹配进来。</small></div>
-          : null}
-      {matchNotice && <div className={`netplayMatchNotice is-${matchNotice.tone}`} role="status">
-        <span>{matchNotice.text}</span>
-        {matchNotice.tone === 'empty' && <div className="netplayModeActions">
-          <Button size="small" color="primary" onClick={createMatchRoom}>创建公开 Java 房间</Button>
-          <Button size="small" fill="outline" onClick={() => onOpenFlashGames?.()}>主持共享游戏</Button>
-        </div>}
-      </div>}
-    </SurfaceCard>
-
-    <SurfaceCard padding="md" className="netplayRoomsCard">
-      <div className="netplayRoomsHead">
-        <div className="netplayRoomsTitle">
-          <Text as="h3" size="title">公开房间</Text>
-          <Text size="meta" tone="muted">只列出无密码且仍有空位的房间；带密码、满员和附近房间不会出现在这里。当前显示 {visibleRooms.length}/{rooms.length} 个。</Text>
-        </div>
-        <div className="netplayFilter" role="group" aria-label="房间类型">
-          {LOBBY_FILTERS.map((id) => <Chip key={id} selected={filter === id} onClick={() => setFilter(id)}>
-            {LOBBY_FILTER_LABEL[id]} {id === 'all' ? stats.rooms : id === 'bt' ? stats.bt : stats.stream}
-          </Chip>)}
-        </div>
-      </div>
-      <div className="netplayListTools">
-        <label className="netplayField netplayRoomSearch"><Text size="meta" tone="muted">搜索公开房间</Text>
-          <input value={search} maxLength={40} autoComplete="off" spellCheck={false} placeholder="房间名、游戏或玩家"
-            onChange={(event) => setSearch(event.target.value)} />
-        </label>
-        <div className="netplaySort" role="group" aria-label="房间排序">
-          <Text size="meta" tone="muted">排序</Text>
-          <div className="settingsChips">
-            {LOBBY_SORTS.map((id) => <Chip key={id} selected={sort === id} onClick={() => setSort(id)}>{LOBBY_SORT_LABEL[id]}</Chip>)}
-          </div>
-        </div>
-      </div>
-
-      {lobbyStatus === 'connecting' && rooms.length === 0 && <StateView state="loading" title="正在获取公开房间" description="连接联机大厅中…" />}
-      {lobbyStatus !== 'live' && lobbyStatus !== 'connecting' && <div className="netplayOffline" role="alert">
-        <span>大厅连接断开，正在重连。已有房间数据可能不是最新的。</span>
-        <Button size="small" fill="outline" onClick={() => setLobbyRetry((value) => value + 1)}>立即重连</Button>
-      </div>}
-      {lobbyStatus === 'live' && rooms.length === 0 && <div className="netplayEmpty">
-        <span className="netplayEmptyMark" aria-hidden="true">◎</span>
-        <b>现在还没有公开房间</b>
-        <p>创建一个 Java 房间，或者在 Flash / 经典主机游戏里点「共享」开一个共享房间。</p>
-        <div className="netplayModeActions">
-          <Button size="small" color="primary" onClick={() => chooseMode('create')}>创建 Java 房间</Button>
-          <Button size="small" fill="outline" onClick={() => onOpenFlashGames?.()}>主持共享游戏</Button>
-        </div>
-      </div>}
-      {visibleRooms.length > 0 && <div className="netplayRoomGrid">
-        {visibleRooms.map((item) => <RoomCard key={item.key} room={item} onJoin={joinLobbyRoom} />)}
-      </div>}
-      {lobbyStatus === 'live' && rooms.length > 0 && visibleRooms.length === 0 && <p className="netplayEmptyNote">
-        没有符合条件的房间。 <button type="button" className="netplayTextButton" onClick={clearRoomFilters}>清空筛选</button>
-      </p>}
-    </SurfaceCard>
-
-    <div className="netplayMain">
-      <div className="netplayColumn" ref={actionRef}>
-        <SurfaceCard padding="md" className="netplayActionCard">
-          <div className="netplayCardHead">
-            <Text as="h3" size="title">{label}</Text>
-            <Text size="meta" tone="muted">先选联机方式。进入房间后选择支持蓝牙联机的 Java 游戏，游戏里的「联机」会填入本次房间。</Text>
-          </div>
-          <div className="settingsChips" role="group" aria-label="联机方式">
-            {NETPLAY_MODES.map((id) => <Chip key={id} selected={mode === id} disabled={active} onClick={() => chooseMode(id)}>{MODE_LABEL[id]}</Chip>)}
-          </div>
-
-          <form className="netplayForm" onSubmit={connect}>
-            <fieldset disabled={active}>
-              <label className="netplayField"><Text size="meta" tone="muted">游戏里的名字</Text>
-                <input value={name} maxLength={16} autoComplete="nickname" spellCheck={false} onChange={(event) => setName(event.target.value)} />
-              </label>
-              {mode !== 'near' && <>
-                <label className="netplayField"><Text size="meta" tone="muted">房间名称</Text>
-                  <input value={room} maxLength={64} autoComplete="off" spellCheck={false} onChange={(event) => (mode === 'create' ? setCreateRoom(event.target.value) : setJoinRoom(event.target.value))} />
-                </label>
-                <label className="netplayField"><Text size="meta" tone="muted">房间密码（可选）</Text>
-                  <input value={pass} type="password" maxLength={64} autoComplete="off" spellCheck={false} onChange={(event) => (mode === 'create' ? setCreatePass(event.target.value) : setJoinPass(event.target.value))} />
-                </label>
-              </>}
-              {mode === 'create' && <div className="settingsChips" role="group" aria-label="连接方式">
-                {NETPLAY_NETS.map((id) => <Chip key={id} selected={net === id} onClick={() => setNet(id)}>{id === 'auto' ? '自动' : id.toUpperCase()}</Chip>)}
-              </div>}
-            </fieldset>
-            <div className="settingsChips netplayActions">
-              <Button type="submit" color="primary" loading={status === 'connecting'} disabled={active}>
-                <Text as="span" weight={700}>{status === 'error' ? '重试连接' : status === 'ready' ? '已连接' : label}</Text>
-              </Button>
-              {active && <Button fill="outline" onClick={close}>{status === 'connecting' ? '取消' : '离开房间'}</Button>}
-              {status === 'ready' && <Button color="primary" onClick={selectGame}>选择 Java 游戏</Button>}
-              {status === 'ready' && mode === 'create' && <Button fill="outline" onClick={copyRoom}><Text as="span">复制房间信息</Text></Button>}
-            </div>
-          </form>
-
-          {error && <StateView state="error" title="联机失败" description={error} />}
-          {notice && <Text className="saveCenterNotice" role="status" tone="accent">{notice}</Text>}
-        </SurfaceCard>
-
-        {status === 'ready' && <SurfaceCard padding="md" className="netplayReadyCard">
-          <div className="netplayReadyHead">
-            <div>
-              <Text as="h3" size="title">{mode === 'near' ? '附近玩家' : `房间 ${room}`}</Text>
-              <Text size="meta" tone="muted">
-                {mode === 'near' ? '同一网络内的玩家' : pass ? '有房间密码' : '无房间密码'} · {peers.count} / 8 人
-              </Text>
-            </div>
-            <Badge tone="success">已入座</Badge>
-          </div>
-          <div className="netplaySeatGrid" aria-label="房间座位">
-            {seatSlots.map((seat, index) => seat
-              ? <div key={seat.addr} className={`netplaySeat${seat.me ? ' isMe' : ''}`}>
-                <span className="netplaySeatAvatar" aria-hidden="true">{personInitial(seat.name)}</span>
-                <span className="netplaySeatText"><b>{seat.name}</b><small>{seat.me ? '我' : seat.addr.slice(-4)}</small></span>
+        <div className="nlRoomGrid">
+          {visibleRooms.length === 0
+            ? <div className="nlEmpty">
+                <span className="nlEmptyMark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="2.6" /><path d="M4.2 18.5c.5-2.5 2.3-4 4.8-4s4.3 1.5 4.8 4" /><circle cx="17" cy="9.2" r="2.1" /><path d="M15.8 14.6c2.2-.1 3.8 1.2 4.3 3.4" /></svg></span>
+                <div className="nlEmptyText">
+                  <b>{lobbyStatus === 'connecting' ? '正在获取公开房间…' : '现在还没有公开房间'}</b>
+                  <p>{lobbyStatus === 'connecting' ? '连接联机大厅中。' : '选一个想玩的游戏，开个房间等朋友进来。'}</p>
+                </div>
+                {lobbyStatus !== 'connecting' && <button type="button" className="nlGhost nlSlim" onClick={() => openSheet({ type: 'create', game: null })}>创建房间</button>}
               </div>
-              : <div key={`empty-${index}`} className="netplaySeat isEmpty" aria-label="空位">
-                <span className="netplaySeatAvatar" aria-hidden="true">+</span>
-                <span className="netplaySeatText"><b>空位</b><small>{index + 1}</small></span>
-              </div>)}
-          </div>
-          <div className="netplayReadyMeta">
-            <span>我的地址：<code>{addr || '—'}</code></span>
-            <span>连接方式：{net === 'turn' ? 'TURN' : '自动'}</span>
-          </div>
-        </SurfaceCard>}
-      </div>
+              : visibleRooms.map((room) => {
+                const game = hubGameForRoom(room, games)
+                return <RoomCard key={`${room.id}-${room.createdAt}`} room={room} game={game}
+                  onOpen={() => openSheet({ type: 'game', game })}
+                  onJoin={() => enterRoom(room.id)} />
+              })}
+        </div>
+      </section>}
 
-      <div className="netplayColumn">
-        <SurfaceCard padding="md" className="netplayShareCard">
-          <div className="netplayCardHead">
-            <Text as="h3" size="title">加入共享房间</Text>
-            <Text size="meta" tone="muted">输入房主发来的六位房间号，进入后等待房主同意，就能在共享画面里操作。</Text>
-          </div>
-          <form className="netplayForm" onSubmit={submitFlash}>
-            <label className="netplayField"><Text size="meta" tone="muted">六位房间号</Text>
-              <input className="netplayCodeInput" value={flashInvite} maxLength={6} autoCapitalize="none" autoComplete="off" spellCheck={false}
-                placeholder="例如 a7k2m9" onChange={(event) => setFlashInvite(event.target.value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase())} />
-            </label>
-            <div className="settingsChips netplayActions">
-              <Button type="submit" color="primary">进入共享房间</Button>
+      <section className="nlSection" aria-labelledby="nlGamesTitle">
+        <div className="nlSectionHead">
+          <div className="nlSectionRow">
+            <div>
+              <h2 className="nlSectionTitle" id="nlGamesTitle"><span>{searching ? '匹配的游戏' : '可以联机的游戏'}</span> <span className="nlCount">{visibleGames.length}</span></h2>
+              <p className="nlSectionHint">选一个游戏，点开就能看房间或开房。</p>
             </div>
-          </form>
-          {flashError && <Text size="meta" tone="danger" role="alert">{flashError}</Text>}
-        </SurfaceCard>
+            {!searching && platformTabs.length > 1 && <div className="nlTabs" role="group" aria-label="按平台筛选">
+              {platformTabs.map((id) => <Chip key={id} selected={platform === id} onClick={() => setPlatform(id)}>{HUB_PLATFORM_LABEL[id]}</Chip>)}
+            </div>}
+          </div>
+        </div>
+        {searching
+          ? <div className="nlResults">
+              {visibleGames.length === 0
+                ? <div className="nlSheetEmpty">没有匹配这个关键词的游戏。</div>
+                : visibleGames.map((game) => {
+                  const live = roomsForHubGame(rooms, game).length
+                  return <button key={game.key} type="button" className="nlResultRow" onClick={() => openSheet({ type: 'game', game })}>
+                    <Cover game={game} className="nlResultCover" />
+                    <span className="nlResultText"><b>{game.name}</b><small>{game.platform}{game.desc ? ` · ${game.desc}` : ''}</small></span>
+                    <span className="nlResultMeta">
+                      {live ? <span className="isLive"><i className="nlLiveDot" />{live} 个房间</span> : <span>可开局</span>}
+                      <span>点击查看</span>
+                    </span>
+                  </button>
+                })}
+            </div>
+          : <div className="nlShelfWrap">
+              <button type="button" className="nlShelfArrow nlShelfPrev" aria-label="向前看游戏" disabled={shelfEdges.prev} onClick={() => scrollShelf(-1)}>‹</button>
+              <div className="nlShelf" ref={shelfRef}>
+                {visibleGames.map((game) => {
+                  const live = roomsForHubGame(rooms, game).length
+                  return <button key={game.key} type="button" className="nlGameCard" onClick={() => openSheet({ type: 'game', game })} aria-label={`${game.name}，${live ? `${live} 个房间进行中` : '可以开房'}`}>
+                    <Cover game={game} className="nlGameCover" live={live} />
+                    <span className="nlGameMeta">
+                      <span className="nlGameTitle">{game.name}</span>
+                      <span className={`nlGameSub${live ? ' isLive' : ''}`}>{live ? <><i className="nlLiveDot" />{live} 个房间进行中</> : '可开局'}</span>
+                    </span>
+                  </button>
+                })}
+              </div>
+              <button type="button" className="nlShelfArrow nlShelfNext" aria-label="向后看游戏" disabled={shelfEdges.next} onClick={() => scrollShelf(1)}>›</button>
+            </div>}
+      </section>
+    </>}
 
-        <SurfaceCard padding="md" className="netplayGuideCard">
-          <Text as="h3" size="title">怎么开局</Text>
-          <ol className="netplaySteps">
-            <li><b>快速匹配</b><span>选模式和关键词后点「快速匹配」，自动进入最合适的公开房间；Java 蓝牙没人时会开一个公开房间等人。</span></li>
-            <li><b>Java 蓝牙</b><span>加入房间后选一个支持蓝牙联机的 Java 游戏；游戏内打开「联机」，会自动带入本次房间。</span></li>
-            <li><b>Flash / 经典主机</b><span>先进入游戏，点工具栏上的「共享」；把房间号发给朋友，客人可输入房间号或在公开房间加入。</span></li>
-            <li><b>私密房间</b><span>创建时设置密码或六位房间号，只把信息发给朋友即可；密码房间不会出现在公开列表。</span></li>
-          </ol>
-        </SurfaceCard>
-      </div>
-    </div>
+    <Sheet open={Boolean(sheet)} label={sheet?.type === 'create' ? '创建房间' : sheet?.type === 'code' ? '输入房间号' : sheet?.game?.name || '游戏详情'} onClose={closeSheet} className="nlSheet">
+      {renderSheet()}
+    </Sheet>
   </div>
 }
