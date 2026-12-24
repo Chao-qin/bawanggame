@@ -264,6 +264,8 @@ export function createWebSocketRuntime() {
     let closed = false
     let keyTokens = PLAY_KEY_BURST
     let keyRefilledAt = Date.now()
+    let pointerTokens = PLAY_FRAME_BURST
+    let pointerRefilledAt = Date.now()
     let frameTokens = PLAY_FRAME_BURST
     let frameRefilledAt = Date.now()
 
@@ -289,6 +291,16 @@ export function createWebSocketRuntime() {
         playRooms.set(code, room)
         peer = { ws, id: crypto.randomBytes(6).toString('hex'), name, role: 'host', room: code }
         room.host = peer
+      } else if (message.sync?.probe === true) {
+        // A single join form asks which room page to open before knowing what kind of room the code belongs to.
+        // The probe reveals only the room mode and validates the password; it does not create a pending request.
+        const target = playRooms.get(requested) || null
+        if (!target || (target.pass && target.pass !== playHash(pass))) return fail('join')
+        if (target.mode === 'frames' && (target.launched || target.started)) return fail('started')
+        if (target.guests.size >= MAX_GUESTS) return fail('full')
+        playSend({ ws }, { t: 'probe', mode: target.mode })
+        try { ws.close() } catch {}
+        return
       } else {
         room = playRooms.get(requested) || null
         if (!room || (room.pass && room.pass !== playHash(pass))) return fail('join')
@@ -456,6 +468,21 @@ export function createWebSocketRuntime() {
         if (keyTokens < 1) return
         keyTokens -= 1
         playSend(room.host, { t: 'key', from: sender.id, action: message.action, code: message.code })
+        return
+      }
+      if (message.t === 'pointer') {
+        const sender = peer ?? [...room.guests.values()].find((guest) => guest.ws === ws) ?? null
+        if (!sender || sender.role !== 'guest' || !room.host) return
+        if (!['down', 'move', 'up', 'cancel'].includes(message.action)) return
+        const x = Number(message.x)
+        const y = Number(message.y)
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return
+        const now = Date.now()
+        pointerTokens = Math.min(PLAY_FRAME_BURST, pointerTokens + ((now - pointerRefilledAt) * PLAY_FRAME_RATE) / 1000)
+        pointerRefilledAt = now
+        if (pointerTokens < 1) return
+        pointerTokens -= 1
+        playSend(room.host, { t: 'pointer', from: sender.id, action: message.action, x, y })
         return
       }
       if (message.t === 'reject') {

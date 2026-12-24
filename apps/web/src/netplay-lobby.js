@@ -3,7 +3,7 @@ import { serviceSocketUrl } from './service-origin.js'
 // The lobby directory (/__lobby) is a read-only WebSocket: the server pushes the list of public, not-full rooms
 // whenever one opens, fills, empties or closes. It never carries passwords, addresses or room tokens.
 export const LOBBY_FILTERS = ['all', 'bt', 'stream']
-export const LOBBY_MODE_LABEL = Object.freeze({ bt: 'Java 蓝牙', stream: '共享控制' })
+export const LOBBY_MODE_LABEL = Object.freeze({ bt: 'Java 蓝牙', stream: '在线联机' })
 
 export function lobbyUrl(location = globalThis.location) {
   return serviceSocketUrl('/__lobby', '', location)

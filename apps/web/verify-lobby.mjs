@@ -247,7 +247,7 @@ try {
   await evaluate(`[...document.querySelectorAll('.nlSearchRow button')].find((node) => node.textContent.trim() === '输入房间号')?.click(); true`)
   await waitFor(`document.querySelector('.optionSheet input.mono')`, 'the room-number sheet', 100)
   await setInput('.optionSheet input.mono', streamCode)
-  await evaluate(`[...document.querySelectorAll('.optionSheet button')].find((node) => node.textContent.trim() === '加入共享控制房间')?.click(); true`)
+  await evaluate(`[...document.querySelectorAll('.optionSheet button')].find((node) => node.textContent.trim() === '加入房间')?.click(); true`)
   await waitFor(`location.hash.startsWith('#/flash-room') && location.hash.includes(${JSON.stringify(streamCode)})`, 'room-number sheet opens /flash-room', 100)
   check('lobby-room-code-opens-shared-room', await evaluate(`location.hash.includes(${JSON.stringify(streamCode)})`), streamCode)
 

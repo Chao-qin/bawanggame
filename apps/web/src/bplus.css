@@ -1114,6 +1114,8 @@ button.searchStoreGo { min-height: 36px; padding: 0 14px; cursor: pointer; }
 .bplusRailAvatar.tone-rose { background: linear-gradient(145deg, #c84478, #361020); color: #fff; }
 .bplusRailAvatar.tone-amber { background: linear-gradient(145deg, #c79a3e, #33240c); color: #fff; }
 
+.bplusPageTitle { display: none; }
+
 /* Tablet: an 84px icon rail, 2×2 platform tiles and three covers per row. */
 @media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px) {
   .appShell.bplus {
@@ -1244,6 +1246,25 @@ button.searchStoreGo { min-height: 36px; padding: 0 14px; cursor: pointer; }
     padding-bottom: 0;
   }
   .appShell.bplus .bplusShelf .bplusCover { width: 100%; flex: none; }
+  .appShell.bplus .bplusPageTitle {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    margin: 0;
+    padding: 0 4px;
+    color: var(--ui-text);
+    font-size: 23px;
+    font-weight: 850;
+    letter-spacing: -.03em;
+    line-height: 1.2;
+  }
+  .appShell.bplus .nlHead,
+  .appShell.bplus .circleHead { display: none; }
+  .appShell.bplus .bplusHome,
+  .appShell.bplus .bplusPlatforms,
+  .appShell.bplus .nlPage,
+  .appShell.bplus .circlePage { padding-top: 12px; }
   .bplusPlatformTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .bplusNewGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* Tablet hero: shorter and narrower than the desktop stage, with a touch-sized play circle. */
@@ -1388,6 +1409,25 @@ button.searchStoreGo { min-height: 36px; padding: 0 14px; cursor: pointer; }
     padding-bottom: 0;
   }
   .appShell.bplus .bplusShelf .bplusCover { width: 100%; flex: none; }
+  .appShell.bplus .bplusPageTitle {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    margin: 0;
+    padding: 0 4px;
+    color: var(--ui-text);
+    font-size: 23px;
+    font-weight: 850;
+    letter-spacing: -.03em;
+    line-height: 1.2;
+  }
+  .appShell.bplus .nlHead,
+  .appShell.bplus .circleHead { display: none; }
+  .appShell.bplus .bplusHome,
+  .appShell.bplus .bplusPlatforms,
+  .appShell.bplus .nlPage,
+  .appShell.bplus .circlePage { padding-top: 12px; }
   .bplusPlatformTiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .bplusPlatformTile { min-height: 128px; padding: 20px; border-radius: 24px; }
   .bplusPlatformTile span { font-size: 21px; }

@@ -14,13 +14,13 @@ const ROOM_CODE = /^[a-z0-9]{6}$/
 function statusText(sync, readyCount) {
   if (sync.phase === 'connecting') return '正在连接…'
   if (sync.phase === 'waiting') return '等候房主确认加入…'
-  if (sync.phase === 'readying') return '正在载入同款游戏…'
-  if (sync.phase === 'resyncing') return '检测到状态分歧，正在回放输入重同步…'
-  if (sync.phase === 'running') return `帧同步进行中 · 已推进 ${sync.tick || 0} 帧`
+  if (sync.phase === 'readying') return '正在载入游戏…'
+  if (sync.phase === 'resyncing') return '正在自动恢复同步…'
+  if (sync.phase === 'running') return '联机中'
   if (sync.phase === 'error') return sync.error || '联机遇到问题'
-  if (sync.peers.length < 2) return '等待朋友输入房间号加入…'
-  if (readyCount < sync.peers.length) return `等待玩家就绪 · ${readyCount}/${sync.peers.length}`
-  return '已全部就绪，即将开始…'
+  if (sync.peers.length < 2) return '等待朋友加入…'
+  if (readyCount < sync.peers.length) return `等待玩家准备 · ${readyCount}/${sync.peers.length}`
+  return '大家都准备好了，即将开始…'
 }
 
 /** In-game frame-sync room panel for classic consoles: create or join by room code, approve guests, show lockstep
@@ -70,7 +70,7 @@ export function FrameSyncPanel({ game, sync }) {
   }
   const copyInvite = async () => {
     try {
-      await copyText(`房间号 ${sync.room}：打开同一款游戏（${game.name || game.file}），在联机大厅点「输入房间号」→「加入经典主机房间」加入。`)
+      await copyText(`房间号 ${sync.room}：打开同一款游戏（${game.name || game.file}），在联机大厅点「输入房间号」，输入房间号即可加入。`)
       setCopyNotice('房间号已复制，发给朋友即可')
     } catch {
       setCopyNotice('复制失败，请手动把房间号发给朋友。')
@@ -85,16 +85,16 @@ export function FrameSyncPanel({ game, sync }) {
   }
 
   if (!open) {
-    return <button type="button" className="flashShareStart" onClick={() => setOpen(true)} aria-label="帧同步联机">联机</button>
+    return <button type="button" className="flashShareStart" onClick={() => setOpen(true)} aria-label="联机">联机</button>
   }
   if (hidden) {
-    return <button type="button" className="flashShareMini" onClick={() => setHidden(false)} aria-label="展开帧同步联机面板">
-      <span>{sync.requests.length ? `${sync.requests.length} 人申请加入` : `帧同步${sync.room ? ` · ${sync.room}` : ''}`}</span><b>展开</b>
+    return <button type="button" className="flashShareMini" onClick={() => setHidden(false)} aria-label="展开联机面板">
+      <span>{sync.requests.length ? `${sync.requests.length} 人请求加入` : `联机中${sync.room ? ` · ${sync.room}` : ''}`}</span><b>展开</b>
     </button>
   }
-  return <section className="flashSharePanel frameSyncPanel" role="region" aria-label="帧同步联机">
+  return <section className="flashSharePanel frameSyncPanel" role="region" aria-label="联机">
     <header>
-      <strong>帧同步联机</strong>
+      <strong>联机</strong>
       <span className="flashShareActions">
         <Button size="mini" fill="outline" onClick={() => setHidden(true)} aria-label="隐藏联机面板">隐藏</Button>
         <Button size="mini" fill="outline" onClick={close}>{active ? '结束' : '关闭'}</Button>
@@ -112,7 +112,7 @@ export function FrameSyncPanel({ game, sync }) {
         {sync.peers.map((peer) => <span key={peer.id} className="frameSyncPeer">
           <b>{peer.name || '玩家'}</b><small>{peer.role === 'host' ? '房主' : '客人'}</small>
           {sync.phase !== 'waiting' && <i className={sync.readyList.includes(peer.id) || sync.phase === 'running' ? 'isReady' : ''}>
-            {sync.phase === 'running' ? '同步中' : sync.readyList.includes(peer.id) ? '已就绪' : '准备中'}
+            {sync.phase === 'running' ? '联机中' : sync.readyList.includes(peer.id) ? '已就绪' : '准备中'}
           </i>}
           {sync.role === 'host' && peer.role === 'guest' && sync.phase !== 'waiting' && (
             <button type="button" className="frameSyncKick" onClick={() => sync.kick(peer.id)} aria-label={`移出 ${peer.name || '客人'}`}>移出</button>
@@ -121,7 +121,7 @@ export function FrameSyncPanel({ game, sync }) {
       </div>}
       {sync.requests.length > 0 && <div className="frameSyncRequests">
         {sync.requests.map((request) => <div key={request.id} className="flashShareRequest">
-          <span>{request.name} 申请加入</span>
+          <span>{request.name} 请求加入</span>
           <span>
             <Button size="mini" color="primary" onClick={() => sync.approve(request.id)}>同意</Button>
             <Button size="mini" fill="outline" onClick={() => sync.reject(request.id)}>拒绝</Button>
@@ -131,7 +131,7 @@ export function FrameSyncPanel({ game, sync }) {
     </>}
     {!active && <>
       {sync.error && <p className="flashShareError" role="alert">{sync.error}</p>}
-      <p className="flashShareHint">同一款游戏和相同版本才能联机；各端本地运行，只同步按键帧与状态校验，不走视频流。</p>
+      <p className="flashShareHint">需要双方安装同一款游戏；按键会实时同步，各自的画面在本地运行。</p>
       <div className="frameSyncForm">
         <label className="frameSyncField">你的名字
           <input value={name} maxLength={24} autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
@@ -139,7 +139,7 @@ export function FrameSyncPanel({ game, sync }) {
         <label className="frameSyncField">房间密码（可选）
           <input value={pass} type="password" maxLength={80} autoComplete="off" onChange={(event) => setPass(event.target.value)} />
         </label>
-        <Button type="button" color="primary" block onClick={createRoom}>创建帧同步房间</Button>
+        <Button type="button" color="primary" block onClick={createRoom}>创建房间</Button>
       </div>
       <div className="frameSyncJoin">
         <label className="frameSyncField">输入房间号加入

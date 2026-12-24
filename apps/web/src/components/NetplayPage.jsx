@@ -6,6 +6,7 @@ import {
   buildHubGames, filterHubGames, filterHubRooms, HUB_PLATFORMS, HUB_PLATFORM_LABEL, hubGameForRoom,
   lobbyUrl, readLobbyMessage, roomsForHubGame, searchHubGameCatalog,
 } from '../netplay-lobby.js'
+import { probePlayRoom } from '../netplay.js'
 import { Chip } from './Chip.js'
 import { LibraryGameEntry } from './GameEntry.jsx'
 import { Sheet } from './Sheet.jsx'
@@ -58,8 +59,8 @@ function RoomCard({ room, game, onOpen, onJoin }) {
   </article>
 }
 
-/** 联机大厅: shared-control rooms only. Level 1 browses/searches games and live rooms; creating/joining lives in
- *  sheets and the existing in-game share panel + /flash-room join page. */
+/** 联机大厅: browse/search games and live rooms, create a room or join any room by its six-character code. The join
+ *  sheet detects the room's page on the server, so players never need to know which sync mode a room uses. */
 export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenClassicGames, onOpenFrameRoom }) {
   const [lobbyStatus, setLobbyStatus] = useState('connecting')
   const [rooms, setRooms] = useState([])
@@ -69,6 +70,8 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
   const [sheet, setSheet] = useState(null)
   const [gameQuery, setGameQuery] = useState('')
   const [codeInput, setCodeInput] = useState('')
+  const [codePass, setCodePass] = useState('')
+  const [joining, setJoining] = useState(false)
   const [error, setError] = useState('')
   const shelfRef = useRef(null)
   const [shelfEdges, setShelfEdges] = useState({ prev: true, next: false })
@@ -180,7 +183,7 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
   const openSheet = (next) => {
     setError('')
     if (next.type === 'create') setGameQuery('')
-    if (next.type === 'code') setCodeInput('')
+    if (next.type === 'code') { setCodeInput(''); setCodePass('') }
     setSheet(next)
   }
   const closeSheet = () => { setSheet(null); setError('') }
@@ -208,23 +211,30 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
     setPlatform('all')
   }
 
-  const submitCode = (event) => {
+  const submitCode = async (event) => {
     event.preventDefault()
+    if (joining) return
     const code = codeInput.trim().toLowerCase()
     if (!ROOM_CODE.test(code)) {
       setError('请输入房主发来的六位房间号（字母和数字）。')
       return
     }
-    enterRoom(code)
-  }
-  const submitFrameCode = () => {
-    const code = codeInput.trim().toLowerCase()
-    if (!ROOM_CODE.test(code)) {
-      setError('请输入房主发来的六位房间号（字母和数字）。')
-      return
+    setError('')
+    setJoining(true)
+    try {
+      const room = await probePlayRoom({ room: code, pass: codePass })
+      if (room.mode === 'frames') {
+        closeSheet()
+        onOpenFrameRoom?.({ mode: 'join', room: code, pass: codePass, auto: true })
+      } else {
+        closeSheet()
+        onOpenFlashRoom?.(code, { pass: codePass, auto: true })
+      }
+    } catch (why) {
+      setError(why?.message || '暂时无法加入这个房间，请稍后再试。')
+    } finally {
+      setJoining(false)
     }
-    closeSheet()
-    onOpenFrameRoom?.({ mode: 'join', room: code })
   }
 
   const sheetHead = (kicker, title) => <div className="nlSheetHead">
@@ -252,16 +262,19 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
       return <>
         {sheetHead('联机大厅', '输入房间号')}
         <div className="nlSheetBody">
-          <p className="nlSheetHint">输入房主发来的六位房间号。Flash 共享控制房间直接申请加入；经典主机帧同步房间会先进入房间页，等待房主同意并开始。</p>
+          <p className="nlSheetHint">输入房主发来的六位房间号，申请加入后等待房主同意即可开始。</p>
           <form className="nlForm" onSubmit={submitCode}>
             <label className="nlField"><span>房间号</span>
               <input className="mono" value={codeInput} maxLength={6} autoCapitalize="none" autoComplete="off" spellCheck={false}
                 placeholder="例如 a7k2m9" onChange={(event) => { setCodeInput(event.target.value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()); setError('') }} />
             </label>
+            <label className="nlField"><span>房间密码（可选）</span>
+              <input value={codePass} type="password" maxLength={80} autoComplete="off" placeholder="没有密码可以不填"
+                onChange={(event) => { setCodePass(event.target.value); setError('') }} />
+            </label>
             {error && <div className="nlError" role="alert">{error}</div>}
             <div className="nlActions">
-              <button type="submit" className="nlPrimary grow">加入共享控制房间</button>
-              <button type="button" className="nlGhost" onClick={submitFrameCode}>加入经典主机房间</button>
+              <button type="submit" className="nlPrimary grow" disabled={joining}>{joining ? '正在查找房间…' : '加入房间'}</button>
             </div>
           </form>
         </div>
@@ -272,7 +285,7 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
         return <>
           {sheetHead('联机大厅', '创建房间')}
           <div className="nlSheetBody">
-            <p className="nlSheetHint">先选一个要一起玩的游戏。Flash 共享控制进入后点「共享」生成房间号；经典主机先创建帧同步房间，等朋友加入后再一起开始。</p>
+            <p className="nlSheetHint">先选一个要一起玩的游戏，再创建房间邀请朋友加入。</p>
             <label className="nlPickSearch">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
               <input value={gameQuery} maxLength={30} autoComplete="off" spellCheck={false} placeholder="搜索游戏名或平台" aria-label="搜索要创建房间的游戏" onChange={(event) => setGameQuery(event.target.value)} />
@@ -291,10 +304,10 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
             <button type="button" className="nlGhost nlSlim" onClick={() => { setError(''); setSheet({ type: 'create', game: null }); setGameQuery('') }}>更换</button>
           </div>
           <div className="nlStatusNote">{game.platform === 'FLASH'
-            ? '开始游戏后，在游戏工具栏点「共享」创建房间；把房间号发给朋友，他们就能在联机大厅或输入房间号申请加入。'
-            : '经典主机使用帧同步联机：先进入独立房间页创建房间，朋友在房间页申请加入；房主点「开始游戏」后，所有人的设备一起进入同款游戏。'}</div>
+            ? '进入游戏后在工具栏点「共享」创建房间，把房间号发给朋友，他们就能输入房间号申请加入。'
+            : '创建房间后把房间号发给朋友；朋友输入房间号申请加入，到齐后由房主点「开始游戏」，所有人一起进入游戏。'}</div>
           <div className="nlActions">
-            <button type="button" className="nlPrimary grow" onClick={() => hostGame(game)}>{game.platform === 'FLASH' ? '开始游戏并创建房间' : '创建帧同步房间'}</button>
+            <button type="button" className="nlPrimary grow" onClick={() => hostGame(game)}>{game.platform === 'FLASH' ? '开始游戏并创建房间' : '创建房间'}</button>
             <button type="button" className="nlGhost" onClick={closeSheet}>取消</button>
           </div>
         </div>
@@ -304,14 +317,14 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
       const game = sheet.game
       const gameRooms = roomsForHubGame(rooms, game)
       return <>
-        {sheetHead(game.synthetic ? '共享房间' : '游戏详情', game.name)}
+        {sheetHead(game.synthetic ? '房间' : '游戏详情', game.name)}
         <div className="nlSheetBody">
           <div className="nlGameHero">
             <Cover game={game} className="nlGameHeroCover" />
             <div className="nlGameHeroText">
               {game.platform && <span className="nlPlatformTag">{game.platform}</span>}
               <h3>{game.name}</h3>
-              <p>{game.desc || (game.platform === 'FLASH' ? '房主运行游戏画面，朋友用自己的键盘一起操作。' : '经典主机帧同步：双方本地运行，只同步按键输入与状态校验。')}</p>
+              <p>{game.desc || (game.platform === 'FLASH' ? '房主运行游戏，朋友一起操作。' : '大家各自运行同款游戏，按键实时同步。')}</p>
             </div>
           </div>
           {game.platform === 'FLASH' ? <div className="nlSheetBody" style={{ gap: 7 }}>
@@ -327,9 +340,9 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
                 </div>)
                 : <div className="nlSheetEmpty">还没有人开这个游戏的房间，你可以开第一个。</div>}
             </div>
-          </div> : <div className="nlStatusNote">经典主机使用帧同步联机，房间不进入大厅公开列表：点「创建帧同步房间」先组好房间，朋友在房间页用房间号加入并等待你点开始；也可以在上方「输入房间号」加入。</div>}
+          </div> : <div className="nlStatusNote">点「创建房间」先组好队伍，朋友输入房间号加入并等待你点开始；也可以在上方「输入房间号」加入。</div>}
           {!game.synthetic && <div className="nlActions">
-            <button type="button" className="nlPrimary grow" onClick={() => { setError(''); setSheet({ type: 'create', game }) }}>{game.platform === 'FLASH' ? '用这个游戏创建房间' : '创建帧同步房间'}</button>
+            <button type="button" className="nlPrimary grow" onClick={() => { setError(''); setSheet({ type: 'create', game }) }}>{game.platform === 'FLASH' ? '用这个游戏创建房间' : '创建房间'}</button>
           </div>}
         </div>
       </>
@@ -348,7 +361,7 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
           <i aria-hidden="true" /><span>{statusLabel}</span>
         </span>
       </div>
-      <p className="nlLede">找一个想一起玩的游戏：Flash 由房主运行画面、朋友一起操作；经典主机先创建或加入帧同步房间，房主点开始后所有人一起进入游戏。</p>
+      <p className="nlLede">选一个想一起玩的游戏，创建房间或输入房间号，和队友一起玩。</p>
     </header>
 
     {reconnecting && <div className="nlReconnect" role="alert">
@@ -381,7 +394,7 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
       {(!searching || visibleRooms.length > 0) && <section className="nlSection" aria-labelledby="nlRoomsTitle">
         <div className="nlSectionHead">
           <h2 className="nlSectionTitle" id="nlRoomsTitle"><span>{searching ? '匹配的房间' : '正在联机'}</span> <span className="nlCount">{visibleRooms.length}</span></h2>
-          <p className="nlSectionHint">公开且有空位的共享房间，点「加入」申请进入。</p>
+          <p className="nlSectionHint">公开且有空位的房间，点「加入」申请进入。</p>
         </div>
         <div className="nlRoomGrid">
           {visibleRooms.length === 0

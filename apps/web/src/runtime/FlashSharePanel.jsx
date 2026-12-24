@@ -35,7 +35,6 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
   const [room, setRoom] = useState('')
   const [peers, setPeers] = useState([])
   const [requests, setRequests] = useState([])
-  const [lastKey, setLastKey] = useState('')
   const [error, setError] = useState('')
   const [wsRelay, setWsRelay] = useState(false)
   const [hidden, setHidden] = useState(false)
@@ -48,6 +47,8 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
   const relayStarting = useRef(false)
   const relaySeq = useRef(0)
   const heldKeys = useRef(new Map())
+  const pointerIds = useRef(new Map())
+  const pointerSeq = useRef(1)
   const generation = useRef(0)
 
   const send = (message) => {
@@ -64,15 +65,41 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
     if (!playerElement) return
     if (onRemoteKey) {
       onRemoteKey(key)
-      setLastKey(`${key.action === 'down' ? '按下' : '松开'} ${key.code}`)
       return
     }
     const type = key.action === 'down' ? 'keydown' : 'keyup'
     // Ruffle only reads keys while its player owns the focus. A host who clicked the share controls (or anything
     // else) must not make a guest's key disappear.
     if (document.activeElement !== playerElement) playerElement.focus({ preventScroll: true })
-    playerElement.dispatchEvent(new KeyboardEvent(type, { key: keyOfCode(key.code), code: key.code, bubbles: true, cancelable: true }))
-    setLastKey(`${key.action === 'down' ? '按下' : '松开'} ${key.code}`)
+    const event = new KeyboardEvent(type, { key: keyOfCode(key.code), code: key.code, bubbles: true, cancelable: true })
+    playerElement.dispatchEvent(event)
+  }
+
+  const pointerIdFor = (id) => {
+    if (!pointerIds.current.has(id)) pointerIds.current.set(id, pointerSeq.current++)
+    return pointerIds.current.get(id)
+  }
+
+  /** Replays a guest's click/touch/drag on the host's Ruffle canvas. Coordinates arrive normalized to the game image,
+   *  so the same gesture lands on the same spot regardless of the two screens' sizes or letterboxing. */
+  const injectPointer = (id, pointer) => {
+    if (!playerElement) return
+    const rect = playerElement.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    if (pointer.action === 'down' && document.activeElement !== playerElement) playerElement.focus({ preventScroll: true })
+    const x = rect.left + Math.min(1, Math.max(0, pointer.x)) * rect.width
+    const y = rect.top + Math.min(1, Math.max(0, pointer.y)) * rect.height
+    const type = pointer.action === 'down' ? 'pointerdown'
+      : pointer.action === 'move' ? 'pointermove'
+        : pointer.action === 'up' ? 'pointerup' : 'pointercancel'
+    const released = pointer.action === 'up' || pointer.action === 'cancel'
+    const event = new PointerEvent(type, {
+      bubbles: true, cancelable: true, composed: true,
+      clientX: x, clientY: y, screenX: x, screenY: y,
+      button: 0, buttons: released ? 0 : 1, pressure: released ? 0 : 0.5,
+      pointerId: pointerIdFor(id), pointerType: 'mouse', isPrimary: true, width: 1, height: 1,
+    })
+    playerElement.dispatchEvent(event)
   }
 
   const receiveKey = (id, key) => {
@@ -119,7 +146,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
         if (seq !== relaySeq.current) return
         relayStarting.current = false
         setWsRelay(false)
-        setError(why?.message || '无法通过 WS 中继画面')
+        setError(why?.message || '无法传输画面')
       })
       .finally(() => {
         if (seq === relaySeq.current) relayStarting.current = false
@@ -170,7 +197,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
     setWsRelay(false)
     setPeers([])
     setRequests([])
-    setLastKey('')
+    pointerIds.current.clear()
   }
   useEffect(() => () => {
     generation.current += 1
@@ -209,7 +236,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
     setStatus('connecting')
     let ws
     try { ws = new WebSocket(flashPlayUrl({ mode: 'create', name: savedName() || readProfile().name })) } catch {
-      setError('无法打开共享连接。')
+      setError('无法打开联机连接。')
       setStatus('error')
       return
     }
@@ -246,6 +273,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
         return
       }
       if (message.type === 'key') { receiveKey(message.from, { action: message.action, code: message.code }); return }
+      if (message.type === 'pointer') { injectPointer(message.from, message); return }
       if (message.type === 'signal') {
         const peer = links.current.get(message.from)
         if (!peer?.pc) return
@@ -300,6 +328,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
             guestId: request.id,
             send: (payload, to) => { if (valid()) signal(payload, to) },
             onKey: (key) => { if (valid()) receiveKey(request.id, key) },
+            onPointer: (pointer) => { if (valid()) injectPointer(request.id, pointer) },
             onState: (state) => { if (valid()) handleLinkState(request.id, state) },
           })
           if (!valid()) { link.close(); return }
@@ -321,7 +350,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
       } catch {
         if (!valid()) { link.close(); return }
         if (canRelayFlash(playerElement)) setLinkRelay(link, true)
-        else throw new Error('WebRTC 连接失败')
+        else throw new Error('无法连接画面分享')
       }
     } catch (why) {
       if (valid()) setError(why?.message || '无法开始分享画面')
@@ -340,18 +369,18 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
   }
 
   if (status === 'idle') {
-    return <button type="button" className="flashShareStart" onClick={start} aria-label="共享联机">共享</button>
+    return <button type="button" className="flashShareStart" onClick={start} aria-label="联机">联机</button>
   }
   if (hidden) {
-    return <button type="button" className="flashShareMini" onClick={() => setHidden(false)} aria-label="展开共享联机面板">
-      <span>{requests.length ? `${requests.length} 人申请加入` : `共享中${room ? ` · ${room}` : ''}`}</span><b>展开</b>
+    return <button type="button" className="flashShareMini" onClick={() => setHidden(false)} aria-label="展开联机面板">
+      <span>{requests.length ? `${requests.length} 人申请加入` : `联机中${room ? ` · ${room}` : ''}`}</span><b>展开</b>
     </button>
   }
-  return <section className="flashSharePanel" role="region" aria-label="共享联机">
+  return <section className="flashSharePanel" role="region" aria-label="联机">
     <header>
-      <strong>共享联机</strong>
+      <strong>联机</strong>
       <span className="flashShareActions">
-        <Button size="mini" fill="outline" onClick={() => setHidden(true)} aria-label="隐藏共享面板">隐藏</Button>
+        <Button size="mini" fill="outline" onClick={() => setHidden(true)} aria-label="隐藏联机面板">隐藏</Button>
         <Button size="mini" fill="outline" onClick={stop}>结束</Button>
       </span>
     </header>
@@ -371,8 +400,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
       <span>{peer.name}</span>
       <Button size="mini" fill="outline" color="danger" onClick={() => kick(peer)}>移出</Button>
     </div>)}
-    <p className="flashShareHint">远程共享控制：客人看到本机画面，按键控制本机游戏。</p>
-    {wsRelay && <p className="flashShareHint" role="status">WebRTC 未连通，已切换 WS 中继（画面不含声音）</p>}
-    {lastKey && <p className="flashShareKey" role="status">{lastKey}</p>}
+    <p className="flashShareHint">队友看到你的画面，可以用键盘、鼠标或触摸一起操作。</p>
+    {wsRelay && <p className="flashShareHint" role="status">网络直连未建立，已切换为图片传输（不含声音）。</p>}
   </section>
 }

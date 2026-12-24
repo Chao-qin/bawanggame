@@ -1417,15 +1417,17 @@ export default function App() {
     if (options.mode === 'join') {
       params.set('mode', 'join')
       if (options.room) params.set('room', String(options.room))
-    } else {
-      params.set('mode', 'create')
-      if (options.file) params.set('file', String(options.file))
-      if (options.name) params.set('name', String(options.name))
-      if (options.local) params.set('local', '1')
-      const system = options.system || options.tab || 'nes'
-      params.set('system', String(system))
-      params.set('tab', String(options.tab || system))
+      if (options.auto) params.set('auto', '1')
+      navigate('/frame-room?' + params.toString(), { state: { joinPass: String(options.pass || '') } })
+      return
     }
+    params.set('mode', 'create')
+    if (options.file) params.set('file', String(options.file))
+    if (options.name) params.set('name', String(options.name))
+    if (options.local) params.set('local', '1')
+    const system = options.system || options.tab || 'nes'
+    params.set('system', String(system))
+    params.set('tab', String(options.tab || system))
     navigate('/frame-room?' + params.toString())
   }, [navigate])
 
@@ -1501,6 +1503,10 @@ export default function App() {
             <p className="bplusGreetingTitle">{greetingOf()}，{profile.name}</p>
           </div>}
           {discoverPage && <h1 className="storePageTitle">游戏商城</h1>}
+          {lobbyTab && <h1 className="bplusPageTitle">游戏库</h1>}
+          {netplayPage && <h1 className="bplusPageTitle">联机大厅</h1>}
+          {circlePage && <h1 className="bplusPageTitle">游戏圈</h1>}
+          {profilePage && <h1 className="bplusPageTitle">我的</h1>}
           <div className="bplusHeaderCluster">
             <button type="button" className="bplusGlobalSearch" onClick={() => navigate('/search')} aria-label="搜索游戏">
               <SearchOutline aria-hidden="true" />
@@ -1546,7 +1552,7 @@ export default function App() {
             onPlay={startGame}
             onOpenFlashGames={() => navigate('/library/flash')}
             onOpenClassicGames={() => navigate('/library/nes')}
-            onOpenFlashRoom={(room) => navigate('/flash-room' + (room ? `?room=${encodeURIComponent(room)}` : ''))}
+            onOpenFlashRoom={(room, options = {}) => navigate('/flash-room' + (room ? `?room=${encodeURIComponent(room)}${options.auto ? '&auto=1' : ''}` : ''), { state: { joinPass: String(options.pass || '') } })}
             onOpenFrameRoom={openFrameRoom}
           /></Suspense>}
           {circlePage && <RefreshablePane onRefresh={() => refresher.current.circle?.() ?? false}><CirclePage refresher={refresher} /></RefreshablePane>}
@@ -1582,8 +1588,8 @@ export default function App() {
     {backupPage && <SubPage title="备份与恢复" onBack={closeSubPage}><Suspense fallback={pageLoading}><BackupPage onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={pageLoading}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={pageLoading}><DownloadsPage /></Suspense></SubPage>}
-    {flashRoomPage && <SubPage title="游戏共享" onBack={closeSubPage}><Suspense fallback={pageLoading}><FlashNetplayPage key={location.key} invite={query.get('room') || ''} onOpenGames={() => navigate('/library/flash')} /></Suspense></SubPage>}
-    {frameRoomPage && <SubPage title="帧同步房间" onBack={closeSubPage}><Suspense fallback={pageLoading}><FrameRoomPage key={location.key} onPlay={(game) => startGame(game, { replace: true })} onLeave={closeSubPage} /></Suspense></SubPage>}
+    {flashRoomPage && <SubPage title="加入房间" onBack={closeSubPage}><Suspense fallback={pageLoading}><FlashNetplayPage key={location.key} invite={query.get('room') || ''} autoJoin={query.get('auto') === '1'} initialPass={location.state?.joinPass || ''} onOpenGames={() => navigate('/netplay')} /></Suspense></SubPage>}
+    {frameRoomPage && <SubPage title="加入房间" onBack={closeSubPage}><Suspense fallback={pageLoading}><FrameRoomPage key={location.key} onPlay={(game) => startGame(game, { replace: true })} onLeave={closeSubPage} /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}

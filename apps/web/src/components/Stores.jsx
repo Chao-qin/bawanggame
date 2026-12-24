@@ -224,7 +224,8 @@ export function FlashStore({ active, localVersion, onLocalChange, refresher, lay
         kind: 'flash',
         installer: { type: 'flash', name: detail.name, sourceUrl: downloadUrl, coverUrl: detail.coverUrl || game.coverUrl },
       })
-      await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(detail.coverUrl || game.coverUrl) }, fetchBlob)
+      const coverUrl = detail.coverUrl || game.coverUrl || ''
+      await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(coverUrl), coverUrl }, fetchBlob)
       if (onlineMode() !== 'host') await downloads().ack(jobId).catch(() => {})
       setMessage({ text: `已加入「${detail.name}」，点卡片即可启动。` })
       onLocalChange()

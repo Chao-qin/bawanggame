@@ -59,8 +59,8 @@ export function flashPlayUrl({ mode = 'create', room = '', name = '', location =
 const PLAY_ERRORS = {
   join: '房间不存在，或密码不对',
   mismatch: '游戏内容或版本不一致，无法联机',
-  notframes: '这是共享控制房间，不支持帧同步联机，请使用共享控制入口加入',
-  isframes: '这是帧同步房间，请在联机大厅点「输入房间号」或打开房主发来的房间邀请加入',
+  notframes: '这个房间的加入方式不同，请返回联机大厅重新输入房间号',
+  isframes: '这个房间的加入方式不同，请返回联机大厅重新输入房间号',
   full: '房间已满（房主加 3 位客人）',
   rejected: '房主拒绝了这次加入',
   kicked: '你已被房主移出房间',
@@ -98,10 +98,18 @@ export function readPlayMessage(message) {
   }
   if (value.t === 'launch') return { type: 'launch' }
   if (value.t === 'sig') return { type: 'signal', from: String(value.from || ''), payload: value.payload }
+  if (value.t === 'probe') return { type: 'probe', mode: value.mode === 'frames' ? 'frames' : 'stream' }
   if (value.t === 'key') {
     if (value.action !== 'down' && value.action !== 'up') return null
     if (typeof value.code !== 'string' || !value.code || value.code.length > 40) return null
     return { type: 'key', from: String(value.from || ''), action: value.action, code: value.code }
+  }
+  if (value.t === 'pointer') {
+    if (!['down', 'move', 'up', 'cancel'].includes(value.action)) return null
+    const x = Number(value.x)
+    const y = Number(value.y)
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+    return { type: 'pointer', from: String(value.from || ''), action: value.action, x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) }
   }
   if (value.t === 'sync-ready') {
     const list = Array.isArray(value.list) ? value.list.map(String).filter(Boolean).slice(0, 16) : []
@@ -139,4 +147,40 @@ export function readPlayMessage(message) {
   if (value.t === 'sync-abort') return { type: 'sync-abort', reason: String(value.msg || '') }
   if (value.t === 'err') return { type: 'error', code: String(value.msg || ''), message: PLAY_ERRORS[value.msg] || '联机服务返回了一个错误' }
   return { type: value.t || 'unknown' }
+}
+
+/** One join form asks the server which room page a six-character code belongs to. It validates the password and room
+ *  availability without creating a pending request, then the lobby opens the matching page. */
+export function probePlayRoom({ room, pass = '', location = globalThis.location } = {}) {
+  return new Promise((resolve, reject) => {
+    let ws
+    try {
+      ws = new WebSocket(flashPlayUrl({ mode: 'join', room, name: '', location }))
+    } catch {
+      reject(new Error('无法打开联机连接。'))
+      return
+    }
+    let settled = false
+    const finish = (fn, value) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      try { ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; ws.close() } catch {}
+      fn(value)
+    }
+    const timer = setTimeout(() => finish(reject, new Error('连接超时，请检查网络后重试。')), 10_000)
+    ws.onopen = () => {
+      try { ws.send(JSON.stringify({ t: 'auth', pass: String(pass || '').slice(0, 80), sync: { probe: true } })) } catch {
+        finish(reject, new Error('无法加入房间，请重试。'))
+      }
+    }
+    ws.onmessage = (event) => {
+      const message = readPlayMessage(event.data)
+      if (!message) return
+      if (message.type === 'probe') finish(resolve, { mode: message.mode })
+      else if (message.type === 'error') finish(reject, new Error(message.message))
+    }
+    ws.onerror = () => finish(reject, new Error('无法连接联机服务，请检查网络。'))
+    ws.onclose = () => finish(reject, new Error('无法加入房间，请重试。'))
+  })
 }

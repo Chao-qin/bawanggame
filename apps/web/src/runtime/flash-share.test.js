@@ -9,6 +9,8 @@ import {
   flashIceServers,
   keyMessage,
   parseFlashFrame,
+  readInputMessage,
+  pointerMessage,
   readKeyMessage,
   ruffleCanvas,
 } from './flash-share.js'
@@ -20,6 +22,11 @@ test('the keyboard channel only accepts bounded key messages', () => {
   assert.equal(readKeyMessage('{"type":"key","action":"down","code":123}'), null)
   assert.equal(readKeyMessage('{"type":"key","action":"down","code":"' + 'x'.repeat(41) + '"}'), null)
   assert.equal(readKeyMessage('not json'), null)
+  assert.deepEqual(readInputMessage(pointerMessage('down', 0.25, 0.5)), { type: 'pointer', action: 'down', x: 0.25, y: 0.5 })
+  assert.deepEqual(readInputMessage(pointerMessage('move', 2, -1)), { type: 'pointer', action: 'move', x: 1, y: 0 })
+  assert.deepEqual(readInputMessage(keyMessage('down', 'KeyX')), { type: 'key', action: 'down', code: 'KeyX' })
+  assert.equal(readInputMessage('{"type":"pointer","action":"press","x":0.2,"y":0.2}'), null)
+  assert.equal(readInputMessage('not json'), null)
 })
 
 test('the share surface is discovered inside the player shadow root', () => {

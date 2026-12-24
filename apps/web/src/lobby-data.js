@@ -1,9 +1,9 @@
 // What the lobby's pages list: the server's games, the online stores' catalogues and the games kept on this device.
 import { shownText } from './names.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { validArtwork } from './artwork.js'
+import { fetchArtwork, validArtwork } from './artwork.js'
 import { fetchServerGames, SERVER_LISTS } from './games.js'
-import { addFromFile, list as listLocalFlash, remove as removeLocalFlash } from './localFlash.js'
+import { addFromFile, fillArtwork, list as listLocalFlash, remove as removeLocalFlash } from './localFlash.js'
 import { addFromFile as addRomFile, gameFromRecord, list as listLocalRoms, remove as removeLocalRom } from './localRoms.js'
 import { removeGameFlashSaves } from './runtime/flash-saves.js'
 import { removeLibretroSavesFor } from './runtime/libretro-saves.js'
@@ -485,6 +485,35 @@ export async function uninstallLocalGame(game) {
 // Records saved before names became generic carry their source site's name and a checksum.
 const describeRecord = (text) => (/ · SHA-256 /.test(text || '') ? '' : text)
 
+const artworkHealTried = new Set()
+
+/** A Flash store install saved without its cover (for example one downloaded from a banner before the catalogue
+ *  cover was carried through) gets its icon back the next time the library reads local games. */
+async function healFlashArtwork(record) {
+  if (validArtwork(record.artwork) || artworkHealTried.has(record.id)) return false
+  const match = String(record.sourceUrl || record.dedupeKey || '').match(/\/__flash\/download\/([A-Za-z0-9-]+)/)
+  const code = match?.[1]
+  if (!code) return false
+  artworkHealTried.add(record.id)
+  let cover = record.coverUrl || ''
+  if (!cover) {
+    try {
+      const query = new URLSearchParams({ query: String(record.name || code).slice(0, 120), page: '1' })
+      const response = await onlineFetch('/__flash/catalog?' + query.toString())
+      if (!response.ok) return false
+      const body = await response.json()
+      cover = (body?.games || []).find((item) => item?.code === code && item?.coverUrl)?.coverUrl || ''
+    } catch (_) { return false }
+  }
+  if (!cover) return false
+  const artwork = await fetchArtwork(cover).catch(() => undefined)
+  if (!validArtwork(artwork)) return false
+  try {
+    await fillArtwork(record.id, artwork)
+    return true
+  } catch (_) { return false }
+}
+
 /** The SWF games installed on this device; `version` as in useLocalJars. */
 export function useLocalFlash(enabled, version) {
   const [state, setState] = useState({ loading: enabled, error: null, skipped: 0, games: [] })
@@ -506,7 +535,7 @@ export function useLocalFlash(enabled, version) {
             kind: 'flash',
             file: record.id,
             name: record.name,
-            vendor: '',
+            vendor: 'Flash',
             desc: describeRecord(record.description),
             size: record.size,
             iconUrl: validArtwork(record.artwork) ? URL.createObjectURL(record.artwork) : null,
@@ -518,6 +547,12 @@ export function useLocalFlash(enabled, version) {
           })),
         })
         settle(true)
+        const missing = records.filter((record) => !validArtwork(record.artwork) && /\/__flash\/download\//.test(record.sourceUrl || record.dedupeKey || ''))
+        if (missing.length) {
+          Promise.all(missing.map((record) => healFlashArtwork(record))).then((results) => {
+            if (alive && results.some(Boolean)) setTick((value) => value + 1)
+          })
+        }
       })
       .catch((error) => {
         if (!alive) return

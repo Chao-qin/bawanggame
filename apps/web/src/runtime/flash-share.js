@@ -150,12 +150,39 @@ export function keyMessage(action, code) {
   return JSON.stringify({ type: 'key', action, code })
 }
 
-export async function createHostPeer({ stream, audioStream, guestId, send, onKey, onState }) {
+/** A guest pointer event on the shared picture: action is down/move/up/cancel and x/y are 0..1 inside the game image. */
+export function pointerMessage(action, x, y) {
+  return JSON.stringify({ type: 'pointer', action, x: Math.min(1, Math.max(0, Number(x) || 0)), y: Math.min(1, Math.max(0, Number(y) || 0)) })
+}
+
+/** Reads either a key or a pointer message from the DataChannel. */
+export function readInputMessage(raw) {
+  let value
+  try { value = JSON.parse(raw) } catch { return null }
+  if (!value || typeof value !== 'object') return null
+  if (value.type === 'key') {
+    if (value.action !== 'down' && value.action !== 'up') return null
+    if (typeof value.code !== 'string' || !value.code || value.code.length > 40) return null
+    return { type: 'key', action: value.action, code: value.code }
+  }
+  if (value.type === 'pointer') {
+    if (!['down', 'move', 'up', 'cancel'].includes(value.action)) return null
+    const x = Number(value.x)
+    const y = Number(value.y)
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+    return { type: 'pointer', action: value.action, x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) }
+  }
+  return null
+}
+
+export async function createHostPeer({ stream, audioStream, guestId, send, onKey, onPointer, onState }) {
   const pc = new RTCPeerConnection({ iceServers: flashIceServers() })
   const channel = pc.createDataChannel(CHANNEL, { ordered: true })
   channel.onmessage = (event) => {
-    const key = readKeyMessage(event.data)
-    if (key) onKey?.(key)
+    const input = readInputMessage(event.data)
+    if (!input) return
+    if (input.type === 'key') onKey?.(input)
+    else onPointer?.(input)
   }
   channel.onopen = () => onState?.('open')
   channel.onclose = () => onState?.('closed')

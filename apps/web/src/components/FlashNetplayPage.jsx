@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
 import { markNetplayRoom } from '../netplay-local.js'
 import { readProfile } from '../profile.js'
-import { acceptCandidate, acceptGuestOffer, FLASH_FRAME_VIDEO, keyMessage, loadFlashIceServers, parseFlashFrame } from '../runtime/flash-share.js'
+import { acceptCandidate, acceptGuestOffer, FLASH_FRAME_VIDEO, keyMessage, loadFlashIceServers, parseFlashFrame, pointerMessage } from '../runtime/flash-share.js'
 import { StateView } from './StateView.js'
 import { SurfaceCard } from './SurfaceCard.js'
 import { Text } from './Text.js'
@@ -15,9 +15,9 @@ const savedName = () => {
   try { return localStorage.getItem('feplayname') || readProfile().name } catch { return readProfile().name }
 }
 
-export function FlashNetplayPage({ invite = '', onOpenGames }) {
+export function FlashNetplayPage({ invite = '', autoJoin = false, initialPass = '', onOpenGames }) {
   const [name, setName] = useState(savedName)
-  const [pass, setPass] = useState('')
+  const [pass, setPass] = useState(initialPass)
   const [room, setRoom] = useState(invite)
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
@@ -61,20 +61,21 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
     setFrameUrl(null)
   }
 
-  const connect = (event) => {
-    event.preventDefault()
+  const joinWith = (rawCode, rawName, rawPass) => {
     if (active) return
-    const code = room.trim().toLowerCase()
-    if (!name.trim() || !/^[a-z0-9]{6}$/.test(code)) {
-      setError(!name.trim() ? '请填写你在房间里显示的名字。' : '请输入房主给你的六位房间号。')
+    const code = String(rawCode || '').trim().toLowerCase()
+    const displayName = String(rawName || '').trim()
+    if (!displayName || !/^[a-z0-9]{6}$/.test(code)) {
+      setError(!displayName ? '请填写你在房间里显示的名字。' : '请输入房主给你的六位房间号。')
       return
     }
     close()
+    setError('')
     setRoom(code)
     setStatus('connecting')
-    try { localStorage.setItem('feplayname', name.trim()) } catch {}
+    try { localStorage.setItem('feplayname', displayName) } catch {}
     let ws
-    try { ws = new WebSocket(flashPlayUrl({ mode: 'join', room: code, name: name.trim() })) } catch {
+    try { ws = new WebSocket(flashPlayUrl({ mode: 'join', room: code, name: displayName })) } catch {
       setError('无法打开联机连接。')
       setStatus('error')
       return
@@ -90,7 +91,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
       setError(problem)
     }
     handshake.current = setTimeout(() => fail('连接超时，请检查网络后重试。'), 12_000)
-    ws.onopen = () => send({ t: 'auth', pass })
+    ws.onopen = () => send({ t: 'auth', pass: String(rawPass || '').slice(0, 80) })
     let accepted = false
     ws.onmessage = async (event) => {
       if (!current()) return
@@ -149,9 +150,22 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
         }
       }
     }
-    ws.onerror = () => fail('无法连接共享服务，请检查网络。')
-    ws.onclose = () => fail('共享连接已断开，可以再次请求加入。')
+    ws.onerror = () => fail('无法连接联机服务，请检查网络。')
+    ws.onclose = () => fail('连接已断开，可以再次请求加入。')
   }
+  const connect = (event) => {
+    event.preventDefault()
+    joinWith(room, name, pass)
+  }
+
+  // Arriving from the lobby code sheet: the room and password were already validated, so request to join at once.
+  useEffect(() => {
+    if (!autoJoin) return
+    const code = String(invite || '').trim().toLowerCase()
+    const displayName = String(name || '').trim()
+    if (!displayName || !/^[a-z0-9]{6}$/.test(code)) return
+    joinWith(code, displayName, initialPass)
+  }, [])
 
   useEffect(() => {
     if (!video.current || !remote) return
@@ -160,12 +174,62 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
   }, [remote])
 
   const held = useRef(new Set())
+  const contentRef = useRef(null)
+  const activePointer = useRef(null)
   const sendKey = (action, code) => {
     const ch = guestChannel.current?.current
     const ws = socket.current
     if (ch?.readyState === 'open') { ch.send(keyMessage(action, code)); return true }
     if (ws?.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ t: 'key', action, code })); return true }
     return false
+  }
+  const contentBox = () => {
+    const el = contentRef.current
+    if (!el) return null
+    const box = el.getBoundingClientRect()
+    if (!box.width || !box.height) return null
+    let width = el.tagName === 'VIDEO' ? el.videoWidth : el.naturalWidth
+    let height = el.tagName === 'VIDEO' ? el.videoHeight : el.naturalHeight
+    if (!width || !height) { width = box.width; height = box.height }
+    const scale = Math.min(box.width / width, box.height / height)
+    const w = width * scale
+    const h = height * scale
+    return { left: box.left + (box.width - w) / 2, top: box.top + (box.height - h) / 2, width: w, height: h }
+  }
+  const sendPointer = (action, event) => {
+    const box = contentBox()
+    if (!box) return false
+    let x = (event.clientX - box.left) / box.width
+    let y = (event.clientY - box.top) / box.height
+    if (action === 'down' && (x < 0 || x > 1 || y < 0 || y > 1)) return false
+    x = Math.min(1, Math.max(0, x))
+    y = Math.min(1, Math.max(0, y))
+    const ch = guestChannel.current?.current
+    const ws = socket.current
+    if (ch?.readyState === 'open') { ch.send(pointerMessage(action, x, y)); return true }
+    if (ws?.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ t: 'pointer', action, x, y })); return true }
+    return false
+  }
+  const onPointerDown = (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (!sendPointer('down', event)) return
+    activePointer.current = event.pointerId
+    try { event.currentTarget.setPointerCapture?.(event.pointerId) } catch { /* older engines */ }
+    stage.current?.focus({ preventScroll: true })
+    video.current?.play?.().catch(() => {})
+    event.preventDefault()
+  }
+  const onPointerMove = (event) => {
+    if (activePointer.current !== event.pointerId) return
+    sendPointer('move', event)
+    event.preventDefault()
+  }
+  const onPointerEnd = (action) => (event) => {
+    if (activePointer.current !== event.pointerId) return
+    activePointer.current = null
+    try { event.currentTarget.releasePointerCapture?.(event.pointerId) } catch { /* already released */ }
+    sendPointer(action, event)
+    event.preventDefault()
   }
   const releaseKeys = () => {
     for (const code of held.current) sendKey('up', code)
@@ -206,9 +270,9 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
 
   return <div className="settingsPage">
     <SurfaceCard padding="md">
-      <Text as="h2" size="heading">加入朋友的共享游戏</Text>
-      <Text size="meta" tone="muted">使用房主发来的链接或房间号。房主同意后，你可以在共享画面里操作游戏。</Text>
-      <Button fill="outline" onClick={onOpenGames}>选择 Flash 游戏并主持</Button>
+      <Text as="h2" size="heading">加入房间</Text>
+      <Text size="meta" tone="muted">输入房主发来的房间号，房主同意后就可以一起玩。</Text>
+      <Button fill="outline" onClick={onOpenGames}>去联机大厅</Button>
     </SurfaceCard>
 
     <SurfaceCard padding="md">
@@ -219,7 +283,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
           <label className="netplayField">房间密码（可选）<input value={pass} type="password" maxLength={80} autoComplete="off" onChange={(event) => setPass(event.target.value)} /></label>
         </fieldset>
         <div className="settingsChips netplayActions">
-          {!active && <Button type="submit" color="primary">{status === 'error' ? '重新加入' : '请求加入'}</Button>}
+          {!active && <Button type="submit" color="primary">{status === 'error' ? '重新加入' : '加入房间'}</Button>}
           {active && <Button fill="outline" onClick={close}>{status === 'ready' ? '离开房间' : '取消请求'}</Button>}
         </div>
       </form>
@@ -233,7 +297,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
         <div className="netplayReadyHead">
           <div>
             <Text as="h3" size="title">房间 {room}</Text>
-            <Text size="meta" tone="muted">房主共享画面，已批准的客人可以用自己的键盘和手柄操作</Text>
+            <Text size="meta" tone="muted">房主在运行游戏，你可以在画面上用键盘、鼠标或触摸操作</Text>
           </div>
           <Badge tone="success">{peers.length} / 4 人</Badge>
         </div>
@@ -253,9 +317,12 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
         </div>
       </SurfaceCard>
       <SurfaceCard padding="md">
-        {playing ? <div ref={stage} role="group" tabIndex={0} aria-label="房主画面，可直接用键盘操作" onBlur={releaseKeys} onClick={() => stage.current?.focus({ preventScroll: true })}>
-          {remote ? <video ref={video} className="flashShareVideo" autoPlay playsInline aria-label="房主画面" onClick={() => { stage.current?.focus({ preventScroll: true }); video.current?.play?.().catch(() => {}) }} />
-            : <img src={frameUrl} className="flashShareVideo" alt="房主画面" />}
+        {playing ? <div ref={stage} className="flashShareStage" role="group" tabIndex={0} aria-label="房主画面，可直接用键盘、鼠标或触摸操作" onBlur={releaseKeys}
+          onClick={() => stage.current?.focus({ preventScroll: true })}
+          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd('up')} onPointerCancel={onPointerEnd('cancel')}
+          onContextMenu={(event) => event.preventDefault()}>
+          {remote ? <video ref={(node) => { video.current = node; contentRef.current = node }} className="flashShareVideo" autoPlay playsInline aria-label="房主画面" onClick={() => { stage.current?.focus({ preventScroll: true }); video.current?.play?.().catch(() => {}) }} />
+            : <img ref={contentRef} src={frameUrl} className="flashShareVideo" alt="房主画面" draggable={false} />}
         </div> : <StateView state="loading" title="正在接收房主画面" />}
       </SurfaceCard>
     </>}

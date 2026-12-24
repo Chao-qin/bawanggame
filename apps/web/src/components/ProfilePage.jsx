@@ -77,7 +77,7 @@ export function ProfilePage({ onOpenCircle, onOpenSaves, onOpenSettings, onOpenD
       <ListRow title="游戏统计" subtitle="打开次数、平台分布与最常玩" actions={chevron('打开游戏统计', onOpenStats)} />
       <ListRow title="游戏年报" subtitle="按真实记录回顾这一年" actions={chevron('打开游戏年报', onOpenAnnual)} />
       <ListRow title="联机大厅" subtitle="和好友一起玩 Java / Flash 游戏" actions={chevron('打开联机大厅', onOpenNetplay)} />
-      <ListRow title="Flash 共享" subtitle="共享控制同一个 Flash 游戏" actions={chevron('打开 Flash 共享', onOpenFlashRoom)} />
+      <ListRow title="Flash 联机" subtitle="和朋友一起玩 Flash 游戏" actions={chevron('打开 Flash 联机', onOpenFlashRoom)} />
     </SurfaceCard>
 
     <Text size="meta" tone="muted" className="bplusGroupLabel">同步与设备</Text>

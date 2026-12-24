@@ -24,7 +24,7 @@ async function resolveRoomGame(info) {
     const { records } = await listLocalRoms()
     const record = (info.sha256 && records.find((item) => String(item.sha256 || '').toLowerCase() === info.sha256))
       || records.find((item) => item.filename === info.file)
-    if (!record) throw new Error(`需要先在本机安装同款 ROM「${info.name}」，再重新加入房间。`)
+    if (!record) throw new Error(`需要先在本机安装同一款游戏「${info.name}」，再重新加入房间。`)
     const game = gameFromRecord(record)
     return { game, content: await libretroContentFor(game, systemOf(game)) }
   }
@@ -43,7 +43,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
   const [error, setError] = useState('')
   const [room, setRoom] = useState(query.get('room') || '')
   const [name, setName] = useState(savedName)
-  const [pass, setPass] = useState('')
+  const [pass, setPass] = useState(location.state?.joinPass || '')
   const [selfId, setSelfId] = useState('')
   const [role, setRole] = useState(mode === 'create' ? 'host' : 'guest')
   const [peers, setPeers] = useState([])
@@ -59,6 +59,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
   const peersRef = useRef([])
   const gameInfoRef = useRef(null)
   const checkedKeyRef = useRef('')
+  const autoJoinedRef = useRef(false)
   const onPlayRef = useRef(onPlay)
   onPlayRef.current = onPlay
 
@@ -269,19 +270,31 @@ export function FrameRoomPage({ onPlay, onLeave }) {
     return () => { alive = false }
   }, [role, gameInfo])
 
-  const submitJoin = (event) => {
-    event.preventDefault()
-    const code = room.trim().toLowerCase()
-    const displayName = name.trim()
+  const joinWith = (rawCode, rawName, rawPass) => {
+    const code = String(rawCode || '').trim().toLowerCase()
+    const displayName = String(rawName || '').trim()
     if (!displayName) { setError('请填写你在房间里显示的名字。'); return }
     if (!ROOM_CODE.test(code)) { setError('请输入房主发来的六位房间号。'); return }
     try { localStorage.setItem('feplayname', displayName) } catch {}
+    setError('')
     setRoom(code)
+    setPass(rawPass)
     setRole('guest')
     openSocket(flashPlayUrl({ mode: 'join', room: code, name: displayName }), {
-      auth: { t: 'auth', pass, sync: { room: true } }, displayName,
+      auth: { t: 'auth', pass: rawPass, sync: { room: true } }, displayName,
     })
   }
+  const submitJoin = (event) => {
+    event.preventDefault()
+    joinWith(room, name, pass)
+  }
+
+  // Joining from the lobby code sheet already validated the room and password: jump straight to the pending request.
+  useEffect(() => {
+    if (mode !== 'join' || query.get('auto') !== '1' || autoJoinedRef.current) return
+    autoJoinedRef.current = true
+    joinWith(query.get('room') || '', savedName(), location.state?.joinPass || '')
+  }, [])
 
   const send = (payload) => sessionRef.current?.send?.(payload)
   const approve = (id) => { send({ t: 'approve', id }); setRequests((list) => list.filter((item) => item.id !== id)) }
@@ -306,9 +319,9 @@ export function FrameRoomPage({ onPlay, onLeave }) {
 
   return <div className="settingsPage frameRoomPage">
     <section className="frameRoomCard frameRoomHero">
-      <span className="frameRoomKicker">经典主机 · 帧同步联机</span>
-      <h1>{mode === 'create' ? '创建帧同步房间' : '加入帧同步房间'}</h1>
-      <p>先在这里组好房间，房主点「开始游戏」后，所有人的设备一起进入游戏；不用有人提前打开游戏等待。</p>
+      <span className="frameRoomKicker">联机房间</span>
+      <h1>{mode === 'create' ? '创建房间' : '加入房间'}</h1>
+      <p>把房间号发给朋友，等大家加入后由房主点「开始游戏」，所有人一起进入游戏。</p>
     </section>
 
     {phase === 'form' && <section className="frameRoomCard">
@@ -317,7 +330,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
         <label>房间号<input className="mono" value={room} maxLength={6} autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="六位房间号" onChange={(event) => setRoom(event.target.value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase())} /></label>
         <label>房间密码（可选）<input value={pass} type="password" maxLength={80} autoComplete="off" onChange={(event) => setPass(event.target.value)} /></label>
         {error && <p className="frameRoomError" role="alert">{error}</p>}
-        <Button type="submit" color="primary" block>申请加入</Button>
+        <Button type="submit" color="primary" block>加入房间</Button>
       </form>
     </section>}
 
@@ -333,7 +346,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
         <Button size="small" fill="outline" onClick={copyInvite} disabled={!room}>复制邀请</Button>
       </div>
       {copyNotice && <p className="frameRoomHint" role="status">{copyNotice}</p>}
-      {gameInfo?.name && <div className="frameRoomGame"><span>游戏</span><strong>{gameInfo.name}</strong><small>{gameInfo.system?.toUpperCase() || gameInfo.tab?.toUpperCase() || '经典主机'}</small></div>}
+      {gameInfo?.name && <div className="frameRoomGame"><span>游戏</span><strong>{gameInfo.name}</strong><small>{gameInfo.system?.toUpperCase() || gameInfo.tab?.toUpperCase() || '游戏'}</small></div>}
       <div className="frameRoomSectionHead"><strong>房间成员</strong><small>{peers.length} / 4 人</small></div>
       <div className="frameRoomPeers">
         {peers.map((peer) => <div key={peer.id} className={`frameRoomPeer${peer.id === selfId ? ' isMe' : ''}`}>
@@ -345,7 +358,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
       {role === 'host' && requests.length > 0 && <div className="frameRoomRequests">
         <div className="frameRoomSectionHead"><strong>加入申请</strong><small>{requests.length} 人</small></div>
         {requests.map((request) => <div key={request.id} className="frameRoomRequest">
-          <span>{request.name} 申请加入</span>
+          <span>{request.name} 请求加入</span>
           <span><Button size="mini" color="primary" onClick={() => approve(request.id)}>同意</Button><Button size="mini" fill="outline" onClick={() => reject(request.id)}>拒绝</Button></span>
         </div>)}
       </div>}

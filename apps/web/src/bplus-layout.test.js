@@ -226,3 +226,19 @@ test('the store masonry skips rewriting identical positions', () => {
   assert.match(masonry, /if \(card\.style\.left !== left\) card\.style\.left = left/)
   assert.match(masonry, /if \(wall\.style\.height !== nextHeight\) wall\.style\.height = nextHeight/)
 })
+
+test('primary tabs share one top-bar title and one content rhythm on desktop and tablets', () => {
+  const app = read('./App.jsx')
+  const css = read('./bplus.css')
+  assert.match(app, /\{lobbyTab && <h1 className="bplusPageTitle">游戏库<\/h1>\}/)
+  assert.match(app, /\{netplayPage && <h1 className="bplusPageTitle">联机大厅<\/h1>\}/)
+  assert.match(app, /\{circlePage && <h1 className="bplusPageTitle">游戏圈<\/h1>\}/)
+  assert.match(app, /\{profilePage && <h1 className="bplusPageTitle">我的<\/h1>\}/)
+  const blocks = [...css.matchAll(/@media \(min-width: 768px\) and \(max-width: 1023px\) and \(min-height: 600px\)\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1])
+  const desktop = css.slice(css.indexOf('@media (min-width: 1024px) and (min-height: 600px)'))
+  for (const block of [blocks[0] || '', desktop]) {
+    assert.match(block, /\.appShell\.bplus \.bplusPageTitle\s*\{[\s\S]*?grid-column: 2;[\s\S]*?grid-row: 1;/)
+    assert.match(block, /\.appShell\.bplus \.nlHead,\s*\n\s*\.appShell\.bplus \.circleHead \{ display: none; \}/)
+    assert.match(block, /\.appShell\.bplus \.bplusHome,\s*\n\s*\.appShell\.bplus \.bplusPlatforms,\s*\n\s*\.appShell\.bplus \.nlPage,\s*\n\s*\.appShell\.bplus \.circlePage \{ padding-top: 12px; \}/)
+  }
+})

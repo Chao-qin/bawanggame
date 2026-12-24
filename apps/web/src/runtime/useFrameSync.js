@@ -352,7 +352,7 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
         } catch (why) {
           if (loopRef.current.token !== token) break
           if (resyncingRef.current) continue
-          failSession(`帧同步中断：${why?.message || '核心错误'}`)
+          failSession(`联机中断：${why?.message || '游戏未能继续运行'}`)
           break
         } finally {
           if (stepInflight.current === request) stepInflight.current = null
@@ -494,7 +494,7 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
       if (!message) return
       if (message.type === 'ready') {
         clearTimeout(connectTimer)
-        if (message.mode !== 'frames') { fail('这个房间不是帧同步房间'); return }
+        if (message.mode !== 'frames') { fail('这个房间不支持当前加入方式'); return }
         selfId.current = message.id
         setSelfIdState(message.id)
         setRoomSafe(message.room)
@@ -551,7 +551,7 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
         return
       }
       if (message.type === 'sync-abort') {
-        failSession('房间成员已离开，帧同步已暂停')
+        failSession('房间成员已离开，联机已暂停')
         return
       }
       if (message.type === 'error') { fail(message.message); return }
