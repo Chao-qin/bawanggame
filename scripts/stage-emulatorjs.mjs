@@ -14,6 +14,63 @@ await rm(target, { recursive: true, force: true })
 await mkdir(target, { recursive: true })
 await cp(frontend, target, { recursive: true })
 
+// Deterministic frame-sync netplay needs to pause EmulatorJS's realtime main loop and advance exactly one core frame
+// per lockstep tick. The pinned core bundles keep their Emscripten MainLoop in a closure, so stage a small hook into the
+// copied frontend: expose pause/step on Module and honour window.__XIAOCHAO_MANUAL_LOOP__ during startGame().
+const emulatorPath = join(target, 'src', 'emulator.js')
+let emulatorSource = await readFile(emulatorPath, 'utf8')
+const initAnchor = '    initGameCore(js, wasm, thread) {\n        let script = this.createElement("script");\n        script.src = URL.createObjectURL(new Blob([js], { type: "application/javascript" }));'
+const initReplacement = `    initGameCore(js, wasm, thread) {
+        if (typeof js !== "string") js = new TextDecoder().decode(js);
+        const hook = ';{const __originalRunIter=MainLoop.runIter.bind(MainLoop);const __originalRAF=MainLoop.requestAnimationFrame.bind(MainLoop);let __manual=false;MainLoop.runIter=function(func){if(__manual)return;return __originalRunIter(func)};MainLoop.requestAnimationFrame=function(func){return __originalRAF(function(){if(__manual)return;func()})};Module["__xiaochao"]={pause(){__manual=true;MainLoop.scheduler=function(){};MainLoop.running=false},resume(){__manual=false},step(){if(!MainLoop.func)return false;__originalRunIter(MainLoop.func);return true}};};';
+        if (!js.includes("return moduleRtn;")) {
+            if (window.__XIAOCHAO_MANUAL_LOOP__) throw new Error("core bundle does not expose moduleRtn for frame-sync hook");
+        } else {
+            const timerA = "var safeSetTimeout=(func,timeout)=>setTimeout(()=>{callUserCallback(func)},timeout);";
+            const timerB = "var safeSetTimeout=(func,timeout)=>{runtimeKeepalivePush();return setTimeout(()=>{runtimeKeepalivePop();callUserCallback(func)},timeout)};";
+            if (js.includes(timerA)) js = js.replace(timerA, "var safeSetTimeout=(func,timeout)=>{if(window.__XIAOCHAO_MANUAL_LOOP__)return 0;return setTimeout(()=>{callUserCallback(func)},timeout)};");
+            else if (js.includes(timerB)) js = js.replace(timerB, "var safeSetTimeout=(func,timeout)=>{if(window.__XIAOCHAO_MANUAL_LOOP__)return 0;runtimeKeepalivePush();return setTimeout(()=>{runtimeKeepalivePop();callUserCallback(func)},timeout)};");
+            else if (window.__XIAOCHAO_MANUAL_LOOP__) throw new Error("core bundle does not expose safeSetTimeout for frame-sync hook");
+            js = js.replace("return moduleRtn;", hook + "\\n  return moduleRtn;");
+        }
+        let script = this.createElement("script");
+        script.src = URL.createObjectURL(new Blob([js], { type: "application/javascript" }));`
+const startAnchor = '            this.Module.resumeMainLoop();'
+const startReplacement = '            if (window.__XIAOCHAO_MANUAL_LOOP__ && this.Module.__xiaochao) { this.Module.__xiaochao.pause(); this.paused = true; } else this.Module.resumeMainLoop();'
+if (!emulatorSource.includes(initAnchor) || !emulatorSource.includes(startAnchor)) {
+  throw new Error('EmulatorJS frontend shape changed; update scripts/stage-emulatorjs.mjs frame-sync hook')
+}
+emulatorSource = emulatorSource.replace(initAnchor, initReplacement).replace(startAnchor, startReplacement)
+await writeFile(emulatorPath, emulatorSource)
+
+// Frame-sync rooms must boot with blank cartridge RAM: never mount the device's persistent IDBFS save directory.
+const gameManagerPath = join(target, 'src', 'GameManager.js')
+let gameManagerSource = await readFile(gameManagerPath, 'utf8')
+const mountAnchor = `    mountFileSystems() {
+        return new Promise(async resolve => {
+            this.mkdir("/data");
+            this.mkdir("/data/saves");
+            this.FS.mount(this.FS.filesystems.IDBFS, { autoPersist: true }, "/data/saves");
+            this.FS.syncfs(true, resolve);
+        });
+    }`
+const mountReplacement = `    mountFileSystems() {
+        return new Promise(async resolve => {
+            this.mkdir("/data");
+            this.mkdir("/data/saves");
+            if (window.__XIAOCHAO_MANUAL_LOOP__) { resolve(); return; }
+            this.FS.mount(this.FS.filesystems.IDBFS, { autoPersist: true }, "/data/saves");
+            this.FS.syncfs(true, resolve);
+        });
+    }`
+const unmountAnchor = '            this.FS.unmount("/data/saves");'
+const unmountReplacement = '            try { this.FS.unmount("/data/saves"); } catch {}'
+if (!gameManagerSource.includes(mountAnchor) || !gameManagerSource.includes(unmountAnchor)) {
+  throw new Error('EmulatorJS GameManager shape changed; update scripts/stage-emulatorjs.mjs save isolation')
+}
+gameManagerSource = gameManagerSource.replace(mountAnchor, mountReplacement).replace(unmountAnchor, unmountReplacement)
+await writeFile(gameManagerPath, gameManagerSource)
+
 // The loader picks one variant at runtime (`-legacy` when WebGL2 is off, `-thread` when SharedArrayBuffer exists) and
 // reads `reports/<core>.json` before that. Ship every file the pinned core package publishes so a first launch never
 // falls back to cdn.emulatorjs.org, including offline in the APK.

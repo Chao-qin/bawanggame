@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isPageReload, libretroAtKey, libretroNameKey, libretroRunnerUrl, libretroSaveKey, libretroSramKey, libretroStateKey, readLibretroMessage } from '../libretro.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
-import { applyLibretroTargets, createLibretroInput, LIBRETRO_KEYS } from '../keyboard/libretro-input.js'
+import { applyLibretroTargets, createLibretroInput } from '../keyboard/libretro-input.js'
 import { FlashKeypad } from './FlashKeypad.jsx'
-import { FlashSharePanel } from './FlashSharePanel.jsx'
+import { FrameSyncPanel } from './FrameSyncPanel.jsx'
+import { useFrameSync } from './useFrameSync.js'
 import { createControllerInputBridge } from './input-host.js'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { GAME_REFRESH_REQUEST_EVENT, isReloadShortcut } from './refresh-guard.js'
@@ -39,7 +40,7 @@ export function LibretroPlayer({ game, onExit }) {
   const [status, setStatus] = useState('loading')
   const [attempt, setAttempt] = useState(0)
   const [saveProblem, setSaveProblem] = useState(false)
-  const [shareCanvas, setShareCanvas] = useState(null)
+  const [syncRunnerReady, setSyncRunnerReady] = useState(false)
   const [keypadPrefs, updateKeypadPrefs] = useKeypadPrefs('libretro')
   const layout = effectiveLayout(keypadPrefs, useViewportOrientation())
   // A browser reload (or a stalled core recovered below) starts from the battery save, never the quick state that can
@@ -84,33 +85,30 @@ export function LibretroPlayer({ game, onExit }) {
   const saveKey = local ? (localRecord ? `local:${localRecord.id}` : '') : libretroSaveKey(game)
   const serverSystem = /\.gba$/i.test(game.file) ? 'gba' : /\.gbc$/i.test(game.file) ? 'gbc' : /\.gb$/i.test(game.file) ? 'gb' : 'nes'
   const system = local ? localRecord?.system : serverSystem
+  const sync = useFrameSync({ game, system, frameRef: frame, runnerReady: syncRunnerReady })
+  const syncActiveRef = useRef(false)
+  syncActiveRef.current = sync.active
+  const syncSetButtonRef = useRef(null)
+  syncSetButtonRef.current = sync.setButton
   const src = local
-    ? (localRecord && localUrl && saveKey ? libretroRunnerUrl(game, { romUrl: localUrl, saveKey, system }) : null)
-    : libretroRunnerUrl(game)
+    ? (localRecord && localUrl && saveKey ? libretroRunnerUrl(game, { romUrl: localUrl, saveKey, system, sync: sync.active }) : null)
+    : libretroRunnerUrl(game, { sync: sync.active })
 
   useEffect(() => {
-    setShareCanvas(null)
-    if (status !== 'ready') return undefined
-    let timer = 0
-    const findCanvas = () => {
-      try {
-        const canvas = frame.current?.contentDocument?.querySelector('#game canvas')
-        if (canvas) { setShareCanvas(canvas); return }
-      } catch { return }
-      timer = setTimeout(findCanvas, 500)
-    }
-    findCanvas()
-    return () => clearTimeout(timer)
-  }, [status, game.file, attempt])
+    if (!src) return
+    setStatus((current) => current === 'failed' ? current : 'loading')
+    setSyncRunnerReady(false)
+  }, [src])
 
-  const remoteKey = ({ action, code }) => {
-    const index = LIBRETRO_KEYS[code]
-    if (index === undefined) return
-    try {
-      const player = system === 'nes' ? 1 : 0
-      frame.current?.contentWindow?.EJS_emulator?.gameManager?.simulateInput(player, index, action === 'down' ? 1 : 0)
-    } catch { /* frame can be removed during room teardown */ }
-  }
+  useEffect(() => {
+    setStatus('loading')
+    setSyncRunnerReady(false)
+  }, [sync.epoch])
+
+  useEffect(() => {
+    if (status !== 'failed') return
+    sync.stop()
+  }, [status, sync.stop])
 
   // One scheme controller in the parent document handles physical keys, gamepads and the on-screen keypad. Keys pressed
   // while the frame has the focus are forwarded into it; EmulatorJS's own keyboard/gamepad bindings are disabled in the
@@ -140,6 +138,7 @@ export function LibretroPlayer({ game, onExit }) {
       await loadClassic(INPUT_ENGINE_URL).catch(() => {})
       if (!active || !window.InputMapping) return
       const simulate = (index, pressed) => {
+        if (syncActiveRef.current) { syncSetButtonRef.current?.(index, pressed); return }
         try { frame.current?.contentWindow?.EJS_emulator?.gameManager?.simulateInput(0, index, pressed) } catch { /* frame can be gone */ }
       }
       controller = createLibretroInput(saveKey || game.file, simulate, window.InputMapping)
@@ -250,6 +249,7 @@ export function LibretroPlayer({ game, onExit }) {
       if (!message) return
       if (message.type === 'ready') {
         setStatus('ready')
+        if (syncActiveRef.current) { setSyncRunnerReady(true); return }
         const preferSram = store?.getItem(libretroAtKey('prefer-sram.' + saveKey))
         const payload = {
           sram: store?.getItem(libretroSramKey(saveKey)) || '',
@@ -273,7 +273,7 @@ export function LibretroPlayer({ game, onExit }) {
   // A core that accepted the restored state but stopped advancing frames would otherwise stay a frozen picture with the
   // keypad over it. Detect it and reconnect once from a fresh start; if it still does not run, show the retry screen.
   useEffect(() => {
-    if (status !== 'ready') return undefined
+    if (status !== 'ready' || sync.active) return undefined
     let cancelled = false
     let firstTimer = 0
     let secondTimer = 0
@@ -303,7 +303,7 @@ export function LibretroPlayer({ game, onExit }) {
       clearTimeout(firstTimer)
       clearTimeout(secondTimer)
     }
-  }, [status, attempt])
+  }, [status, attempt, sync.active])
 
   if (local && !localRecord && !localError) return <div className="runtime-view flashRuntimeView libretroStage" data-status="loading"><RuntimeLoading label="正在准备经典主机…" /></div>
   if (localError) return <RuntimeFailure message={localError} onAction={null} onLeave={onExit} />
@@ -323,13 +323,13 @@ export function LibretroPlayer({ game, onExit }) {
       try { frame.current?.focus({ preventScroll: true }) } catch { /* the frame can be gone */ }
     }}>
     <div className="libretroFrameHost">
-      {status !== 'failed' && <iframe key={attempt} ref={setFrame} className="libretroFrame" title={game.name || '经典主机游戏'} src={src}
+      {status !== 'failed' && <iframe key={`${attempt}-${sync.active ? `sync-${sync.epoch}` : 'normal'}`} ref={setFrame} className="libretroFrame" title={game.name || '经典主机游戏'} src={src}
         allow="autoplay; fullscreen; gamepad" onError={() => setStatus('failed')} />}
     </div>
     {status === 'loading' && <RuntimeLoading label="正在准备经典主机…" />}
     {status === 'failed' && <RuntimeFailure message="主机核心未能启动，请重试。" onAction={retry} onLeave={onExit} />}
-    {status === 'ready' && saveProblem && <p className="html5Notice" role="alert">保存失败：本机存储空间不足或不可用。</p>}
-    {status === 'ready' && shareCanvas && <FlashSharePanel game={game} playerElement={shareCanvas} onRemoteKey={remoteKey} />}
+    {status === 'ready' && saveProblem && !sync.active && <p className="html5Notice" role="alert">保存失败：本机存储空间不足或不可用。</p>}
+    {status !== 'failed' && <FrameSyncPanel game={game} sync={sync} />}
     {status === 'ready' && <FlashKeypad input={keypadInput.current} target={frameElement} visible={keypadPrefs.visible} layout={layout}
       opacity={effectiveOpacity(keypadPrefs, 'libretro')} prefs={keypadPrefs} update={updateKeypadPrefs} family="libretro" mapLayout={applyLibretroTargets} />}
   </div>

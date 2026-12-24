@@ -32,7 +32,10 @@ export function libretroSaveKey(gameOrFile) {
 export function libretroRunnerUrl(gameOrFile, options = {}) {
   if (typeof gameOrFile === 'string') {
     const safe = libretroFile(gameOrFile)
-    return safe ? `/libretro-runner.html?game=${encodeURIComponent(safe)}` : null
+    if (!safe) return null
+    const params = new URLSearchParams({ game: safe })
+    if (options.sync === true) params.set('sync', '1')
+    return `/libretro-runner.html?${params.toString()}`
   }
   const game = gameOrFile || {}
   const local = game.local === true
@@ -49,6 +52,7 @@ export function libretroRunnerUrl(gameOrFile, options = {}) {
     const system = options.system || game.system
     if (system) params.set('system', String(system))
   }
+  if (options.sync === true) params.set('sync', '1')
   return `/libretro-runner.html?${params.toString()}`
 }
 
@@ -79,6 +83,6 @@ export function isPageReload(win = globalThis) {
 
 export function readLibretroMessage(data) {
   if (!data || data.source !== 'xiaochao-libretro' || typeof data.type !== 'string') return null
-  if (data.type !== 'ready' && data.type !== 'sram' && data.type !== 'state') return null
+  if (data.type !== 'ready' && data.type !== 'sram' && data.type !== 'state' && data.type !== 'sync') return null
   return { type: data.type, payload: data.payload }
 }

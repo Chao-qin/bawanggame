@@ -150,18 +150,20 @@ export function BPlusSearch({ onPlay, onBack, onOpenStore, resume }) {
         : storePending
           ? <p className="searchNote" role="status">正在搜索商城…</p>
           : <>
-            {stores.groups.map((group) => group.failed
-              ? <div key={group.id} className="searchStoreRow isFailed">
-                <span className="searchStoreText"><b>{group.label}</b><small>搜索失败，稍后再试。</small></span>
-                <button type="button" className="searchStoreGo" onClick={stores.retry}>重试</button>
-              </div>
-              : <button key={group.id} type="button" className="searchStoreRow" onClick={() => openStore(group.id)}>
-                <span className="searchStoreText">
-                  <b>{group.label}<span>{storeRowCount(group)}</span></b>
-                  <small>{group.games.length ? [...new Set(group.games.map((game) => game.name))].slice(0, 3).join('、') : '没有匹配的游戏'}</small>
-                </span>
-                <span className="searchStoreGo">去商城</span>
-              </button>)}
+            {stores.groups.length > 0 && <div className="searchStoreGrid">
+              {stores.groups.map((group) => group.failed
+                ? <div key={group.id} className="searchStoreRow isFailed">
+                  <span className="searchStoreText"><b>{group.label}</b><small>搜索失败，稍后再试。</small></span>
+                  <button type="button" className="searchStoreGo" onClick={stores.retry}>重试</button>
+                </div>
+                : <button key={group.id} type="button" className={`searchStoreRow${group.games.length ? '' : ' isEmpty'}`} onClick={() => openStore(group.id)}>
+                  <span className="searchStoreText">
+                    <b>{group.label}<span>{storeRowCount(group)}</span></b>
+                    <small>{group.games.length ? [...new Set(group.games.map((game) => game.name))].slice(0, 3).join('、') : '没有匹配的游戏'}</small>
+                  </span>
+                  <span className="searchStoreGo">去商城</span>
+                </button>)}
+            </div>}
             {storeKnown && storeCount === 0 && (
               <p className="searchNote">商城都没有「{needle}」，换个关键词再试。</p>
             )}

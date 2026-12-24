@@ -260,6 +260,129 @@ describe('Flash /__play shared-control rooms', () => {
     guest.send({ t: 'key', action: 'up', code: 'KeyX' })
     expect(await host.message()).toEqual({ t: 'key', from: guestHi.id, action: 'up', code: 'KeyX' })
   })
+  it('keeps frame-sync rooms content-matched and relays ready, input, hash and resync rounds', async () => {
+    const started = await startApp()
+    app = started.instance
+    const host = socket(started.base, '/__play?mode=create&name=Host')
+    const content = '1|nes|fceumm|4.2.3|2025-06-14|' + 'a'.repeat(64)
+    host.send({ t: 'auth', pass: '', gameId: 'input-save-demo.nes', sync: { content } })
+    const hostHi = await host.message()
+    expect(hostHi).toMatchObject({ t: 'hi', role: 'host', mode: 'frames' })
+    const code = String(hostHi.room)
+    await host.message()
+    // A host cannot start an empty room; the next correct join must still reach approval instead of "started".
+    host.send({ t: 'start' })
+
+    const streamGuest = socket(started.base, `/__play?mode=join&room=${code}&name=StreamGuest`)
+    streamGuest.send({ t: 'auth', pass: '' })
+    expect(await streamGuest.message()).toEqual({ t: 'err', msg: 'isframes' })
+    await once(streamGuest.client, 'close')
+
+    const wrong = socket(started.base, `/__play?mode=join&room=${code}&name=Wrong`)
+    wrong.send({ t: 'auth', pass: '', sync: { content: content.replace('fceumm', 'mgba') } })
+    expect(await wrong.message()).toEqual({ t: 'err', msg: 'mismatch' })
+    await once(wrong.client, 'close')
+
+    const guest = socket(started.base, `/__play?mode=join&room=${code}&name=Guest`)
+    guest.send({ t: 'auth', pass: '', sync: { content } })
+    await guest.message()
+    const request = await host.message()
+    host.send({ t: 'approve', id: request.id })
+    const guestHi = await guest.message()
+    expect(guestHi).toMatchObject({ t: 'hi', role: 'guest', mode: 'frames' })
+    const guestId = String(guestHi.id)
+    const hostPeers = await host.message()
+    const guestPeers = await guest.message()
+    expect(hostPeers).toMatchObject({ t: 'peers', n: 2 })
+    expect(guestPeers).toMatchObject({ t: 'peers', n: 2 })
+
+    host.send({ t: 'ready' })
+    expect(await host.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id] })
+    expect(await guest.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id] })
+    guest.send({ t: 'ready' })
+    expect(await host.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id, guestId] })
+    expect(await guest.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id, guestId] })
+
+    host.send({ t: 'start' })
+    expect(await host.message()).toEqual({ t: 'sync-start' })
+    expect(await guest.message()).toEqual({ t: 'sync-start' })
+
+    guest.send({ t: 'desync', tick: 3, round: 1 })
+    expect(await host.message()).toEqual({ t: 'desync', from: guestId, tick: 3, round: 1 })
+
+    guest.send({ t: 'input', tick: 5, mask: 3, round: 0 })
+    expect(await host.message()).toEqual({ t: 'input', from: guestId, tick: 5, mask: 3, round: 0 })
+    host.send({ t: 'input', tick: 5, mask: 0, round: 0 })
+    expect(await guest.message()).toEqual({ t: 'input', from: hostHi.id, tick: 5, mask: 0, round: 0 })
+    guest.send({ t: 'hash', tick: 5, hash: 'abcd', len: 10, round: 0 })
+    expect(await host.message()).toEqual({ t: 'hash', from: guestId, tick: 5, hash: 'abcd', len: 10, round: 0 })
+
+    host.send({ t: 'resync', tick: 5, round: 1 })
+    expect(await guest.message()).toEqual({ t: 'resync', from: hostHi.id, tick: 5, round: 1 })
+    host.send({ t: 'input', tick: 6, mask: 1, round: 1 })
+    expect(await guest.message()).toEqual({ t: 'input', from: hostHi.id, tick: 6, mask: 1, round: 1 })
+
+    const late = socket(started.base, `/__play?mode=join&room=${code}&name=Late`)
+    late.send({ t: 'auth', pass: '', sync: { content } })
+    expect(await late.message()).toEqual({ t: 'err', msg: 'started' })
+    await once(late.client, 'close')
+
+    // Only the host may start or resync; guest attempts are dropped and do not disturb the relay.
+    guest.send({ t: 'start' })
+    guest.send({ t: 'resync', tick: 0, round: 9 })
+    guest.send({ t: 'input', tick: 7, mask: 2, round: 0 })
+    expect(await host.message()).toEqual({ t: 'input', from: guestId, tick: 7, mask: 2, round: 0 })
+
+    const closed = once(guest.client, 'close')
+    guest.client.close()
+    await closed
+    expect(await host.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id] })
+    expect(await host.message()).toEqual({ t: 'sync-abort', msg: 'peer-left' })
+    expect(await host.message()).toMatchObject({ t: 'peers', n: 1 })
+  })
+  it('rejects a frame-sync client from joining a shared-control stream room with a mode error', async () => {
+    const started = await startApp()
+    app = started.instance
+    const host = socket(started.base, '/__play?mode=create&name=StreamHost')
+    host.send({ t: 'auth', pass: '' })
+    const hostHi = await host.message()
+    expect(hostHi).toMatchObject({ t: 'hi', mode: 'stream' })
+    await host.message()
+
+    const guest = socket(started.base, `/__play?mode=join&room=${hostHi.room}&name=ConsoleGuest`)
+    guest.send({ t: 'auth', pass: '', sync: { content: '1|nes|fceumm|4.2.3|4.2.3|' + 'a'.repeat(64) } })
+    expect(await guest.message()).toEqual({ t: 'err', msg: 'notframes' })
+    await once(guest.client, 'close')
+  })
+
+  it('kicks a frame-sync guest and aborts the started session for the room', async () => {
+    const started = await startApp()
+    app = started.instance
+    const content = '1|nes|fceumm|4.2.3|4.2.3|' + 'b'.repeat(64)
+    const host = socket(started.base, '/__play?mode=create&name=Host')
+    host.send({ t: 'auth', pass: '', gameId: 'input-save-demo.nes', sync: { content } })
+    const hostHi = await host.message()
+    await host.message()
+
+    const guest = socket(started.base, `/__play?mode=join&room=${hostHi.room}&name=Guest`)
+    guest.send({ t: 'auth', pass: '', sync: { content } })
+    await guest.message()
+    const request = await host.message()
+    host.send({ t: 'approve', id: request.id })
+    const guestHi = await guest.message()
+    await host.message()
+    await guest.message()
+
+    host.send({ t: 'start' })
+    expect(await guest.message()).toEqual({ t: 'sync-start' })
+    expect(await host.message()).toEqual({ t: 'sync-start' })
+
+    host.send({ t: 'kick', id: guestHi.id })
+    expect(await guest.message()).toEqual({ t: 'err', msg: 'kicked' })
+    expect(await host.message()).toMatchObject({ t: 'sync-ready', list: [] })
+    expect(await host.message()).toEqual({ t: 'sync-abort', msg: 'peer-left' })
+    expect(await host.message()).toMatchObject({ t: 'peers', n: 1 })
+  })
 })
 
 describe('J2ME /__bt lobby failures', () => {

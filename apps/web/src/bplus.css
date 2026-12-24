@@ -663,7 +663,8 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .bplusSearchBar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .bplusSearchBack, .bplusSearchCancel { min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; background: none; color: var(--ui-text); font-size: 14px; }
 .bplusSearchBack { display: grid; place-items: center; width: 44px; height: 44px; font-size: 30px; line-height: 1; }
-.bplusSearchClear { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--ui-raised); color: var(--ui-muted); font-size: 16px; line-height: 1; }
+.bplusSearchClear { position: relative; flex: 0 0 auto; width: 34px; height: 34px; min-width: 34px; border: 0; border-radius: 50%; background: var(--ui-raised); color: var(--ui-muted); font-size: 16px; line-height: 1; }
+.bplusSearchClear::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
 .bplusSearchField { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); }
 .bplusSearchField input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ui-text); font-size: 15px; outline: none; }
 .bplusSearchGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 108px), 1fr)); gap: 14px 10px; margin-top: 10px; }
@@ -706,37 +707,62 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
 .searchSectionHead h2 span { color: var(--ui-muted); font-size: 12px; font-weight: 600; }
 .searchSectionHead p { margin: 0; color: var(--ui-muted); font-size: 12px; }
 .searchNote { margin: 0; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.searchStoreGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
 .searchStoreRow {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   min-height: 64px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid var(--ui-border);
   border-radius: 16px;
   background: var(--ui-surface);
   color: var(--ui-text);
+  font: inherit;
   text-align: left;
+  cursor: pointer;
+  transition: border-color var(--ui-motion-fast) var(--ui-ease-standard), background var(--ui-motion-fast) var(--ui-ease-standard);
 }
-.searchStoreRow + .searchStoreRow, .searchNote + .searchStoreRow { margin-top: 8px; }
+.searchStoreRow:active { background: var(--ui-raised); }
+.searchStoreRow.isEmpty { background: color-mix(in srgb, var(--ui-surface) 72%, transparent); }
+.searchStoreRow.isEmpty .searchStoreText b { color: var(--ui-muted); }
+.searchStoreRow:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .searchStoreRow:hover { border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border)); }
+}
 .searchStoreText { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
-.searchStoreText b { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
-.searchStoreText b span { color: var(--ui-muted); font-size: 11px; font-weight: 600; }
+.searchStoreText b { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
+.searchStoreText b span { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--ui-raised); color: var(--ui-muted); font-size: 10px; font-weight: 650; line-height: 16px; }
 .searchStoreText small { overflow: hidden; color: var(--ui-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.searchStoreRow.isFailed { border-style: dashed; }
+.searchStoreRow.isFailed { border-style: dashed; cursor: default; }
 .searchStoreGo {
+  position: relative;
+  display: inline-flex;
   flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 6px;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
   border: 0;
-  background: none;
+  border-radius: 999px;
+  background: var(--ui-accent-soft);
   color: var(--ui-accent);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
+.searchStoreRow:not(.isFailed) .searchStoreGo::after { content: '›'; font-size: 15px; line-height: 1; transform: translateY(-1px); }
+.searchStoreGo::before { content: ''; position: absolute; inset: -4px; border-radius: inherit; }
+button.searchStoreGo { min-height: 36px; padding: 0 14px; cursor: pointer; }
 .searchMore {
   display: block;
   width: 100%;
@@ -1696,7 +1722,6 @@ html[data-glass="off"] .bplusNav { -webkit-backdrop-filter: none; backdrop-filte
   font-weight: 650;
 }
 .storeReturnSearch:active { background: var(--ui-accent-soft); }
-.searchStoreGo { display: inline-grid; place-items: center; }
 
 .libraryToolbarMeta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; }
 .libraryToolbarMeta > .libraryCounts { margin: 0 4px; padding: 8px 0; }

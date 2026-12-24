@@ -8,6 +8,7 @@ test('libretro runner URLs stay inside the catalogue', () => {
   assert.equal(libretroFile('demo.txt'), null)
   assert.equal(libretroRunnerUrl('input-save-demo.nes'), '/libretro-runner.html?game=input-save-demo.nes')
   assert.equal(libretroRunnerUrl('my demo.nes'), null)
+  assert.equal(libretroRunnerUrl('input-save-demo.nes', { sync: true }), '/libretro-runner.html?game=input-save-demo.nes&sync=1')
 })
 
 test('libretro saves are per ROM and messages are bounded to three types', () => {
@@ -17,6 +18,7 @@ test('libretro saves are per ROM and messages are bounded to three types', () =>
   assert.deepEqual(readLibretroMessage({ source: 'xiaochao-libretro', type: 'sram', payload: 'AA==' }), { type: 'sram', payload: 'AA==' })
   assert.equal(readLibretroMessage({ source: 'other', type: 'sram' }), null)
   assert.equal(readLibretroMessage({ source: 'xiaochao-libretro', type: 'eval' }), null)
+  assert.deepEqual(readLibretroMessage({ source: 'xiaochao-libretro', type: 'sync', payload: { kind: 'stepped' } }), { type: 'sync', payload: { kind: 'stepped' } })
 })
 
 test('a hard page reload is recognized so a refreshed game starts fresh from its battery save', () => {

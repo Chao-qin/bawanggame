@@ -58,9 +58,13 @@ export function flashPlayUrl({ mode = 'create', room = '', name = '', location =
 
 const PLAY_ERRORS = {
   join: '房间不存在，或密码不对',
+  mismatch: '游戏内容或版本不一致，无法联机',
+  notframes: '这是共享控制房间，不支持帧同步联机，请使用共享控制入口加入',
+  isframes: '这是帧同步房间，请在经典主机游戏内点「联机」输入房间号加入',
   full: '房间已满（房主加 3 位客人）',
   rejected: '房主拒绝了这次加入',
   kicked: '你已被房主移出房间',
+  started: '联机已经开始，暂时不能加入',
   closed: '房间已关闭',
   throttled: '请求过于频繁，稍后再试',
 }
@@ -69,7 +73,7 @@ export function readPlayMessage(message) {
   let value
   try { value = typeof message === 'string' ? JSON.parse(message) : message } catch { return null }
   if (!value || typeof value !== 'object') return null
-  if (value.t === 'hi') return { type: 'ready', id: String(value.id || ''), role: value.role === 'guest' ? 'guest' : 'host', room: String(value.room || ''), gameId: String(value.gameId || '') }
+  if (value.t === 'hi') return { type: 'ready', id: String(value.id || ''), role: value.role === 'guest' ? 'guest' : 'host', room: String(value.room || ''), gameId: String(value.gameId || ''), ...(value.mode === 'frames' ? { mode: 'frames' } : {}) }
   if (value.t === 'peers') return { type: 'peers', count: Math.max(0, Number(value.n) || 0), list: Array.isArray(value.list) ? value.list.map((peer) => ({ id: String(peer?.id || ''), name: String(peer?.name || ''), role: peer?.role === 'host' ? 'host' : 'guest' })) : [] }
   if (value.t === 'joinreq') return { type: 'joinreq', id: String(value.id || ''), name: String(value.name || '') }
   if (value.t === 'wait') return { type: 'wait' }
@@ -79,6 +83,40 @@ export function readPlayMessage(message) {
     if (typeof value.code !== 'string' || !value.code || value.code.length > 40) return null
     return { type: 'key', from: String(value.from || ''), action: value.action, code: value.code }
   }
+  if (value.t === 'sync-ready') {
+    const list = Array.isArray(value.list) ? value.list.map(String).filter(Boolean).slice(0, 16) : []
+    return { type: 'sync-ready', list }
+  }
+  if (value.t === 'sync-start') return { type: 'sync-start' }
+  if (value.t === 'input') {
+    const tick = Number(value.tick)
+    const mask = Number(value.mask)
+    const round = value.round === undefined ? 0 : Number(value.round)
+    if (!Number.isInteger(tick) || tick < 0 || !Number.isInteger(mask) || mask < 0 || mask > 0xffff) return null
+    if (!Number.isInteger(round) || round < 0) return null
+    return { type: 'input', from: String(value.from || ''), tick, mask, round }
+  }
+  if (value.t === 'hash') {
+    const tick = Number(value.tick)
+    const len = Number(value.len)
+    const round = value.round === undefined ? 0 : Number(value.round)
+    if (!Number.isInteger(tick) || tick < 0 || !/^[0-9a-f]{1,80}$/i.test(String(value.hash || '')) || !Number.isInteger(len) || len < 0) return null
+    if (!Number.isInteger(round) || round < 0) return null
+    return { type: 'hash', from: String(value.from || ''), tick, hash: String(value.hash), len, round }
+  }
+  if (value.t === 'desync') {
+    const tick = Number(value.tick)
+    const round = value.round === undefined ? 0 : Number(value.round)
+    if (!Number.isInteger(tick) || tick < 0 || !Number.isInteger(round) || round < 0) return null
+    return { type: 'desync', from: String(value.from || ''), tick, round }
+  }
+  if (value.t === 'resync') {
+    const tick = Number(value.tick)
+    const round = Number(value.round)
+    if (!Number.isInteger(tick) || tick < -1 || !Number.isInteger(round) || round < 0) return null
+    return { type: 'resync', from: String(value.from || ''), tick, round }
+  }
+  if (value.t === 'sync-abort') return { type: 'sync-abort', reason: String(value.msg || '') }
   if (value.t === 'err') return { type: 'error', message: PLAY_ERRORS[value.msg] || '联机服务返回了一个错误' }
   return { type: value.t || 'unknown' }
 }

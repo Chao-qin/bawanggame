@@ -104,6 +104,13 @@ test('search controls keep the 44px touch target everywhere', () => {
   }
 })
 
+test('search clear and store retry controls extend their hit area to 44px', () => {
+  const css = read('./bplus.css')
+  assert.match(css, /\.bplusSearchClear::after \{[^}]*inset:\s*-5px/)
+  assert.match(css, /\.searchStoreGo::before \{[^}]*inset:\s*-4px/)
+  assert.match(css, /\.searchStoreRow:not\(\.isFailed\) \.searchStoreGo::after \{[^}]*content:\s*'›'/)
+})
+
 test('the phone bar treats every destination as the same ordinary item', () => {
   const css = read('./bplus.css')
   const nav = read('./components/BPlusNav.jsx')

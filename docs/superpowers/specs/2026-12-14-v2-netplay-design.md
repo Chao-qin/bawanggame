@@ -3,6 +3,7 @@
 > 配套：[V2 升级蓝图](2026-12-14-v2-upgrade-blueprint.md) · [新功能蓝图](2026-12-14-v2-feature-blueprint.md) · [运行时系统升级](2026-12-14-v2-runtime-systems.md) · [UI 覆盖清单](2026-12-14-v2-ui-coverage.md) · [现有功能兼容性总表](2026-12-14-v2-compatibility.md)
 > 相关：[Flash Netplay: Host-Streamed Shared Control](2026-12-05-flash-netplay-design.md)
 > 状态：R1 新增设计稿，未实施
+> 补充（2026-12-24）：经典主机（libretro）另行加入确定性帧同步模式（`/__play` `mode=frames`），见[经典主机确定性帧同步与 Flash 确定性结论](2026-12-24-classic-console-frame-sync.md)；Flash 仍保持共享控制。
 > 目标：把“联机大厅”从一句入口描述变成可实现的房间服务、两种传输模式、客户端/服务端协议、安全边界与验收矩阵。
 
 ---

@@ -26,11 +26,18 @@
   var key = params.get('key') || game
   var rom = params.get('rom') || ''
   var system = (params.get('system') || (/\.(gb|gbc|gba)$/i.test(game) ? 'gba' : 'nes')).toLowerCase()
+  var syncMode = params.get('sync') === '1'
+  if (syncMode) {
+    // Frame-sync owns every core step. The staged core bundle skips its own safeSetTimeout callbacks in this mode, so
+    // EmulatorJS' normal timers (startup checks, UI) keep working while the core stays paused.
+    window.__XIAOCHAO_MANUAL_LOOP__ = true
+  }
   var source = 'xiaochao-libretro'
   var app = 'xiaochao-app'
   var poll = 0
   var statePoll = 0
   var restoreComplete = false
+  var lastSyncMasks = [0, 0]
   function post(type, payload) {
     if ((type === 'sram' || type === 'state') && payload) {
       var timeKey = 'xiaochao.libretro.at.' + type + '.' + key
@@ -59,6 +66,29 @@
     for (var i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i)
     return bytes
   }
+  function applySyncInputs(masks) {
+    var machine = manager()
+    if (!machine || !machine.simulateInput) return
+    var next = [Number(masks && masks[0]) & 0xffff || 0, Number(masks && masks[1]) & 0xffff || 0]
+    for (var port = 0; port < 2; port += 1) {
+      var changed = (lastSyncMasks[port] ^ next[port]) & 0xffff
+      if (!changed) continue
+      for (var i = 0; i < 12; i += 1) {
+        if (changed & (1 << i)) machine.simulateInput(port, i, (next[port] & (1 << i)) ? 1 : 0)
+      }
+      lastSyncMasks[port] = next[port]
+    }
+  }
+  function stateDigest(bytes) {
+    var h1 = 0x811c9dc5, h2 = 0x9e3779b9
+    for (var i = 0; i < bytes.length; i += 1) {
+      h1 ^= bytes[i]; h1 = Math.imul(h1, 0x01000193)
+      h2 ^= bytes[i]; h2 = Math.imul(h2, 0x85ebca6b)
+    }
+    var a = (h1 >>> 0).toString(16).padStart(8, '0')
+    var b = (h2 >>> 0).toString(16).padStart(8, '0')
+    return a + b
+  }
   function manager() { return window.EJS_emulator && window.EJS_emulator.gameManager }
   function restore(payload) {
     var machine = manager()
@@ -75,6 +105,7 @@
   }
   function sendSave() {
     if (!restoreComplete) return
+    if (syncMode && !window.__XIAOCHAO_SYNC_SAVE_ALLOWED__) return
     var machine = manager()
     if (!machine) return
     try {
@@ -85,6 +116,7 @@
   }
   function sendState() {
     if (!restoreComplete) return
+    if (syncMode && !window.__XIAOCHAO_SYNC_SAVE_ALLOWED__) return
     var machine = manager()
     if (!machine || !machine.getState) return
     try {
@@ -100,10 +132,59 @@
       post('state', next)
     } catch (error) { window.parent.postMessage({ source: source, type: 'state', payload: null }, '*') }
   }
+  function syncError(id, message) {
+    window.parent.postMessage({ source: source, type: 'sync', payload: { kind: 'error', id: id, message: String(message || 'sync error') } }, '*')
+  }
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent || !event.data || event.data.source !== app) return
-    if (event.data.type === 'save-data') { restore(event.data.payload || null); restoreComplete = true }
-    if (event.data.type === 'save-now') { sendSave(); sendState() }
+    var data = event.data
+    if (data.type === 'save-data') {
+      if (syncMode) { restoreComplete = true; return }
+      restore(data.payload || null); restoreComplete = true
+    }
+    if (data.type === 'save-now') { sendSave(); sendState() }
+    if (data.type === 'sync-step') {
+      try {
+        applySyncInputs(data.inputs)
+        var hook = window.EJS_emulator && window.EJS_emulator.Module && window.EJS_emulator.Module.__xiaochao
+        var stepped = !!(hook && hook.step && hook.step())
+        var machine = manager()
+        window.parent.postMessage({ source: source, type: 'sync', payload: {
+          kind: 'stepped', id: data.id, tick: data.tick, ok: stepped,
+          frame: machine && machine.getFrameNum ? machine.getFrameNum() : null,
+        } }, '*')
+      } catch (error) { syncError(data.id, error && error.message || error) }
+      return
+    }
+    if (data.type === 'sync-hash') {
+      try {
+        var machine = manager()
+        if (!machine || !machine.getState) throw new Error('core is not ready')
+        var bytes = machine.getState()
+        window.parent.postMessage({ source: source, type: 'sync', payload: {
+          kind: 'hash', id: data.id, tick: data.tick, hash: stateDigest(bytes), length: bytes.length,
+        } }, '*')
+      } catch (error) { syncError(data.id, error && error.message || error) }
+      return
+    }
+    if (data.type === 'sync-replay') {
+      try {
+        var hook = window.EJS_emulator && window.EJS_emulator.Module && window.EJS_emulator.Module.__xiaochao
+        if (!hook || !hook.step) throw new Error('core is not ready')
+        var frames = Array.isArray(data.masks) ? data.masks : []
+        if (frames.length > 4000) throw new Error('replay chunk too large')
+        for (var frameIndex = 0; frameIndex < frames.length; frameIndex += 1) {
+          applySyncInputs(frames[frameIndex])
+          if (!hook.step()) throw new Error('core did not advance')
+        }
+        var machine = manager()
+        window.parent.postMessage({ source: source, type: 'sync', payload: {
+          kind: 'replayed', id: data.id, count: frames.length,
+          frame: machine && machine.getFrameNum ? machine.getFrameNum() : null,
+        } }, '*')
+      } catch (error) { syncError(data.id, error && error.message || error) }
+      return
+    }
   })
   window.addEventListener('pagehide', function () { sendSave(); sendState() })
   window.EJS_player = '#game'
@@ -127,9 +208,12 @@
   window.EJS_startOnLoaded = true
   window.EJS_language = 'zh-CN'
   window.EJS_onGameStart = function () {
+    if (syncMode) restoreComplete = true
     post('ready')
-    if (!poll) poll = setInterval(sendSave, 1000)
-    if (!statePoll) statePoll = setInterval(sendState, 5000)
+    if (!syncMode) {
+      if (!poll) poll = setInterval(sendSave, 1000)
+      if (!statePoll) statePoll = setInterval(sendState, 5000)
+    }
     // Give the core a moment after start before writing a restored save file/state.
     window.setTimeout(function () { post('started') }, 300)
   }
