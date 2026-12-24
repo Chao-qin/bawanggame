@@ -110,7 +110,9 @@ export function Library({ kind: platform, active, localVersion, onLocalChange, o
   const backupable = BACKUPABLE.has(kind)
   const storeTab = kind === 'libretro' ? platform : STORE_OF[kind]
   const storeName = kind === 'libretro' ? `${SYSTEMS[platform]} 商城` : TAB_NAMES[storeTab]
-  const localGames = kind === 'flash' ? localFlash.games : kind === 'libretro' ? localRoms.games : javaGames.filter((game) => game.local)
+  const localGames = kind === 'flash' ? localFlash.games
+    : kind === 'libretro' ? localRoms.games.filter((game) => consoleFilter === 'all' || game.system === consoleFilter)
+      : javaGames.filter((game) => game.local)
   const historySources = useMemo(() => {
     const entries = new Map()
     for (const game of [...local.games, ...(kind === 'libretro' ? localRoms.games : []), ...server.games]) {
@@ -165,7 +167,7 @@ export function Library({ kind: platform, active, localVersion, onLocalChange, o
     setBusy(true)
     setNotice(null)
     try {
-      const text = await exportGames(kind)
+      const text = await exportGames(kind, kind === 'libretro' && consoleFilter !== 'all' ? { system: consoleFilter } : undefined)
       await saveText(text, backupFileName(kind))
       setNotice({ text: `已备份 ${localGames.length} 款本机游戏；用「添加」导入同一个文件即可恢复` })
     } catch (error) {

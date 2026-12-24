@@ -84,11 +84,11 @@ async function click(selector, text) {
 
 // Only the tab on screen: the tabs opened before stay mounted.
 const PANE = '.pane:not([hidden])'
-const banner = (text) => `[...document.querySelectorAll('${PANE} .listBanner-success')].some((node) => node.textContent.includes(${JSON.stringify(text)}))`
+const banner = (text) => `([...document.querySelectorAll('${PANE} .listBanner-success'), ...document.querySelectorAll('.noticeToast')].some((node) => node.textContent.includes(${JSON.stringify(text)})))`
 const localRecords = () => evaluate(`new Promise((resolve, reject) => { const request = indexedDB.open('flash-local'); request.onerror = () => reject(request.error); request.onsuccess = () => { const get = request.result.transaction('games').objectStore('games').getAll(); get.onsuccess = () => resolve(get.result.map((item) => ({ id: item.id, name: item.name, key: item.dedupeKey }))); get.onerror = () => reject(get.error) } })`)
 
 async function addByLink(name, url) {
-  if (!await evaluate(`!!document.querySelector('.sheetFields')?.offsetParent`)) await click(`${PANE} .storeActions button`, '直链添加')
+  if (!await evaluate(`!!document.querySelector('.sheetFields')?.offsetParent`)) await click(`${PANE} button[aria-label="直链添加"]`, '')
   await waitFor(`!!document.querySelector('.sheetFields')?.offsetParent`, 'Direct link sheet did not open')
   await evaluate(`(() => {
     const inputs = document.querySelectorAll('.sheetFields input:not([type=file])')
@@ -125,7 +125,7 @@ try {
   await send('Runtime.enable')
   await send('Page.setDownloadBehavior', { behavior: 'deny' })
 
-  await waitFor(`!!document.querySelector('${PANE} .storeActions button')`, 'Web game store did not load')
+  await waitFor(`!!document.querySelector('${PANE} button[aria-label="直链添加"]')`, 'Web game store did not load')
   await evaluate(`(() => {
     const fetchOriginal = window.fetch
     window.smokeFetches = 0
@@ -154,7 +154,7 @@ try {
   await importFiles(`[new File([window.smokeSwf('file')], 'Smoke SWF.swf')]`)
   await waitFor(banner('已导入 1 款'), 'SWF import failed')
   await importFiles(`[new File([window.smokeSwf('file')], 'Smoke SWF.swf')]`)
-  await waitFor(banner('已导入 0 款，1 款已安装过'), 'Duplicate SWF prompt missing')
+  await waitFor(banner('1 款已安装过'), 'Duplicate SWF prompt missing')
   await click(`${PANE} .card`, 'Smoke URL')
   await click('.optionBody button', '选择')
   await waitFor(`document.querySelector('.selectBar')?.textContent.includes('已选 1 个')`, 'Selection did not preselect the first card')
@@ -168,7 +168,7 @@ try {
 
   await send('Page.reload')
   await sleep(1200)
-  await waitFor(`document.querySelector('.bplusPlatforms button.isActive')?.textContent.includes('Flash 商城')`, 'Web game store did not survive reload')
+  await waitFor(`document.querySelector('.bplusDiscoverStoreTabs button.isActive')?.textContent.includes('Flash')`, 'Web game store did not survive reload')
 
   console.log('Opening local player')
   await navigate(`#/play/flash/${encodeURIComponent(id)}?tab=flash&name=Fruit%20Local&local=1`)
@@ -235,7 +235,7 @@ try {
 
   await navigate('#/library/j2me')
   await importFiles(`[new File([smokeJarBytes(${JSON.stringify(storeJar)})], 'renamed.jar'), new File([smokeJarBytes(${JSON.stringify(importJar)})], 'import.jar')]`)
-  await waitFor(banner('已导入 1 款，1 款已安装过'), 'Mixed JAR upload did not report one duplicate and one import')
+  await waitFor(banner('已导入 1 款（Java 1），1 款已安装过'), 'Mixed JAR upload did not report one duplicate and one import')
   check(await evaluate(`LocalJars.list().then((rows) => rows.length === 3 && rows.some((row) => row.file === 'import.jar'))`), 'Mixed JAR upload wrote the wrong records')
 
   // A game of the server's, when it has any.

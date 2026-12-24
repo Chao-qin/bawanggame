@@ -1,6 +1,7 @@
 // One import path for the whole library: files are recognised by extension and sent to the local store that
 // owns them (Java JAR, Flash SWF, console ROM) and library backups are restored for their own kind.
-import { BACKUP_FORMAT, BACKUP_VERSION, importGames } from './local-backup.js'
+import { MAX_BACKUP_JSON_BYTES, parseGamesBackup, restoreGamesBackup } from './local-backup.js'
+import { explain } from './readable.js'
 import { addFromFile as addFlashFile } from './localFlash.js'
 import { addFromFile as addRomFile } from './localRoms.js'
 
@@ -25,14 +26,6 @@ export function importKindForFile(filename) {
   return null
 }
 
-function readBackup(text) {
-  let backup
-  try { backup = JSON.parse(String(text || '')) } catch { return null }
-  if (!backup || backup.format !== BACKUP_FORMAT || backup.version !== BACKUP_VERSION || !Array.isArray(backup.games)) return null
-  if (!BACKUP_KINDS.has(backup.kind)) return null
-  return backup
-}
-
 function isDuplicate(error) {
   return error?.code === 'already_installed' || error?.code === 'already_exists' || /已安装过/.test(String(error?.message || ''))
 }
@@ -44,7 +37,11 @@ const defaultDeps = {
   },
   addFlash: (file) => addFlashFile(file, { name: file.name.replace(/\.swf$/i, '') }),
   addRom: (file) => addRomFile(file),
-  importBackup: (kind, text) => importGames(kind, text),
+  importBackup: (kind, backup) => restoreGamesBackup(kind, backup),
+}
+
+const reasonOf = (error, fallback) => {
+  try { return explain(error, fallback, 'import') } catch { return fallback }
 }
 
 /** Import any mix of game files and backups picked together; each file succeeds or fails on its own. */
@@ -79,10 +76,10 @@ export async function importGameFiles(files, deps = {}) {
     if (kind === 'backup') {
       let backup
       try {
-        const text = await file.text()
-        backup = readBackup(text)
-        if (!backup) throw new Error('不是小潮霸王的游戏备份，或版本不受支持')
-        const result = await importBackup(backup.kind, text)
+        if (Number(file?.size) > MAX_BACKUP_JSON_BYTES) throw new Error('备份文件过大')
+        backup = parseGamesBackup(await file.text())
+        if (!BACKUP_KINDS.has(backup.kind)) throw new Error('不是小潮霸王的游戏备份，或版本不受支持')
+        const result = await importBackup(backup.kind, backup)
         report.added += Number(result.added) || 0
         report.duplicates += Number(result.duplicates) || 0
         const kindCounts = bucket(backup.kind)
@@ -92,7 +89,7 @@ export async function importGameFiles(files, deps = {}) {
           recordFailure(name, backup.kind, `备份中的游戏无法恢复：${failure}`)
         }
       } catch (error) {
-        recordFailure(name, backup?.kind || null, error?.message || '备份恢复失败')
+        recordFailure(name, backup?.kind || null, reasonOf(error, '备份恢复失败，文件可能已损坏'))
       }
       continue
     }
@@ -103,7 +100,7 @@ export async function importGameFiles(files, deps = {}) {
       recordSuccess(kind)
     } catch (error) {
       if (isDuplicate(error)) recordDuplicate(kind)
-      else recordFailure(name, kind, error?.message || '导入失败')
+      else recordFailure(name, kind, reasonOf(error, '文件损坏，或本机存储不可用'))
     }
   }
   return report
