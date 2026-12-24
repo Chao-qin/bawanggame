@@ -11,6 +11,7 @@ import {
   captureRuffleStream,
   createHostPeer,
   loadFlashIceServers,
+  ruffleCanvas,
   startRuffleFrameRelay,
 } from './flash-share.js'
 import { waitForAudioTrack } from './flash-audio.js'
@@ -84,9 +85,14 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
    *  so the same gesture lands on the same spot regardless of the two screens' sizes or letterboxing. */
   const injectPointer = (id, pointer) => {
     if (!playerElement) return
-    const rect = playerElement.getBoundingClientRect()
+    // Ruffle renders inside a shadow root and listens on its canvas there; an event dispatched on the
+    // <ruffle-player> host never crosses into the shadow tree, so the movie would never see the click.
+    const target = ruffleCanvas(playerElement) || playerElement
+    const rect = target.getBoundingClientRect()
     if (!rect.width || !rect.height) return
-    if (pointer.action === 'down' && document.activeElement !== playerElement) playerElement.focus({ preventScroll: true })
+    if (pointer.action === 'down') {
+      try { if (document.activeElement !== playerElement) playerElement.focus({ preventScroll: true }) } catch {}
+    }
     const x = rect.left + Math.min(1, Math.max(0, pointer.x)) * rect.width
     const y = rect.top + Math.min(1, Math.max(0, pointer.y)) * rect.height
     const type = pointer.action === 'down' ? 'pointerdown'
@@ -99,7 +105,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
       button: 0, buttons: released ? 0 : 1, pressure: released ? 0 : 0.5,
       pointerId: pointerIdFor(id), pointerType: 'mouse', isPrimary: true, width: 1, height: 1,
     })
-    playerElement.dispatchEvent(event)
+    target.dispatchEvent(event)
   }
 
   const receiveKey = (id, key) => {

@@ -10,8 +10,6 @@ export const FRAME_SYNC_MAX_PEERS = 4
 export const FRAME_SYNC_TICK_MS = 1000 / 60
 const FUTURE_TICK_WINDOW = 900
 
-const CONSOLE_TWO_PORTS = new Set(['nes', 'fds', 'unf'])
-
 /** The libretro RetroPad button bitmask for a set of pressed keyboard codes. */
 export function buttonMask(codes) {
   let mask = 0
@@ -22,15 +20,14 @@ export function buttonMask(codes) {
   return mask & 0xffff
 }
 
-/** Two-port consoles give the host port 1 and merge every guest into port 2; single-controller consoles merge all
- *  players into port 1. Every peer computes the same result from the same per-peer mask table. */
+/** Every peer — host and guests alike — controls port 1, the way shared control works in the rest of the app. In a
+ *  single-player ROM a guest's keys therefore still act on the shared game on every screen; the second port stays
+ *  idle. Every peer computes the same result from the same per-peer mask table. */
 export function portMasks(system, hostId, masks) {
   const ids = Object.keys(masks || {})
-  const host = Number(masks?.[hostId] || 0) & 0xffff
-  let guests = 0
-  for (const id of ids) if (id !== hostId) guests = (guests | (Number(masks[id]) & 0xffff)) & 0xffff
-  if (CONSOLE_TWO_PORTS.has(String(system || '').toLowerCase())) return [host, guests]
-  return [(host | guests) & 0xffff, 0]
+  let merged = 0
+  for (const id of ids) merged = (merged | (Number(masks[id]) & 0xffff)) & 0xffff
+  return [merged, 0]
 }
 
 /** The content identity both peers must agree on before a frame-sync room can start. */

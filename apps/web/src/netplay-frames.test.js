@@ -4,9 +4,11 @@ import {
   allPeersReady, buttonMask, createSyncBuffer, frameSyncContent, HASH_INTERVAL, INPUT_DELAY_FRAMES, portMasks,
 } from './netplay-frames.js'
 
-test('libretro keys become a RetroPad bitmask and shared console ports stay deterministic', () => {
+test('libretro keys become a RetroPad bitmask and every peer shares player 1', () => {
   assert.equal(buttonMask(['KeyZ', 'ArrowLeft', 'Missing']), (1 << 8) | (1 << 6))
-  assert.deepEqual(portMasks('nes', 'host', { host: 1 << 8, a: 1 << 8, b: 1 << 0 }), [1 << 8, (1 << 8) | 1])
+  // A guest's keys must act on the same game in single-player ROMs too, so all peers merge into port 1 on every system.
+  assert.deepEqual(portMasks('nes', 'host', { host: 1 << 8, a: 1 << 8, b: 1 << 0 }), [(1 << 8) | 1, 0])
+  assert.deepEqual(portMasks('nes', 'host', { host: 0, guest: 1 << 6 }), [1 << 6, 0])
   assert.deepEqual(portMasks('gba', 'host', { host: 1 << 8, a: 1 << 0 }), [(1 << 8) | 1, 0])
   assert.deepEqual(portMasks('gb', 'host', { host: 0, guest: 1 << 6 }), [1 << 6, 0])
 })

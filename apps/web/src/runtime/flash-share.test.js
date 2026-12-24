@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   acquireShareStream,
@@ -94,4 +95,12 @@ test('late and duplicate room captures are stopped instead of leaking', async ()
   finish({ getTracks: () => [{ stop: () => { stopped += 1 } }] })
   assert.equal(await duplicate, existing)
   assert.equal(stopped, 2)
+})
+
+test('the host replays guest pointers onto the Ruffle canvas inside the shadow root', () => {
+  const source = readFileSync(new URL('./FlashSharePanel.jsx', import.meta.url), 'utf8')
+  assert.match(source, /const target = ruffleCanvas\(playerElement\) \|\| playerElement/)
+  assert.match(source, /const rect = target\.getBoundingClientRect\(\)/)
+  assert.match(source, /target\.dispatchEvent\(event\)/)
+  assert.doesNotMatch(source, /const rect = playerElement\.getBoundingClientRect\(\)/)
 })
