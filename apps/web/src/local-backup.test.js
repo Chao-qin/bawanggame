@@ -114,3 +114,34 @@ test('a console backup can be limited to the system whose tab exported it', asyn
   const allBackup = JSON.parse(await exportGames('libretro', { listRoms }))
   assert.deepEqual(allBackup.games.map((game) => game.filename), ['a.nes', 'b.gb'])
 })
+
+
+test('an export that would exceed the import limit is refused before encoding the games', async () => {
+  const big = new Blob([new Uint8Array(64)])
+  await assert.rejects(
+    () => exportGames('libretro', {
+      listRoms: async () => ({ records: [{ id: 'r1', filename: 'a.nes', name: 'A', system: 'nes', dedupeKey: 'k', data: big }] }),
+      maxBytes: 80,
+    }),
+    /备份文件过大.*分批备份/,
+  )
+  const text = await exportGames('libretro', {
+    listRoms: async () => ({ records: [{ id: 'r1', filename: 'a.nes', name: 'A', system: 'nes', dedupeKey: 'k', data: big }] }),
+    maxBytes: 8192,
+  })
+  assert.ok(text.length <= 8192)
+})
+
+test('a developer error while restoring one backup entry becomes a Chinese failure and does not expose raw text', async () => {
+  const text = JSON.stringify({
+    format: BACKUP_FORMAT, version: 1, kind: 'flash',
+    games: [{ file: 'bad.swf', name: 'Bad', data: btoa(String.fromCharCode(1)), source: 'file', dedupeKey: 'backup:bad' }],
+  })
+  const result = await importGames('flash', text, {
+    addFlashGame: async () => { throw new Error('not a zip') },
+  })
+  assert.equal(result.added, 0)
+  assert.equal(result.failed.length, 1)
+  assert.match(result.failed[0], /^Bad：导入失败$/)
+  assert.doesNotMatch(result.failed[0], /not a zip/)
+})
