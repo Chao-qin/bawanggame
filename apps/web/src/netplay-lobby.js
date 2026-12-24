@@ -40,6 +40,7 @@ function normalizeRoom(room) {
     count,
     players,
     game: text(room.game, 120),
+    gameName: text(room.gameName, 60),
     net: room.net === 'turn' ? 'turn' : room.net === 'auto' ? 'auto' : '',
     pending: Math.max(0, Math.min(8, Number(room.pending) || 0)),
     createdAt: Math.max(0, Number(room.createdAt) || 0),
@@ -79,7 +80,7 @@ const searchable = (value) => String(value || '').toLocaleLowerCase().replace(/\
 
 function roomSearchText(room) {
   return searchable([
-    room.id, lobbyRoomGameName(room.game), LOBBY_MODE_LABEL[room.mode],
+    room.id, lobbyRoomGameName(room.game), room.gameName, LOBBY_MODE_LABEL[room.mode],
     room.mode === 'stream' ? 'flash 共享 stream' : 'java 蓝牙 bt',
     ...room.players.map((player) => player.name),
   ].join(' '))
@@ -146,25 +147,40 @@ export function hubPlatformOf(game) {
   return SYSTEM_PLATFORM[String(game.system || '').toLowerCase()] || ''
 }
 
-/** Whether a room's game identity (usually the host game's file name) belongs to a catalogue game. */
+/** Whether a room's game identity (the host game's file name) belongs to a catalogue game. Matching by basename
+ *  first and only falling back to the file stem with a compatible platform avoids cross-platform name collisions. */
 export function roomGameMatches(roomGame, game) {
   const target = roomFile(roomGame)
-  if (!target) return false
+  if (!target || !game) return false
+  const files = [game.file].filter(Boolean).map(roomFile)
+  if (!files.length) return false
+  if (files.includes(target)) return true
   const targetStem = roomStem(target)
-  return [game?.file, game?.name].filter(Boolean).map(roomFile).some((candidate) => (
-    candidate === target || (Boolean(targetStem) && roomStem(candidate) === targetStem)
-  ))
+  if (!targetStem) return false
+  const ext = target.includes('.') ? target.split('.').pop() : ''
+  const roomPlatform = EXTENSION_PLATFORM[ext] || ''
+  const gamePlatform = hubPlatformOf(game)
+  if (roomPlatform && gamePlatform && roomPlatform !== gamePlatform) return false
+  return files.some((file) => roomStem(file) === targetStem)
 }
+
+const ROOM_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** The catalogue game behind one room, or a synthetic entry for a host running a game missing from the catalogue. */
 export function hubGameForRoom(room, games = []) {
-  const match = (games || []).find((game) => roomGameMatches(room?.game, game))
+  const list = Array.isArray(games) ? games : []
+  const target = roomFile(room?.game)
+  const match = (target ? list.find((game) => roomFile(game?.file) === target) : null)
+    || list.find((game) => roomGameMatches(room?.game, game))
   if (match) return match
-  const name = lobbyRoomGameName(room?.game) || '共享游戏'
-  const ext = roomFile(room?.game).split('.').pop()
+  const stem = lobbyRoomGameName(room?.game)
+  const explicit = text(room?.gameName, 60)
+  // Local games use an opaque record id as their file; without a reported name, never show that id to guests.
+  const name = explicit || (ROOM_UUID.test(stem) ? '共享游戏' : stem) || '共享游戏'
+  const ext = target.includes('.') ? target.split('.').pop() : ''
   const platform = EXTENSION_PLATFORM[ext] || ''
   return {
-    key: `room:${roomFile(room?.game) || name}`,
+    key: `room:${target || explicit || name}`,
     file: room?.game || '',
     name,
     platform,
@@ -253,7 +269,7 @@ export function filterHubRooms(rooms, games = [], query = '') {
   return streamRooms.filter((room) => {
     const game = hubGameForRoom(room, games)
     const text = [
-      room.id, room.game, game.name, game.platform, game.desc,
+      room.id, room.game, room.gameName, game.name, game.platform, game.desc,
       ...(room.players || []).map((player) => player?.name || player),
     ].join(' ').toLocaleLowerCase()
     return tokens.every((token) => text.includes(token))
@@ -271,7 +287,7 @@ export function filterHubGames(games, rooms = [], { query = '', platform = 'all'
       const live = roomsForHubGame(rooms, game)
       const text = [
         game.name, game.platform, game.desc, game.tag,
-        ...live.flatMap((room) => [room.id, room.host, ...(room.players || []).map((player) => player?.name || player)]),
+        ...live.flatMap((room) => [room.id, room.host, room.gameName, ...(room.players || []).map((player) => player?.name || player)]),
       ].join(' ').toLocaleLowerCase()
       return tokens.every((token) => text.includes(token))
     })

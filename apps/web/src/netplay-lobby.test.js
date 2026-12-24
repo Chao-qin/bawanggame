@@ -16,7 +16,7 @@ test('lobby messages normalize rooms, seats and public counts; malformed entries
     t: 'lobby', at: 123,
     rooms: [
       { mode: 'bt', id: ' volk-12 ', count: 2, max: 8, net: 'turn', players: [{ name: ' Host ' }, { name: 'Player2' }] },
-      { mode: 'stream', id: 'abc234', count: 1, max: 4, game: 'games/demo.swf', pending: 2, players: [{ name: 'Host', role: 'host' }] },
+      { mode: 'stream', id: 'abc234', count: 1, max: 4, game: 'games/demo.swf', gameName: '  Demo Game  ', pending: 2, players: [{ name: 'Host', role: 'host' }] },
       { mode: 'near', id: 'hidden' }, null, { mode: 'bt', id: '' }, { mode: 'stream', id: 'x', max: 99, count: 99 },
     ],
   }))
@@ -26,7 +26,7 @@ test('lobby messages normalize rooms, seats and public counts; malformed entries
   const [bt, stream, capped] = message.rooms
   assert.deepEqual([bt.id, bt.mode, bt.count, bt.max, bt.net], ['volk-12', 'bt', 2, 8, 'turn'])
   assert.deepEqual(bt.players, [{ name: 'Host', role: 'player' }, { name: 'Player2', role: 'player' }])
-  assert.deepEqual([stream.id, stream.game, stream.pending, stream.players[0].role], ['abc234', 'games/demo.swf', 2, 'host'])
+  assert.deepEqual([stream.id, stream.game, stream.gameName, stream.pending, stream.players[0].role], ['abc234', 'games/demo.swf', 'Demo Game', 2, 'host'])
   assert.deepEqual([capped.max, capped.count], [4, 4], 'room capacities are clamped to the mode limit')
   assert.equal(bt.createdAt, 0, 'rooms without a timestamp still normalize')
   assert.deepEqual(message.counts, { rooms: 3, players: 2 + 1 + 4, bt: 1, stream: 2, openSeats: 6 + 3 + 0 })
@@ -130,4 +130,41 @@ test('hub rooms match a game by file stem and filter by shared query and platfor
   assert.equal(unknown.name, 'demo')
   assert.equal(unknown.platform, 'FLASH')
   assert.equal(unknown.synthetic, true)
+})
+
+
+test('a local game room reports its display name instead of the opaque record id', () => {
+  const localGame = { kind: 'flash', file: '550e8400-e29b-41d4-a716-446655440000', name: '本机小游戏', local: true }
+  const games = buildHubGames({ localFlash: [localGame] })
+  const room = readLobbyMessage({ t: 'lobby', rooms: [{
+    mode: 'stream', id: 'loc123', count: 1, max: 4, game: localGame.file, gameName: '本机小游戏',
+    players: [{ name: 'Host', role: 'host' }], createdAt: 5,
+  }] }).rooms[0]
+  assert.equal(room.gameName, '本机小游戏')
+  assert.equal(hubGameForRoom(room, []).name, '本机小游戏', 'a guest without the local record still sees the name')
+  assert.equal(hubGameForRoom(room, []).synthetic, true)
+  assert.equal(hubGameForRoom(room, games).name, '本机小游戏')
+  assert.deepEqual(filterHubRooms([room], [], '本机小游戏').map((item) => item.id), ['loc123'])
+  assert.deepEqual(roomsForHubGame([room], localGame).map((item) => item.id), ['loc123'])
+  const unnamed = readLobbyMessage({ t: 'lobby', rooms: [{ mode: 'stream', id: 'loc456', game: localGame.file }] }).rooms[0]
+  assert.equal(hubGameForRoom(unnamed, []).name, '共享游戏', 'never expose the storage UUID as a game name')
+})
+
+test('same-name games on different platforms match only the compatible room file', () => {
+  const games = buildHubGames({
+    libretro: [
+      { kind: 'libretro', file: 'tetris.nes', name: 'Tetris', system: 'nes', core: 'fceumm' },
+      { kind: 'libretro', file: 'tetris.gb', name: 'Tetris', system: 'gb', core: 'gambatte' },
+    ],
+  })
+  const [fc, gb] = games
+  const fcRoom = { id: 'fcr111', mode: 'stream', game: 'tetris.nes', count: 1, max: 4, createdAt: 1 }
+  const gbRoom = { id: 'gbr222', mode: 'stream', game: 'tetris.gb', count: 1, max: 4, createdAt: 2 }
+  assert.equal(roomGameMatches('tetris.nes', gb), false)
+  assert.equal(roomGameMatches('tetris.nes', fc), true)
+  assert.equal(hubGameForRoom(fcRoom, games).platform, 'FC')
+  assert.equal(hubGameForRoom(gbRoom, games).platform, 'GB')
+  assert.deepEqual(roomsForHubGame([fcRoom, gbRoom], fc).map((room) => room.id), ['fcr111'])
+  assert.deepEqual(roomsForHubGame([fcRoom, gbRoom], gb).map((room) => room.id), ['gbr222'])
+  assert.deepEqual(filterHubGames(games, [fcRoom, gbRoom], { platform: 'FC' }).map((game) => game.file), ['tetris.nes'])
 })

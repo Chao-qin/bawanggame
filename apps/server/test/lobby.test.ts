@@ -87,14 +87,14 @@ describe('public /__lobby room directory', () => {
     expect(await lobby.message()).toMatchObject({ t: 'pong' })
 
     const streamHost = socket(started.base, '/__play?mode=create&name=StreamHost')
-    streamHost.send({ t: 'auth', pass: '', gameId: 'demo.swf' })
+    streamHost.send({ t: 'auth', pass: '', gameId: 'demo.swf', gameName: '  Demo Game  ' })
     const streamHi = await streamHost.message()
     const code = String(streamHi.room)
     await streamHost.message()
     const streamed = await nextLobby(lobby, (message) => message.rooms.some((room: Parsed) => room.id === code))
     const streamRoom = streamed.rooms.find((room: Parsed) => room.id === code)
     expect(streamRoom).toMatchObject({
-      mode: 'stream', id: code, count: 1, max: 4, pending: 0, game: 'demo.swf',
+      mode: 'stream', id: code, count: 1, max: 4, pending: 0, game: 'demo.swf', gameName: 'Demo Game',
       players: [{ name: 'StreamHost', role: 'host' }],
     })
     expect(Number.isFinite(streamRoom.createdAt)).toBe(true)
@@ -124,6 +124,42 @@ describe('public /__lobby room directory', () => {
     const closed = await nextLobby(lobby, (message) => !message.rooms.some((room: Parsed) => room.id === code))
     expect(closed.rooms).toEqual([])
     expect(closed.counts).toEqual({ rooms: 0, players: 0, stream: 0, openSeats: 0 })
+  })
+
+  it('hides a full room while keeping other public rooms listed', async () => {
+    const started = await startApp()
+    app = started.instance
+    const lobby = socket(started.base, '/__lobby')
+    await lobby.message()
+
+    const openHost = socket(started.base, '/__play?mode=create&name=OpenHost')
+    openHost.send({ t: 'auth', pass: '', gameId: 'open.swf', gameName: 'Open Game' })
+    const openHi = await openHost.message()
+    const openCode = String(openHi.room)
+    await openHost.message()
+
+    const fullHost = socket(started.base, '/__play?mode=create&name=FullHost')
+    fullHost.send({ t: 'auth', pass: '', gameId: 'full.swf' })
+    const fullHi = await fullHost.message()
+    const fullCode = String(fullHi.room)
+    await fullHost.message()
+    await nextLobby(lobby, (message) => message.rooms.length === 2)
+
+    for (let index = 0; index < 3; index += 1) {
+      const guest = socket(started.base, `/__play?mode=join&room=${fullCode}&name=Guest${index}`)
+      guest.send({ t: 'auth', pass: '' })
+      expect(await guest.message()).toMatchObject({ t: 'wait' })
+      const request = await fullHost.message()
+      fullHost.send({ t: 'approve', id: request.id })
+      await guest.message()
+      await fullHost.message()
+      await guest.message()
+    }
+    const full = await nextLobby(lobby, (message) => !message.rooms.some((room: Parsed) => room.id === fullCode))
+    expect(full.rooms.map((room: Parsed) => room.id)).toEqual([openCode])
+    expect(full.rooms[0]).toMatchObject({ gameName: 'Open Game', count: 1, max: 4 })
+    expect(full.counts).toEqual({ rooms: 1, players: 1, stream: 1, openSeats: 3 })
+    expect(JSON.stringify(full)).not.toContain(fullCode)
   })
 
   it('closes malformed lobby traffic without affecting the directory', async () => {

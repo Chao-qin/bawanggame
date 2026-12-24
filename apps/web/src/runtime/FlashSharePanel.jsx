@@ -16,6 +16,7 @@ import {
 import { waitForAudioTrack } from './flash-audio.js'
 import { useNativeBack } from '../native-back.js'
 import { copyText } from '../clipboard.js'
+import { markNetplayRoom } from '../netplay-local.js'
 import { serviceOrigin } from '../service-origin.js'
 import { readProfile } from '../profile.js'
 import './flash-share.css'
@@ -221,13 +222,14 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
     const keepAlive = setInterval(() => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'keepalive' }))
     }, 60 * 1000)
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', pass: '', gameId: game.file }))
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', pass: '', gameId: game.file, gameName: game.name || '' }))
     ws.onmessage = async (event) => {
       if (socket.current !== ws) return
       const message = readPlayMessage(event.data)
       if (!message) return
       if (message.type === 'ready' && message.role === 'host') {
         clearTimeout(startTimer.current)
+        markNetplayRoom()
         setRoom(message.room)
         setStatus('sharing')
         return

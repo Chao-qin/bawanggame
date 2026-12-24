@@ -46,6 +46,20 @@
   line-height: 1.45;
 }
 .nlReconnect span { flex: 1 1 180px; }
+.nlCatalogNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-warning) 32%, var(--ui-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ui-warning) 6%, var(--ui-surface));
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.nlCatalogNotice span { flex: 1 1 200px; min-width: 0; }
 
 /* Search + primary actions */
 .nlSearchArea { display: grid; gap: 9px; }

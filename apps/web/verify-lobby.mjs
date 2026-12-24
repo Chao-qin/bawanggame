@@ -157,6 +157,10 @@ try {
   const streamHost = externalSocket('/__play?mode=create&name=StreamHost', [{ t: 'auth', pass: '', gameId: 'gold-miner.swf' }])
   const streamHi = await streamHost.next((message) => message.t === 'hi')
   const streamCode = String(streamHi.room)
+  const localUuid = '550e8400-e29b-41d4-a716-446655440000'
+  const localHost = externalSocket('/__play?mode=create&name=LocalHost', [{ t: 'auth', pass: '', gameId: localUuid, gameName: '本机小游戏' }])
+  const localHi = await localHost.next((message) => message.t === 'hi')
+  const localCode = String(localHi.room)
 
   await navigate('#/netplay')
   await waitFor(`document.querySelector('.netplayLobby') && document.querySelector('.nlLive')?.textContent.includes('实时更新')`, 'the live lobby tab', 200)
@@ -167,17 +171,23 @@ try {
   })()`)
   check('lobby-is-top-level-nav-tab', navState.items === 6 && navState.active === '联机大厅' && !navState.subPage && !navState.hasSubpage, navState)
 
-  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 1`, 'the shared-control room from /__lobby', 200)
+  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 2`, 'the shared-control rooms from /__lobby', 200)
   const roomCards = await evaluate(`[...document.querySelectorAll('.nlRoomCard')].map((node) => node.textContent.replace(/\\s+/g, ' ').trim())`)
   const lobbyCopy = await evaluate(`document.querySelector('.netplayLobby')?.textContent || ''`)
-  check('lobby-lists-shared-control-rooms-only', roomCards.some((text) => text.includes(streamCode) && text.includes('黄金矿工')) && !roomCards.some((text) => text.includes('match-open')) && !/蓝牙|共享控制/.test(lobbyCopy), roomCards)
+  check('lobby-lists-shared-control-rooms-only', roomCards.some((text) => text.includes(streamCode) && text.includes('黄金矿工')) && roomCards.some((text) => text.includes(localCode) && text.includes('本机小游戏')) && !roomCards.join(' ').includes(localUuid) && !roomCards.some((text) => text.includes('match-open')) && !/蓝牙|共享控制/.test(lobbyCopy), roomCards)
   await shot('lobby-desktop')
+
+  await setInput('.nlSearchBox input', '本机小游戏')
+  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 1 && document.querySelector('.nlRoomCard')?.textContent.includes('本机小游戏')`, 'the named local-game room filtered by search', 100)
+  check('lobby-local-room-searchable-by-name', await evaluate(`document.querySelector('.nlRoomCard')?.textContent.includes(${JSON.stringify(localCode)})`), localCode)
+  await setInput('.nlSearchBox input', '')
+  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 2`, 'both rooms restored after clearing search', 100)
 
   // Search games/rooms; no result state and clearing restore the shelf.
   await setInput('.nlSearchBox input', '不存在zzz')
   await waitFor(`document.querySelector('.nlSearchEmpty')`, 'empty search state', 100)
   await evaluate(`[...document.querySelectorAll('.nlSearchEmpty button')].find((node) => node.textContent.includes('清空搜索'))?.click(); true`)
-  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 1 && document.querySelectorAll('.nlGameCard').length >= 1`, 'rooms and games after clearing search', 100)
+  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 2 && document.querySelectorAll('.nlGameCard').length >= 1`, 'rooms and games after clearing search', 100)
   await setInput('.nlSearchBox input', '黄金')
   await waitFor(`document.querySelectorAll('.nlResultRow').length === 1 && document.querySelector('.nlResultRow')?.textContent.includes('黄金矿工')`, 'game search result row', 100)
   const searchState = await evaluate(`({ rooms: document.querySelectorAll('.nlRoomCard').length, rows: document.querySelectorAll('.nlResultRow').length, shelf: document.querySelectorAll('.nlGameCard').length })`)
@@ -189,12 +199,12 @@ try {
   const platformTabs = await evaluate(`[...document.querySelectorAll('.nlTabs .uiChip')].map((node) => node.textContent.trim())`)
   await evaluate(`[...document.querySelectorAll('.nlTabs .uiChip')].find((node) => node.textContent.trim() === 'FLASH')?.click(); true`)
   await waitFor(`document.querySelectorAll('.nlGameCard').length >= 3 && [...document.querySelectorAll('.nlGameCard')].every((node) => node.textContent.includes('FLASH'))`, 'the FLASH platform shelf', 100)
-  check('lobby-platform-tabs', platformTabs.includes('全部') && platformTabs.includes('FLASH') && await evaluate(`document.querySelectorAll('.nlRoomCard').length === 1`), platformTabs)
+  check('lobby-platform-tabs', platformTabs.includes('全部') && platformTabs.includes('FLASH') && platformTabs.includes('FC') && await evaluate(`document.querySelectorAll('.nlRoomCard').length === 2`), platformTabs)
   await evaluate(`[...document.querySelectorAll('.nlTabs .uiChip')].find((node) => node.textContent.trim() === '全部')?.click(); true`)
   await waitFor(`document.querySelectorAll('.nlGameCard').length >= 3`, 'all games restored', 100)
 
   // Room card join opens the existing shared-room join page prefilled with the code.
-  await evaluate(`document.querySelector('.nlRoomCard .nlJoin')?.click(); true`)
+  await evaluate(`[...document.querySelectorAll('.nlRoomCard')].find((node) => node.textContent.includes(${JSON.stringify(streamCode)}))?.querySelector('.nlJoin')?.click(); true`)
   await waitFor(`location.hash.startsWith('#/flash-room') && location.hash.includes(${JSON.stringify(streamCode)})`, 'room join opens /flash-room', 100)
   await waitFor(`document.querySelector('.settingsPage input[placeholder="六位房间号"]')?.value === ${JSON.stringify(streamCode)}`, 'the room code prefilled', 100)
   check('lobby-room-join-opens-shared-room', await evaluate(`document.querySelector('.settingsPage input[placeholder="六位房间号"]')?.value === ${JSON.stringify(streamCode)}`), streamCode)
@@ -220,10 +230,20 @@ try {
   await waitFor(`document.querySelector('.optionSheet .nlSelectedText b')?.textContent === '黄金矿工'`, 'the selected game summary', 100)
   const createSheet = await evaluate(`({ hint: document.querySelector('.optionSheet .nlStatusNote')?.textContent || '', start: [...document.querySelectorAll('.optionSheet button')].find((node) => node.textContent.trim() === '开始游戏并创建房间')?.textContent || '' })`)
   check('lobby-create-sheet-searches-games', createSheet.hint.includes('共享') && createSheet.start === '开始游戏并创建房间', createSheet)
-  await evaluate(`document.querySelector('.optionSheet .nlSheetClose')?.click(); true`)
-  await waitFor(`!document.querySelector('.optionSheet .nlPickRow') && !document.querySelector('.optionSheet .nlSelected')`, 'create sheet closed', 100)
+  await evaluate(`[...document.querySelectorAll('.optionSheet button')].find((node) => node.textContent.trim() === '开始游戏并创建房间')?.click(); true`)
+  await waitFor(`location.hash.startsWith('#/play/flash/') && location.hash.includes('gold-miner')`, 'starting the selected game from the create sheet', 200)
+  check('lobby-create-sheet-starts-game', await evaluate(`location.hash.includes('gold-miner')`), await evaluate(`location.hash`))
+  await waitFor(`document.querySelector('.runtimeToolbarToggle')`, 'the runtime toolbar after create flow', 150)
+  await evaluate(`(() => { const back = document.querySelector('.runtimeToolbarBack'); if (back) back.click(); else document.querySelector('.runtimeToolbarToggle')?.click(); return true })()`)
+  await waitFor(`document.querySelector('.runtimeToolbarBack')`, 'the expanded runtime toolbar back button', 150)
+  await evaluate(`document.querySelector('.runtimeToolbarBack')?.click(); true`)
+  await waitFor(`document.querySelector('[aria-label="退出当前游戏？"]')`, 'the exit-game confirmation after create flow', 150)
+  await evaluate(`[...document.querySelectorAll('[aria-label="退出当前游戏？"] button')].find((node) => node.textContent.trim() === '退出游戏')?.click(); true`)
+  await waitFor(`!location.hash.startsWith('#/play/')`, 'leaving the started game', 200)
 
   // Enter room number sheet opens the shared-room join page.
+  await navigate('#/netplay')
+  await waitFor(`document.querySelectorAll('.nlRoomCard').length === 2 && document.querySelectorAll('.nlGameCard').length >= 3`, 'lobby after starting a game', 200)
   await evaluate(`[...document.querySelectorAll('.nlSearchRow button')].find((node) => node.textContent.trim() === '输入房间号')?.click(); true`)
   await waitFor(`document.querySelector('.optionSheet input.mono')`, 'the room-number sheet', 100)
   await setInput('.optionSheet input.mono', streamCode)
@@ -231,8 +251,8 @@ try {
   await waitFor(`location.hash.startsWith('#/flash-room') && location.hash.includes(${JSON.stringify(streamCode)})`, 'room-number sheet opens /flash-room', 100)
   check('lobby-room-code-opens-shared-room', await evaluate(`location.hash.includes(${JSON.stringify(streamCode)})`), streamCode)
 
-  // Closing the external room removes it and shows the empty state.
-  btHost.client.close(); streamHost.client.close()
+  // Closing the external rooms removes them and shows the empty state.
+  btHost.client.close(); streamHost.client.close(); localHost.client.close()
   await navigate('#/netplay')
   await waitFor(`document.querySelector('.nlEmpty')?.textContent.includes('现在还没有公开房间')`, 'empty lobby state', 150)
   const emptyState = await evaluate(`({ empty: document.querySelector('.nlEmpty')?.textContent || '', rooms: document.querySelectorAll('.nlRoomCard').length, games: document.querySelectorAll('.nlGameCard').length })`)
