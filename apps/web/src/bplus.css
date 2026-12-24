@@ -1,6 +1,17 @@
 /* B+ 现代媒体库：cream page, dark hero, gradient covers and a four-item glass nav. */
+/* V2 page ground: two theme-tinted glows behind the shell, with a faint dot grid on the scrolling content.
+   AMOLED and high contrast resolve these tokens to transparent, so those themes stay flat and crisp. */
+.appShell.bplus {
+  background-color: var(--ui-background);
+  background-image:
+    radial-gradient(120% 80% at 100% 0%, var(--ui-bg-glow-a), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, var(--ui-bg-glow-b), transparent 55%);
+  background-repeat: no-repeat;
+}
 .appShell.bplus .main {
   padding-bottom: calc(104px + var(--safe-area-bottom, 0px));
+  background-image: radial-gradient(var(--ui-bg-dot) 1px, transparent 1.2px);
+  background-size: 22px 22px;
 }
 .appShell.bplus .headerBar {
   padding-bottom: 4px;

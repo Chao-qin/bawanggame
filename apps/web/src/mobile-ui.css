@@ -63,6 +63,9 @@
   --ui-stage-glow: #1d5566;
   --ui-stage-tide: #2b8f93;
   --ui-stage-text: #b9c8da;
+  --ui-bg-glow-a: rgb(47 224 194 / .12);
+  --ui-bg-glow-b: rgb(100 84 232 / .12);
+  --ui-bg-dot: rgb(185 235 230 / .08);
 }
 /* 晴滩 */
 [data-app-theme="light"] {
@@ -86,6 +89,9 @@
   --ui-stage-glow: #fff8e6;
   --ui-stage-tide: #7fb5a6;
   --ui-stage-text: #4c4a3c;
+  --ui-bg-glow-a: rgb(47 224 194 / .17);
+  --ui-bg-glow-b: rgb(255 209 102 / .20);
+  --ui-bg-dot: rgb(21 34 38 / .09);
 }
 /* 纯黑 AMOLED */
 [data-app-theme="amoled"] {
@@ -109,6 +115,9 @@
   --ui-stage-glow: #103b3a;
   --ui-stage-tide: #1b6d69;
   --ui-stage-text: #c9d3d2;
+  --ui-bg-glow-a: transparent;
+  --ui-bg-glow-b: transparent;
+  --ui-bg-dot: transparent;
 }
 /* 高对比：纯黑底与黄强调，强制关闭玻璃 */
 [data-app-theme="contrast"] {
@@ -132,6 +141,9 @@
   --ui-stage-glow: #3a3500;
   --ui-stage-tide: #6b6300;
   --ui-stage-text: #ffffff;
+  --ui-bg-glow-a: transparent;
+  --ui-bg-glow-b: transparent;
+  --ui-bg-dot: transparent;
 }
 /* 复古掌机 */
 [data-app-theme="retro"] {
@@ -156,6 +168,9 @@
   --ui-stage-tide: #b2602f;
   --ui-stage-text: #dcbb94;
   --brand-coral: #2fe0c2;
+  --ui-bg-glow-a: rgb(255 138 92 / .15);
+  --ui-bg-glow-b: rgb(255 200 97 / .12);
+  --ui-bg-dot: rgb(255 233 199 / .07);
 }
 
 body {
