@@ -353,21 +353,14 @@ export function createWebSocketRuntime() {
   }
 
   /* ---------- Public lobby directory: /__lobby ---------- */
-  // The lobby only lists rooms that are public and have a free seat: password-protected and full rooms are never
-  // exposed, and same-network (near) rooms are not listed at all. Member names are display names only; passwords,
-  // addresses, sockets and room tokens stay on the server.
+  // Shared control (/__play) is the only public lobby mode. Password-protected and full rooms are never exposed.
+  // Member names are display names only; passwords, addresses, sockets and room tokens stay on the server. J2ME
+  // Bluetooth /__bt rooms remain an in-game data plane but do not appear in the lobby directory.
   const LOBBY_MAX_CLIENTS = 200
   const lobbyName = (name: unknown) => String(name || '玩家').trim().slice(0, 24) || '玩家'
 
   function lobbySnapshot() {
     const list: Array<Record<string, unknown>> = []
-    for (const [key, room] of rooms) {
-      if (!key.startsWith('r:') || room.pass || room.peers.size >= 8) continue
-      list.push({
-        mode: 'bt', id: key.slice(2), count: room.peers.size, max: 8, net: room.net, createdAt: room.createdAt,
-        players: [...room.peers.values()].map(peer => ({ name: lobbyName(peer.name) })),
-      })
-    }
     for (const room of playRooms.values()) {
       if (!room.host || room.pass || room.guests.size >= MAX_GUESTS) continue
       list.push({
@@ -379,13 +372,12 @@ export function createWebSocketRuntime() {
         ],
       })
     }
-    list.sort((a, b) => String(a.mode).localeCompare(String(b.mode)) || String(a.id).localeCompare(String(b.id)))
-    const count = (mode: string) => list.filter(room => room.mode === mode).length
+    list.sort((a, b) => String(a.id).localeCompare(String(b.id)))
     const players = list.reduce((total, room) => total + Number(room.count), 0)
     const openSeats = list.reduce((total, room) => total + Math.max(0, Number(room.max) - Number(room.count)), 0)
     return {
       t: 'lobby', v: 1, at: Date.now(), rooms: list,
-      counts: { rooms: list.length, players, bt: count('bt'), stream: count('stream'), openSeats },
+      counts: { rooms: list.length, players, stream: list.length, openSeats },
     }
   }
 

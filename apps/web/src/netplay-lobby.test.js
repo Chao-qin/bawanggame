@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bestLobbyMatch, filterLobbyRooms, lobbyRoomGameName, lobbyRoomSubtitle, lobbyStats, lobbyUrl, readLobbyMessage, roomMatchesQuery, searchLobbyRooms } from './netplay-lobby.js'
+import {
+  bestLobbyMatch, buildHubGames, filterHubGames, filterHubRooms, filterLobbyRooms, hubGameForRoom, hubPlatformOf, lobbyRoomGameName,
+  lobbyRoomSubtitle, lobbyStats, lobbyUrl, readLobbyMessage, roomGameMatches, roomMatchesQuery, roomsForHubGame, searchHubGameCatalog,
+  searchLobbyRooms,
+} from './netplay-lobby.js'
 
 test('the lobby directory URL stays on /__lobby over ws / wss', () => {
   assert.equal(lobbyUrl({ protocol: 'http:', host: '127.0.0.1:5173' }), 'ws://127.0.0.1:5173/__lobby?')
@@ -66,4 +70,64 @@ test('quick match ranks fuller rooms, filters by mode and searches room, game, p
   assert.deepEqual(searchLobbyRooms(rooms, { sort: 'new' }).map((room) => room.id), ['lisa-20', 'abc234', 'volk-12'])
   assert.deepEqual(searchLobbyRooms(rooms, { sort: 'seats' }).map((room) => room.id), ['lisa-20', 'volk-12', 'abc234'])
   assert.deepEqual(searchLobbyRooms(rooms, { mode: 'bt', query: '小满' }).map((room) => room.id), ['volk-12', 'lisa-20'])
+})
+
+test('hub games combine bundled Flash, local and libretro catalogues with one identity per game', () => {
+  const games = buildHubGames({
+    flash: [
+      { kind: 'flash', file: 'gold-miner.swf', name: '黄金矿工', vendor: '内置', desc: '挖矿', iconUrl: '/flash-icons/gold-miner.svg' },
+      { kind: 'flash', file: 'fruit.swf', name: 'Fruit Madness', vendor: '内置', desc: '切水果' },
+    ],
+    localFlash: [
+      { kind: 'flash', file: 'rec-1', name: '黄金矿工', local: true },
+      { kind: 'flash', file: 'rec-2', name: '本机小游戏', local: true },
+    ],
+    libretro: [
+      { kind: 'libretro', file: 'mario.nes', name: '超级马里奥', system: 'nes', core: 'fceumm', desc: '闯关' },
+      { kind: 'libretro', file: 'tetris.gbc', name: '俄罗斯方块', system: 'gbc', core: 'mgba', desc: '消行' },
+    ],
+    localRoms: [
+      { kind: 'libretro', file: 'mario.nes', name: '超级马里奥', system: 'nes', local: true },
+      { kind: 'libretro', file: 'zelda.gba', name: '塞尔达传说', system: 'gba', local: true },
+    ],
+  })
+  assert.deepEqual(games.map((game) => [game.name, game.platform]), [
+    ['黄金矿工', 'FLASH'], ['Fruit Madness', 'FLASH'], ['本机小游戏', 'FLASH'], ['超级马里奥', 'FC'], ['俄罗斯方块', 'GBC'], ['塞尔达传说', 'GBA'],
+  ])
+  assert.equal(hubPlatformOf({ kind: 'libretro', system: 'nes' }), 'FC')
+  assert.equal(hubPlatformOf({ kind: 'libretro', system: 'unknown' }), '')
+})
+
+test('hub rooms match a game by file stem and filter by shared query and platform', () => {
+  const games = buildHubGames({
+    flash: [
+      { kind: 'flash', file: 'gold-miner.swf', name: '黄金矿工', vendor: '内置' },
+      { kind: 'flash', file: 'fruit.swf', name: 'Fruit Madness', vendor: '内置' },
+    ],
+    libretro: [{ kind: 'libretro', file: 'mario.nes', name: '超级马里奥', system: 'nes', desc: '闯关' }],
+  })
+  const [gold, fruit, mario] = games
+  const rooms = [
+    { id: 'a7k2m9', mode: 'stream', game: 'gold-miner.swf', count: 1, max: 4, host: 'K', players: [{ name: 'K', role: 'host' }], createdAt: 3 },
+    { id: 'fruit8', mode: 'stream', game: 'fruit.swf', count: 2, max: 4, host: '小满', players: [{ name: '小满', role: 'host' }, { name: '阿树', role: 'guest' }], createdAt: 2 },
+    { id: 'm3rio1', mode: 'stream', game: 'mario.nes', count: 3, max: 4, host: '老周', players: [{ name: '老周', role: 'host' }], createdAt: 1 },
+    { id: 'legacy-bt', mode: 'bt', game: '', count: 1, max: 8, host: '旧房间', players: [], createdAt: 0 },
+  ]
+  assert.equal(roomGameMatches('games/gold-miner.swf', gold), true)
+  assert.equal(roomGameMatches('gold-miner', gold), true)
+  assert.equal(roomGameMatches('fruit.swf', gold), false)
+  assert.deepEqual(roomsForHubGame(rooms, mario).map((room) => room.id), ['m3rio1'])
+  assert.deepEqual(filterHubRooms(rooms, games, '').map((room) => room.id), ['a7k2m9', 'fruit8', 'm3rio1'])
+  assert.deepEqual(filterHubRooms(rooms, games, '黄金').map((room) => room.id), ['a7k2m9'])
+  assert.deepEqual(filterHubRooms(rooms, games, '老周').map((room) => room.id), ['m3rio1'])
+  assert.deepEqual(filterHubRooms(rooms, games, 'fruit 阿树').map((room) => room.id), ['fruit8'])
+  assert.deepEqual(filterHubGames(games, rooms, { platform: 'FLASH' }).map((game) => game.name), ['黄金矿工', 'Fruit Madness'])
+  assert.deepEqual(filterHubGames(games, rooms, { platform: 'FC' }).map((game) => game.name), ['超级马里奥'])
+  assert.deepEqual(filterHubGames(games, rooms, { query: 'm3rio1' }).map((game) => game.name), ['超级马里奥'])
+  assert.deepEqual(filterHubGames(games, rooms, { query: '黄金', platform: 'FC' }).map((game) => game.name), ['黄金矿工'], 'search ignores the browse platform tab')
+  assert.deepEqual(searchHubGameCatalog(games, 'fc').map((game) => game.name), ['超级马里奥'])
+  const unknown = hubGameForRoom({ id: 'x1', game: 'games/demo.swf', mode: 'stream' }, games)
+  assert.equal(unknown.name, 'demo')
+  assert.equal(unknown.platform, 'FLASH')
+  assert.equal(unknown.synthetic, true)
 })
