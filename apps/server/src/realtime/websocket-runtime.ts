@@ -99,6 +99,7 @@ export function createWebSocketRuntime() {
     code: string
     pass: string | null
     gameId: string
+    gameName: string
     createdAt: number
     host: PlayPeer | null
     guests: Map<string, PlayPeer>
@@ -224,12 +225,13 @@ export function createWebSocketRuntime() {
       if (authed) return
       const pass = typeof message.pass === 'string' ? message.pass.slice(0, 80) : ''
       const gameId = typeof message.gameId === 'string' ? message.gameId.slice(0, 120) : ''
+      const gameName = typeof message.gameName === 'string' ? message.gameName.trim().slice(0, 60) : ''
       authed = true
       if (mode === 'create') {
         const code = requested && /^[a-z0-9]{6}$/.test(requested) ? requested : playCode()
         if (playRooms.has(code)) return fail('full')
         room = {
-          code, pass: pass ? playHash(pass) : null, gameId, createdAt: Date.now(), host: null, guests: new Map(), pending: new Map(),
+          code, pass: pass ? playHash(pass) : null, gameId, gameName, createdAt: Date.now(), host: null, guests: new Map(), pending: new Map(),
           lastActiveAt: Date.now(), timer: null, mediaTokens: PLAY_MEDIA_BURST, mediaRefilledAt: Date.now(), lastMediaAt: 0,
         }
         playRooms.set(code, room)
@@ -365,7 +367,7 @@ export function createWebSocketRuntime() {
       if (!room.host || room.pass || room.guests.size >= MAX_GUESTS) continue
       list.push({
         mode: 'stream', id: room.code, count: 1 + room.guests.size, max: 1 + MAX_GUESTS, pending: room.pending.size,
-        createdAt: room.createdAt, game: String(room.gameId || '').slice(0, 120),
+        createdAt: room.createdAt, game: String(room.gameId || '').slice(0, 120), gameName: room.gameName,
         players: [
           { name: lobbyName(room.host.name), role: 'host' },
           ...[...room.guests.values()].map(guest => ({ name: lobbyName(guest.name), role: 'guest' })),

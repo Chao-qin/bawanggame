@@ -135,6 +135,12 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
   }, [lobbyRetry])
 
   const searching = Boolean(query.trim())
+  const catalogErrors = [serverGames.error, localFlash.error, localRoms.error].filter(Boolean)
+  const retryCatalog = () => {
+    serverGames.refresh?.()
+    localFlash.refresh?.()
+    localRoms.refresh?.()
+  }
   const visibleRooms = useMemo(() => filterHubRooms(rooms, games, query), [rooms, games, query])
   const visibleGames = useMemo(() => filterHubGames(games, rooms, { query, platform }), [games, rooms, query, platform])
   const platformTabs = useMemo(() => ['all', ...HUB_PLATFORMS.filter((id) => games.some((game) => game.platform === id))], [games])
@@ -308,21 +314,21 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
     return null
   }
 
-  const offline = lobbyStatus !== 'live'
+  const reconnecting = lobbyStatus === 'reconnecting'
   const statusLabel = lobbyStatus === 'live' ? '实时更新' : lobbyStatus === 'connecting' ? '正在连接' : '重连中'
 
   return <div className="netplayLobby nlPage">
     <header className="nlHead">
       <div className="nlTitleRow">
         <h1 className="nlTitle">联机大厅</h1>
-        <span className={`nlLive${offline ? ' is-offline' : ''}`} role="status">
+        <span className={`nlLive${reconnecting ? ' is-offline' : ''}`} role="status">
           <i aria-hidden="true" /><span>{statusLabel}</span>
         </span>
       </div>
       <p className="nlLede">找一个想一起玩的游戏：房主运行画面，朋友用自己的键盘一起操作。</p>
     </header>
 
-    {offline && <div className="nlReconnect" role="alert">
+    {reconnecting && <div className="nlReconnect" role="alert">
       <span><b>大厅连接断开，正在重连。</b> 房间列表可能不是最新的。</span>
       <button type="button" className="nlGhost nlSlim" onClick={() => setLobbyRetry((value) => value + 1)}>立即重连</button>
     </div>}
@@ -385,6 +391,10 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
             </div>}
           </div>
         </div>
+        {catalogErrors.length > 0 && <div className="nlCatalogNotice" role="status">
+          <span>{catalogErrors.join('；')}</span>
+          <button type="button" className="nlGhost nlSlim" onClick={retryCatalog}>重试</button>
+        </div>}
         {searching
           ? <div className="nlResults">
               {visibleGames.length === 0

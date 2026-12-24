@@ -1,6 +1,7 @@
 import { Button } from 'antd-mobile'
 import { useEffect, useRef, useState } from 'react'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
+import { markNetplayRoom } from '../netplay-local.js'
 import { readProfile } from '../profile.js'
 import { acceptCandidate, acceptGuestOffer, FLASH_FRAME_VIDEO, keyMessage, loadFlashIceServers, parseFlashFrame } from '../runtime/flash-share.js'
 import { StateView } from './StateView.js'
@@ -107,6 +108,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
       if (message.type === 'ready') {
         clearTimeout(handshake.current)
         accepted = true
+        markNetplayRoom()
         setSelfId(message.id || '')
         setStatus('ready')
       } else if (message.type === 'wait') {
