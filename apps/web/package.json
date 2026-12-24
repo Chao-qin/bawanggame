@@ -4,7 +4,7 @@
   "version": "1.8.0",
   "type": "module",
   "scripts": {
-    "dev": "node ../../scripts/stage-emulatorjs.mjs && vite",
+    "dev": "node ../../scripts/stage-emulatorjs.mjs && node scripts/stage-flash-assets.mjs && vite",
     "build": "node ../../scripts/stage-emulatorjs.mjs && vite build && rm -rf ../../public && mkdir -p ../../public && cp -R dist/. ../../public && node scripts/stage-flash-assets.mjs"
   },
   "dependencies": {

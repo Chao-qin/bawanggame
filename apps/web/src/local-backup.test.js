@@ -61,3 +61,27 @@ test('one bad game does not stop the others and is reported', async () => {
   assert.equal(result.failed.length, 1)
   assert.deepEqual(added, ['b.jar'])
 })
+
+test('a console ROM backup carries the ROM file and restores it through the local ROM store', async () => {
+  const rom = new Blob([new Uint8Array([0x4e, 0x45, 0x53, 0x1a, 1, 2])])
+  const added = []
+  const text = await exportGames('libretro', {
+    listRoms: async () => ({
+      records: [{
+        id: 'rom-1', filename: 'demo.nes', name: '演示卡带', developer: '作者', description: '说明', license: 'MIT',
+        source: 'homebrew', sourceUrl: 'https://example.test/demo.nes', slug: 'demo', storeFile: 'demo.nes',
+        coverUrl: 'https://example.test/demo.png', dedupeKey: 'homebrew:demo:demo.nes', sha256: 'abc', system: 'nes', data: rom,
+      }],
+    }),
+  })
+  const backup = JSON.parse(text)
+  assert.equal(backup.kind, 'libretro')
+  assert.equal(backup.games[0].filename, 'demo.nes')
+  const result = await importGames('libretro', text, {
+    addRomGame: async (record) => {
+      added.push({ filename: record.filename, name: record.name, source: record.source, dedupeKey: record.dedupeKey, size: record.blob.size })
+    },
+  })
+  assert.deepEqual(result, { added: 1, duplicates: 0, failed: [], total: 1 })
+  assert.deepEqual(added, [{ filename: 'demo.nes', name: '演示卡带', source: 'homebrew', dedupeKey: 'homebrew:demo:demo.nes', size: 6 }])
+})
