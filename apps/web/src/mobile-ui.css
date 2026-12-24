@@ -2425,3 +2425,50 @@ html[data-glass="on"] body[data-popup-open="true"] .tabs {
   font-size: var(--ui-font-meta-size, 13px);
   pointer-events: none;
 }
+
+/* PC / tablet: bottom sheets float as centered dialogs instead of docking to the bottom edge. Phones keep the bottom
+   sheet gesture; the tablet/desktop dialog is detached from every edge with all-round corners and a soft shadow. */
+@media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: coarse) and (min-height: 600px) {
+  html body .adm-popup-body.adm-popup-body-position-bottom {
+    --floating-sheet-max: 560px;
+    top: 50%;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: min(calc(100vw - 48px), var(--floating-sheet-max));
+    max-width: min(calc(100vw - 48px), var(--floating-sheet-max));
+    max-height: calc(var(--visual-viewport-height, 100dvh) - 48px);
+    translate: 0 -50%;
+    border: 1px solid var(--ui-border);
+    border-radius: 22px;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  }
+  html body .adm-popup .optionSheet {
+    --floating-sheet-max: 520px;
+    border-bottom: 1px solid var(--ui-border);
+    border-radius: 22px;
+    max-height: calc(var(--visual-viewport-height, 100vh) - 48px);
+  }
+  html body .adm-popup .runtimeSheet {
+    --floating-sheet-max: 560px;
+    border-radius: 22px;
+    max-height: min(85dvh, calc(var(--visual-viewport-height, 100vh) - 48px));
+  }
+  html body .adm-popup.themeActionSheet .adm-popup-body,
+  html body .adm-popup.keypadActionSheet .adm-popup-body {
+    --floating-sheet-max: 420px;
+    border-radius: 22px;
+  }
+  html body .adm-popup.keypadActionSheet .adm-popup-body {
+    max-height: calc(var(--visual-viewport-height, 100dvh) - 48px);
+  }
+  html body .adm-popup.pickerPopup .adm-popup-body {
+    --floating-sheet-max: 520px;
+    border-radius: 22px;
+    max-height: min(420px, calc(var(--visual-viewport-height, 100dvh) - 48px));
+  }
+  html body .adm-popup-body.adm-popup-body-position-bottom:has(> .installShortcutMessage) {
+    --floating-sheet-max: 420px;
+  }
+}

@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNativeBack } from '../native-back.js'
 import { copyText } from '../clipboard.js'
 import { readProfile } from '../profile.js'
@@ -28,6 +28,7 @@ function statusText(sync, readyCount) {
 export function FrameSyncPanel({ game, sync }) {
   const [open, setOpen] = useState(false)
   const [hidden, setHidden] = useState(false)
+  const handoffHidden = useRef(false)
   const [name, setName] = useState(savedName)
   const [pass, setPass] = useState('')
   const [joinCode, setJoinCode] = useState('')
@@ -37,8 +38,15 @@ export function FrameSyncPanel({ game, sync }) {
   const readyCount = sync.peers.filter((peer) => sync.readyList.includes(peer.id)).length
 
   useEffect(() => {
-    if (sync.phase !== 'idle') setOpen(true)
-  }, [sync.phase])
+    if (sync.phase === 'idle') return
+    setOpen(true)
+    // A session launched from the room page starts on the game screen: keep its status as a small chip instead of
+    // covering the picture, and let the player expand it. Legacy in-game rooms keep opening the full panel.
+    if (sync.handedOff && !handoffHidden.current && sync.phase !== 'error') {
+      handoffHidden.current = true
+      setHidden(true)
+    }
+  }, [sync.phase, sync.handedOff])
 
   useNativeBack(open, () => {
     if (sync.phase === 'idle') setOpen(false)
@@ -62,7 +70,7 @@ export function FrameSyncPanel({ game, sync }) {
   }
   const copyInvite = async () => {
     try {
-      await copyText(`房间号 ${sync.room}：打开同一款游戏（${game.name || game.file}），点「联机」→ 输入房间号加入。`)
+      await copyText(`房间号 ${sync.room}：打开同一款游戏（${game.name || game.file}），在联机大厅点「输入房间号」→「加入经典主机房间」加入。`)
       setCopyNotice('房间号已复制，发给朋友即可')
     } catch {
       setCopyNotice('复制失败，请手动把房间号发给朋友。')
@@ -99,7 +107,7 @@ export function FrameSyncPanel({ game, sync }) {
     {copyNotice && sync.phase !== 'error' && <p className="flashShareHint" role="status">{copyNotice}</p>}
     {active && <>
       <p className={`frameSyncStatus${sync.phase === 'resyncing' ? ' isBusy' : ''}`} role="status">{statusText(sync, readyCount)}</p>
-      {sync.phase === 'ready' && sync.peers.length < 2 && <p className="flashShareHint">把房间号发给朋友，对方打开同一款游戏并输入房间号加入后即可开始。</p>}
+      {sync.phase === 'ready' && sync.peers.length < 2 && <p className="flashShareHint">把房间号发给朋友，对方在联机大厅输入房间号并加入后即可开始。</p>}
       {sync.peers.length > 0 && <div className="frameSyncPeers" aria-label="房间成员">
         {sync.peers.map((peer) => <span key={peer.id} className="frameSyncPeer">
           <b>{peer.name || '玩家'}</b><small>{peer.role === 'host' ? '房主' : '客人'}</small>

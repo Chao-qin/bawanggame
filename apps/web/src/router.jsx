@@ -78,6 +78,7 @@ export function createApplicationRouter(runtimeFrame) {
           { path: 'downloads' },
           { path: 'netplay' },
           { path: 'flash-room' },
+          { path: 'frame-room' },
           { path: 'test/keyboard' },
           { path: 'keyboard' },
           { path: 'keyboard/scheme/:scheme' },

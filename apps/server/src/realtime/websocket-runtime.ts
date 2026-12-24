@@ -95,10 +95,13 @@ export function createWebSocketRuntime() {
 
   /* ---------- Flash shared control: /__play signaling ---------- */
   type PlayPeer = { ws: WebSocket; id: string; name: string; role: 'host' | 'guest'; room: string }
+  type PlayGame = { kind: 'libretro'; file: string; name: string; local: boolean; system: string; tab: string; sha256: string }
   type PlayRoom = {
     code: string
     mode: 'stream' | 'frames'
     syncContent: string
+    game: PlayGame
+    launched: boolean
     started: boolean
     ready: Set<string>
     pass: string | null
@@ -149,6 +152,21 @@ export function createWebSocketRuntime() {
   const playOthers = (room: PlayRoom, sender: PlayPeer, message: object) => {
     if (room.host && room.host !== sender) playSend(room.host, message)
     for (const guest of room.guests.values()) if (guest !== sender) playSend(guest, message)
+  }
+  const cleanText = (value: unknown, max: number) => String(value || '').trim().slice(0, max)
+  function parsePlayGame(message: any, gameId: string, gameName: string, syncContent: string): PlayGame {
+    const raw = message && typeof message === 'object' && message.game && typeof message.game === 'object' ? message.game : {}
+    const parts = syncContent.split('|')
+    const rawSystem = cleanText(raw.system, 16).toLowerCase()
+    const system = ['nes', 'gb', 'gbc', 'gba'].includes(rawSystem) ? rawSystem : ''
+    const rawTab = cleanText(raw.tab, 8).toLowerCase()
+    const tab = ['nes', 'fc', 'gb', 'gbc', 'gba'].includes(rawTab) ? rawTab : (system || 'nes')
+    const file = cleanText(raw.file ?? gameId, 120)
+    const name = cleanText(raw.name ?? gameName, 60)
+    return {
+      kind: 'libretro', file, name: name || file, local: raw.local === true, system, tab,
+      sha256: /^[0-9a-f]{64}$/i.test(parts[5] || '') ? parts[5].toLowerCase() : '',
+    }
   }
   const syncReadyList = (room: PlayRoom) => {
     const present = new Set([room.host?.id, ...room.guests.keys()].filter(Boolean) as string[])
@@ -257,12 +275,14 @@ export function createWebSocketRuntime() {
       const gameId = typeof message.gameId === 'string' ? message.gameId.slice(0, 120) : ''
       const gameName = typeof message.gameName === 'string' ? message.gameName.trim().slice(0, 60) : ''
       const syncContent = typeof message.sync?.content === 'string' ? message.sync.content.trim().slice(0, 512) : ''
+      const joinRoomPage = message.sync?.room === true
       authed = true
       if (mode === 'create') {
         const code = requested && /^[a-z0-9]{6}$/.test(requested) ? requested : playCode()
         if (playRooms.has(code)) return fail('full')
         room = {
-          code, mode: syncContent ? 'frames' : 'stream', syncContent, started: false, ready: new Set(),
+          code, mode: syncContent ? 'frames' : 'stream', syncContent, game: parsePlayGame(message, gameId, gameName, syncContent),
+          launched: false, started: false, ready: new Set(),
           pass: pass ? playHash(pass) : null, gameId, gameName, createdAt: Date.now(), host: null, guests: new Map(), pending: new Map(),
           lastActiveAt: Date.now(), timer: null, mediaTokens: PLAY_MEDIA_BURST, mediaRefilledAt: Date.now(), lastMediaAt: 0,
         }
@@ -272,22 +292,25 @@ export function createWebSocketRuntime() {
       } else {
         room = playRooms.get(requested) || null
         if (!room || (room.pass && room.pass !== playHash(pass))) return fail('join')
-        if (room.mode === 'frames') {
+        if (joinRoomPage) {
+          if (room.mode !== 'frames') return fail('notframes')
+          if (room.launched || room.started) return fail('started')
+        } else if (room.mode === 'frames') {
           if (!syncContent) return fail('isframes')
           if (syncContent !== room.syncContent) return fail('mismatch')
-          if (room.started) return fail('started')
+          if (room.launched || room.started) return fail('started')
         } else if (syncContent) return fail('notframes')
         if (room.guests.size >= MAX_GUESTS) return fail('full')
         if (room.pending.size >= 3) return fail('throttled')
         const pending = { ws, id: crypto.randomBytes(6).toString('hex'), name }
         room.pending.set(pending.id, pending)
         playSend(room.host, { t: 'joinreq', id: pending.id, name })
-        playSend({ ws }, { t: 'wait' })
+        playSend({ ws }, room.mode === 'frames' ? { t: 'wait', game: room.game } : { t: 'wait' })
         lobbyBroadcast()
       }
       if (!room) return
       if (mode === 'create') {
-        playSend({ ws }, { t: 'hi', id: peer!.id, role: 'host', room: room.code, gameId, mode: room.mode, ice: null })
+        playSend({ ws }, { t: 'hi', id: peer!.id, role: 'host', room: room.code, gameId: room.gameId, mode: room.mode, ice: null, ...(room.mode === 'frames' ? { game: room.game } : {}) })
         playPeers(room)
       }
       playTouch(room)
@@ -298,11 +321,11 @@ export function createWebSocketRuntime() {
       const pending = room.pending.get(String(message.id))
       if (!pending) return
       room.pending.delete(pending.id)
-      if (room.mode === 'frames' && room.started) { playSend({ ws: pending.ws }, { t: 'err', msg: 'started' }); try { pending.ws.close() } catch {} lobbyBroadcast(); return }
+      if (room.mode === 'frames' && (room.started || room.launched)) { playSend({ ws: pending.ws }, { t: 'err', msg: 'started' }); try { pending.ws.close() } catch {} lobbyBroadcast(); return }
       if (room.guests.size >= MAX_GUESTS) { playSend({ ws: pending.ws }, { t: 'err', msg: 'full' }); lobbyBroadcast(); return }
       const guest: PlayPeer = { ws: pending.ws, id: pending.id, name: pending.name, role: 'guest', room: room.code }
       room.guests.set(guest.id, guest)
-      playSend(guest, { t: 'hi', id: guest.id, role: 'guest', room: room.code, gameId: room.gameId, mode: room.mode, ice: null })
+      playSend(guest, { t: 'hi', id: guest.id, role: 'guest', room: room.code, gameId: room.gameId, mode: room.mode, ice: null, ...(room.mode === 'frames' ? { game: room.game } : {}) })
       playPeers(room)
     }
 
@@ -327,6 +350,21 @@ export function createWebSocketRuntime() {
       playTouch(room)
       if (message.t === 'approve') { approve(message); return }
       if (room.mode === 'frames') {
+        // A guest waiting for approval can pre-validate its ROM/core signature as soon as the room page receives the
+        // game info. A mismatch drops the request before the host ever has to approve it.
+        if (!peer) {
+          const pending = [...room.pending.values()].find((item) => item.ws === ws)
+          if (pending && message.t === 'check') {
+            const content = typeof message.content === 'string' ? message.content.trim() : ''
+            if (!content || content !== room.syncContent) {
+              room.pending.delete(pending.id)
+              playSend(room.host, { t: 'joinreq', id: pending.id, name: pending.name, cancel: true })
+              fail('mismatch')
+              lobbyBroadcast()
+            }
+            return
+          }
+        }
         const sender = peer ?? [...room.guests.values()].find((guest) => guest.ws === ws) ?? null
         if (!sender) return
         {
@@ -339,14 +377,36 @@ export function createWebSocketRuntime() {
         const isHost = sender.id === room.host?.id
         const tick = Number(message.tick)
         const validTick = Number.isInteger(tick) && tick >= 0 && tick <= 1_000_000_000
+        if (message.t === 'check') {
+          const content = typeof message.content === 'string' ? message.content.trim() : ''
+          if (content && content === room.syncContent) return
+          playSend(sender, { t: 'err', msg: 'mismatch' })
+          try { sender.ws.close() } catch {}
+          if (!isHost) playGuestLeft(room, sender.id)
+          return
+        }
         if (message.t === 'ready') {
+          const content = typeof message.content === 'string' ? message.content.trim() : ''
+          if (!content || content !== room.syncContent) {
+            playSend(sender, { t: 'err', msg: 'mismatch' })
+            try { sender.ws.close() } catch {}
+            return
+          }
           if (room.ready.has(sender.id)) return
           room.ready.add(sender.id)
           playEveryone(room, { t: 'sync-ready', list: syncReadyList(room) })
           return
         }
+        if (message.t === 'launch') {
+          if (!isHost || room.launched) return
+          if (room.guests.size < 1) return
+          room.launched = true
+          playEveryone(room, { t: 'launch' })
+          return
+        }
         if (message.t === 'start') {
           if (!isHost || room.guests.size < 1) return
+          room.launched = true
           room.started = true
           playEveryone(room, { t: 'sync-start' })
           return
@@ -438,7 +498,11 @@ export function createWebSocketRuntime() {
       closed = true
       if (!room || !playRooms.has(room.code)) return
       if (peer) { playLeave(room, peer); return }
-      for (const [id, pending] of room.pending) if (pending.ws === ws) { room.pending.delete(id); lobbyBroadcast() }
+      for (const [id, pending] of room.pending) if (pending.ws === ws) {
+        room.pending.delete(id)
+        playSend(room.host, { t: 'joinreq', id: pending.id, name: pending.name, cancel: true })
+        lobbyBroadcast()
+      }
       // A guest is approved from the host's closure, so this socket's own `peer` may still be null.
       for (const [id, guest] of room.guests) {
         if (guest.ws !== ws) continue

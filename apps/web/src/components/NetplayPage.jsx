@@ -60,7 +60,7 @@ function RoomCard({ room, game, onOpen, onJoin }) {
 
 /** 联机大厅: shared-control rooms only. Level 1 browses/searches games and live rooms; creating/joining lives in
  *  sheets and the existing in-game share panel + /flash-room join page. */
-export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenClassicGames }) {
+export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenClassicGames, onOpenFrameRoom }) {
   const [lobbyStatus, setLobbyStatus] = useState('connecting')
   const [rooms, setRooms] = useState([])
   const [lobbyRetry, setLobbyRetry] = useState(0)
@@ -191,9 +191,17 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
   const hostGame = (game) => {
     setSheet(null)
     setError('')
-    if (game?.game && onPlay) { onPlay(game.game); return }
-    if (game?.platform === 'FLASH') onOpenFlashGames?.()
-    else onOpenClassicGames?.()
+    if (game?.platform === 'FLASH') {
+      if (game?.game && onPlay) { onPlay(game.game); return }
+      onOpenFlashGames?.()
+      return
+    }
+    if (game?.file) {
+      const system = game.game?.system || { FC: 'nes', GB: 'gb', GBC: 'gbc', GBA: 'gba' }[game.platform] || 'nes'
+      onOpenFrameRoom?.({ mode: 'create', file: game.file, name: game.name, local: game.local === true, system, tab: system })
+      return
+    }
+    onOpenClassicGames?.()
   }
   const clearFilters = () => {
     setQuery('')
@@ -208,6 +216,15 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
       return
     }
     enterRoom(code)
+  }
+  const submitFrameCode = () => {
+    const code = codeInput.trim().toLowerCase()
+    if (!ROOM_CODE.test(code)) {
+      setError('请输入房主发来的六位房间号（字母和数字）。')
+      return
+    }
+    closeSheet()
+    onOpenFrameRoom?.({ mode: 'join', room: code })
   }
 
   const sheetHead = (kicker, title) => <div className="nlSheetHead">
@@ -235,14 +252,17 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
       return <>
         {sheetHead('联机大厅', '输入房间号')}
         <div className="nlSheetBody">
-          <p className="nlSheetHint">输入房主发来的共享控制房间号，进入后等待房主同意；经典主机帧同步房间请在游戏内点「联机」输入房间号加入。</p>
+          <p className="nlSheetHint">输入房主发来的六位房间号。Flash 共享控制房间直接申请加入；经典主机帧同步房间会先进入房间页，等待房主同意并开始。</p>
           <form className="nlForm" onSubmit={submitCode}>
             <label className="nlField"><span>房间号</span>
               <input className="mono" value={codeInput} maxLength={6} autoCapitalize="none" autoComplete="off" spellCheck={false}
                 placeholder="例如 a7k2m9" onChange={(event) => { setCodeInput(event.target.value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()); setError('') }} />
             </label>
             {error && <div className="nlError" role="alert">{error}</div>}
-            <div className="nlActions"><button type="submit" className="nlPrimary grow">查找并加入</button></div>
+            <div className="nlActions">
+              <button type="submit" className="nlPrimary grow">加入共享控制房间</button>
+              <button type="button" className="nlGhost" onClick={submitFrameCode}>加入经典主机房间</button>
+            </div>
           </form>
         </div>
       </>
@@ -252,7 +272,7 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
         return <>
           {sheetHead('联机大厅', '创建房间')}
           <div className="nlSheetBody">
-            <p className="nlSheetHint">先选一个要一起玩的游戏。共享控制游戏进入后点「共享」生成房间号；经典主机进入后点「联机」创建帧同步房间。</p>
+            <p className="nlSheetHint">先选一个要一起玩的游戏。Flash 共享控制进入后点「共享」生成房间号；经典主机先创建帧同步房间，等朋友加入后再一起开始。</p>
             <label className="nlPickSearch">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
               <input value={gameQuery} maxLength={30} autoComplete="off" spellCheck={false} placeholder="搜索游戏名或平台" aria-label="搜索要创建房间的游戏" onChange={(event) => setGameQuery(event.target.value)} />
@@ -272,9 +292,9 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
           </div>
           <div className="nlStatusNote">{game.platform === 'FLASH'
             ? '开始游戏后，在游戏工具栏点「共享」创建房间；把房间号发给朋友，他们就能在联机大厅或输入房间号申请加入。'
-            : '经典主机使用帧同步联机：开始游戏后在游戏内点「联机」创建房间；把房间号发给朋友，对方打开同一款游戏并点「联机」输入房间号加入。'}</div>
+            : '经典主机使用帧同步联机：先进入独立房间页创建房间，朋友在房间页申请加入；房主点「开始游戏」后，所有人的设备一起进入同款游戏。'}</div>
           <div className="nlActions">
-            <button type="button" className="nlPrimary grow" onClick={() => hostGame(game)}>{game.platform === 'FLASH' ? '开始游戏并创建房间' : '开始游戏，游戏内点「联机」'}</button>
+            <button type="button" className="nlPrimary grow" onClick={() => hostGame(game)}>{game.platform === 'FLASH' ? '开始游戏并创建房间' : '创建帧同步房间'}</button>
             <button type="button" className="nlGhost" onClick={closeSheet}>取消</button>
           </div>
         </div>
@@ -307,9 +327,9 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
                 </div>)
                 : <div className="nlSheetEmpty">还没有人开这个游戏的房间，你可以开第一个。</div>}
             </div>
-          </div> : <div className="nlStatusNote">经典主机使用帧同步联机，房间不进入大厅公开列表；开始游戏后在游戏内点「联机」创建房间，或输入朋友发来的房间号加入。</div>}
+          </div> : <div className="nlStatusNote">经典主机使用帧同步联机，房间不进入大厅公开列表：点「创建帧同步房间」先组好房间，朋友在房间页用房间号加入并等待你点开始；也可以在上方「输入房间号」加入。</div>}
           {!game.synthetic && <div className="nlActions">
-            <button type="button" className="nlPrimary grow" onClick={() => { setError(''); setSheet({ type: 'create', game }) }}>{game.platform === 'FLASH' ? '用这个游戏创建房间' : '开始游戏，游戏内点「联机」'}</button>
+            <button type="button" className="nlPrimary grow" onClick={() => { setError(''); setSheet({ type: 'create', game }) }}>{game.platform === 'FLASH' ? '用这个游戏创建房间' : '创建帧同步房间'}</button>
           </div>}
         </div>
       </>
@@ -328,7 +348,7 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
           <i aria-hidden="true" /><span>{statusLabel}</span>
         </span>
       </div>
-      <p className="nlLede">找一个想一起玩的游戏：Flash 由房主运行画面、朋友一起操作；经典主机在游戏内点「联机」用帧同步房间号加入。</p>
+      <p className="nlLede">找一个想一起玩的游戏：Flash 由房主运行画面、朋友一起操作；经典主机先创建或加入帧同步房间，房主点开始后所有人一起进入游戏。</p>
     </header>
 
     {reconnecting && <div className="nlReconnect" role="alert">

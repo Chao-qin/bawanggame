@@ -1,0 +1,43 @@
+.frameRoomPage { display: grid; gap: 14px; max-width: 680px; margin-inline: auto; }
+.frameRoomCard { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--ui-border); border-radius: 18px; background: var(--ui-surface); color: var(--ui-text); }
+.frameRoomHero h1 { margin: 0; font-size: 22px; line-height: 1.2; }
+.frameRoomHero p { margin: 0; color: var(--ui-muted); font-size: 13px; line-height: 1.55; }
+.frameRoomKicker { justify-self: start; padding: 2px 7px; border-radius: 999px; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+.frameRoomForm { display: grid; gap: 12px; }
+.frameRoomForm label { display: grid; gap: 5px; color: var(--ui-muted); font-size: 12px; font-weight: 650; }
+.frameRoomForm input { min-height: 44px; padding: 0 12px; border: 1px solid var(--ui-border); border-radius: 11px; background: var(--ui-raised); color: var(--ui-text); font: inherit; font-size: 14px; outline: none; }
+.frameRoomForm input:focus { border-color: var(--ui-accent); }
+.frameRoomForm input.mono { font-family: ui-monospace, monospace; font-size: 18px; letter-spacing: .14em; text-align: center; }
+.frameRoomState { justify-items: center; text-align: center; }
+.frameRoomState strong { font-size: 16px; }
+.frameRoomState span { color: var(--ui-muted); font-size: 13px; }
+.frameRoomCodeRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.frameRoomCodeRow > div { display: grid; gap: 2px; }
+.frameRoomCodeRow span { color: var(--ui-muted); font-size: 11px; font-weight: 650; }
+.frameRoomCodeRow b { font-family: ui-monospace, monospace; font-size: 26px; letter-spacing: .18em; color: var(--ui-accent); }
+.frameRoomGame { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-raised); }
+.frameRoomGame span { color: var(--ui-muted); font-size: 10px; font-weight: 700; }
+.frameRoomGame strong { font-size: 15px; }
+.frameRoomGame small { color: var(--ui-muted); font-size: 11px; }
+.frameRoomSectionHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.frameRoomSectionHead strong { font-size: 13px; }
+.frameRoomSectionHead small { color: var(--ui-muted); font-size: 11px; }
+.frameRoomPeers { display: grid; gap: 8px; }
+.frameRoomPeer { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border: 1px solid var(--ui-border); border-radius: 13px; background: var(--ui-surface); }
+.frameRoomPeer.isMe { border-color: color-mix(in srgb, var(--ui-accent) 45%, var(--ui-border)); background: var(--ui-accent-soft); }
+.frameRoomAvatar { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--ui-raised); color: var(--ui-accent); font-size: 14px; font-weight: 800; }
+.frameRoomPeerText { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.frameRoomPeerText b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.frameRoomPeerText small { color: var(--ui-muted); font-size: 11px; }
+.frameRoomKick { position: relative; min-height: 34px; padding: 0 8px; border: 0; background: none; color: var(--ui-muted); font: inherit; font-size: 11px; cursor: pointer; }
+.frameRoomKick::after { content: ''; position: absolute; inset: -5px -4px; }
+.frameRoomRequests { display: grid; gap: 8px; padding-top: 4px; border-top: 1px solid var(--ui-border); }
+.frameRoomRequest { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-raised); font-size: 12px; }
+.frameRoomRequest > span:last-child { display: flex; gap: 6px; }
+.frameRoomHint { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.frameRoomError { margin: 0; color: var(--ui-danger); font-size: 12px; line-height: 1.5; }
+.frameRoomActions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (min-width: 768px) {
+  .frameRoomCard { padding: 22px; border-radius: 20px; }
+  .frameRoomHero h1 { font-size: 26px; }
+}

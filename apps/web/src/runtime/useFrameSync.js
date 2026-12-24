@@ -2,56 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
 import { markNetplayRoom } from '../netplay-local.js'
 import { readProfile } from '../profile.js'
-import { get as getLocalRom } from '../localRoms.js'
-import { sha256Blob } from '../localFlash.js'
+import { libretroContentFor } from '../libretro-content.js'
+import { hasFrameRoomSession, takeFrameRoomSession } from '../frame-room-session.js'
 import { readLibretroMessage } from '../libretro.js'
 import {
-  allPeersReady, createSyncBuffer, frameSyncContent, FRAME_SYNC_TICK_MS, HASH_INTERVAL, INPUT_DELAY_FRAMES, portMasks,
+  allPeersReady, createSyncBuffer, FRAME_SYNC_TICK_MS, HASH_INTERVAL, INPUT_DELAY_FRAMES, portMasks,
 } from '../netplay-frames.js'
 
 const savedName = () => {
   try { return localStorage.getItem('feplayname') || readProfile().name || '' } catch { return readProfile().name || '' }
 }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-const romHashCache = new Map()
-const coreMetaCache = new Map()
-
-async function jsonOrNull(url) {
-  try {
-    const response = await fetch(url)
-    if (!response.ok) return null
-    return await response.json()
-  } catch { return null }
-}
-
-async function libretroContentFor(game, system) {
-  const core = system === 'nes' ? 'fceumm' : 'mgba'
-  let hash = romHashCache.get(game.local ? `local:${game.file}` : `server:${game.file}`)
-  if (!hash) {
-    let blob
-    if (game.local === true) {
-      const record = await getLocalRom(game.file)
-      hash = /^[0-9a-f]{64}$/i.test(record.sha256 || '') ? record.sha256.toLowerCase() : await sha256Blob(record.data)
-    } else {
-      const response = await fetch(`/libretro-games/${encodeURIComponent(game.file)}`)
-      if (!response.ok) throw new Error('无法读取游戏文件，暂时不能联机')
-      blob = await response.blob()
-      hash = await sha256Blob(blob)
-    }
-    romHashCache.set(game.local ? `local:${game.file}` : `server:${game.file}`, hash)
-  }
-  let meta = coreMetaCache.get(core)
-  if (!meta) {
-    const [version, report] = await Promise.all([
-      jsonOrNull('/emulatorjs/data/version.json'),
-      jsonOrNull(`/emulatorjs/data/cores/reports/${core}.json`),
-    ])
-    meta = { runtime: version?.version || '4.2.3', coreBuild: report?.buildStart || '4.2.3' }
-    coreMetaCache.set(core, meta)
-  }
-  return frameSyncContent({ system, core, runtime: meta.runtime, coreBuild: meta.coreBuild, romSha256: hash })
-}
-
 /** Host/guest client for deterministic frame-sync rooms on /__play. It drives the same-origin runner frame one core
  *  frame at a time, exchanges only input frames and state hashes, and on divergence reloads the same fresh core on every
  *  peer and replays the agreed input history from the last matching hash tick. Streaming media and guest key injection
@@ -64,10 +25,11 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
   const [requests, setRequests] = useState([])
   const [error, setError] = useState('')
   const [readyList, setReadyList] = useState([])
-  const [active, setActive] = useState(false)
+  const [active, setActive] = useState(() => hasFrameRoomSession(game))
   const [tick, setTick] = useState(0)
   const [epoch, setEpoch] = useState(0)
   const [selfIdState, setSelfIdState] = useState('')
+  const [handedOff, setHandedOff] = useState(false)
 
   const generation = useRef(0)
   const socket = useRef(null)
@@ -100,6 +62,7 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
   const replayingRef = useRef(false)
   const replayArmedRef = useRef(false)
   const replayTokenRef = useRef(0)
+  const contentRef = useRef('')
   const frameRefLive = useRef(frameRef)
   frameRefLive.current = frameRef
 
@@ -448,49 +411,82 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
 
   const connect = useCallback(async (mode, options = {}) => {
     const token = ++generation.current
+    const adopted = options.session || null
     stopLoop()
     failWatchers()
     const old = socket.current
     socket.current = null
-    try { old?.close() } catch {}
+    if (old && old !== adopted?.ws) { try { old.close() } catch {} }
     clearRoomState()
     setError('')
     setPeersSafe([])
     setRoleSafe('')
     setRoomSafe('')
     setReadyListSafe([])
-    setActiveSafe(false)
+    if (!adopted) setActiveSafe(false)
     setPhaseSafe('connecting')
+
+    let ws = null
+    if (adopted) {
+      ws = adopted.ws
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        setError('联机连接已失效，请重新创建房间。')
+        setActiveSafe(false)
+        setPhaseSafe('error')
+        return
+      }
+      ws.onmessage = null; ws.onerror = null; ws.onclose = null
+      socket.current = ws
+      selfId.current = adopted.selfId || ''
+      setSelfIdState(selfId.current)
+      setRoomSafe(adopted.room || '')
+      setRoleSafe(adopted.role || 'guest')
+      setPeersSafe(adopted.peers || [])
+      setActiveSafe(true)
+      setHandedOff(true)
+      markNetplayRoom()
+    } else {
+      setHandedOff(false)
+    }
+
+    const failAndStop = (message) => {
+      if (adopted) failSession(message)
+      else { setError(message); setPhaseSafe('error') }
+    }
     let content = ''
     try {
       content = await libretroContentFor(game, system)
       if (!content) throw new Error('无法生成游戏内容校验，暂时不能联机')
     } catch (why) {
       if (generation.current !== token) return
-      setError(why?.message || '无法读取游戏文件')
-      setPhaseSafe('error')
+      failAndStop(why?.message || '无法读取游戏文件')
       return
     }
     if (generation.current !== token) return
     const name = String(options.name || savedName() || readProfile().name || '').trim().slice(0, 24)
-    if (!name) { setError('请填写你在房间里显示的名字。'); setPhaseSafe('error'); return }
+    if (!name) { failAndStop('请填写你在房间里显示的名字。'); return }
     try { localStorage.setItem('feplayname', name) } catch {}
-    let ws
-    try {
-      ws = new WebSocket(flashPlayUrl({ mode, room: options.code || '', name }))
-    } catch {
-      setError('无法打开联机连接。'); setPhaseSafe('error'); return
+    if (!ws) {
+      try {
+        ws = new WebSocket(flashPlayUrl({ mode, room: options.code || '', name }))
+      } catch {
+        failAndStop('无法打开联机连接。'); return
+      }
+      if (generation.current !== token) { try { ws.close() } catch {} ; return }
     }
     socket.current = ws
+    contentRef.current = content
     const current = () => generation.current === token && socket.current === ws
     const fail = (message) => {
       if (!current()) return
       failSession(message)
     }
-    const connectTimer = setTimeout(() => fail('连接超时，请检查网络后重试。'), 12_000)
-    ws.onopen = () => {
-      if (!current()) return
-      ws.send(JSON.stringify({ t: 'auth', pass: String(options.pass || '').slice(0, 80), gameId: game.file, gameName: game.name || '', sync: { content } }))
+    const connectTimer = adopted ? 0 : setTimeout(() => fail('连接超时，请检查网络后重试。'), 12_000)
+    if (!adopted) {
+      ws.onopen = () => {
+        if (!current()) return
+        ws.send(JSON.stringify({ t: 'auth', pass: String(options.pass || '').slice(0, 80), gameId: game.file, gameName: game.name || '', sync: { content }, game: { kind: 'libretro', file: game.file, name: game.name || game.file, local: game.local === true, system: system || '', tab: system || 'nes' } }))
+      }
     }
     ws.onmessage = (event) => {
       if (!current()) return
@@ -566,10 +562,21 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
       if (phaseRef.current === 'error' || phaseRef.current === 'idle') return
       fail('房间连接已断开。')
     }
-  }, [beginReplay, checkHash, clearRoomState, failSession, failWatchers, game, maybeStartHost, setActiveSafe, setPeersSafe, setPhaseSafe, setRoleSafe, setRoomSafe, startLoop, stopLoop, system, triggerDesync])
+    if (adopted) setPhaseSafe('readying')
+  }, [beginReplay, checkHash, clearRoomState, failSession, failWatchers, maybeStartHost, setActiveSafe, setPeersSafe, setPhaseSafe, setRoleSafe, setRoomSafe, startLoop, stopLoop, system, triggerDesync])
 
   const create = useCallback((options = {}) => connect('create', options), [connect])
   const join = useCallback((options = {}) => connect('join', options), [connect])
+
+  // A frame-sync room page hands over its open socket when the host starts the game. The player keeps that socket alive
+  // and only computes / validates the content signature once the same ROM is open here.
+  useEffect(() => {
+    // Local ROMs know their system only after IndexedDB resolves; wait for it so the signature uses the same core.
+    if (!system) return
+    const session = takeFrameRoomSession(game)
+    if (!session) return
+    void connect('join', { code: session.room, name: session.name || savedName(), session })
+  }, [system])
 
   // Runner -> hook responses (stepped / hash / replay / error).
   useEffect(() => {
@@ -600,11 +607,11 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
   }, [active, epoch, runnerReady, runReplay])
 
   useEffect(() => {
-    if (!active || !runnerReady || replayingRef.current || readySent.current) return
+    if (!active || !runnerReady || !contentRef.current || replayingRef.current || readySent.current) return
     readySent.current = true
-    send({ t: 'ready' })
+    send({ t: 'ready', content: contentRef.current })
     setPhaseSafe('ready')
-  }, [active, epoch, runnerReady, send, setPhaseSafe])
+  }, [active, epoch, phase, runnerReady, send, setPhaseSafe])
 
   useEffect(() => () => {
     generation.current += 1
@@ -635,7 +642,7 @@ export function useFrameSync({ game, system, frameRef, runnerReady }) {
   }, [send])
 
   return {
-    active, phase, room, role, peers, requests, readyList, error, tick, epoch, selfId: selfIdState,
+    active, phase, room, role, peers, requests, readyList, error, tick, epoch, selfId: selfIdState, handedOff,
     create, join, stop, approve, reject, kick, setButton,
   }
 }

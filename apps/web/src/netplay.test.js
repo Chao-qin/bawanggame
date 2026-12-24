@@ -49,7 +49,12 @@ test('Flash play messages normalise host/guest, join requests and refusals', () 
     type: 'peers', count: 2, list: [{ id: '1', name: 'H', role: 'host' }, { id: '2', name: 'G', role: 'guest' }],
   })
   assert.deepEqual(readPlayMessage('{"t":"joinreq","id":"2","name":"G"}'), { type: 'joinreq', id: '2', name: 'G' })
+  assert.deepEqual(readPlayMessage('{"t":"joinreq","id":"2","name":"G","cancel":true}'), { type: 'joinreq', id: '2', name: 'G', cancel: true })
   assert.deepEqual(readPlayMessage('{"t":"wait"}'), { type: 'wait' })
+  assert.deepEqual(readPlayMessage('{"t":"wait","game":{"file":"a.nes","name":"A","system":"nes"}}'), {
+    type: 'wait', game: { kind: 'libretro', file: 'a.nes', name: 'A', local: false, system: 'nes', tab: 'nes', sha256: '' },
+  })
+  assert.deepEqual(readPlayMessage('{"t":"launch"}'), { type: 'launch' })
   assert.deepEqual(readPlayMessage('{"t":"key","from":"g1","action":"down","code":"KeyX"}'), { type: 'key', from: 'g1', action: 'down', code: 'KeyX' })
   assert.equal(readPlayMessage('{"t":"key","action":"press","code":"KeyX"}'), null)
   assert.equal(readPlayMessage('{"t":"key","action":"down","code":""}'), null)
@@ -58,10 +63,14 @@ test('Flash play messages normalise host/guest, join requests and refusals', () 
   assert.equal(readPlayMessage('{"t":"err","msg":"full"}').message, '房间已满（房主加 3 位客人）')
   assert.equal(readPlayMessage('{"t":"err","msg":"mismatch"}').message, '游戏内容或版本不一致，无法联机')
   assert.equal(readPlayMessage('{"t":"err","msg":"notframes"}').message, '这是共享控制房间，不支持帧同步联机，请使用共享控制入口加入')
-  assert.equal(readPlayMessage('{"t":"err","msg":"isframes"}').message, '这是帧同步房间，请在经典主机游戏内点「联机」输入房间号加入')
+  assert.equal(readPlayMessage('{"t":"err","msg":"isframes"}').message, '这是帧同步房间，请在联机大厅点「输入房间号」或打开房主发来的房间邀请加入')
   assert.equal(readPlayMessage('{"t":"err","msg":"started"}').message, '联机已经开始，暂时不能加入')
   assert.deepEqual(readPlayMessage('{"t":"hi","id":"1","role":"host","room":"abc234","gameId":"g","mode":"frames"}'),
     { type: 'ready', id: '1', role: 'host', room: 'abc234', gameId: 'g', mode: 'frames' })
+  assert.deepEqual(readPlayMessage('{"t":"hi","id":"2","role":"guest","room":"abc234","mode":"frames","game":{"file":"a.nes","name":"A","local":true,"system":"nes","sha256":"' + 'a'.repeat(64) + '"}}'), {
+    type: 'ready', id: '2', role: 'guest', room: 'abc234', gameId: '', mode: 'frames',
+    game: { kind: 'libretro', file: 'a.nes', name: 'A', local: true, system: 'nes', tab: 'nes', sha256: 'a'.repeat(64) },
+  })
   assert.deepEqual(readPlayMessage('{"t":"sync-ready","list":["1","2"]}'), { type: 'sync-ready', list: ['1', '2'] })
   assert.deepEqual(readPlayMessage('{"t":"sync-start"}'), { type: 'sync-start' })
   assert.deepEqual(readPlayMessage('{"t":"input","from":"g","tick":5,"mask":3,"round":1}'), { type: 'input', from: 'g', tick: 5, mask: 3, round: 1 })

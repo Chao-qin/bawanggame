@@ -81,6 +81,7 @@ const NoticesPage = lazy(() => import('./components/NoticesPage.jsx').then((modu
 const DownloadsPage = lazy(() => import('./components/DownloadsPage.jsx').then((module) => ({ default: module.DownloadsPage })))
 const NetplayPage = lazy(() => import('./components/NetplayPage.jsx').then((module) => ({ default: module.NetplayPage })))
 const FlashNetplayPage = lazy(() => import('./components/FlashNetplayPage.jsx').then((module) => ({ default: module.FlashNetplayPage })))
+const FrameRoomPage = lazy(() => import('./components/FrameRoomPage.jsx').then((module) => ({ default: module.FrameRoomPage })))
 
 const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['html5', Html5GameIcon], ...Object.keys(SYSTEMS).map(id => [id, LibretroGameIcon])]
   .map(([id, Icon]) => ({ id, label: SYSTEMS[id] || TAB_NAMES[id], Icon }))
@@ -822,6 +823,8 @@ export default function App() {
       ? 'netplay'
     : location.pathname === '/flash-room'
       ? 'flash-room'
+    : location.pathname === '/frame-room'
+      ? 'frame-room'
     : location.pathname === '/test/keyboard'
     ? 'keyboard-test'
     : /^\/keyboard(\/|$)/.test(location.pathname)
@@ -909,7 +912,9 @@ export default function App() {
                       ? { type: 'netplay' }
                       : routeType === 'flash-room'
                         ? { type: 'flash-room' }
-                        : routeForLibrary(tab)
+                        : routeType === 'frame-room'
+                          ? { type: 'frame-room' }
+                          : routeForLibrary(tab)
   const [nativeBackSignal, requestBack] = useNativeBackRequest()
   const mainRef = useRef(null)
   const playing = route.type === 'play'
@@ -927,6 +932,7 @@ export default function App() {
   const downloadsPage = route.type === 'downloads'
   const netplayPage = route.type === 'netplay'
   const flashRoomPage = route.type === 'flash-room'
+  const frameRoomPage = route.type === 'frame-room'
   const savesDeep = routeType === 'saves'
     ? { platform: params.platform || '', gameKey: decodeRouteParam(params.gameKey), slot: decodeRouteParam(params.slot) }
     : null
@@ -1008,7 +1014,7 @@ export default function App() {
   // Deep pages mount outside the shell. On desktop/tablet the shell stays behind them for the rail; on phones it
   // is hidden and the page is the whole screen.
   const subPageOpen = Boolean(savesPage || settingsPage || downloadsPage || backupPage || noticesPage ||
-    flashRoomPage || statsPage || profileEditPage || favoritesPage || achievementsPage || annualPage || tidePage ||
+    flashRoomPage || frameRoomPage || statsPage || profileEditPage || favoritesPage || achievementsPage || annualPage || tidePage ||
     collectionsPage || aboutPage || privacyPage || devicePage || loginPage || gamesPage || keyboardSystem || keyboardTest || adminPage)
   const [openedTabs, setOpenedTabs] = useState([])
   if (lobbyTab && !openedTabs.includes(lobbyTab)) setOpenedTabs([...openedTabs, lobbyTab])
@@ -1392,18 +1398,36 @@ export default function App() {
     }
   }, [lobbyTab, tab])
 
-  function startGame(game) {
+  function startGame(game, options = {}) {
     rememberLobbyScroll()
     const gameTab = { j2me: 'j2me', maopao: 'maopao', flash: 'flash', 'local-revival': 'flash', html5: 'html5', libretro: game.system || game.file.split('.').pop().toLowerCase() }[game.kind]
     const next = routeForGame(game, gameTab || tab)
+    const replace = options.replace === true
     // Online store cards need the direct-play resolver to download and install their source before a runtime mounts.
     // Marking an uninstalled remote game as an in-app entry skips that gate and makes Flash try `/flash/<store-code>`.
     if (game.local !== true && game.src) {
-      navigate(routePath(next))
+      navigate(routePath(next), { replace })
       return
     }
-    navigate(routePath(next), { state: { xiaochaoGameEntry: true, originTab: tab } })
+    navigate(routePath(next), { replace, state: { xiaochaoGameEntry: true, originTab: tab } })
   }
+
+  const openFrameRoom = useCallback((options = {}) => {
+    const params = new URLSearchParams()
+    if (options.mode === 'join') {
+      params.set('mode', 'join')
+      if (options.room) params.set('room', String(options.room))
+    } else {
+      params.set('mode', 'create')
+      if (options.file) params.set('file', String(options.file))
+      if (options.name) params.set('name', String(options.name))
+      if (options.local) params.set('local', '1')
+      const system = options.system || options.tab || 'nes'
+      params.set('system', String(system))
+      params.set('tab', String(options.tab || system))
+    }
+    navigate('/frame-room?' + params.toString())
+  }, [navigate])
 
   const leaveGame = useCallback(() => {
     // Once: a second request (double tap, a back gesture during the exit) would step back past the lobby.
@@ -1445,6 +1469,7 @@ export default function App() {
     if (window.history.state?.idx > 0) { navigate(-1); return }
     // A cold deep link has no stack: synthesize the page it belongs above instead of the remembered store tab.
     const parent = route.type === 'search' || route.type === 'game-detail' ? '/home'
+      : route.type === 'frame-room' ? '/netplay'
       : route.type === 'saves' ? '/me'
       : ['login', 'settings', 'device', 'backup', 'notices', 'downloads', 'stats', 'profile', 'favorites', 'achievements', 'annual', 'collections', 'tide', 'about', 'privacy', 'keyboard', 'admin'].includes(route.type) ? '/me'
       : routePath(route.scheme ? { type: 'keyboard' } : routeForLibrary(tab))
@@ -1522,6 +1547,7 @@ export default function App() {
             onOpenFlashGames={() => navigate('/library/flash')}
             onOpenClassicGames={() => navigate('/library/nes')}
             onOpenFlashRoom={(room) => navigate('/flash-room' + (room ? `?room=${encodeURIComponent(room)}` : ''))}
+            onOpenFrameRoom={openFrameRoom}
           /></Suspense>}
           {circlePage && <RefreshablePane onRefresh={() => refresher.current.circle?.() ?? false}><CirclePage refresher={refresher} /></RefreshablePane>}
           {profilePage && <Suspense fallback={<StatusBanner tone="loading">加载中</StatusBanner>}><ProfilePage onOpenSaves={() => navigate('/saves')} onOpenSettings={() => navigate('/settings')} onOpenDevice={() => navigate('/device')} onOpenBackup={() => navigate('/backup')} onOpenDownloads={() => navigate('/downloads')} onOpenKeyboard={() => navigate(routePath({ type: 'keyboard' }))} onOpenNotices={() => navigate('/notices')} onOpenNetplay={() => navigate('/netplay')} onOpenFlashRoom={() => navigate('/flash-room')} onOpenStats={() => navigate('/stats')} onEditProfile={() => navigate('/profile')} onOpenLogin={() => navigate('/login')} onOpenCircle={() => navigate('/circle')} onOpenAbout={() => navigate('/about')} onOpenPrivacy={() => navigate('/privacy')} onOpenFavorites={() => navigate('/favorites')} onOpenAchievements={() => navigate('/achievements')} onOpenAnnual={() => navigate('/annual')} onOpenCollections={() => navigate('/collections')} onOpenTide={() => navigate('/tide')} /></Suspense>}
@@ -1557,6 +1583,7 @@ export default function App() {
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={pageLoading}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={pageLoading}><DownloadsPage /></Suspense></SubPage>}
     {flashRoomPage && <SubPage title="游戏共享" onBack={closeSubPage}><Suspense fallback={pageLoading}><FlashNetplayPage key={location.key} invite={query.get('room') || ''} onOpenGames={() => navigate('/library/flash')} /></Suspense></SubPage>}
+    {frameRoomPage && <SubPage title="帧同步房间" onBack={closeSubPage}><Suspense fallback={pageLoading}><FrameRoomPage key={location.key} onPlay={(game) => startGame(game, { replace: true })} onLeave={closeSubPage} /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}

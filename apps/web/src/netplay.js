@@ -60,7 +60,7 @@ const PLAY_ERRORS = {
   join: '房间不存在，或密码不对',
   mismatch: '游戏内容或版本不一致，无法联机',
   notframes: '这是共享控制房间，不支持帧同步联机，请使用共享控制入口加入',
-  isframes: '这是帧同步房间，请在经典主机游戏内点「联机」输入房间号加入',
+  isframes: '这是帧同步房间，请在联机大厅点「输入房间号」或打开房主发来的房间邀请加入',
   full: '房间已满（房主加 3 位客人）',
   rejected: '房主拒绝了这次加入',
   kicked: '你已被房主移出房间',
@@ -69,14 +69,34 @@ const PLAY_ERRORS = {
   throttled: '请求过于频繁，稍后再试',
 }
 
+export function readRoomGame(value) {
+  if (!value || typeof value !== 'object') return null
+  const rawSystem = String(value.system || '').trim().toLowerCase()
+  const system = ['nes', 'gb', 'gbc', 'gba'].includes(rawSystem) ? rawSystem : ''
+  const rawTab = String(value.tab || '').trim().toLowerCase()
+  const tab = ['nes', 'fc', 'gb', 'gbc', 'gba'].includes(rawTab) ? rawTab : (system || 'nes')
+  const file = String(value.file || '').trim().slice(0, 120)
+  const name = String(value.name || file).trim().slice(0, 60)
+  const sha256 = /^[0-9a-f]{64}$/i.test(String(value.sha256 || '')) ? String(value.sha256).toLowerCase() : ''
+  if (!file || !name) return null
+  return { kind: 'libretro', file, name, local: value.local === true, system, tab, sha256 }
+}
+
 export function readPlayMessage(message) {
   let value
   try { value = typeof message === 'string' ? JSON.parse(message) : message } catch { return null }
   if (!value || typeof value !== 'object') return null
-  if (value.t === 'hi') return { type: 'ready', id: String(value.id || ''), role: value.role === 'guest' ? 'guest' : 'host', room: String(value.room || ''), gameId: String(value.gameId || ''), ...(value.mode === 'frames' ? { mode: 'frames' } : {}) }
+  if (value.t === 'hi') {
+    const game = readRoomGame(value.game)
+    return { type: 'ready', id: String(value.id || ''), role: value.role === 'guest' ? 'guest' : 'host', room: String(value.room || ''), gameId: String(value.gameId || ''), ...(value.mode === 'frames' ? { mode: 'frames' } : {}), ...(game ? { game } : {}) }
+  }
   if (value.t === 'peers') return { type: 'peers', count: Math.max(0, Number(value.n) || 0), list: Array.isArray(value.list) ? value.list.map((peer) => ({ id: String(peer?.id || ''), name: String(peer?.name || ''), role: peer?.role === 'host' ? 'host' : 'guest' })) : [] }
-  if (value.t === 'joinreq') return { type: 'joinreq', id: String(value.id || ''), name: String(value.name || '') }
-  if (value.t === 'wait') return { type: 'wait' }
+  if (value.t === 'joinreq') return { type: 'joinreq', id: String(value.id || ''), name: String(value.name || ''), ...(value.cancel === true ? { cancel: true } : {}) }
+  if (value.t === 'wait') {
+    const game = readRoomGame(value.game)
+    return { type: 'wait', ...(game ? { game } : {}) }
+  }
+  if (value.t === 'launch') return { type: 'launch' }
   if (value.t === 'sig') return { type: 'signal', from: String(value.from || ''), payload: value.payload }
   if (value.t === 'key') {
     if (value.action !== 'down' && value.action !== 'up') return null
@@ -117,6 +137,6 @@ export function readPlayMessage(message) {
     return { type: 'resync', from: String(value.from || ''), tick, round }
   }
   if (value.t === 'sync-abort') return { type: 'sync-abort', reason: String(value.msg || '') }
-  if (value.t === 'err') return { type: 'error', message: PLAY_ERRORS[value.msg] || '联机服务返回了一个错误' }
+  if (value.t === 'err') return { type: 'error', code: String(value.msg || ''), message: PLAY_ERRORS[value.msg] || '联机服务返回了一个错误' }
   return { type: value.t || 'unknown' }
 }

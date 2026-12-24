@@ -296,10 +296,10 @@ describe('Flash /__play shared-control rooms', () => {
     expect(hostPeers).toMatchObject({ t: 'peers', n: 2 })
     expect(guestPeers).toMatchObject({ t: 'peers', n: 2 })
 
-    host.send({ t: 'ready' })
+    host.send({ t: 'ready', content })
     expect(await host.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id] })
     expect(await guest.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id] })
-    guest.send({ t: 'ready' })
+    guest.send({ t: 'ready', content })
     expect(await host.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id, guestId] })
     expect(await guest.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id, guestId] })
 
@@ -353,6 +353,60 @@ describe('Flash /__play shared-control rooms', () => {
     guest.send({ t: 'auth', pass: '', sync: { content: '1|nes|fceumm|4.2.3|4.2.3|' + 'a'.repeat(64) } })
     expect(await guest.message()).toEqual({ t: 'err', msg: 'notframes' })
     await once(guest.client, 'close')
+  })
+
+  it('creates a frame-sync room before the game starts, validates a joining guest, then launches everyone together', async () => {
+    const started = await startApp()
+    app = started.instance
+    const content = '1|nes|fceumm|4.2.3|4.2.3|' + 'c'.repeat(64)
+    const game = { kind: 'libretro', file: 'input-save-demo.nes', name: '演示 NES', local: false, system: 'nes', tab: 'nes' }
+    const host = socket(started.base, '/__play?mode=create&name=RoomHost')
+    host.send({ t: 'auth', pass: '', gameId: game.file, gameName: game.name, game, sync: { content } })
+    const hostHi = await host.message()
+    expect(hostHi).toMatchObject({ t: 'hi', role: 'host', mode: 'frames', game: expect.objectContaining({ file: game.file, name: game.name, system: 'nes' }) })
+    const code = String(hostHi.room)
+    await host.message()
+
+    // Wrong content discovered on the room page cancels the pending request before the host approves it.
+    const wrong = socket(started.base, `/__play?mode=join&room=${code}&name=WrongRoomGuest`)
+    wrong.send({ t: 'auth', pass: '', sync: { room: true } })
+    expect(await wrong.message()).toMatchObject({ t: 'wait', game: expect.objectContaining({ file: game.file }) })
+    const wrongRequest = await host.message()
+    expect(wrongRequest).toMatchObject({ t: 'joinreq' })
+    wrong.send({ t: 'check', content: content.replace('fceumm', 'mgba') })
+    expect(await wrong.message()).toEqual({ t: 'err', msg: 'mismatch' })
+    expect(await host.message()).toEqual({ t: 'joinreq', id: wrongRequest.id, name: 'WrongRoomGuest', cancel: true })
+    await once(wrong.client, 'close')
+
+    const guest = socket(started.base, `/__play?mode=join&room=${code}&name=RoomGuest`)
+    guest.send({ t: 'auth', pass: '', sync: { room: true } })
+    expect(await guest.message()).toMatchObject({ t: 'wait', game: expect.objectContaining({ file: game.file }) })
+    const request = await host.message()
+    guest.send({ t: 'check', content })
+    host.send({ t: 'approve', id: request.id })
+    const guestHi = await guest.message()
+    expect(guestHi).toMatchObject({ t: 'hi', role: 'guest', mode: 'frames', game: expect.objectContaining({ file: game.file }) })
+    await host.message()
+    await guest.message()
+
+    host.send({ t: 'launch' })
+    expect(await host.message()).toEqual({ t: 'launch' })
+    expect(await guest.message()).toEqual({ t: 'launch' })
+
+    const early = socket(started.base, `/__play?mode=join&room=${code}&name=TooLate`)
+    early.send({ t: 'auth', pass: '', sync: { room: true } })
+    expect(await early.message()).toEqual({ t: 'err', msg: 'started' })
+    await once(early.client, 'close')
+
+    host.send({ t: 'ready', content })
+    expect(await host.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id] })
+    expect(await guest.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id] })
+    guest.send({ t: 'ready', content })
+    expect(await host.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id, guestHi.id] })
+    expect(await guest.message()).toMatchObject({ t: 'sync-ready', list: [hostHi.id, guestHi.id] })
+    host.send({ t: 'start' })
+    expect(await host.message()).toEqual({ t: 'sync-start' })
+    expect(await guest.message()).toEqual({ t: 'sync-start' })
   })
 
   it('kicks a frame-sync guest and aborts the started session for the room', async () => {
