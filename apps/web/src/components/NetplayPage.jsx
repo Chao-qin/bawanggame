@@ -7,6 +7,7 @@ import {
   lobbyUrl, readLobbyMessage, roomsForHubGame, searchHubGameCatalog,
 } from '../netplay-lobby.js'
 import { Chip } from './Chip.js'
+import { LibraryGameEntry } from './GameEntry.jsx'
 import { Sheet } from './Sheet.jsx'
 import './netplay-page.css'
 
@@ -411,18 +412,15 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
                   </button>
                 })}
             </div>
-          : <div className="nlShelfWrap">
+          : <div className="nlShelfWrap library">
               <button type="button" className="nlShelfArrow nlShelfPrev" aria-label="向前看游戏" disabled={shelfEdges.prev} onClick={() => scrollShelf(-1)}>‹</button>
-              <div className="nlShelf" ref={shelfRef}>
+              <div className="nlShelf libraryCompactGrid" ref={shelfRef}>
                 {visibleGames.map((game) => {
                   const live = roomsForHubGame(rooms, game).length
-                  return <button key={game.key} type="button" className="nlGameCard" onClick={() => openSheet({ type: 'game', game })} aria-label={`${game.name}，${live ? `${live} 个房间进行中` : '可以开房'}`}>
-                    <Cover game={game} className="nlGameCover" live={live} />
-                    <span className="nlGameMeta">
-                      <span className="nlGameTitle">{game.name}</span>
-                      <span className={`nlGameSub${live ? ' isLive' : ''}`}>{live ? <><i className="nlLiveDot" />{live} 个房间进行中</> : '可开局'}</span>
-                    </span>
-                  </button>
+                  return <LibraryGameEntry key={game.key} game={game} className="nlGameCard"
+                    meta={`${game.platform || '游戏'} · ${live ? `${live} 个房间进行中` : '可开局'}`}
+                    ariaLabel={`${game.name}，${live ? `${live} 个房间进行中` : '可以开房'}`}
+                    onOpen={() => openSheet({ type: 'game', game })} />
                 })}
               </div>
               <button type="button" className="nlShelfArrow nlShelfNext" aria-label="向后看游戏" disabled={shelfEdges.next} onClick={() => scrollShelf(1)}>›</button>

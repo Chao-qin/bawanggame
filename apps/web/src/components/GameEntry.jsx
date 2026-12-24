@@ -85,10 +85,12 @@ function StoreArtwork({ lookup, name, src }) {
   </span>
 }
 
-export function LibraryGameEntry({ game, onOpen, selected, selecting, disabled }) {
+export function LibraryGameEntry({ game, onOpen, selected, selecting, disabled, meta, className = '', ariaLabel }) {
+  const metaText = meta ?? [game.vendor, formatSize(game.size), placeLabel(game), ...(game.kind === 'maopao' ? mrpBadges(game) : [])].filter(Boolean).join(' · ')
   return <button
     type="button"
-    className={'card' + (selected ? ' cardSelected' : '')}
+    className={'card' + (selected ? ' cardSelected' : '') + (className ? ` ${className}` : '')}
+    aria-label={ariaLabel}
     aria-pressed={selecting && game.local ? selected : undefined}
     aria-disabled={disabled || undefined}
     disabled={disabled}
@@ -99,7 +101,7 @@ export function LibraryGameEntry({ game, onOpen, selected, selecting, disabled }
     <GameArtwork src={game.iconUrl} name={game.name} className={libraryArtworkClass(game)} />
     <span className="gameEntryInfo">
       <span className="cardName">{game.name}</span>
-      <span className="cardMeta">{[game.vendor, formatSize(game.size), placeLabel(game), ...(game.kind === 'maopao' ? mrpBadges(game) : [])].filter(Boolean).join(' · ') || '\u00a0'}</span>
+      <span className="cardMeta">{metaText || '\u00a0'}</span>
     </span>
   </button>
 }

@@ -108,12 +108,17 @@
 .nlSearchClear svg { width: 14px; height: 14px; }
 
 .nlPrimary, .nlGhost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-height: 46px;
   padding: 0 15px;
   border-radius: 13px;
   font: inherit;
   font-size: 12.5px;
   font-weight: 800;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition: transform var(--ui-motion-fast) var(--ui-ease-standard), filter var(--ui-motion-fast) var(--ui-ease-standard), border-color var(--ui-motion-base) var(--ui-ease-standard);
@@ -121,7 +126,7 @@
 .nlPrimary { border: 0; background: var(--ui-accent); color: var(--ui-accent-ink); }
 .nlGhost { border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-text); font-weight: 750; }
 .nlSlim { min-height: 36px; padding: 0 11px; border-radius: 11px; font-size: 11.5px; box-shadow: none; }
-.nlPrimary svg, .nlGhost svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.nlPrimary svg, .nlGhost svg { flex: none; width: 16px; height: 16px; }
 
 /* Sections */
 .nlSection { display: grid; gap: 9px; min-width: 0; }
@@ -272,11 +277,13 @@
 
 /* Game shelf */
 .nlShelfWrap { position: relative; min-width: 0; }
-.nlShelf {
+.library .nlShelf.libraryCompactGrid {
   display: flex;
+  grid-template-columns: none;
   gap: 10px;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
   scroll-behavior: smooth;
   padding: 4px 0 8px;
   margin: 0;
@@ -284,32 +291,16 @@
   -webkit-overflow-scrolling: touch;
 }
 .nlShelf::-webkit-scrollbar { display: none; }
-.nlShelf .nlGameCard { flex: 0 0 146px; scroll-snap-align: start; }
-.nlGameCard {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
-  color: var(--ui-text);
-  text-align: left;
-  cursor: pointer;
+.library .nlShelf.libraryCompactGrid .card.nlGameCard {
+  flex: 0 0 235px;
+  width: 235px;
+  scroll-snap-align: start;
 }
-.nlGameCover { width: 100%; aspect-ratio: 3/4; border-radius: 15px; transition: transform var(--ui-motion-base) var(--ui-ease-standard); }
-.nlGameCover .nlCoverGlyph { font-size: 38px; }
-.nlGameCover .nlCoverPlatform { left: 6px; bottom: 6px; padding: 2px 5px; font-size: 8px; border-radius: 6px; }
-.nlGameCover .nlCoverLive { top: 7px; right: 7px; padding: 2px 6px; font-size: 9px; }
-.nlGameMeta { display: grid; gap: 2px; min-width: 0; padding: 0 2px; }
-.nlGameTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 800; letter-spacing: -.01em; }
-.nlGameSub { display: inline-flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-muted); font-size: 9.5px; }
-.nlGameSub.isLive { color: var(--ui-accent); font-weight: 750; }
 .nlLiveDot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .nlShelfArrow {
   display: none;
   position: absolute;
-  top: 37%;
+  top: 42px;
   z-index: 2;
   width: 38px;
   height: 38px;
@@ -403,11 +394,11 @@
 .nlPickList { display: grid; gap: 6px; max-height: 240px; overflow-y: auto; padding-right: 2px; }
 .nlPickRow {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 6px 8px;
+  gap: 10px;
+  min-height: 64px;
+  padding: 7px 10px;
   border: 1px solid var(--ui-border);
   border-radius: 12px;
   background: var(--ui-surface);
@@ -416,8 +407,8 @@
   cursor: pointer;
   transition: border-color var(--ui-motion-base) var(--ui-ease-standard), transform var(--ui-motion-fast) var(--ui-ease-standard);
 }
-.nlPickCover { width: 34px; aspect-ratio: 3/4; border-radius: 8px; }
-.nlPickCover .nlCoverGlyph { font-size: 14px; }
+.nlPickCover { width: 36px; aspect-ratio: 3/4; border-radius: 9px; align-self: center; }
+.nlPickCover .nlCoverGlyph { font-size: 15px; }
 .nlPickCover .nlCoverPlatform { display: none; }
 .nlPickText { display: grid; gap: 1px; min-width: 0; }
 .nlPickText b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 800; }
@@ -465,15 +456,12 @@
   .nlPrimary:hover, .nlJoin:hover { filter: brightness(1.06); }
   .nlGhost:hover { border-color: var(--ui-accent); }
   .nlRoomCard:hover, .nlResultRow:hover, .nlPickRow:hover { border-color: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-border)); }
-  .nlGameCard:hover .nlGameCover { transform: translateY(-3px); }
 }
 
 /* Responsive: matches the V2 shell's tablet (768) and desktop (1024) breakpoints */
 @media (min-width: 640px) {
   .nlRoomGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nlShelf { gap: 12px; }
-  .nlShelf .nlGameCard { flex-basis: calc((100% - 36px) / 4); }
-  .nlGameCover .nlCoverGlyph { font-size: 42px; }
+  .library .nlShelf.libraryCompactGrid { gap: 12px; }
   .nlResults { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 768px) {
@@ -482,16 +470,12 @@
   .nlLede { font-size: 12.5px; }
   .nlSearchBox { min-height: 48px; }
   .nlSearchBox input { font-size: 14px; }
-  .nlGameCover .nlCoverGlyph { font-size: 46px; }
-  .nlGameTitle { font-size: 12.5px; }
 }
 @media (min-width: 1024px) {
   .nlPage { gap: 18px; }
   .nlTitle { font-size: 32px; }
-  .nlShelf { gap: 14px; }
-  .nlShelf .nlGameCard { flex-basis: calc((100% - 70px) / 6); }
+  .library .nlShelf.libraryCompactGrid { gap: 14px; }
   .nlShelfArrow { display: grid; }
-  .nlGameCover .nlCoverGlyph { font-size: 46px; }
   .nlRoomCover { width: 68px; }
   .nlRoomMain { grid-template-columns: 68px minmax(0, 1fr); }
   .nlRoomCard { padding: 12px; }
@@ -510,12 +494,7 @@
   .nlRoomTitleLine h3 { font-size: 13.5px; }
   .nlRoomSub { font-size: 10px; }
   .nlJoin { min-height: 44px; min-width: 60px; }
-  .nlGameCover { border-radius: 14px; }
-  .nlGameCover .nlCoverGlyph { font-size: 38px; }
-  .nlGameTitle { font-size: 12px; }
-  .nlGameSub { font-size: 9.5px; }
-  .nlShelf { gap: 10px; }
-  .nlShelf .nlGameCard { flex-basis: 146px; }
+  .library .nlShelf.libraryCompactGrid { gap: 10px; }
   .nlTabs { width: 100%; }
   .nlResultRow { min-height: 60px; }
   .nlSheetClose { width: 44px; height: 44px; }
@@ -523,7 +502,6 @@
   .nlField input.mono { min-height: 48px; font-size: 18px; }
   .nlPickSearch { min-height: 44px; }
   .nlPickSearch input { font-size: 14px; }
-  .nlPickRow { min-height: 52px; }
 }
 /* Short landscape phones */
 @media (max-height: 520px) and (min-width: 600px) {
@@ -534,7 +512,5 @@
   .nlSearchBox { grid-column: auto; min-height: 42px; }
   .nlSearchRow > .nlGhost, .nlSearchRow > .nlPrimary { min-height: 42px; }
   .nlRoomGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nlShelf { gap: 12px; }
-  .nlShelf .nlGameCard { flex-basis: calc((100% - 36px) / 4); }
-  .nlGameCover .nlCoverGlyph { font-size: 40px; }
+  .library .nlShelf.libraryCompactGrid { gap: 12px; }
 }

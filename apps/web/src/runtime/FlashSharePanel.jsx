@@ -38,6 +38,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
   const [lastKey, setLastKey] = useState('')
   const [error, setError] = useState('')
   const [wsRelay, setWsRelay] = useState(false)
+  const [hidden, setHidden] = useState(false)
   const [inviteNotice, setInviteNotice] = useState('')
   const startTimer = useRef(0)
   const socket = useRef(null)
@@ -67,7 +68,9 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
       return
     }
     const type = key.action === 'down' ? 'keydown' : 'keyup'
-    if (document.activeElement === document.body) playerElement.focus({ preventScroll: true })
+    // Ruffle only reads keys while its player owns the focus. A host who clicked the share controls (or anything
+    // else) must not make a guest's key disappear.
+    if (document.activeElement !== playerElement) playerElement.focus({ preventScroll: true })
     playerElement.dispatchEvent(new KeyboardEvent(type, { key: keyOfCode(key.code), code: key.code, bubbles: true, cancelable: true }))
     setLastKey(`${key.action === 'down' ? '按下' : '松开'} ${key.code}`)
   }
@@ -161,6 +164,7 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
     closePeers()
     setStatus('idle')
     setRoom('')
+    setHidden(false)
     setInviteNotice('')
     setError('')
     setWsRelay(false)
@@ -338,10 +342,18 @@ export function FlashSharePanel({ game, playerElement, audioStream, onRemoteKey 
   if (status === 'idle') {
     return <button type="button" className="flashShareStart" onClick={start} aria-label="共享联机">共享</button>
   }
+  if (hidden) {
+    return <button type="button" className="flashShareMini" onClick={() => setHidden(false)} aria-label="展开共享联机面板">
+      <span>{requests.length ? `${requests.length} 人申请加入` : `共享中${room ? ` · ${room}` : ''}`}</span><b>展开</b>
+    </button>
+  }
   return <section className="flashSharePanel" role="region" aria-label="共享联机">
     <header>
       <strong>共享联机</strong>
-      <Button size="mini" fill="outline" onClick={stop}>结束</Button>
+      <span className="flashShareActions">
+        <Button size="mini" fill="outline" onClick={() => setHidden(true)} aria-label="隐藏共享面板">隐藏</Button>
+        <Button size="mini" fill="outline" onClick={stop}>结束</Button>
+      </span>
     </header>
     {status === 'connecting' && <p>正在创建房间…</p>}
     {room && <div className="flashShareRoom"><span>房间号 <b>{room}</b></span><Button size="small" fill="outline" onClick={copyInvite}>复制邀请</Button></div>}

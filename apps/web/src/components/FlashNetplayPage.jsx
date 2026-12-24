@@ -30,6 +30,7 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
   const guestChannel = useRef(null)
   const pendingIce = useRef([])
   const video = useRef(null)
+  const stage = useRef(null)
   const handshake = useRef(0)
   const frameRef = useRef(null)
   const offerVersion = useRef(0)
@@ -171,10 +172,36 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
     held.current.clear()
   }
   const playing = status === 'ready' && Boolean(remote || frameUrl)
+  // Guests should be able to press a key as soon as the picture appears: the stage takes focus, and key events are
+  // listened for on the window so clicking the page background cannot silently stop a guest's controls.
   useEffect(() => {
     if (!playing) return undefined
-    window.addEventListener('blur', releaseKeys)
-    return () => { releaseKeys(); window.removeEventListener('blur', releaseKeys) }
+    stage.current?.focus({ preventScroll: true })
+    const typing = (target) => target instanceof HTMLElement
+      && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+    const keyDown = (event) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return
+      if (event.key === 'Escape' || event.key === 'Tab' || typing(event.target) || !event.code) return
+      if (!sendKey('down', event.code)) return
+      held.current.add(event.code)
+      event.preventDefault()
+    }
+    const keyUp = (event) => {
+      if (held.current.delete(event.code)) {
+        sendKey('up', event.code)
+        event.preventDefault()
+      }
+    }
+    const blur = () => releaseKeys()
+    window.addEventListener('keydown', keyDown)
+    window.addEventListener('keyup', keyUp)
+    window.addEventListener('blur', blur)
+    return () => {
+      releaseKeys()
+      window.removeEventListener('keydown', keyDown)
+      window.removeEventListener('keyup', keyUp)
+      window.removeEventListener('blur', blur)
+    }
   }, [playing])
 
   return <div className="settingsPage">
@@ -226,15 +253,8 @@ export function FlashNetplayPage({ invite = '', onOpenGames }) {
         </div>
       </SurfaceCard>
       <SurfaceCard padding="md">
-        {playing ? <div role="group" tabIndex={0} aria-label="房主画面，聚焦后用键盘操作" onBlur={releaseKeys} onKeyDown={(event) => {
-          if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || ['Escape', 'Tab'].includes(event.key)) return
-          if (!sendKey('down', event.code)) return
-          held.current.add(event.code)
-          event.preventDefault()
-        }} onKeyUp={(event) => {
-          if (held.current.delete(event.code)) sendKey('up', event.code)
-        }}>
-          {remote ? <video ref={video} className="flashShareVideo" autoPlay playsInline aria-label="房主画面" onClick={() => video.current?.play?.().catch(() => {})} />
+        {playing ? <div ref={stage} role="group" tabIndex={0} aria-label="房主画面，可直接用键盘操作" onBlur={releaseKeys} onClick={() => stage.current?.focus({ preventScroll: true })}>
+          {remote ? <video ref={video} className="flashShareVideo" autoPlay playsInline aria-label="房主画面" onClick={() => { stage.current?.focus({ preventScroll: true }); video.current?.play?.().catch(() => {}) }} />
             : <img src={frameUrl} className="flashShareVideo" alt="房主画面" />}
         </div> : <StateView state="loading" title="正在接收房主画面" />}
       </SurfaceCard>
