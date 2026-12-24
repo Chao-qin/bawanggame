@@ -229,7 +229,7 @@ try {
   await evaluate(`document.querySelector('.optionSheet .nlPickRow')?.click(); true`)
   await waitFor(`document.querySelector('.optionSheet .nlSelectedText b')?.textContent === '黄金矿工'`, 'the selected game summary', 100)
   const createSheet = await evaluate(`({ hint: document.querySelector('.optionSheet .nlStatusNote')?.textContent || '', start: [...document.querySelectorAll('.optionSheet button')].find((node) => node.textContent.trim() === '开始游戏并创建房间')?.textContent || '' })`)
-  check('lobby-create-sheet-searches-games', createSheet.hint.includes('共享') && createSheet.start === '开始游戏并创建房间', createSheet)
+  check('lobby-create-sheet-searches-games', createSheet.hint.includes('房间号') && createSheet.start === '开始游戏并创建房间', createSheet)
   await evaluate(`[...document.querySelectorAll('.optionSheet button')].find((node) => node.textContent.trim() === '开始游戏并创建房间')?.click(); true`)
   await waitFor(`location.hash.startsWith('#/play/flash/') && location.hash.includes('gold-miner')`, 'starting the selected game from the create sheet', 200)
   check('lobby-create-sheet-starts-game', await evaluate(`location.hash.includes('gold-miner')`), await evaluate(`location.hash`))

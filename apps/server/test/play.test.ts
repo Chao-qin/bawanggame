@@ -476,6 +476,44 @@ describe('Flash /__play shared-control rooms', () => {
     expect(await host.message()).toEqual({ t: 'sync-abort', msg: 'peer-left' })
     expect(await host.message()).toMatchObject({ t: 'peers', n: 1 })
   })
+  it('relays Flash frame-sync input events and room game descriptors in a frames room', async () => {
+    const started = await startApp()
+    app = started.instance
+    const sha = 'a'.repeat(64)
+    const content = `1|flash|ruffle|0.8.0|xiaochao-ruffle-0.8.0-sync-1|${sha}`
+    const host = socket(started.base, '/__play?mode=create&name=Host')
+    host.send({
+      t: 'auth', pass: '', gameId: 'gold-miner.swf', gameName: '黄金矿工',
+      sync: { content },
+      game: { kind: 'flash', file: 'gold-miner.swf', name: '黄金矿工', local: false, storeCode: '1GYM-20M5-TTD3' },
+    })
+    const hostHi = await host.message()
+    expect(hostHi).toMatchObject({ t: 'hi', mode: 'frames', game: { kind: 'flash', file: 'gold-miner.swf', storeCode: '1GYM-20M5-TTD3', sha256: sha } })
+    const code = String(hostHi.room)
+    await host.message()
+
+    const guest = socket(started.base, `/__play?mode=join&room=${code}&name=Guest`)
+    guest.send({ t: 'auth', pass: '', sync: { room: true } })
+    expect(await guest.message()).toMatchObject({ t: 'wait', game: { kind: 'flash', storeCode: '1GYM-20M5-TTD3', sha256: sha } })
+    const request = await host.message()
+    host.send({ t: 'approve', id: request.id })
+    const guestHi = await guest.message()
+    expect(guestHi).toMatchObject({ t: 'hi', mode: 'frames', game: { kind: 'flash', file: 'gold-miner.swf' } })
+    await host.message()
+    await guest.message()
+
+    const tick = 12
+    const events = [{ k: 'key', a: 'down', c: 'KeyZ' }, { k: 'pointer', a: 'down', x: 0.25, y: 0.75, id: 3 }]
+    guest.send({ t: 'input', tick, events, round: 0 })
+    expect(await host.message()).toMatchObject({ t: 'input', from: guestHi.id, tick, events, round: 0 })
+
+    guest.send({ t: 'input', tick, events: [{ k: 'pointer', a: 'down', x: 2, y: 0.5, id: 1 }], round: 0 })
+    guest.send({ t: 'input', tick, events: [{ k: 'key', a: 'press', c: 'KeyZ' }], round: 0 })
+    guest.send({ t: 'input', tick, mask: 1, round: 0 })
+    guest.send({ t: 'input', tick, events: [{ k: 'key', a: 'up', c: 'KeyZ' }], round: 0 })
+    expect(await host.message()).toMatchObject({ t: 'input', from: guestHi.id, tick, events: [{ k: 'key', a: 'up', c: 'KeyZ' }] })
+  })
+
 })
 
 describe('J2ME /__bt lobby failures', () => {
@@ -535,4 +573,6 @@ describe('J2ME /__bt lobby failures', () => {
     expect(await missing.message()).toEqual({ t: 'err', msg: 'notfound' })
     await once(missing.client, 'close')
   })
+
+
 })

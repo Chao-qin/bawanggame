@@ -2,7 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..')
-const ruffleRoot = path.join(repoRoot, 'apps/web/node_modules/@ruffle-rs/ruffle')
+const vendored = path.join(repoRoot, 'apps/web/vendor/ruffle')
+const dependency = path.join(repoRoot, 'apps/web/node_modules/@ruffle-rs/ruffle')
+// The deterministic frame-sync build lives in vendor/ruffle; the stock npm package is only a fallback for fresh
+// checkouts before the vendored assets are present.
+const ruffleRoot = fs.existsSync(path.join(vendored, 'ruffle.js')) ? vendored : dependency
 const publicRoot = path.join(repoRoot, 'public')
 const ruffleFiles = fs.existsSync(ruffleRoot) ? fs.readdirSync(ruffleRoot) : []
 const wasmFiles = ruffleFiles.filter((name) => name.endsWith('.wasm'))
@@ -10,12 +14,19 @@ const wasmFiles = ruffleFiles.filter((name) => name.endsWith('.wasm'))
 if (!ruffleFiles.includes('ruffle.js') || !ruffleFiles.includes('LICENSE_MIT') || !ruffleFiles.includes('LICENSE_APACHE') || wasmFiles.length !== 2) {
   throw new Error('Ruffle package assets are incomplete; expected loader, two WASM files, and both licenses')
 }
+if (ruffleRoot === vendored && !ruffleFiles.includes('SYNC_BUILD')) {
+  throw new Error('Vendored Ruffle is missing its deterministic sync build marker')
+}
 
 const ruffleDest = path.join(publicRoot, 'ruffle')
 const flashDest = path.join(publicRoot, 'flash')
 fs.mkdirSync(ruffleDest, { recursive: true })
 fs.mkdirSync(flashDest, { recursive: true })
 
+// Drop stale hashed wasm from an earlier Ruffle build so only the staged loader's modules remain.
+for (const name of fs.readdirSync(ruffleDest)) {
+  if (/^ruffle_web[\w-]*\.[A-Z0-9]{8}\.wasm$/.test(name) && !wasmFiles.includes(name)) fs.rmSync(path.join(ruffleDest, name))
+}
 for (const name of ['ruffle.js', 'LICENSE_MIT', 'LICENSE_APACHE', ...wasmFiles]) {
   fs.copyFileSync(path.join(ruffleRoot, name), path.join(ruffleDest, name))
 }

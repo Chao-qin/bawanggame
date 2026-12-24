@@ -304,7 +304,7 @@ export function NetplayPage({ onPlay, onOpenFlashRoom, onOpenFlashGames, onOpenC
             <button type="button" className="nlGhost nlSlim" onClick={() => { setError(''); setSheet({ type: 'create', game: null }); setGameQuery('') }}>更换</button>
           </div>
           <div className="nlStatusNote">{game.platform === 'FLASH'
-            ? '进入游戏后在工具栏点「共享」创建房间，把房间号发给朋友，他们就能输入房间号申请加入。'
+            ? '进入游戏后点「联机」创建房间，把房间号发给朋友，他们输入房间号即可申请加入。'
             : '创建房间后把房间号发给朋友；朋友输入房间号申请加入，到齐后由房主点「开始游戏」，所有人一起进入游戏。'}</div>
           <div className="nlActions">
             <button type="button" className="nlPrimary grow" onClick={() => hostGame(game)}>{game.platform === 'FLASH' ? '开始游戏并创建房间' : '创建房间'}</button>

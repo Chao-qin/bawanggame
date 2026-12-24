@@ -80,7 +80,6 @@ const BackupPage = lazy(() => import('./components/BackupPage.jsx').then((module
 const NoticesPage = lazy(() => import('./components/NoticesPage.jsx').then((module) => ({ default: module.NoticesPage })))
 const DownloadsPage = lazy(() => import('./components/DownloadsPage.jsx').then((module) => ({ default: module.DownloadsPage })))
 const NetplayPage = lazy(() => import('./components/NetplayPage.jsx').then((module) => ({ default: module.NetplayPage })))
-const FlashNetplayPage = lazy(() => import('./components/FlashNetplayPage.jsx').then((module) => ({ default: module.FlashNetplayPage })))
 const FrameRoomPage = lazy(() => import('./components/FrameRoomPage.jsx').then((module) => ({ default: module.FrameRoomPage })))
 
 const TABS = [['j2me', JavaGameIcon], ['maopao', BubbleGameIcon], ['flash', FlashGameIcon], ['html5', Html5GameIcon], ...Object.keys(SYSTEMS).map(id => [id, LibretroGameIcon])]
@@ -1588,8 +1587,7 @@ export default function App() {
     {backupPage && <SubPage title="备份与恢复" onBack={closeSubPage}><Suspense fallback={pageLoading}><BackupPage onOpenSaves={() => navigate('/saves')} /></Suspense></SubPage>}
     {noticesPage && <SubPage title="公告" onBack={closeSubPage}><Suspense fallback={pageLoading}><NoticesPage /></Suspense></SubPage>}
     {downloadsPage && <SubPage title="下载中心" onBack={closeSubPage}><Suspense fallback={pageLoading}><DownloadsPage /></Suspense></SubPage>}
-    {flashRoomPage && <SubPage title="加入房间" onBack={closeSubPage}><Suspense fallback={pageLoading}><FlashNetplayPage key={location.key} invite={query.get('room') || ''} autoJoin={query.get('auto') === '1'} initialPass={location.state?.joinPass || ''} onOpenGames={() => navigate('/netplay')} /></Suspense></SubPage>}
-    {frameRoomPage && <SubPage title="加入房间" onBack={closeSubPage}><Suspense fallback={pageLoading}><FrameRoomPage key={location.key} onPlay={(game) => startGame(game, { replace: true })} onLeave={closeSubPage} /></Suspense></SubPage>}
+    {(flashRoomPage || frameRoomPage) && <SubPage title="加入房间" onBack={closeSubPage}><Suspense fallback={pageLoading}><FrameRoomPage key={location.key} onPlay={(game) => startGame(game, { replace: true })} onLeave={closeSubPage} /></Suspense></SubPage>}
     {playing && !directGate && (FRAME_RUNTIME_KINDS.has(route.game.kind)
       ? <RuntimeFrame key={routePath(route)} route={route} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />
       : <Player game={route.game} nativeBackSignal={nativeBackSignal} onBack={leaveGame} onCancelBack={cancelBlockedBack} />)}

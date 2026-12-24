@@ -1,0 +1,610 @@
+diff --git a/core/src/avm1/activation.rs b/core/src/avm1/activation.rs
+index 9efee66d..523efd98 100644
+--- a/core/src/avm1/activation.rs
++++ b/core/src/avm1/activation.rs
+@@ -1234,9 +1234,12 @@ impl<'a, 'gc> Activation<'a, 'gc> {
+             *self.context.time_offset += 1;
+         }
+ 
+-        let time = Instant::now()
+-            .duration_since(self.context.start_time)
+-            .as_millis() as u32;
++        let time = match self.context.sync_elapsed_ms {
++            Some(ms) => ms as u32,
++            None => Instant::now()
++                .duration_since(self.context.start_time)
++                .as_millis() as u32,
++        };
+         let result = time.wrapping_add(*self.context.time_offset);
+         self.context.avm1.push(result.into());
+         Ok(FrameControl::Continue)
+diff --git a/core/src/avm2/globals/flash/utils.rs b/core/src/avm2/globals/flash/utils.rs
+index bcbc1e73..160e517d 100644
+--- a/core/src/avm2/globals/flash/utils.rs
++++ b/core/src/avm2/globals/flash/utils.rs
+@@ -21,10 +21,13 @@ pub fn get_timer<'gc>(
+     _this: Value<'gc>,
+     _args: FunctionArgs<'_, 'gc>,
+ ) -> Result<Value<'gc>, Error<'gc>> {
+-    Ok((Instant::now()
+-        .duration_since(activation.context.start_time)
+-        .as_millis() as u32)
+-        .into())
++    let time = match activation.context.sync_elapsed_ms {
++        Some(ms) => ms as u32,
++        None => Instant::now()
++            .duration_since(activation.context.start_time)
++            .as_millis() as u32,
++    };
++    Ok(time.into())
+ }
+ 
+ /// Implements `flash.utils.setInterval`
+diff --git a/core/src/backend/locale.rs b/core/src/backend/locale.rs
+index 75683045..29805dbf 100644
+--- a/core/src/backend/locale.rs
++++ b/core/src/backend/locale.rs
+@@ -1,4 +1,6 @@
+ use chrono::{DateTime, FixedOffset, Local, Offset, TimeZone, Utc};
++use std::sync::Arc;
++use std::sync::atomic::{AtomicU64, Ordering};
+ 
+ /// Provides locale-specific environment data.
+ pub trait LocaleBackend {
+@@ -68,3 +70,30 @@ impl Default for DeterministicLocaleBackend {
+         )
+     }
+ }
++
++
++/// A `LocaleBackend` whose date/time advances by the player's deterministic frame clock.
++/// Every peer in a frame-sync room sees the same epoch and the same elapsed microseconds.
++pub struct SyncLocaleBackend {
++    epoch_ms: i64,
++    offset_seconds: i32,
++    elapsed_us: Arc<AtomicU64>,
++}
++
++impl SyncLocaleBackend {
++    pub fn new(epoch_ms: i64, offset_seconds: i32, elapsed_us: Arc<AtomicU64>) -> Self {
++        Self { epoch_ms, offset_seconds, elapsed_us }
++    }
++}
++
++impl LocaleBackend for SyncLocaleBackend {
++    fn get_current_date_time(&self) -> DateTime<Utc> {
++        let elapsed_ms = (self.elapsed_us.load(Ordering::Relaxed) / 1000) as i64;
++        DateTime::<Utc>::from_timestamp_millis(self.epoch_ms.saturating_add(elapsed_ms))
++            .unwrap_or_default()
++    }
++
++    fn get_timezone(&self) -> FixedOffset {
++        FixedOffset::east_opt(self.offset_seconds).unwrap_or_else(|| FixedOffset::east_opt(0).unwrap())
++    }
++}
+diff --git a/core/src/context.rs b/core/src/context.rs
+index 4e114f5b..8699c5cc 100644
+--- a/core/src/context.rs
++++ b/core/src/context.rs
+@@ -126,6 +126,9 @@ pub struct UpdateContext<'gc> {
+     /// The locale backend.
+     pub locale: &'gc mut dyn LocaleBackend,
+ 
++    /// Elapsed milliseconds of a deterministic frame-sync clock, when sync mode is enabled.
++    pub sync_elapsed_ms: Option<u64>,
++
+     /// The RNG, used by the AVM `RandomNumber` opcode, `Math.random(),` and `random()`.
+     pub rng: &'gc mut AvmRng,
+ 
+diff --git a/core/src/player.rs b/core/src/player.rs
+index 5566a440..2ee9bb48 100644
+--- a/core/src/player.rs
++++ b/core/src/player.rs
+@@ -77,6 +77,7 @@ use std::fmt;
+ use std::ops::{Deref, DerefMut};
+ use std::rc::{Rc, Weak as RcWeak};
+ use std::str::FromStr;
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex, Weak};
+ use std::time::Duration;
+ use tracing::instrument;
+@@ -346,6 +347,9 @@ pub struct Player {
+     video: Box<dyn VideoBackend>,
+     locale: Box<dyn LocaleBackend>,
+ 
++    /// Deterministic elapsed microseconds shared by the sync clock and time-based ActionScript APIs.
++    sync_clock: Option<Arc<AtomicU64>>,
++
+     transform_stack: TransformStack,
+ 
+     rng: AvmRng,
+@@ -620,6 +624,24 @@ impl Player {
+         self.audio.tick();
+     }
+ 
++    /// Advances the movie by exactly one fixed-length frame for deterministic frame-sync rooms.
++    /// It ignores the wall-clock accumulator and audio skew so every peer runs the same frames at the same ticks.
++    pub fn step_sync(&mut self) {
++        let dt = self.frame_duration();
++        self.frame_accumulator = FloatDuration::ZERO;
++        self.run_frame();
++        self.time_offset = 0;
++        if let Some(clock) = &self.sync_clock {
++            clock.fetch_add((dt.as_millis() * 1000.0).round() as u64, Ordering::Relaxed);
++        }
++        self.update_timers(dt);
++        self.update(|context| {
++            StreamManager::tick(context, dt);
++        });
++        self.audio.tick();
++        self.needs_render = true;
++    }
++
+     pub fn time_til_next_timer(&self) -> Option<f64> {
+         self.time_til_next_timer
+     }
+@@ -2289,6 +2311,10 @@ impl Player {
+                 log: this.log.deref_mut(),
+                 video: this.video.deref_mut(),
+                 locale: this.locale.deref_mut(),
++                sync_elapsed_ms: this
++                    .sync_clock
++                    .as_ref()
++                    .map(|clock| clock.load(Ordering::Relaxed) / 1000),
+                 avm1_shared_objects,
+                 avm2_shared_objects,
+                 unbound_text_fields,
+@@ -2585,6 +2611,7 @@ pub struct PlayerBuilder {
+     ui: Option<Box<dyn UiBackend>>,
+     video: Option<Box<dyn VideoBackend>>,
+     locale: Option<Box<dyn LocaleBackend>>,
++    sync_clock: Option<(i64, i32)>,
+ 
+     // Notifications
+     notification_sender: Option<Sender<PlayerNotification>>,
+@@ -2641,6 +2668,7 @@ impl PlayerBuilder {
+             ui: None,
+             video: None,
+             locale: None,
++            sync_clock: None,
+ 
+             notification_sender: None,
+ 
+@@ -2760,6 +2788,14 @@ impl PlayerBuilder {
+         self
+     }
+ 
++    /// Enables the deterministic frame-sync clock: Date/locale time and ActionScript timers start at
++    /// `epoch_ms` (UTC+offset_seconds) and advance only through `Player::step_sync`.
++    #[inline]
++    pub fn with_sync_clock(mut self, epoch_ms: i64, offset_seconds: i32) -> Self {
++        self.sync_clock = Some((epoch_ms, offset_seconds));
++        self
++    }
++
+     /// Sets the channel for player notifications.
+     #[inline]
+     pub fn with_notification_sender(mut self, sender: Sender<PlayerNotification>) -> Self {
+@@ -3020,9 +3056,22 @@ impl PlayerBuilder {
+         let video = self
+             .video
+             .unwrap_or_else(|| Box::new(null::NullVideoBackend::new()));
+-        let locale = self
+-            .locale
+-            .unwrap_or_else(|| Box::new(locale::DefaultLocaleBackend::new()));
++        let (locale, sync_clock) = match self.sync_clock {
++            Some((epoch_ms, offset_seconds)) => {
++                let clock = Arc::new(AtomicU64::new(0));
++                let locale: Box<dyn LocaleBackend> = Box::new(locale::SyncLocaleBackend::new(
++                    epoch_ms,
++                    offset_seconds,
++                    clock.clone(),
++                ));
++                (locale, Some(clock))
++            }
++            None => (
++                self.locale
++                    .unwrap_or_else(|| Box::new(locale::DefaultLocaleBackend::new())),
++                None,
++            ),
++        };
+ 
+         let player_version = self.player_version.unwrap_or(DEFAULT_PLAYER_VERSION);
+         let language = ui.language();
+@@ -3041,6 +3090,7 @@ impl PlayerBuilder {
+                 ui,
+                 video,
+                 locale,
++                sync_clock,
+ 
+                 // SWF info
+                 current_frame: None,
+diff --git a/web/packages/core/src/internal/builder.ts b/web/packages/core/src/internal/builder.ts
+index 927f6066..2f79f288 100644
+--- a/web/packages/core/src/internal/builder.ts
++++ b/web/packages/core/src/internal/builder.ts
+@@ -148,6 +148,10 @@ export function configureBuilder(
+     if (isExplicit(config.deviceFontRenderer)) {
+         builder.setDeviceFontRenderer(config.deviceFontRenderer);
+     }
++
++    if (isExplicit(config.xiaochaoSync)) {
++        builder.setXiaochaoSyncMode(config.xiaochaoSync);
++    }
+ }
+ 
+ /**
+diff --git a/web/packages/core/src/internal/player/impl_v1.ts b/web/packages/core/src/internal/player/impl_v1.ts
+index e31718e9..b2a4744d 100644
+--- a/web/packages/core/src/internal/player/impl_v1.ts
++++ b/web/packages/core/src/internal/player/impl_v1.ts
+@@ -107,4 +107,16 @@ export class PlayerV1Impl implements PlayerV1 {
+     callExternalInterface(name: string, ...args: unknown[]): unknown {
+         return this.#inner.callExternalInterface(name, args);
+     }
++
++    xiaochaoStep(frames: number = 1): void {
++        this.#inner.xiaochaoStep(frames);
++    }
++
++    xiaochaoKey(code: string, key: string, down: boolean): void {
++        this.#inner.xiaochaoKey(code, key, down);
++    }
++
++    xiaochaoPointer(action: string, x: number, y: number, button: number = 0): void {
++        this.#inner.xiaochaoPointer(action, x, y, button);
++    }
+ }
+diff --git a/web/packages/core/src/internal/player/inner.tsx b/web/packages/core/src/internal/player/inner.tsx
+index ceaf4749..e9f15669 100644
+--- a/web/packages/core/src/internal/player/inner.tsx
++++ b/web/packages/core/src/internal/player/inner.tsx
+@@ -471,6 +471,9 @@ export class InnerPlayer {
+             if (!this.instance) {
+                 return;
+             }
++            if ((this.loadedConfig as { xiaochaoSync?: boolean } | undefined)?.xiaochaoSync) {
++                return;
++            }
+             const mode =
+                 this.loadedConfig?.backgroundExecutionMode ??
+                 BackgroundExecutionMode.None;
+@@ -743,6 +746,13 @@ export class InnerPlayer {
+ 
+         this.rendererDebugInfo = this.instance!.renderer_debug_info();
+ 
++        if ((this.loadedConfig as { xiaochaoSync?: boolean } | undefined)?.xiaochaoSync) {
++            this.instance!.enable_background_tick_mode();
++            this.unmuteAudioContext();
++            this.play();
++            return;
++        }
++
+         if (this.rendererDebugInfo.includes("Adapter Device Type: Cpu")) {
+             this.container.addEventListener(
+                 "mouseover",
+@@ -1017,6 +1027,27 @@ export class InnerPlayer {
+         }
+     }
+ 
++    /** Deterministic frame-sync stepping: advances exactly `frames` movie frames. */
++    xiaochaoStep(frames: number = 1): void {
++        if (this.instance) {
++            this.instance.step_sync(Math.max(1, Math.floor(frames)));
++        }
++    }
++
++    /** Deterministic frame-sync keyboard input, bypassing DOM focus checks. */
++    xiaochaoKey(code: string, key: string, down: boolean): void {
++        if (this.instance) {
++            this.instance.sync_key(code, key, down);
++        }
++    }
++
++    /** Deterministic frame-sync pointer input in canvas CSS pixels. */
++    xiaochaoPointer(action: string, x: number, y: number, button: number = 0): void {
++        if (this.instance) {
++            this.instance.sync_pointer(action, x, y, button);
++        }
++    }
++
+     /**
+      * Plays or resumes the movie.
+      */
+diff --git a/web/packages/core/src/public/config/default.ts b/web/packages/core/src/public/config/default.ts
+index 5b970172..aa4aa611 100644
+--- a/web/packages/core/src/public/config/default.ts
++++ b/web/packages/core/src/public/config/default.ts
+@@ -60,4 +60,5 @@ export const DEFAULT_CONFIG: Required<BaseLoadOptions> = {
+     scrollingBehavior: ScrollingBehavior.Smart,
+     deviceFontRenderer: DeviceFontRenderer.Embedded,
+     backgroundExecutionMode: BackgroundExecutionMode.MainThread,
++    xiaochaoSync: false,
+ };
+diff --git a/web/packages/core/src/public/config/load-options.ts b/web/packages/core/src/public/config/load-options.ts
+index 617d53c1..9ec7111a 100644
+--- a/web/packages/core/src/public/config/load-options.ts
++++ b/web/packages/core/src/public/config/load-options.ts
+@@ -812,6 +812,13 @@ export interface BaseLoadOptions {
+      * @default BackgroundExecutionMode.MainThread
+      */
+     backgroundExecutionMode?: BackgroundExecutionMode;
++
++    /**
++     * Deterministic frame-sync mode: fixed clock/random seed, no automatic animation frames and manual stepping
++     * through the Ruffle player API.
++     * @ignore
++     */
++    xiaochaoSync?: boolean;
+ }
+ 
+ /**
+diff --git a/web/src/builder.rs b/web/src/builder.rs
+index e65a4205..e166c35a 100644
+--- a/web/src/builder.rs
++++ b/web/src/builder.rs
+@@ -13,7 +13,7 @@ use ruffle_core::config::{Letterbox, NetworkingAccessMode};
+ use ruffle_core::events::{GamepadButton, KeyCode};
+ use ruffle_core::font::{DefaultFont, FontFileData};
+ use ruffle_core::ttf_parser;
+-use ruffle_core::{Color, Player, PlayerBuilder, PlayerRuntime, StageAlign, StageScaleMode, swf};
++use ruffle_core::{Color, LoadBehavior, Player, PlayerBuilder, PlayerRuntime, StageAlign, StageScaleMode, swf};
+ use ruffle_render::backend::RenderBackend;
+ use ruffle_render::quality::StageQuality;
+ use ruffle_video_external::backend::ExternalVideoBackend;
+@@ -66,6 +66,7 @@ pub struct RuffleInstanceBuilder {
+     pub(crate) url_rewrite_rules: Vec<(RegExp, String)>,
+     pub(crate) scrolling_behavior: ScrollingBehavior,
+     pub(crate) device_font_renderer: DeviceFontRenderer,
++    pub(crate) sync_mode: bool,
+ }
+ 
+ impl Default for RuffleInstanceBuilder {
+@@ -106,6 +107,7 @@ impl Default for RuffleInstanceBuilder {
+             url_rewrite_rules: vec![],
+             scrolling_behavior: ScrollingBehavior::Smart,
+             device_font_renderer: DeviceFontRenderer::Embedded,
++            sync_mode: false,
+         }
+     }
+ }
+@@ -117,6 +119,12 @@ impl RuffleInstanceBuilder {
+         Self::default()
+     }
+ 
++    /// Enables the deterministic frame-sync clock and disables wall-clock-driven ticking.
++    #[wasm_bindgen(js_name = "setXiaochaoSyncMode")]
++    pub fn set_xiaochao_sync_mode(&mut self, enabled: bool) {
++        self.sync_mode = enabled;
++    }
++
+     #[wasm_bindgen(js_name = "setAllowScriptAccess")]
+     pub fn set_allow_script_access(&mut self, value: bool) {
+         self.allow_script_access = value;
+@@ -679,6 +687,14 @@ impl RuffleInstanceBuilder {
+             .with_boxed_audio(self.create_audio_backend(log_subscriber.clone()))
+             .with_navigator(self.create_navigator(log_subscriber.clone()))
+             .with_storage(self.create_storage_backend());
++        if self.sync_mode {
++            // Deterministic frame-sync rooms: fixed epoch/UTC clock, blocking preload for identical startup, and the
++            // player is allowed to step frames through `step_sync` without wall-clock animation frames.
++            builder = builder
++                .with_sync_clock(946_684_800_000, 0)
++                .with_autoplay(true)
++                .with_load_behavior(LoadBehavior::Blocking);
++        }
+ 
+         // Create the external interface.
+         if self.allow_script_access && self.allow_networking == NetworkingAccessMode::All {
+diff --git a/web/src/input.rs b/web/src/input.rs
+index 8fec0b3f..e0dea50f 100644
+--- a/web/src/input.rs
++++ b/web/src/input.rs
+@@ -3,6 +3,15 @@ use ruffle_core::events::{
+ };
+ use web_sys::KeyboardEvent;
+ 
++/// Builds the same key descriptor as a browser KeyboardEvent from its `code` and `key` fields.
++pub fn key_descriptor_from_parts(code: &str, key: &str) -> KeyDescriptor {
++    KeyDescriptor {
++        physical_key: map_physical_key(code),
++        logical_key: map_logical_key(key),
++        key_location: KeyLocation::Standard,
++    }
++}
++
+ pub fn web_input_to_ruffle_key_descriptor(event: &KeyboardEvent) -> KeyDescriptor {
+     let physical_key = map_physical_key(&event.code());
+     let logical_key = map_logical_key(&event.key());
+diff --git a/web/src/lib.rs b/web/src/lib.rs
+index b2e5d037..0eaede7b 100644
+--- a/web/src/lib.rs
++++ b/web/src/lib.rs
+@@ -13,7 +13,7 @@ mod zip;
+ 
+ use crate::builder::RuffleInstanceBuilder;
+ use external_interface::{external_to_js_value, js_to_external_value};
+-use input::{web_input_to_ruffle_key_descriptor, web_to_ruffle_text_control};
++use input::{key_descriptor_from_parts, web_input_to_ruffle_key_descriptor, web_to_ruffle_text_control};
+ use js_sys::{Error as JsError, Uint8Array};
+ use ruffle_core::context::UpdateContext;
+ use ruffle_core::context_menu::ContextMenuCallback;
+@@ -126,6 +126,7 @@ struct RuffleInstance {
+     animation_handler: Option<AnimationHandler>, // requestAnimationFrame callback
+     animation_handler_id: Option<NonZeroI32>,    // requestAnimationFrame id
+     background_tick_mode: bool,
++    sync_mode: bool,
+     mouse_move_callback: Option<JsCallback<PointerEvent>>,
+     mouse_enter_callback: Option<JsCallback<PointerEvent>>,
+     mouse_leave_callback: Option<JsCallback<PointerEvent>>,
+@@ -355,6 +356,61 @@ impl RuffleHandle {
+         self.tick(timestamp);
+     }
+ 
++    /// Deterministic frame-sync stepping: runs exactly `frames` fixed-length movie frames and renders.
++    pub fn step_sync(&self, frames: u32) {
++        let count = frames.clamp(1, 240);
++        let _ = self.with_core_mut(|core| {
++            for _ in 0..count {
++                core.step_sync();
++                if core.needs_render() {
++                    core.render();
++                }
++            }
++        });
++    }
++
++    /// Deterministic frame-sync keyboard input, bypassing DOM focus checks.
++    pub fn sync_key(&self, code: &str, key: &str, down: bool) {
++        let descriptor = key_descriptor_from_parts(code, key);
++        let _ = self.with_core_mut(|core| {
++            if down {
++                core.handle_event(PlayerEvent::KeyDown { key: descriptor });
++                let shift = matches!(key, k if k.len() == 1 && k.chars().next().is_some_and(|c| c.is_ascii_uppercase()));
++                if let Some(control_code) = web_to_ruffle_text_control(key, code, false, shift) {
++                    if control_code != TextControlCode::Paste {
++                        core.handle_event(PlayerEvent::TextControl { code: control_code });
++                    }
++                } else if let Some(codepoint) = descriptor.logical_key.character() {
++                    core.handle_event(PlayerEvent::TextInput { codepoint });
++                }
++            } else {
++                core.handle_event(PlayerEvent::KeyUp { key: descriptor });
++            }
++        });
++    }
++
++    /// Deterministic frame-sync pointer input in canvas CSS pixels, with a normalized button index.
++    pub fn sync_pointer(&self, action: &str, x: f64, y: f64, button: i32) {
++        let mouse_button = match button {
++            1 => MouseButton::Middle,
++            2 => MouseButton::Right,
++            _ => MouseButton::Left,
++        };
++        let _ = self.with_instance(|instance| {
++            let x = x * instance.device_pixel_ratio;
++            let y = y * instance.device_pixel_ratio;
++            let _ = instance.with_core_mut(|core| {
++                core.set_mouse_in_stage(true);
++                let event = match action {
++                    "move" => PlayerEvent::MouseMove { x, y },
++                    "down" => PlayerEvent::MouseDown { x, y, button: mouse_button, index: None },
++                    _ => PlayerEvent::MouseUp { x, y, button: mouse_button },
++                };
++                core.handle_event(event);
++            });
++        });
++    }
++
+     pub fn has_focus(&self) -> bool {
+         self.with_instance(|instance| instance.has_focus)
+             .unwrap_or_default()
+@@ -553,6 +609,7 @@ impl RuffleHandle {
+             animation_handler: None,
+             animation_handler_id: None,
+             background_tick_mode: false,
++            sync_mode: config.sync_mode,
+             mouse_move_callback: None,
+             mouse_enter_callback: None,
+             mouse_leave_callback: None,
+@@ -604,6 +661,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: PointerEvent| {
+                     let _ = ruffle.with_instance(move |instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         let event = PlayerEvent::MouseMove {
+                             x: js_event.offset_x() * instance.device_pixel_ratio,
+                             y: js_event.offset_y() * instance.device_pixel_ratio,
+@@ -625,6 +685,9 @@ impl RuffleHandle {
+                 false,
+                 move |_js_event: PointerEvent| {
+                     let _ = ruffle.with_instance(move |instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         let _ = instance.with_core_mut(|core| {
+                             core.set_mouse_in_stage(true);
+                         });
+@@ -639,6 +702,9 @@ impl RuffleHandle {
+                 false,
+                 move |_js_event: PointerEvent| {
+                     let _ = ruffle.with_instance(move |instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         let _ = instance.with_core_mut(|core| {
+                             core.set_mouse_in_stage(false);
+                             core.handle_event(PlayerEvent::MouseLeave);
+@@ -656,6 +722,9 @@ impl RuffleHandle {
+                 move |js_event: PointerEvent| {
+                     let js_player_callback = js_player_callback.clone();
+                     let _ = ruffle.with_instance(move |instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if let Some(target) = js_event.current_target() {
+                             let _ = target
+                                 .unchecked_ref::<Element>()
+@@ -695,6 +764,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: PointerEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if let Some(target) = js_event.current_target() {
+                             let _ = target
+                                 .unchecked_ref::<Element>()
+@@ -728,6 +800,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: WheelEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         let delta = match js_event.delta_mode() {
+                             WheelEvent::DOM_DELTA_LINE => {
+                                 MouseWheelDelta::Lines(-js_event.delta_y())
+@@ -771,6 +846,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: KeyboardEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if instance.has_focus {
+                             let mut paste_event = false;
+                             let _ = instance.with_core_mut(|core| {
+@@ -812,6 +890,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: ClipboardEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if instance.has_focus {
+                             let _ = instance.with_core_mut(|core| {
+                                 let clipboard_content =
+@@ -840,6 +921,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: KeyboardEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if instance.has_focus {
+                             let _ = instance.with_core_mut(|core| {
+                                 let key = web_input_to_ruffle_key_descriptor(&js_event);
+@@ -1202,8 +1286,8 @@ impl RuffleHandle {
+                 }
+             }
+ 
+-            // Request next animation frame (skipped in background tick mode).
+-            if !instance.background_tick_mode {
++            // Request next animation frame (skipped in background tick mode and deterministic frame-sync mode).
++            if !instance.background_tick_mode && !instance.sync_mode {
+                 if let Some(handler) = &instance.animation_handler {
+                     let id = instance
+                         .window

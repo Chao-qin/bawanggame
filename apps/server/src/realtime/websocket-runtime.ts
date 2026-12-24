@@ -95,7 +95,16 @@ export function createWebSocketRuntime() {
 
   /* ---------- Flash shared control: /__play signaling ---------- */
   type PlayPeer = { ws: WebSocket; id: string; name: string; role: 'host' | 'guest'; room: string }
-  type PlayGame = { kind: 'libretro'; file: string; name: string; local: boolean; system: string; tab: string; sha256: string }
+  type PlayGame = {
+    kind: 'libretro' | 'flash'
+    file: string
+    name: string
+    local: boolean
+    system: string
+    tab: string
+    sha256: string
+    storeCode: string
+  }
   type PlayRoom = {
     code: string
     mode: 'stream' | 'frames'
@@ -157,16 +166,49 @@ export function createWebSocketRuntime() {
   function parsePlayGame(message: any, gameId: string, gameName: string, syncContent: string): PlayGame {
     const raw = message && typeof message === 'object' && message.game && typeof message.game === 'object' ? message.game : {}
     const parts = syncContent.split('|')
+    const sha256 = /^[0-9a-f]{64}$/i.test(parts[5] || '') ? parts[5].toLowerCase() : ''
+    const file = cleanText(raw.file ?? gameId, 120)
+    const name = cleanText(raw.name ?? gameName, 60)
+    if (raw.kind === 'flash') {
+      const code = cleanText(raw.storeCode, 64)
+      return {
+        kind: 'flash', file, name: name || file || 'Flash', local: raw.local === true, system: '', tab: 'flash', sha256,
+        storeCode: /^[A-Za-z0-9-]{1,64}$/.test(code) ? code.toUpperCase() : '',
+      }
+    }
     const rawSystem = cleanText(raw.system, 16).toLowerCase()
     const system = ['nes', 'gb', 'gbc', 'gba'].includes(rawSystem) ? rawSystem : ''
     const rawTab = cleanText(raw.tab, 8).toLowerCase()
     const tab = ['nes', 'fc', 'gb', 'gbc', 'gba'].includes(rawTab) ? rawTab : (system || 'nes')
-    const file = cleanText(raw.file ?? gameId, 120)
-    const name = cleanText(raw.name ?? gameName, 60)
-    return {
-      kind: 'libretro', file, name: name || file, local: raw.local === true, system, tab,
-      sha256: /^[0-9a-f]{64}$/i.test(parts[5] || '') ? parts[5].toLowerCase() : '',
+    return { kind: 'libretro', file, name: name || file, local: raw.local === true, system, tab, sha256, storeCode: '' }
+  }
+
+  /** Bounded shared-control input events for Flash frame-sync rooms: keyboard edges and normalized pointer moves. */
+  function playFlashEvents(value: unknown): Array<Record<string, unknown>> | null {
+    if (!Array.isArray(value) || value.length > 32) return null
+    const list: Array<Record<string, unknown>> = []
+    for (const item of value) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return null
+      const raw = item as Record<string, unknown>
+      if (raw.k === 'key') {
+        const code = typeof raw.c === 'string' ? raw.c : ''
+        if ((raw.a !== 'down' && raw.a !== 'up') || !/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(code)) return null
+        list.push({ k: 'key', a: raw.a, c: code })
+        continue
+      }
+      if (raw.k === 'pointer') {
+        if (!['down', 'move', 'up', 'cancel'].includes(String(raw.a))) return null
+        const x = Number(raw.x)
+        const y = Number(raw.y)
+        const id = Number(raw.id)
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return null
+        if (!Number.isInteger(id) || id < 0 || id > 64) return null
+        list.push({ k: 'pointer', a: raw.a, x, y, id })
+        continue
+      }
+      return null
     }
+    return list
   }
   const syncReadyList = (room: PlayRoom) => {
     const present = new Set([room.host?.id, ...room.guests.keys()].filter(Boolean) as string[])
@@ -424,10 +466,18 @@ export function createWebSocketRuntime() {
           return
         }
         if (message.t === 'input') {
-          const mask = Number(message.mask)
           const round = message.round === undefined ? 0 : Number(message.round)
-          if (!validTick || !Number.isInteger(mask) || mask < 0 || mask > 0xffff) return
-          if (!Number.isInteger(round) || round < 0 || round > 1_000_000) return
+          if (!validTick || !Number.isInteger(round) || round < 0 || round > 1_000_000) return
+          if (message.events !== undefined) {
+            if (room.game.kind !== 'flash') return
+            const events = playFlashEvents(message.events)
+            if (!events) return
+            playOthers(room, sender, { t: 'input', from: sender.id, tick, events, round })
+            return
+          }
+          if (room.game.kind === 'flash') return
+          const mask = Number(message.mask)
+          if (!Number.isInteger(mask) || mask < 0 || mask > 0xffff) return
           playOthers(room, sender, { t: 'input', from: sender.id, tick, mask, round })
           return
         }
@@ -550,11 +600,17 @@ export function createWebSocketRuntime() {
   function lobbySnapshot() {
     const list: Array<Record<string, unknown>> = []
     for (const room of playRooms.values()) {
-      if (room.mode !== 'stream') continue
+      // Public rooms: the legacy stream mode and the deterministic Flash frame-sync rooms. Classic console rooms stay
+      // private to the room page because their game is chosen after the host starts. Flash rooms still use the stream
+      // directory entry shape so existing lobby cards and filters keep working.
+      const flashRoom = room.mode === 'frames' && room.game.kind === 'flash'
+      if (room.mode !== 'stream' && !flashRoom) continue
       if (!room.host || room.pass || room.guests.size >= MAX_GUESTS) continue
+      if (room.launched || room.started) continue
       list.push({
         mode: 'stream', id: room.code, count: 1 + room.guests.size, max: 1 + MAX_GUESTS, pending: room.pending.size,
-        createdAt: room.createdAt, game: String(room.gameId || '').slice(0, 120), gameName: room.gameName,
+        createdAt: room.createdAt, game: String((flashRoom ? room.game.file : room.gameId) || '').slice(0, 120),
+        gameName: flashRoom ? room.game.name : room.gameName,
         players: [
           { name: lobbyName(room.host.name), role: 'host' },
           ...[...room.guests.values()].map(guest => ({ name: lobbyName(guest.name), role: 'guest' })),

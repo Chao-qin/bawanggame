@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { flashPlayUrl, readPlayMessage } from '../netplay.js'
 import { libretroContentFor } from '../libretro-content.js'
+import { resolveFlashRoomGame } from '../flash-content.js'
 import { saveFrameRoomSession } from '../frame-room-session.js'
 import { gameFromRecord, get as getLocalRom, list as listLocalRoms, romSystemForFile } from '../localRoms.js'
 import { copyText } from '../clipboard.js'
@@ -20,6 +21,7 @@ const systemOf = (game) => game?.system || romSystemForFile(game?.file || '') ||
  *  Local ROMs are matched by sha256 (so a renamed file still works); server ROMs are read from /libretro-games. */
 async function resolveRoomGame(info) {
   if (!info?.file) throw new Error('缺少游戏信息，请返回联机大厅重新加入。')
+  if (info.kind === 'flash') return resolveFlashRoomGame(info)
   if (info.local) {
     const { records } = await listLocalRoms()
     const record = (info.sha256 && records.find((item) => String(item.sha256 || '').toLowerCase() === info.sha256))
@@ -60,6 +62,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
   const gameInfoRef = useRef(null)
   const checkedKeyRef = useRef('')
   const autoJoinedRef = useRef(false)
+  const approvedForFlashRef = useRef(false)
   const onPlayRef = useRef(onPlay)
   onPlayRef.current = onPlay
 
@@ -132,11 +135,26 @@ export function FrameRoomPage({ onPlay, onLeave }) {
     }
   }
 
+  const maybeGoFlash = () => {
+    if (!approvedForFlashRef.current || claimedRef.current) return
+    if (!sessionRef.current?.game || peersRef.current.length < 2) return
+    setPhase('launching')
+    void goPlay()
+  }
+
   const handleMessage = (message) => {
     if (message.type === 'ready') {
       setSessionIdentity(message)
       if (message.game) updateGame(message.game)
       clearTimer()
+      // A Flash host is already inside the game with the room running at frame 0: as soon as the guest is approved
+      // it joins the same SWF at once instead of waiting in a separate lobby for a launch button.
+      if ((message.game || gameInfoRef.current)?.kind === 'flash' && message.role === 'guest') {
+        approvedForFlashRef.current = true
+        setPhase('launching')
+        maybeGoFlash()
+        return
+      }
       setPhase('lobby')
       return
     }
@@ -146,7 +164,11 @@ export function FrameRoomPage({ onPlay, onLeave }) {
       setPhase('waiting')
       return
     }
-    if (message.type === 'peers') { updatePeers(message.list); return }
+    if (message.type === 'peers') {
+      updatePeers(message.list)
+      if (approvedForFlashRef.current) maybeGoFlash()
+      return
+    }
     if (message.type === 'joinreq') {
       if (message.cancel) { setRequests((list) => list.filter((item) => item.id !== message.id)); return }
       setRequests((list) => [...list.filter((item) => item.id !== message.id), message])
@@ -166,6 +188,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
     clearTimer()
     claimedRef.current = false
     checkedKeyRef.current = ''
+    approvedForFlashRef.current = false
     setError('')
     setCopyNotice('')
     setStarting(false)
@@ -263,6 +286,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
       if (!session.game) session.game = game
       session.content = content
       session.send({ t: 'check', content })
+      if (info.kind === 'flash') maybeGoFlash()
     }).catch((why) => {
       if (!alive) return
       fail(why?.message || '无法校验同款游戏')
@@ -321,7 +345,7 @@ export function FrameRoomPage({ onPlay, onLeave }) {
     <section className="frameRoomCard frameRoomHero">
       <span className="frameRoomKicker">联机房间</span>
       <h1>{mode === 'create' ? '创建房间' : '加入房间'}</h1>
-      <p>把房间号发给朋友，等大家加入后由房主点「开始游戏」，所有人一起进入游戏。</p>
+      <p>把房间号发给朋友，加入后所有人一起进入游戏。</p>
     </section>
 
     {phase === 'form' && <section className="frameRoomCard">

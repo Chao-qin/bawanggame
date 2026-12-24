@@ -124,7 +124,7 @@ export function lobbyRoomGameName(game) {
 export function lobbyRoomSubtitle(room) {
   if (room.mode === 'stream') {
     const game = lobbyRoomGameName(room.game)
-    return game ? `${game} · 房主共享画面` : '房主共享画面，客人按键操作'
+    return game ? `${game} · 在线联机` : '在线联机房间'
   }
   return room.net === 'turn' ? 'Java 蓝牙 · TURN 中继' : 'Java 蓝牙 · 各自运行游戏'
 }
@@ -184,7 +184,7 @@ export function hubGameForRoom(room, games = []) {
     file: room?.game || '',
     name,
     platform,
-    desc: '房主共享画面，朋友用自己的键盘操作。',
+    desc: '在各自的设备上一起玩，朋友的键盘和鼠标操作会实时同步。',
     tag: '共享游戏',
     iconUrl: null,
     local: false,

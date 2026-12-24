@@ -8,8 +8,8 @@ import { observeResize } from './observe-resize.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
 import { FlashKeypad } from './FlashKeypad.jsx'
-import { FlashSharePanel } from './FlashSharePanel.jsx'
-import { installFlashAudioCapture } from './flash-audio.js'
+import { FrameSyncPanel } from './FrameSyncPanel.jsx'
+import { useFlashSync } from './useFlashSync.js'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
 import { flashDisplayBox } from './display-host.js'
@@ -119,9 +119,15 @@ function guardVirtualKeyboard(player, covered) {
 /** `covered`: a sheet or question is open over the game and has the keyboard. `screenPlace`: the 画面方案 (screen-place.js). */
 export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit }) {
   const hostRef = useRef(null)
-  const audioCapture = useRef(null)
   const keypadInput = useRef(null)
   if (!keypadInput.current) keypadInput.current = createControllerInputBridge()
+  const sync = useFlashSync({ game })
+  const syncActiveRef = useRef(false)
+  syncActiveRef.current = sync.active
+  const syncAttachRef = useRef(null)
+  const syncDetachRef = useRef(null)
+  syncAttachRef.current = sync.attachPlayer
+  syncDetachRef.current = sync.detachPlayer
   const runtimeHost = useRuntimeHost({ runtime: 'flash', game, containerRef: hostRef, input: keypadInput.current, autoDisplay: false })
   const [playerElement, setPlayerElement] = useState(null)
   const [error, setError] = useState('')
@@ -163,14 +169,14 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
   }, [playerElement, movie, keypadPrefs.fit, screenPlace, runtimeHost])
 
   useEffect(() => {
-    // Install before Ruffle builds its audio graph, and pair it with this effect's cleanup. Installing during render
-    // loses the hook on an in-place remount: the new render sees the old singleton, then the old cleanup uninstalls it.
-    audioCapture.current = installFlashAudioCapture(window)
+    setLoading(true)
+    setError('')
     let alive = true
     let player = null
     let cleaned = false
     let input = null
     let failures = null
+    let syncAttached = false
     const session = createRuntimeSession()
     const cleanup = () => {
       if (cleaned) return
@@ -181,12 +187,13 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
       keypadInput.current?.flush?.()
       resetInput()
       failures?.disconnect()
+      if (syncAttached) {
+        syncAttached = false
+        syncDetachRef.current?.(player)
+      }
       player?.shadowRoot?.__xiaochaoKeyboardGuardCleanup?.()
       player?.remove()
       player = null
-      // The hook restores AudioNode.prototype: a later session must not keep mirroring into an abandoned stream.
-      audioCapture.current?.uninstall?.()
-      audioCapture.current = null
     }
     function resetInput() {
       if (input && window.__XIAOCHAO_INPUT_CONTROLLER__ === input) delete window.__XIAOCHAO_INPUT_CONTROLLER__
@@ -224,8 +231,8 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           forceAlign: true,
           // 播放器自带的启动标志和右键菜单会露出播放器的名字。
           splashScreen: false,
-          // Canvas rendering keeps the picture readable by `captureStream` for shared control; the WebGL surface is
-          // not reliably readable after a frame is composited.
+          // Canvas rendering keeps the picture readable for shared control; the WebGL surface is not reliably readable
+          // after a frame is composited.
           preferredRenderer: 'canvas',
           contextMenu: 'off',
           // Apply the same device font metrics to bundled and imported movies.
@@ -266,9 +273,13 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           ensureActive()
           // Play from data with a stable virtual movie URL. A blob: URL has a random id each launch, and Ruffle keys
           // the game's own shared objects by that URL: the game would start with a fresh, empty save area every time.
-          await loading.ruffle().load({ data, swfFileName: localFlashName(game.file) })
+          await loading.ruffle().load({
+            data, swfFileName: localFlashName(game.file), ...(syncActiveRef.current ? { xiaochaoSync: true } : {}),
+          })
         } else {
-          await loading.ruffle().load('/flash/' + encodeURIComponent(game.file))
+          await loading.ruffle().load({
+            url: '/flash/' + encodeURIComponent(game.file), ...(syncActiveRef.current ? { xiaochaoSync: true } : {}),
+          })
         }
         if (!alive || !session.active) destroyDetachedPlayer(loading)
         ensureActive()
@@ -295,6 +306,26 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           window.__XIAOCHAO_INPUT_CONTROLLER__ = input
           window.__XIAOCHAO_INPUT_RESET__ = resetInput
         }
+        if (syncActiveRef.current) {
+          // Wait for the SWF metadata (stage size and frame rate) before the deterministic loop starts.
+          if (!player.ruffle?.()?.metadata) {
+            await new Promise((resolve) => {
+              let done = false
+              const finish = () => {
+                if (done) return
+                done = true
+                player?.removeEventListener('loadedmetadata', finish)
+                resolve()
+              }
+              player?.addEventListener('loadedmetadata', finish)
+              setTimeout(finish, 1500)
+            })
+          }
+          ensureActive()
+          const metadata = player.ruffle?.()?.metadata
+          syncAttachRef.current?.(player, metadata?.frameRate || 24)
+          syncAttached = true
+        }
         setLoading(false)
       } catch (cause) {
         if (session.active) fail(cause)
@@ -304,7 +335,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     return () => {
       cleanup()
     }
-  }, [game.file, game.local, onCleanupReady])
+  }, [game.file, game.local, onCleanupReady, sync.active])
 
   // Ruffle reads the keyboard only while it has the focus. It takes none until its own splash is gone, some time after the
   // movie has loaded: asked until it does, unless something else on the page has it.
@@ -337,7 +368,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     {loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}
     {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? before('返回', RUNTIME_NAMES.flash) : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
-    {playerElement && !error && <FlashSharePanel game={game} playerElement={playerElement} audioStream={audioCapture.current?.stream} />}
+    {playerElement && !error && <FrameSyncPanel game={game} sync={sync} />}
     <FlashKeypad input={keypadInput.current} target={playerElement} visible={keypadPrefs.visible} layout={layout}
       opacity={effectiveOpacity(keypadPrefs, 'flash')} prefs={keypadPrefs} update={updateKeypadPrefs} />
   </div>

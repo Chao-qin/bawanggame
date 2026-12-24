@@ -71,15 +71,48 @@ const PLAY_ERRORS = {
 
 export function readRoomGame(value) {
   if (!value || typeof value !== 'object') return null
+  const file = String(value.file || '').trim().slice(0, 120)
+  const name = String(value.name || file).trim().slice(0, 60)
+  const sha256 = /^[0-9a-f]{64}$/i.test(String(value.sha256 || '')) ? String(value.sha256).toLowerCase() : ''
+  if (value.kind === 'flash') {
+    if (!file || !name) return null
+    const rawCode = String(value.storeCode || '').trim()
+    const storeCode = /^[A-Za-z0-9-]{1,64}$/.test(rawCode) ? rawCode.toUpperCase() : ''
+    return { kind: 'flash', file, name, local: value.local === true, system: '', tab: 'flash', sha256, storeCode }
+  }
   const rawSystem = String(value.system || '').trim().toLowerCase()
   const system = ['nes', 'gb', 'gbc', 'gba'].includes(rawSystem) ? rawSystem : ''
   const rawTab = String(value.tab || '').trim().toLowerCase()
   const tab = ['nes', 'fc', 'gb', 'gbc', 'gba'].includes(rawTab) ? rawTab : (system || 'nes')
-  const file = String(value.file || '').trim().slice(0, 120)
-  const name = String(value.name || file).trim().slice(0, 60)
-  const sha256 = /^[0-9a-f]{64}$/i.test(String(value.sha256 || '')) ? String(value.sha256).toLowerCase() : ''
   if (!file || !name) return null
   return { kind: 'libretro', file, name, local: value.local === true, system, tab, sha256 }
+}
+
+/** Bounded shared-control input events for Flash frame-sync rooms. */
+export function readFlashEvents(value) {
+  if (!Array.isArray(value) || value.length > 32) return null
+  const events = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null
+    if (item.k === 'key') {
+      const code = typeof item.c === 'string' ? item.c : ''
+      if ((item.a !== 'down' && item.a !== 'up') || !/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(code)) return null
+      events.push({ k: 'key', a: item.a, c: code })
+      continue
+    }
+    if (item.k === 'pointer') {
+      const x = Number(item.x)
+      const y = Number(item.y)
+      const id = Number(item.id)
+      if (!['down', 'move', 'up', 'cancel'].includes(item.a)) return null
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return null
+      if (!Number.isInteger(id) || id < 0 || id > 64) return null
+      events.push({ k: 'pointer', a: item.a, x, y, id })
+      continue
+    }
+    return null
+  }
+  return events
 }
 
 export function readPlayMessage(message) {
@@ -118,10 +151,15 @@ export function readPlayMessage(message) {
   if (value.t === 'sync-start') return { type: 'sync-start' }
   if (value.t === 'input') {
     const tick = Number(value.tick)
-    const mask = Number(value.mask)
     const round = value.round === undefined ? 0 : Number(value.round)
-    if (!Number.isInteger(tick) || tick < 0 || !Number.isInteger(mask) || mask < 0 || mask > 0xffff) return null
-    if (!Number.isInteger(round) || round < 0) return null
+    if (!Number.isInteger(tick) || tick < 0 || !Number.isInteger(round) || round < 0) return null
+    if (value.events !== undefined) {
+      const events = readFlashEvents(value.events)
+      if (!events) return null
+      return { type: 'input', from: String(value.from || ''), tick, events, round }
+    }
+    const mask = Number(value.mask)
+    if (!Number.isInteger(mask) || mask < 0 || mask > 0xffff) return null
     return { type: 'input', from: String(value.from || ''), tick, mask, round }
   }
   if (value.t === 'hash') {

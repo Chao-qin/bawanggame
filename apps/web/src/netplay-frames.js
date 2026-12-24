@@ -20,14 +20,17 @@ export function buttonMask(codes) {
   return mask & 0xffff
 }
 
-/** Every peer — host and guests alike — controls port 1, the way shared control works in the rest of the app. In a
- *  single-player ROM a guest's keys therefore still act on the shared game on every screen; the second port stays
- *  idle. Every peer computes the same result from the same per-peer mask table. */
+const CONSOLE_TWO_PORTS = new Set(['nes', 'fds', 'unf'])
+
+/** Two-port consoles give the host port 1 and merge every guest into port 2; single-controller consoles merge all
+ *  players into port 1. Every peer computes the same result from the same per-peer mask table. */
 export function portMasks(system, hostId, masks) {
   const ids = Object.keys(masks || {})
-  let merged = 0
-  for (const id of ids) merged = (merged | (Number(masks[id]) & 0xffff)) & 0xffff
-  return [merged, 0]
+  const host = Number(masks?.[hostId] || 0) & 0xffff
+  let guests = 0
+  for (const id of ids) if (id !== hostId) guests = (guests | (Number(masks[id]) & 0xffff)) & 0xffff
+  if (CONSOLE_TWO_PORTS.has(String(system || '').toLowerCase())) return [host, guests]
+  return [(host | guests) & 0xffff, 0]
 }
 
 /** The content identity both peers must agree on before a frame-sync room can start. */
