@@ -514,6 +514,40 @@ describe('Flash /__play shared-control rooms', () => {
     expect(await host.message()).toMatchObject({ t: 'input', from: guestHi.id, tick, events: [{ k: 'key', a: 'up', c: 'KeyZ' }] })
   })
 
+  it('never lets hash traffic consume lockstep input budget and reports throttling instead of dropping inputs silently', async () => {
+    const started = await startApp()
+    app = started.instance
+    const content = '1|nes|fceumm|4.2.3|2025-06-14|' + 'b'.repeat(64)
+    const host = socket(started.base, '/__play?mode=create&name=Host')
+    host.send({ t: 'auth', pass: '', gameId: 'input-save-demo.nes', sync: { content } })
+    const hostHi = await host.message()
+    const code = String(hostHi.room)
+    await host.message()
+
+    const guest = socket(started.base, `/__play?mode=join&room=${code}&name=Guest`)
+    guest.send({ t: 'auth', pass: '', sync: { content } })
+    await guest.message()
+    const request = await host.message()
+    host.send({ t: 'approve', id: request.id })
+    const guestHi = await guest.message()
+    expect(guestHi).toMatchObject({ t: 'hi', role: 'guest', mode: 'frames', room: code })
+    await host.message()
+    await guest.message()
+
+    // More hashes than the old shared frame burst: hashes must not eat the lockstep input allowance.
+    for (let index = 0; index < 250; index += 1) guest.send({ t: 'hash', tick: index, hash: 'abcd', len: 10, round: 0 })
+    guest.send({ t: 'input', tick: 7, mask: 1, round: 0 })
+    for (let index = 0; index < 250; index += 1) {
+      expect(await host.message()).toMatchObject({ t: 'hash', from: guestHi.id, tick: index })
+    }
+    expect(await host.message()).toEqual({ t: 'input', from: guestHi.id, tick: 7, mask: 1, round: 0 })
+
+    // Over-budget input closes the sender with an explicit error; it is never silently discarded mid-lockstep.
+    for (let index = 0; index < 500; index += 1) guest.send({ t: 'input', tick: 100 + index, mask: 0, round: 0 })
+    expect(await guest.message()).toEqual({ t: 'err', msg: 'throttled' })
+    await once(guest.client, 'close')
+    expect(await host.message()).toMatchObject({ t: 'input', from: guestHi.id, tick: 100, mask: 0, round: 0 })
+  })
 })
 
 describe('J2ME /__bt lobby failures', () => {

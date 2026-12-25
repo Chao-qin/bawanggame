@@ -7,12 +7,22 @@ import { clientAddress } from '../common/http-response.js'
 
 export function createWebSocketRuntime() {
   const wss = new WebSocketServer({ noServer: true })
+  const aliveClients = new WeakSet<WebSocket>()
   function handleUpgrade(req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) {
     const path = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname
     if (path === '/__proxy' || path === '/__bt' || path === '/__play' || path === '/__lobby') {
       wss.handleUpgrade(req, socket, head, ws => handleSocket(path, req, ws))
     } else socket.destroy()
   }
+  // Application-level liveness for every socket: a half-open connection must not keep a room or lobby slot occupied.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!aliveClients.has(ws)) { try { ws.terminate() } catch {} ; continue }
+      aliveClients.delete(ws)
+      try { ws.ping() } catch { try { ws.terminate() } catch {} }
+    }
+  }, 30_000)
+  heartbeat.unref?.()
 
   type Radio = { ws: WebSocket; addr: string; name: string; services: Map<string, string>; links: Set<number>; room: string }
   const rooms = new Map<string, { pass: string; net: string; createdAt: number; peers: Map<string, Radio> }>()
@@ -137,10 +147,15 @@ export function createWebSocketRuntime() {
   const PLAY_MEDIA_BURST = 2 * 1024 * 1024
   const PLAY_MEDIA_MIN_INTERVAL = 20
   const PLAY_GUEST_BUFFER_LIMIT = 512 * 1024
+  const PLAY_SEND_BUFFER_LIMIT = 1024 * 1024
   const PLAY_KEY_BURST = 120
   const PLAY_KEY_RATE = 60
-  const PLAY_FRAME_BURST = 240
-  const PLAY_FRAME_RATE = 120
+  const PLAY_POINTER_BURST = 240
+  const PLAY_POINTER_RATE = 120
+  // Frame-sync input is lockstep state, so it must never be silently dropped. Budget covers 120fps input plus
+  // jitter; hash/ready/resync control messages have their own path and do not consume input tokens.
+  const PLAY_INPUT_BURST = 480
+  const PLAY_INPUT_RATE = 240
   const PLAY_CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 
   function playCode() {
@@ -152,7 +167,11 @@ export function createWebSocketRuntime() {
   }
 
   const playSend = (peer: { ws: WebSocket } | null | undefined, message: object) => {
-    if (peer?.ws?.readyState === WebSocket.OPEN) peer.ws.send(JSON.stringify(message))
+    const ws = peer?.ws
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false
+    // A slow client has to be disconnected, never skipped: skipping one lockstep input stalls every peer forever.
+    if (ws.bufferedAmount > PLAY_SEND_BUFFER_LIMIT) { try { ws.terminate() } catch {} ; return false }
+    try { ws.send(JSON.stringify(message)); return true } catch { try { ws.terminate() } catch {} ; return false }
   }
   const playEveryone = (room: PlayRoom, message: object) => {
     playSend(room.host, message)
@@ -306,10 +325,10 @@ export function createWebSocketRuntime() {
     let closed = false
     let keyTokens = PLAY_KEY_BURST
     let keyRefilledAt = Date.now()
-    let pointerTokens = PLAY_FRAME_BURST
+    let pointerTokens = PLAY_POINTER_BURST
     let pointerRefilledAt = Date.now()
-    let frameTokens = PLAY_FRAME_BURST
-    let frameRefilledAt = Date.now()
+    let inputTokens = PLAY_INPUT_BURST
+    let inputRefilledAt = Date.now()
 
     const fail = (msg: string) => { playSend({ ws }, { t: 'err', msg }); try { ws.close() } catch {} }
 
@@ -421,13 +440,6 @@ export function createWebSocketRuntime() {
         }
         const sender = peer ?? [...room.guests.values()].find((guest) => guest.ws === ws) ?? null
         if (!sender) return
-        {
-          const now = Date.now()
-          frameTokens = Math.min(PLAY_FRAME_BURST, frameTokens + ((now - frameRefilledAt) * PLAY_FRAME_RATE) / 1000)
-          frameRefilledAt = now
-          if (frameTokens < 1) return
-          frameTokens -= 1
-        }
         const isHost = sender.id === room.host?.id
         const tick = Number(message.tick)
         const validTick = Number.isInteger(tick) && tick >= 0 && tick <= 1_000_000_000
@@ -466,6 +478,15 @@ export function createWebSocketRuntime() {
           return
         }
         if (message.t === 'input') {
+          const now = Date.now()
+          inputTokens = Math.min(PLAY_INPUT_BURST, inputTokens + ((now - inputRefilledAt) * PLAY_INPUT_RATE) / 1000)
+          inputRefilledAt = now
+          if (inputTokens < 1) {
+            playSend({ ws }, { t: 'err', msg: 'throttled' })
+            try { ws.close() } catch {}
+            return
+          }
+          inputTokens -= 1
           const round = message.round === undefined ? 0 : Number(message.round)
           if (!validTick || !Number.isInteger(round) || round < 0 || round > 1_000_000) return
           if (message.events !== undefined) {
@@ -528,7 +549,7 @@ export function createWebSocketRuntime() {
         const y = Number(message.y)
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return
         const now = Date.now()
-        pointerTokens = Math.min(PLAY_FRAME_BURST, pointerTokens + ((now - pointerRefilledAt) * PLAY_FRAME_RATE) / 1000)
+        pointerTokens = Math.min(PLAY_POINTER_BURST, pointerTokens + ((now - pointerRefilledAt) * PLAY_POINTER_RATE) / 1000)
         pointerRefilledAt = now
         if (pointerTokens < 1) return
         pointerTokens -= 1
@@ -659,7 +680,10 @@ export function createWebSocketRuntime() {
   }
 
   function handleSocket(path: string, req: IncomingMessage, ws: WebSocket) {
-    ws.on('error', () => ws.terminate())
+    aliveClients.add(ws)
+    ws.on('pong', () => aliveClients.add(ws))
+    ws.on('close', () => aliveClients.delete(ws))
+    ws.on('error', () => { aliveClients.delete(ws); ws.terminate() })
     if (path === '/__lobby') {
       handleLobby(ws)
       return
@@ -689,6 +713,7 @@ export function createWebSocketRuntime() {
   return {
     handleUpgrade,
     close() {
+      clearInterval(heartbeat)
       for (const client of wss.clients) client.terminate()
       for (const socket of proxySockets) socket.destroy()
       proxySockets.clear()

@@ -11,6 +11,10 @@ import { keyOfCode } from '../keyboard/native-keys.js'
 const FPS_MIN = 12
 const FPS_MAX = 120
 const MAX_PENDING_EVENTS = 64
+const MISSING_INPUT_TIMEOUT_MS = 1800
+const RESYNC_WINDOW_MS = 30_000
+const MAX_RESYNCS_PER_WINDOW = 4
+const REPLAY_SLICE_MS = 8
 const savedName = () => {
   try { return localStorage.getItem('feplayname') || readProfile().name || '' } catch { return readProfile().name || '' }
 }
@@ -93,6 +97,7 @@ export function useFlashSync({ game }) {
   const replayTokenRef = useRef(0)
   const resyncTimer = useRef(0)
   const hostResyncTimer = useRef(0)
+  const resyncHistoryRef = useRef([])
 
   const setPhaseSafe = useCallback((value) => { phaseRef.current = value; setPhase(value) }, [])
   const setActiveSafe = useCallback((value) => { activeRef.current = value; setActive(value) }, [])
@@ -146,6 +151,7 @@ export function useFlashSync({ game }) {
     lastAgreedRef.current = -1
     replayTickRef.current = -1
     historyRef.current = []
+    resyncHistoryRef.current = []
     setSelfIdState('')
     setRequests([])
     setReadyList([])
@@ -233,6 +239,15 @@ export function useFlashSync({ game }) {
 
   const beginReplay = useCallback((resumeTick, round) => {
     if (!activeRef.current) return
+    const now = Date.now()
+    const recent = resyncHistoryRef.current.filter((at) => now - at < RESYNC_WINDOW_MS)
+    recent.push(now)
+    resyncHistoryRef.current = recent
+    // A repeated divergence is a deterministic-sync failure, not something to paper over in an endless reload loop.
+    if (recent.length > MAX_RESYNCS_PER_WINDOW) {
+      failSession('画面一直无法同步，请重新联机')
+      return
+    }
     clearSyncTimers()
     resyncingRef.current = true
     replayingRef.current = true
@@ -302,13 +317,24 @@ export function useFlashSync({ game }) {
     const tickMs = 1000 / fps
     ;(async () => {
       let nextAt = performance.now()
+      let waitingTick = -1
+      let waitingSince = 0
       while (loopRef.current.running && loopRef.current.token === token) {
         if (resyncingRef.current) break
         const activeBuffer = bufferRef.current
         if (!activeBuffer) break
         const tick = nextTickRef.current
         const merged = activeBuffer.eventsAt(tick)
-        if (!merged) { await sleep(2); continue }
+        if (!merged) {
+          if (waitingTick !== tick) { waitingTick = tick; waitingSince = performance.now() }
+          if (performance.now() - waitingSince > MISSING_INPUT_TIMEOUT_MS) {
+            triggerDesync(tick, true)
+            break
+          }
+          await sleep(8)
+          continue
+        }
+        waitingTick = -1
         const orderedIds = Object.keys(merged).sort()
         for (const id of orderedIds) {
           for (const event of merged[id] || []) applyEvent(event)
@@ -343,11 +369,13 @@ export function useFlashSync({ game }) {
         }
         const now = performance.now()
         nextAt += tickMs
-        if (nextAt < now - 100) nextAt = now
-        if (nextAt > now) await sleep(nextAt - now)
+        if (nextAt < now - 100) nextAt = now + tickMs
+        // Always yield between ticks: if a slow SWF step exceeds the tick budget, spinning without an await
+        // blocks input and paint for up to 100ms at a time, which is what made rooms feel frozen.
+        await sleep(Math.max(0, nextAt - performance.now()))
       }
     })()
-  }, [applyEvent, checkHash, failSession, send])
+  }, [applyEvent, checkHash, failSession, send, triggerDesync])
 
   const startLoop = useCallback(() => {
     const localId = selfId.current
@@ -365,6 +393,7 @@ export function useFlashSync({ game }) {
     nextTickRef.current = 0
     pendingEventsRef.current = []
     historyRef.current = []
+    resyncHistoryRef.current = []
     lastAgreedRef.current = -1
     roundRef.current = 0
     const token = ++loopRef.current.token
@@ -455,12 +484,17 @@ export function useFlashSync({ game }) {
       return
     }
     try {
+      let sliceStart = performance.now()
       for (let tick = 0; tick <= resumeTick; tick += 1) {
         if (token !== replayTokenRef.current || !activeRef.current) return
         const events = historyRef.current[tick] || []
         for (const event of events) applyEvent(event)
         api.xiaochaoStep(1)
-        if (tick % 60 === 59) await sleep(0)
+        // Time-slice the replay so a long recovery does not lock the page while it catches up.
+        if (performance.now() - sliceStart >= REPLAY_SLICE_MS) {
+          await sleep(0)
+          sliceStart = performance.now()
+        }
       }
       if (token !== replayTokenRef.current || !activeRef.current) return
       const startTick = resumeTick + 1
