@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>经典主机</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05080d; overflow: hidden; }
+  #game { width: 100%; height: 100%; }
+  #game .ejs_parent { width: 100% !important; height: 100% !important; outline: none !important; }
+  #game canvas { image-rendering: pixelated; }
+  /* The app owns the toolbar, on-screen gamepad, saving and sharing; EmulatorJS's own controls must not cover the game
+     or compete with our input/save panels. */
+  #game .ejs_menu_bar,
+  #game .ejs_virtualGamepad_parent,
+  #game .ejs_virtualGamepad_open,
+  #game .ejs_context_menu,
+  #game .ejs_popup_container { display: none !important; }
+</style>
+</head>
+<body>
+<div id="game" aria-label="经典主机游戏"></div>
+<script>
+  var params = new URLSearchParams(location.search)
+  var game = params.get('game') || ''
+  var key = params.get('key') || game
+  var rom = params.get('rom') || ''
+  var system = (params.get('system') || (/\.(gb|gbc|gba)$/i.test(game) ? 'gba' : 'nes')).toLowerCase()
+  var syncMode = params.get('sync') === '1'
+  if (syncMode) {
+    // Frame-sync owns every core step. The staged core bundle skips its own safeSetTimeout callbacks in this mode, so
+    // EmulatorJS' normal timers (startup checks, UI) keep working while the core stays paused.
+    window.__XIAOCHAO_MANUAL_LOOP__ = true
+  }
+  var source = 'xiaochao-libretro'
+  var app = 'xiaochao-app'
+  var poll = 0
+  var statePoll = 0
+  var restoreComplete = false
+  var lastSyncMasks = [0, 0]
+  function post(type, payload) {
+    if ((type === 'sram' || type === 'state') && payload) {
+      var timeKey = 'xiaochao.libretro.at.' + type + '.' + key
+      var previousTime = null
+      try {
+        previousTime = localStorage.getItem(timeKey)
+        localStorage.setItem(timeKey, String(Date.now()))
+        localStorage.setItem('xiaochao.libretro.' + type + '.' + key, payload)
+        if (type === 'state') localStorage.removeItem('xiaochao.libretro.at.prefer-sram.' + key)
+      } catch (error) {
+        try { if (previousTime === null) localStorage.removeItem(timeKey); else localStorage.setItem(timeKey, previousTime) } catch (_) {}
+        console.warn('save storage failed', error)
+        payload = null
+      }
+    }
+    window.parent.postMessage({ source: source, type: type, payload: payload }, '*')
+  }
+  function bytesToBase64(bytes) {
+    var text = ''
+    for (var i = 0; i < bytes.length; i += 1) text += String.fromCharCode(bytes[i])
+    return btoa(text)
+  }
+  function base64ToBytes(value) {
+    var text = atob(value)
+    var bytes = new Uint8Array(text.length)
+    for (var i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i)
+    return bytes
+  }
+  function applySyncInputs(masks) {
+    var machine = manager()
+    if (!machine || !machine.simulateInput) return
+    var next = [Number(masks && masks[0]) & 0xffff || 0, Number(masks && masks[1]) & 0xffff || 0]
+    for (var port = 0; port < 2; port += 1) {
+      var changed = (lastSyncMasks[port] ^ next[port]) & 0xffff
+      if (!changed) continue
+      for (var i = 0; i < 12; i += 1) {
+        if (changed & (1 << i)) machine.simulateInput(port, i, (next[port] & (1 << i)) ? 1 : 0)
+      }
+      lastSyncMasks[port] = next[port]
+    }
+  }
+  function stateDigest(bytes) {
+    var h1 = 0x811c9dc5, h2 = 0x9e3779b9
+    for (var i = 0; i < bytes.length; i += 1) {
+      h1 ^= bytes[i]; h1 = Math.imul(h1, 0x01000193)
+      h2 ^= bytes[i]; h2 = Math.imul(h2, 0x85ebca6b)
+    }
+    var a = (h1 >>> 0).toString(16).padStart(8, '0')
+    var b = (h2 >>> 0).toString(16).padStart(8, '0')
+    return a + b
+  }
+  function manager() { return window.EJS_emulator && window.EJS_emulator.gameManager }
+  function restore(payload) {
+    var machine = manager()
+    if (!machine) return
+    try {
+      if (payload && payload.sram && machine.getSaveFilePath) {
+        machine.FS.writeFile(machine.getSaveFilePath(), base64ToBytes(payload.sram))
+        machine.loadSaveFiles()
+      }
+      if (payload && payload.state && machine.loadState) {
+        try { machine.loadState(base64ToBytes(payload.state)) } catch (error) { console.warn('state restore failed', error) }
+      }
+    } catch (error) { console.warn('save restore failed', error) }
+  }
+  function sendSave() {
+    if (!restoreComplete) return
+    if (syncMode && !window.__XIAOCHAO_SYNC_SAVE_ALLOWED__) return
+    var machine = manager()
+    if (!machine) return
+    try {
+      machine.saveSaveFiles && machine.saveSaveFiles()
+      var sram = machine.getSaveFile(false)
+      if (sram && sram.length) post('sram', bytesToBase64(sram))
+    } catch (error) { /* the core may still be booting */ }
+  }
+  function sendState() {
+    if (!restoreComplete) return
+    if (syncMode && !window.__XIAOCHAO_SYNC_SAVE_ALLOWED__) return
+    var machine = manager()
+    if (!machine || !machine.getState) return
+    try {
+      var next = bytesToBase64(machine.getState())
+      if (localStorage.getItem('xiaochao.libretro.at.prefer-sram.' + key)) {
+        var old = localStorage.getItem('xiaochao.libretro.state.' + key)
+        if (old) {
+          var stamp = Date.now(), archiveKey = 'xiaochao.libretro.archive.' + stamp + '.' + key, n = 0
+          while (localStorage.getItem(archiveKey)) archiveKey = 'xiaochao.libretro.archive.' + stamp + '.' + (++n) + '.' + key
+          localStorage.setItem(archiveKey, JSON.stringify({ file: key, value: old, at: Number(localStorage.getItem('xiaochao.libretro.at.state.' + key) || localStorage.getItem('xiaochao.libretro.at.' + key)) || 0 }))
+        }
+      }
+      post('state', next)
+    } catch (error) { window.parent.postMessage({ source: source, type: 'state', payload: null }, '*') }
+  }
+  function syncError(id, message) {
+    window.parent.postMessage({ source: source, type: 'sync', payload: { kind: 'error', id: id, message: String(message || 'sync error') } }, '*')
+  }
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent || !event.data || event.data.source !== app) return
+    var data = event.data
+    if (data.type === 'save-data') {
+      if (syncMode) { restoreComplete = true; return }
+      restore(data.payload || null); restoreComplete = true
+    }
+    if (data.type === 'save-now') { sendSave(); sendState() }
+    if (data.type === 'sync-step') {
+      try {
+        applySyncInputs(data.inputs)
+        var hook = window.EJS_emulator && window.EJS_emulator.Module && window.EJS_emulator.Module.__xiaochao
+        var stepped = !!(hook && hook.step && hook.step())
+        var machine = manager()
+        window.parent.postMessage({ source: source, type: 'sync', payload: {
+          kind: 'stepped', id: data.id, tick: data.tick, ok: stepped,
+          frame: machine && machine.getFrameNum ? machine.getFrameNum() : null,
+        } }, '*')
+      } catch (error) { syncError(data.id, error && error.message || error) }
+      return
+    }
+    if (data.type === 'sync-hash') {
+      try {
+        var machine = manager()
+        if (!machine || !machine.getState) throw new Error('core is not ready')
+        var bytes = machine.getState()
+        window.parent.postMessage({ source: source, type: 'sync', payload: {
+          kind: 'hash', id: data.id, tick: data.tick, hash: stateDigest(bytes), length: bytes.length,
+        } }, '*')
+      } catch (error) { syncError(data.id, error && error.message || error) }
+      return
+    }
+    if (data.type === 'sync-replay') {
+      try {
+        var hook = window.EJS_emulator && window.EJS_emulator.Module && window.EJS_emulator.Module.__xiaochao
+        if (!hook || !hook.step) throw new Error('core is not ready')
+        var frames = Array.isArray(data.masks) ? data.masks : []
+        if (frames.length > 4000) throw new Error('replay chunk too large')
+        for (var frameIndex = 0; frameIndex < frames.length; frameIndex += 1) {
+          applySyncInputs(frames[frameIndex])
+          if (!hook.step()) throw new Error('core did not advance')
+        }
+        var machine = manager()
+        window.parent.postMessage({ source: source, type: 'sync', payload: {
+          kind: 'replayed', id: data.id, count: frames.length,
+          frame: machine && machine.getFrameNum ? machine.getFrameNum() : null,
+        } }, '*')
+      } catch (error) { syncError(data.id, error && error.message || error) }
+      return
+    }
+  })
+  window.addEventListener('pagehide', function () { sendSave(); sendState() })
+  window.EJS_player = '#game'
+  window.EJS_core = /^(gb|gbc|gba)$/i.test(system) ? 'mgba' : 'nes'
+  // Our keyboard scheme, keypad and save bridge replace EmulatorJS's own controls, menu bar and save buttons.
+  window.EJS_Buttons = {}
+  ;['playPause', 'play', 'pause', 'restart', 'mute', 'unmute', 'settings', 'fullscreen', 'enterFullscreen', 'exitFullscreen',
+    'saveState', 'loadState', 'screenRecord', 'gamepad', 'cheat', 'volumeSlider', 'saveSavFiles', 'loadSavFiles', 'quickSave',
+    'quickLoad', 'screenshot', 'cacheManager', 'exitEmulation', 'netplay', 'diskButton'].forEach(function (name) { window.EJS_Buttons[name] = false })
+  window.EJS_defaultControls = { 0: {}, 1: {}, 2: {}, 3: {} }
+  window.EJS_defaultOptions = Object.assign({}, window.EJS_defaultOptions || {}, { 'virtual-gamepad': 'disabled', 'menu-bar-button': 'hidden' })
+  // EmulatorJS persists its controls/settings under `ejs-…-settings` and lets those stored values override the empty
+  // defaults above. Our app owns every input, so its own setting store must stay off.
+  window.EJS_disableLocalStorage = true
+  if (rom && /^(blob:|\/)/.test(rom)) {
+    window.EJS_gameUrl = rom
+  } else if (/^[\w.-]+\.(nes|fds|unf|gb|gbc|gba)$/i.test(game) && !game.includes('..')) {
+    window.EJS_gameUrl = '/libretro-games/' + encodeURIComponent(game)
+  }
+  window.EJS_pathtodata = '/emulatorjs/data/'
+  window.EJS_startOnLoaded = true
+  window.EJS_language = 'zh-CN'
+  window.EJS_onGameStart = function () {
+    if (syncMode) restoreComplete = true
+    post('ready')
+    if (!syncMode) {
+      if (!poll) poll = setInterval(sendSave, 1000)
+      if (!statePoll) statePoll = setInterval(sendState, 5000)
+    }
+    // Give the core a moment after start before writing a restored save file/state.
+    window.setTimeout(function () { post('started') }, 300)
+  }
+</script>
+<script src="/emulatorjs/data/loader.js"></script>
+</body>
+</html>

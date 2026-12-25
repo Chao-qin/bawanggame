@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Picker, Tabs } from 'antd-mobile'
+import { useNativeBack } from '../native-back.js'
 import { RuntimeSheet } from './RuntimeSheet.jsx'
 import { DisplaySettingsFields } from './KeypadSettingsFields.jsx'
 import { InputMappingPanel } from './InputMappingPanel.jsx'
@@ -14,6 +15,7 @@ function EmulatorSettings({ active, ready, onClose, getContainer }) {
   const closeRef = useRef(onClose)
   const [picking, setPicking] = useState(null)
   closeRef.current = onClose
+  useNativeBack(active && Boolean(picking), () => setPicking(null), { escape: true })
   useEffect(() => {
     if (!active) return undefined
     // panel.js is the simulator's own vanilla settings panel; this hands its dropdowns to antd-mobile.
@@ -54,12 +56,16 @@ function EmulatorSettings({ active, ready, onClose, getContainer }) {
  *  (useScreenPlace); `onAdjustScreen` closes the sheet for 「调整画面」. */
 export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getContainer, family, runtime, game, emulatorReady, screen, onAdjustScreen }) {
   const session = useContext(SchemeContext)
+  // A tab remembered from another game type (the emulator tab of a Java game, opened now over Flash) is not in this
+  // sheet; without a fallback the sheet would open with no active tab and no content.
+  const available = [family && 'mapping', family && runtime !== 'libretro' && 'display', runtime === 'j2me' && 'emulator', game && 'saves'].filter(Boolean)
+  const active = available.includes(tab) ? tab : available[0]
   return <RuntimeSheet visible={visible && !session?.capture} onClose={onClose} title="设置" getContainer={getContainer} forceRender>
-    <Tabs className="runtimeSettingsTabs" activeKey={tab} onChange={onTabChange}>
+    <Tabs className="runtimeSettingsTabs" activeKey={active} onChange={onTabChange}>
       {family && <Tabs.Tab key="mapping" title="操作方案">
-        {session && <InputMappingPanel container={getContainer} active={visible && tab === 'mapping'} />}
+        {session && <InputMappingPanel container={getContainer} active={visible && active === 'mapping'} />}
       </Tabs.Tab>}
-      {family && <Tabs.Tab key="display" title="画面">
+      {family && runtime !== 'libretro' && <Tabs.Tab key="display" title="画面">
         <ScreenPlaceFields family={family} screen={screen} onAdjust={onAdjustScreen} getContainer={getContainer} />
         <section className="runtimeSheetSection">
           <h3>方向和缩放</h3>
@@ -67,7 +73,7 @@ export function RuntimeSettingsSheet({ visible, tab, onTabChange, onClose, getCo
         </section>
       </Tabs.Tab>}
       {runtime === 'j2me' && <Tabs.Tab key="emulator" title="模拟器">
-        <EmulatorSettings active={visible && tab === 'emulator'} ready={emulatorReady} onClose={onClose} getContainer={getContainer} />
+        <EmulatorSettings active={visible && active === 'emulator'} ready={emulatorReady} onClose={onClose} getContainer={getContainer} />
       </Tabs.Tab>}
       {game && <Tabs.Tab key="saves" title="存档">
         <EmulatorSavesPanel runtime={runtime} game={game} onClose={onClose} />

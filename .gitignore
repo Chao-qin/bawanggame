@@ -10,6 +10,7 @@ site-deploy/
 coverage/
 .vite/
 .turbo/
+apps/relay/relay
 
 # Local game binaries and generated phone data
 games/jar/*.jar

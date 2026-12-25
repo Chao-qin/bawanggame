@@ -55,6 +55,9 @@ test('only a keypad that can float is placed floating', () => {
   assert.equal(effectivePlacement({ style: 'tkl', placement: 'floating' }), 'floating')
   assert.equal(effectivePlacement({ style: 'gamepad-6', placement: 'auto' }, 'flash'), 'floating', 'auto floats the two-thumb gamepads')
   assert.equal(effectivePlacement({ style: 'gamepad-4', placement: 'auto' }, 'flash'), 'floating')
+  for (const style of ['retro-nes', 'retro-gb', 'retro-gba', 'retro-six']) {
+    assert.equal(effectivePlacement({ style, placement: 'auto' }, 'libretro'), 'floating', `${style} floats in auto placement`)
+  }
   assert.equal(effectivePlacement({ style: 'gamepad', placement: 'auto' }, 'flash'), 'docked', 'the original gamepad keeps its docked default')
   assert.equal(effectivePlacement({ style: 't9', placement: 'auto' }), 'docked', 'auto docks other keypads')
   assert.equal(effectivePlacement({ style: 'gamepad-6', placement: 'docked' }, 'flash'), 'docked', 'an explicit choice wins')

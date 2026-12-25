@@ -1,0 +1,279 @@
+.circlePage {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+}
+.circleHead h1 { margin: 0; font-size: 26px; font-weight: 850; letter-spacing: -.03em; }
+.circleHead p { margin: 4px 0 0; max-width: 60ch; color: var(--ui-muted); font-size: 12.5px; line-height: 1.6; }
+
+.circleLayout { display: grid; gap: 16px; align-items: start; }
+.circleMain { display: grid; gap: 12px; min-width: 0; }
+.circleSide { display: none; gap: 12px; }
+.circleSideCard {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+}
+.circleSideCard h2 { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .02em; }
+.circleSideGame {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.circleSideGame img,
+.circleSideGame > span:first-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--ui-raised);
+  font-weight: 800;
+}
+.circleSideGame > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.circleSideGame b { overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.circleSideGame small { color: var(--ui-muted); font-size: 10.5px; }
+.circleRules { display: grid; gap: 6px; margin: 0; padding-left: 16px; color: var(--ui-muted); font-size: 12px; line-height: 1.6; }
+.circleRules li::marker { color: var(--ui-accent); }
+
+@media (min-width: 1024px) {
+  .circleLayout { grid-template-columns: minmax(0, 1fr) 260px; }
+  .circleSide { display: grid; position: sticky; top: 8px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .circleSideGame:hover { background: var(--ui-raised); }
+}
+
+/* Composer: the identity is visible, the post action is one primary button. */
+.circleComposer {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background: var(--ui-surface);
+}
+.circleComposerTop { display: flex; align-items: center; gap: 10px; }
+.circleComposerTop b { font-size: 13px; font-weight: 750; }
+.circleComposerTop small { display: block; margin-top: 1px; color: var(--ui-muted); font-size: 11px; }
+.circleComposer textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 68px;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.circleComposer textarea::placeholder { color: var(--ui-muted); }
+.circleComposer textarea:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+.circleComposerFoot { display: flex; align-items: center; gap: 8px; }
+.circleComposerFoot .selectAnchor { max-width: 190px; }
+.circleCount { margin-left: auto; color: var(--ui-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+
+.circleFeed { display: grid; gap: 10px; }
+.circlePost {
+  display: grid;
+  gap: 9px;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+}
+.circlePostHead { display: flex; align-items: center; gap: 10px; }
+.circlePostWho { display: grid; gap: 1px; min-width: 0; }
+.circlePostWho b { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 750; }
+.circlePostWho em {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 10px;
+  font-style: normal;
+}
+.circlePostWho small { color: var(--ui-muted); font-size: 11px; }
+.circleDelete {
+  margin-left: auto;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.circleDelete:active { background: var(--ui-raised); color: var(--ui-danger); }
+.circlePostText {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.circleGame {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 210px;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-raised);
+  text-align: left;
+}
+.circleGame img,
+.circleGameFallback {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: 16px;
+  font-weight: 800;
+}
+.circleGame > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.circleGame b { overflow: hidden; font-size: 12.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.circleGame small { color: var(--ui-muted); font-size: 10.5px; }
+
+.circlePostFoot { display: flex; gap: 6px; margin-top: 2px; }
+.circleAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard);
+}
+.circleAction.isOn { background: var(--ui-accent-soft); color: var(--ui-accent); }
+.circleAction:active { background: var(--ui-border); }
+
+.circleComments {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-border);
+}
+.circleComment { display: flex; gap: 8px; }
+.circleComment b { font-size: 12px; font-weight: 700; }
+.circleComment small { display: block; margin-top: 1px; color: var(--ui-muted); font-size: 10.5px; }
+.circleComment p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.circleCommentBox { display: flex; gap: 6px; }
+.circleCommentBox input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: 12.5px;
+}
+.circleCommentBox input:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
+
+/* Give the community a calmer editorial rhythm and a clear place to start. */
+.circlePage { gap: 22px; max-width: 1440px; }
+.circleHead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 112px;
+  padding: 24px 28px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 18%, var(--ui-border));
+  border-radius: 24px;
+  background: linear-gradient(112deg, color-mix(in srgb, var(--ui-accent) 9%, var(--ui-surface)), var(--ui-surface) 62%);
+}
+.circleHead::after {
+  position: absolute;
+  top: -74px;
+  right: 5%;
+  width: 220px;
+  height: 220px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 17%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 24px color-mix(in srgb, var(--ui-accent) 4%, transparent), 0 0 0 48px color-mix(in srgb, var(--ui-accent) 3%, transparent);
+  content: '';
+  pointer-events: none;
+}
+.circleHead > div { position: relative; z-index: 1; }
+.circleHead h1 { font-size: clamp(24px, 2.2vw, 32px); }
+.circleHead p { margin-top: 7px; font-size: 14px; }
+.circleLayout { gap: 20px; }
+.circleMain { gap: 16px; }
+.circleComposer, .circlePost, .circleSideCard {
+  border-color: color-mix(in srgb, var(--ui-border) 78%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--ui-text) 4%, transparent);
+}
+.circleComposer { gap: 12px; padding: 18px; border-radius: 22px; }
+.circleComposerTop { gap: 12px; }
+.circleComposerTop b, .circlePostWho b { font-size: 14px; }
+.circleComposer textarea { min-height: 92px; resize: vertical; border-radius: 16px; }
+.circleComposer textarea:focus-visible { outline-offset: 2px; }
+.circleComposerFoot { gap: 12px; }
+.circleFeed { gap: 14px; }
+.circlePost { gap: 12px; padding: 18px 20px; border-radius: 20px; }
+.circlePostText { font-size: 14px; line-height: 1.75; }
+.circleSide { gap: 16px; }
+.circleSideCard { gap: 12px; padding: 18px; border-radius: 20px; }
+.circleSideCard h2 { padding-bottom: 9px; border-bottom: 1px solid var(--ui-border); font-size: 14px; }
+.circleSideGame { gap: 12px; padding: 8px; }
+.circleSideGame img, .circleSideGame > span:first-child { width: 44px; height: 44px; border-radius: 13px; }
+.circleSideGame b { font-size: 13px; }
+.circleSideGame small { font-size: 11px; }
+.circleRules { gap: 9px; padding-left: 18px; font-size: 12.5px; }
+
+@media (max-width: 640px) {
+  .circlePage { gap: 14px; }
+  .circleHead { min-height: auto; padding: 18px; border-radius: 18px; }
+  .circleHead p { font-size: 12px; }
+  .circleComposer { padding: 14px; border-radius: 18px; }
+  .circleComposerFoot { flex-wrap: wrap; }
+  .circleComposerFoot .selectAnchor { max-width: min(190px, 55vw); }
+  .circlePost { padding: 14px; border-radius: 16px; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .circleAction:hover { color: var(--ui-text); background: var(--ui-raised); border-color: var(--ui-border); }
+  .circleAction.isOn:hover { color: var(--ui-accent); background: var(--ui-accent-soft); border-color: transparent; }
+  .circleDelete:hover { color: var(--ui-danger); }
+  .circleGame:hover { border-color: color-mix(in srgb, var(--ui-accent) 30%, var(--ui-border)); }
+}

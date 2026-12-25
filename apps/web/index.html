@@ -13,44 +13,48 @@
     <!-- 首次绘制前定下主题，避免先闪出另一种配色；规则和颜色与 src/theme.js、mobile-ui.css 的 --ui-background 一致（theme.test.js 校验）。 -->
     <script>
       (function () {
-        var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d' }
-        var theme, glass
+        var colors = { dark: '#0b1220', light: '#f6f1e6', retro: '#1a120d', amoled: '#000000', contrast: '#000000' }
+        var theme, glass, density, motion
         try { theme = window.localStorage.getItem('xiaochao.theme.v1') } catch (_) {}
         try { glass = window.localStorage.getItem('xiaochao.glass.v1') } catch (_) {}
+        try { density = window.localStorage.getItem('xiaochao.density.v1') } catch (_) {}
+        try { motion = window.localStorage.getItem('xiaochao.motion.v1') } catch (_) {}
         try { theme = theme || window.parent.__XIAOCHAO_THEME__ } catch (_) {}
         try { glass = glass || window.parent.__XIAOCHAO_GLASS__ } catch (_) {}
         if (!Object.prototype.hasOwnProperty.call(colors, theme)) {
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         }
-        if (glass !== 'on' && glass !== 'off') glass = 'on'
+        if (theme === 'contrast') glass = 'off'
+        else if (glass !== 'on' && glass !== 'off') glass = 'on'
         document.documentElement.dataset.appTheme = theme
         document.documentElement.dataset.glass = glass
+        document.documentElement.dataset.density = density === 'compact' ? 'compact' : 'comfortable'
+        document.documentElement.dataset.motion = motion === 'reduce' ? 'reduce' : 'standard'
         document.querySelector('meta[name="theme-color"]').setAttribute('content', colors[theme])
       })()
     </script>
-    <!-- 手势缩放兜底：iOS Safari/PWA 忽略 viewport 的 user-scalable，用 gesture* 事件拦双指捏合；
-         粗指针设备上再拦双击放大（桌面 fine pointer 不拦，双击选词等行为保留）。运行时 iframe 也加载本页，同样生效。 -->
+    <!-- 手势缩放兜底：viewport 的 user-scalable 在 iOS Safari/PWA 和桌面浏览器里都不可靠，所以三条路都堵上：
+         1. gesture*（iOS 的双指捏合，GestureEvent 没有 touches，事件本身就是捏合）；
+         2. 触控板双指捏合在桌面浏览器里表现为 ctrl + wheel，拦 wheel 本身（viewport 管不到）；
+         3. 双击放大：只在可编辑控件上放行（本站正文本来就不允许选字）。运行时 iframe 也加载本页，同样生效。 -->
     <script>
       (function () {
-        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches
         function editable(node) {
           var el = node && node.nodeType === 1 ? node : node && node.parentElement
           return !!el && (el.isContentEditable || (el.matches && el.matches('input, textarea, select')))
         }
         function blockGesture(event) {
-          // Safari's GestureEvent has no `touches`; a gesture* event IS a pinch, so block unconditionally.
           event.preventDefault()
         }
         document.addEventListener('gesturestart', blockGesture, { passive: false, capture: true })
         document.addEventListener('gesturechange', blockGesture, { passive: false, capture: true })
-        document.addEventListener('gestureend', function (event) {
-          event.preventDefault()
+        document.addEventListener('gestureend', blockGesture, { passive: false, capture: true })
+        document.addEventListener('wheel', function (event) {
+          if (event.ctrlKey) event.preventDefault()
         }, { passive: false, capture: true })
-        if (coarse) {
-          document.addEventListener('dblclick', function (event) {
-            if (!editable(event.target)) event.preventDefault()
-          }, { passive: false, capture: true })
-        }
+        document.addEventListener('dblclick', function (event) {
+          if (!editable(event.target)) event.preventDefault()
+        }, { passive: false, capture: true })
       })()
     </script>
     <meta name="mobile-web-app-capable" content="yes" />

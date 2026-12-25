@@ -100,8 +100,8 @@ async function inspectUiViewport(label, width, height) {
       return {left:r.left, top:r.top, right:r.right, bottom:r.bottom, width:r.width, height:r.height}
     }
     const overlap = (a,b) => !!a && !!b && a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1
-    const nav = document.querySelector('.tabs')
-    const navItems = [...document.querySelectorAll('.tabs .tab')]
+    const nav = document.querySelector('.bplusPlatforms')
+    const navItems = [...document.querySelectorAll('.bplusPlatforms button')]
     const shell = document.querySelector('.appShell')
     const main = document.querySelector('.main')
     // The tab on screen: the ones opened before stay mounted, hidden.
@@ -183,7 +183,7 @@ async function checkFixedShell(width, height) {
     const main = document.querySelector('.main')
     return {
       headerTop: document.querySelector('.brand').getBoundingClientRect().top,
-      tabsBottom: document.querySelector('.tabs').getBoundingClientRect().bottom,
+      tabsBottom: document.querySelector('.bplusPlatforms').getBoundingClientRect().bottom,
       document: document.scrollingElement.scrollTop,
       toEnd: main.scrollHeight - main.clientHeight - main.scrollTop, main: main.scrollTop,
     }
@@ -308,16 +308,16 @@ try {
   await evaluate(`(() => { ${runtimeStateObserver} })()`)
   await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false })
   // Wait for the app itself, not a fixed delay: a slow first load used to read an empty page.
-  await waitFor("document.querySelectorAll('.tab').length === 5", 'library tabs', 150)
+  await waitFor("document.querySelectorAll('.bplusPlatforms button').length === 7", 'library tabs', 150)
 
   const library = await evaluate(`(() => ({
     title: document.title,
-    tabs: [...document.querySelectorAll('.tab')].map((node) => node.textContent.trim()),
+    tabs: [...document.querySelectorAll('.bplusPlatforms button')].map((node) => node.textContent.trim()),
     cards: [...document.querySelectorAll('.card')].map((node) => node.querySelector('.cardName')?.textContent.trim() || ''),
-    hasUpload: !!document.querySelector('.upload'),
+    hasUpload: [...document.querySelectorAll('button, label')].some((node) => node.textContent.trim() === '添加'),
   }))()`)
   console.log('Library:', JSON.stringify(library))
-  requireCheck(JSON.stringify(library.tabs) === JSON.stringify(['Java 游戏', '冒泡游戏', 'Flash 游戏', 'Flash 商城', 'Java 商城']), 'library tabs missing')
+  requireCheck(JSON.stringify(library.tabs) === JSON.stringify(['Java 游戏', '冒泡游戏', 'Flash 游戏', 'HTML5 游戏', '经典主机', 'Flash 商城', 'Java 商城']), 'library tabs missing')
   requireCheck(library.hasUpload, 'JAR import missing')
   for (const [width, height] of [[390, 844], [1280, 800]]) await checkFixedShell(width, height)
   await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false })
@@ -412,16 +412,16 @@ try {
   await send('Emulation.clearDeviceMetricsOverride')
 
   await evaluate("window.location.hash = '#/library/j2me'; true")
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('Java 游戏')", 'library after keyboard test')
+  await waitFor("document.querySelector('.bplusPlatforms button[aria-current=page]')?.textContent.includes('Java 游戏')", 'library after keyboard test')
   await evaluate('history.back(); true')
   await waitFor("document.querySelector('.keyboardCanvas[data-layout-id=\"full-size\"]')", 'browser back to keyboard test')
   await evaluate("window.location.hash = '#/unknown'; true")
   await sleep(250)
   await waitFor("!document.querySelector('.keyboardCanvas') && document.querySelector('.appShell')?.hidden === false", 'unknown hash library fallback')
-  requireCheck(await evaluate("!!document.querySelector('.tab[aria-current=page]')"), 'unknown hash did not render the library fallback')
+  requireCheck(await evaluate("!!document.querySelector('.bplusPlatforms button[aria-current=page]')"), 'unknown hash did not render the library fallback')
   await navigate('#/library/flash', 500)
   await send('Page.reload')
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('Flash 游戏')", 'fresh Flash library route')
+  await waitFor("document.querySelector('.bplusPlatforms button[aria-current=page]')?.textContent.includes('Flash 游戏')", 'fresh Flash library route')
   await sleep(250)
   await waitFor("document.querySelector('.card .cardName')", 'Flash library card')
   const openedFlashOptions = await evaluate(`(() => {
@@ -448,7 +448,7 @@ try {
   await waitFor("!!document.querySelector('.playerStage')", 'direct sample Flash play route')
   requireCheck(await evaluate("location.hash.includes('/play/flash/sample-game.swf')"), 'direct play route was not preserved')
   await navigate('#/library/flash', 500)
-  await waitFor("document.querySelector('.tab[aria-current=page]')?.textContent.includes('Flash 游戏') && !document.querySelector('.playerStage')", 'library after direct play route')
+  await waitFor("document.querySelector('.bplusPlatforms button[aria-current=page]')?.textContent.includes('Flash 游戏') && !document.querySelector('.playerStage')", 'library after direct play route')
   await navigate('#/library/not-a-tab', 500)
   await waitFor("location.hash === '#/library/j2me'", 'invalid library tab normalization')
 
@@ -474,8 +474,8 @@ try {
   await navigate('#/library/j2me', 350)
 
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true })
-  requireCheck(await evaluate(`[...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar > button')].length === 2 &&
-    [...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar > button')].every((button) => {
+  requireCheck(await evaluate(`[...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar .adm-button')].length >= 2 &&
+    [...document.querySelectorAll('.pane:not([hidden]) .libraryToolbar .adm-button')].every((button) => {
       const range = document.createRange()
       range.selectNodeContents(button)
       const label = range.getBoundingClientRect()
@@ -484,14 +484,14 @@ try {
         Math.abs(label.top + label.height / 2 - box.top - box.height / 2) < 2
     })`), 'Java toolbar button labels are off-center')
   const mobileNav = await evaluate(`(() => {
-    const nav = document.querySelector('.tabs')
+    const nav = document.querySelector('.bplusPlatforms')
     return { bottom: nav.getBoundingClientRect().bottom, height: innerHeight, active: nav.querySelector('[aria-current="page"]')?.innerText, overflow: document.documentElement.scrollWidth > innerWidth }
   })()`)
   requireCheck(!mobileNav.overflow && Math.abs(mobileNav.bottom - mobileNav.height) < 2 && mobileNav.active === 'Java 游戏', 'mobile navigation overflows or lost its active state')
   // Tabs replace the history entry (App.jsx switchTab): a back gesture leaves the lobby instead of walking back through
   // every tab visited.
   const historyBeforeTab = await evaluate("({ length: history.length, idx: history.state?.idx })")
-  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent === 'Flash 游戏').click()`)
+  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find(node => node.textContent === 'Flash 游戏').click()`)
   requireCheck(await evaluate("location.hash === '#/library/flash'"), 'mobile tab did not update route')
   requireCheck(await evaluate(`history.length === ${historyBeforeTab.length} && history.state?.idx === ${JSON.stringify(historyBeforeTab.idx ?? null)}`), 'switching tabs added a history entry')
   await send('Emulation.clearDeviceMetricsOverride')
@@ -633,7 +633,7 @@ try {
   requireCheck(await evaluate("!!document.querySelector('.exitConfirm')"), 'Flash exit confirmation did not open')
   await evaluate(`document.querySelector('.exitConfirm .optionDanger')?.click(); true`)
   await sleep(500)
-  const flashExit = await evaluate(`(() => ({ hash: window.location.hash, tab: document.querySelector('.tabActive')?.textContent.trim() || '', reloads: window.__XIAOCHAO_RUNTIME_RELOAD_COUNT__ || 0, player: !!document.querySelector('.player') }))()`)
+  const flashExit = await evaluate(`(() => ({ hash: window.location.hash, tab: document.querySelector('.bplusPlatforms button[aria-current="page"]')?.textContent.trim() || '', reloads: window.__XIAOCHAO_RUNTIME_RELOAD_COUNT__ || 0, player: !!document.querySelector('.player') }))()`)
   console.log('Flash exit:', JSON.stringify(flashExit))
   requireCheck(flashExit.hash === '#/library/flash' && flashExit.tab === 'Flash 游戏' && flashExit.reloads === 0 && !flashExit.player, 'Flash exit reloaded or lost the active library tab')
 
@@ -702,7 +702,7 @@ try {
   await waitFor("!!document.querySelector('.exitConfirm')", 'Flash re-entry exit confirmation')
   await evaluate(`document.querySelector('.exitConfirm .optionDanger')?.click(); true`)
   await waitFor("!document.querySelector('.playerStage')", 'Flash re-entry exit')
-  await evaluate(`[...document.querySelectorAll('.tab')].find(node => node.textContent.includes('Flash 商城'))?.click()`)
+  await evaluate(`[...document.querySelectorAll('.bplusPlatforms button')].find(node => node.textContent.includes('Flash 商城'))?.click()`)
   await sleep(3000)
   const flashStore = await evaluate(`(() => ({ images: [...document.querySelectorAll('.flashCover img')].filter((image) => !!image.getAttribute('src')).length, failedImages: [...document.querySelectorAll('.flashCover img')].filter((image) => image.hidden).length }))()`)
   console.log('Flash store:', JSON.stringify(flashStore))
@@ -951,7 +951,7 @@ try {
     await evaluate(`document.querySelector('.exitConfirm .optionDanger')?.click(); true`)
     inRuntimeFrame = false
     await sleep(1500)
-    requireCheck(await evaluate("!!document.querySelector('.tab')"), 'exit did not return to library')
+    requireCheck(await evaluate("!!document.querySelector('.bplusPlatforms button')"), 'exit did not return to library')
     inRuntimeFrame = true
     await navigate(route, 2500)
     const secondEntry = await evaluate(`(() => ({ player: !!document.querySelector('.player'), states: window.__XIAOCHAO_VERIFY_RUNTIME_STATES__ || [] }))()`)

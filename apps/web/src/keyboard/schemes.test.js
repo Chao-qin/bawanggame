@@ -157,9 +157,9 @@ test('hostile stored data is dropped piece by piece', () => {
     id: 'mixed', name: '未命名方案', runtime: 'j2me', game: null, gameName: '', orientation: null,
     triggers: { up: [['KeyJ'], ['KeyA', 'KeyZ']] }, keys: { gamepad: { 'flash-a': 'num0' } }, keypad: { visible: null, style: null }, updatedAt: 0,
   })
-  assert.equal(listSchemes(env).length, 4, 'one scheme and the three built-in ones')
+  assert.equal(listSchemes(env).length, 6, 'one scheme and the five built-in ones')
   for (const junk of ['{', '[]', '7', '{"schemes":{},"active":[]}']) {
-    assert.deepEqual(listSchemes(environment({ [SCHEMES_KEY]: junk })).map((scheme) => scheme.id), ['j2me', 'maopao', 'flash'].map(builtinId))
+    assert.deepEqual(listSchemes(environment({ [SCHEMES_KEY]: junk })).map((scheme) => scheme.id), ['j2me', 'maopao', 'flash', 'libretro', 'html5'].map(builtinId))
   }
 })
 
@@ -338,7 +338,7 @@ test('damaged old storage loses only what is damaged', () => {
 test('a game without keys of its own, also as an empty entry, sends every game\'s', () => {
   const env = environment({ [FLASH_KEYS]: { '*': { a: 'KeyC' }, 'h.swf': null } })
   assert.equal(inFlash(env, 'h.swf')[0].id, builtinId('flash'))
-  assert.deepEqual(listSchemes(env).map(({ id }) => id).sort(), ['j2me', 'maopao', 'flash'].map(builtinId).sort())
+  assert.deepEqual(listSchemes(env).map(({ id }) => id).sort(), ['j2me', 'maopao', 'flash', 'libretro', 'html5'].map(builtinId).sort())
 })
 
 test('the copies of several games can be told apart', () => {
@@ -371,7 +371,7 @@ test('an upgrade past the limit on new schemes keeps every scheme', () => {
     [FLASH_KEYS]: Object.fromEntries(Array.from({ length: 60 }, (_, index) => [`g${index}.swf`, { a: 'KeyC' }])),
   })
   const before = listSchemes(env).length
-  assert.equal(before, 195 + 3 + 60)
+  assert.equal(before, 195 + 5 + 60)
   assert.equal(saveScheme({ ...getScheme('s0', env), name: 'n' }, env).ok, true)
   assert.equal(listSchemes(env).length, before)
   assert.equal(inFlash(env, 'g59.swf')[0].keys.gamepad['flash-a'], 'KeyC')

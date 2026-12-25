@@ -1,12 +1,14 @@
+import { SYSTEMS } from './platform-tabs.js'
 import { useEffect } from 'react'
 import { createHashRouter, Navigate, useLocation, useParams, useRouteError } from 'react-router-dom'
 import { Button } from 'antd-mobile'
 import { BrandMark } from './brand/Brand.jsx'
 import { reportError } from './error-reporting.js'
+import { reloadPage } from './runtime/refresh-guard.js'
 import App, { isRuntimeFrame, RUNTIME_EXIT_MESSAGE, RuntimeFramePage } from './App.jsx'
 import { readText } from './storage.js'
 
-const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'flash-store', 'store'])
+const libraryTabs = new Set(['j2me', 'maopao', 'flash', 'html5', 'libretro', 'fc', ...Object.keys(SYSTEMS)])
 
 function RouteFailure() {
   const error = useRouteError()
@@ -14,7 +16,7 @@ function RouteFailure() {
   // A full load: what failed may be a part of an older version that the server no longer has.
   const open = (hash) => {
     window.location.hash = hash
-    window.location.reload()
+    reloadPage(window)
   }
   // A game's frame is not the app: the app takes it away.
   const leave = () => (isRuntimeFrame() ? window.parent.postMessage(RUNTIME_EXIT_MESSAGE, window.location.origin) : open('#/library'))
@@ -49,8 +51,34 @@ export function createApplicationRouter(runtimeFrame) {
         element: <App />,
         errorElement: <RouteFailure />,
         children: [
+          { path: 'home' },
+          { path: 'search' },
+          { path: 'stats' },
+          { path: 'profile' },
+          { path: 'favorites' },
+          { path: 'achievements' },
+          { path: 'annual' },
+          { path: 'collections' },
+          { path: 'tide' },
+          { path: 'collections/:id' },
+          { path: 'about' },
+          { path: 'privacy' },
+          { path: 'discover' },
           { path: 'library/:tab?' },
           { path: 'play/:kind/*' },
+          { path: 'saves' },
+          { path: 'saves/:platform/:gameKey/:slot?' },
+          { path: 'settings' },
+          { path: 'me' },
+          { path: 'device' },
+          { path: 'backup' },
+          { path: 'game/:kind/*' },
+          { path: 'games/:platform/:gameKey' },
+          { path: 'notices' },
+          { path: 'downloads' },
+          { path: 'netplay' },
+          { path: 'flash-room' },
+          { path: 'frame-room' },
           { path: 'test/keyboard' },
           { path: 'keyboard' },
           { path: 'keyboard/scheme/:scheme' },

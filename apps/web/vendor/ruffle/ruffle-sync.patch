@@ -1,0 +1,1510 @@
+diff --git a/core/src/avm1/activation.rs b/core/src/avm1/activation.rs
+index 9efee66d..0e0e664a 100644
+--- a/core/src/avm1/activation.rs
++++ b/core/src/avm1/activation.rs
+@@ -532,7 +532,7 @@ impl<'a, 'gc> Activation<'a, 'gc> {
+         *self.context.actions_since_timeout_check += 1;
+         if *self.context.actions_since_timeout_check >= 2000 {
+             *self.context.actions_since_timeout_check = 0;
+-            if self.context.update_start.elapsed() >= self.context.max_execution_duration {
++            if self.context.check_execution_timeout(2000) {
+                 return Err(Error::ExecutionTimeout);
+             }
+         }
+@@ -1234,9 +1234,12 @@ impl<'a, 'gc> Activation<'a, 'gc> {
+             *self.context.time_offset += 1;
+         }
+ 
+-        let time = Instant::now()
+-            .duration_since(self.context.start_time)
+-            .as_millis() as u32;
++        let time = match self.context.sync_elapsed_ms {
++            Some(ms) => ms as u32,
++            None => Instant::now()
++                .duration_since(self.context.start_time)
++                .as_millis() as u32,
++        };
+         let result = time.wrapping_add(*self.context.time_offset);
+         self.context.avm1.push(result.into());
+         Ok(FrameControl::Continue)
+diff --git a/core/src/avm2/activation.rs b/core/src/avm2/activation.rs
+index fce8be02..dc5a3210 100644
+--- a/core/src/avm2/activation.rs
++++ b/core/src/avm2/activation.rs
+@@ -912,7 +912,7 @@ impl<'a, 'gc> Activation<'a, 'gc> {
+         *self.context.actions_since_timeout_check += 1;
+         if *self.context.actions_since_timeout_check >= 10000 {
+             *self.context.actions_since_timeout_check = 0;
+-            if self.context.update_start.elapsed() >= self.context.max_execution_duration {
++            if self.context.check_execution_timeout(10000) {
+                 return Err(
+                     "A script in this movie has taken too long to execute and has been terminated."
+                         .into(),
+diff --git a/core/src/avm2/globals/flash/crypto.rs b/core/src/avm2/globals/flash/crypto.rs
+index 39b19844..2e7977a1 100644
+--- a/core/src/avm2/globals/flash/crypto.rs
++++ b/core/src/avm2/globals/flash/crypto.rs
+@@ -28,9 +28,23 @@ pub fn generate_random_bytes<'gc>(
+     let mut ba_write = ba.as_bytearray_mut().unwrap();
+     ba_write.set_length(length as usize);
+ 
+-    let mut rng = SysRng {};
+-
+-    rng.try_fill_bytes(ba_write.bytes_mut()).unwrap();
++    if activation.context.sync_elapsed_ms.is_some() {
++        // Sync rooms must not draw from OS entropy; use a deterministic SplitMix64 stream owned by the player.
++        let mut state = *activation.context.sync_rng_state;
++        for chunk in ba_write.bytes_mut().chunks_mut(8) {
++            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
++            let mut z = state;
++            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
++            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
++            z ^= z >> 31;
++            let bytes = z.to_le_bytes();
++            chunk.copy_from_slice(&bytes[..chunk.len()]);
++        }
++        *activation.context.sync_rng_state = state;
++    } else {
++        let mut rng = SysRng {};
++        rng.try_fill_bytes(ba_write.bytes_mut()).unwrap();
++    }
+ 
+     Ok(ba.into())
+ }
+diff --git a/core/src/avm2/globals/flash/utils.rs b/core/src/avm2/globals/flash/utils.rs
+index bcbc1e73..160e517d 100644
+--- a/core/src/avm2/globals/flash/utils.rs
++++ b/core/src/avm2/globals/flash/utils.rs
+@@ -21,10 +21,13 @@ pub fn get_timer<'gc>(
+     _this: Value<'gc>,
+     _args: FunctionArgs<'_, 'gc>,
+ ) -> Result<Value<'gc>, Error<'gc>> {
+-    Ok((Instant::now()
+-        .duration_since(activation.context.start_time)
+-        .as_millis() as u32)
+-        .into())
++    let time = match activation.context.sync_elapsed_ms {
++        Some(ms) => ms as u32,
++        None => Instant::now()
++            .duration_since(activation.context.start_time)
++            .as_millis() as u32,
++    };
++    Ok(time.into())
+ }
+ 
+ /// Implements `flash.utils.setInterval`
+diff --git a/core/src/avm2/object/soundchannel_object.rs b/core/src/avm2/object/soundchannel_object.rs
+index 6f841966..e103891d 100644
+--- a/core/src/avm2/object/soundchannel_object.rs
++++ b/core/src/avm2/object/soundchannel_object.rs
+@@ -98,7 +98,7 @@ impl<'gc> SoundChannelObject<'gc> {
+         // the sound has played, the position will be 0 (#9952).
+         let sound_channel_data = self.0.sound_channel_data.borrow();
+         if let SoundChannelData::Loaded { sound_instance } = &*sound_channel_data
+-            && let Some(pos) = context.audio.get_sound_position(*sound_instance)
++            && let Some(pos) = context.sound_position(*sound_instance)
+         {
+             self.0.position.set(pos);
+         }
+diff --git a/core/src/avm_rng.rs b/core/src/avm_rng.rs
+index cee7f19b..5c9f004f 100644
+--- a/core/src/avm_rng.rs
++++ b/core/src/avm_rng.rs
+@@ -45,6 +45,11 @@ impl AvmRng {
+         i_result
+     }
+ 
++    /// Current internal state, used by deterministic frame-sync state hashes.
++    pub fn state(&self) -> u32 {
++        self.u_value
++    }
++
+     pub fn generate_random_number(&mut self, locale: &dyn LocaleBackend) -> i32 {
+         // In avmplus, RNG is initialized on first use.
+         if self.u_value == 0 {
+diff --git a/core/src/backend/audio.rs b/core/src/backend/audio.rs
+index 0f63f6b1..26d8a9b7 100644
+--- a/core/src/backend/audio.rs
++++ b/core/src/backend/audio.rs
+@@ -396,8 +396,9 @@ impl<'gc> AudioManager<'gc> {
+         let mut event_targets = Vec::new();
+ 
+         // Update the position of sounds, and remove any completed sounds.
++        let sync_now = context.sync_elapsed_ms;
+         context.audio_manager.sounds.retain(|sound| {
+-            if let Some(pos) = context.audio.get_sound_position(sound.instance) {
++            if let Some(pos) = sound.position(context.audio, sync_now) {
+                 // Sounds still playing; update position for AVM1 sounds.
+                 // AVM2 sounds do not update position and instead grab the position on demand.
+ 
+@@ -461,12 +462,21 @@ impl<'gc> AudioManager<'gc> {
+         transform: Option<display_object::SoundTransform>,
+         display_object: Option<DisplayObject<'gc>>,
+         avm1_object: Option<Avm1Object<'gc>>,
++        sync_elapsed_ms: Option<u64>,
+     ) -> Option<SoundInstanceHandle> {
+         if self.sounds.len() < Self::MAX_SOUNDS {
+             let handle = audio
+                 .start_sound(sound, settings)
+                 .map_err(|e| tracing::warn!("Cannot start sound: {e}"))
+                 .ok()?;
++            let (sync_loop_ms, sync_total_ms) = match (sync_elapsed_ms, audio.get_sound_duration(sound)) {
++                (Some(_), Some(duration)) => {
++                    let loop_ms = duration.as_millis();
++                    let plays = u64::from(settings.num_loops.max(1)) as f64;
++                    (Some(loop_ms), Some(loop_ms * plays))
++                }
++                _ => (None, None),
++            };
+             let mut instance = SoundInstance {
+                 sound: Some(sound),
+                 instance: handle,
+@@ -475,6 +485,9 @@ impl<'gc> AudioManager<'gc> {
+                 avm1_object,
+                 avm2_object: None,
+                 stream_start_frame: None,
++                sync_start_ms: sync_elapsed_ms,
++                sync_loop_ms,
++                sync_total_ms,
+             };
+ 
+             if let Some(transform) = transform {
+@@ -587,6 +600,34 @@ impl<'gc> AudioManager<'gc> {
+         self.sounds.iter().any(|other| other.sound == Some(sound))
+     }
+ 
++    /// Sound position in milliseconds. In sync mode this is derived only from the fixed frame clock so audio
++    /// playback speed on each device can never drive game logic or divergence.
++    pub fn sound_position(
++        &self,
++        audio: &dyn AudioBackend,
++        sync_elapsed_ms: Option<u64>,
++        instance: SoundInstanceHandle,
++    ) -> Option<f64> {
++        self.sounds
++            .iter()
++            .find(|other| other.instance == instance)
++            .and_then(|other| other.position(audio, sync_elapsed_ms))
++    }
++
++    /// Digest of active deterministic sound state for frame-sync hash checks.
++    pub fn state_hash(&self, audio: &dyn AudioBackend, sync_elapsed_ms: Option<u64>) -> u64 {
++        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
++        for sound in &self.sounds {
++            let pos = sound
++                .position(audio, sync_elapsed_ms)
++                .map(f64::to_bits)
++                .unwrap_or(u64::MAX);
++            hash ^= pos;
++            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
++        }
++        hash
++    }
++
+     pub fn start_stream(
+         &mut self,
+         audio: &mut dyn AudioBackend,
+@@ -594,6 +635,7 @@ impl<'gc> AudioManager<'gc> {
+         clip_frame: u16,
+         data: crate::tag_utils::SwfSlice,
+         stream_info: &swf::SoundStreamHead,
++        sync_elapsed_ms: Option<u64>,
+     ) -> Option<SoundInstanceHandle> {
+         if self.sounds.len() < Self::MAX_SOUNDS {
+             let handle = audio.start_stream(data, stream_info).ok()?;
+@@ -605,6 +647,9 @@ impl<'gc> AudioManager<'gc> {
+                 avm1_object: None,
+                 avm2_object: None,
+                 stream_start_frame: Some(clip_frame),
++                sync_start_ms: sync_elapsed_ms,
++                sync_loop_ms: None,
++                sync_total_ms: None,
+             };
+             audio.set_sound_transform(handle, self.transform_for_sound(&instance));
+             self.sounds.push(instance);
+@@ -620,6 +665,7 @@ impl<'gc> AudioManager<'gc> {
+         stream_data: Substream,
+         movie_clip: MovieClip<'gc>,
+         stream_info: &SoundStreamInfo,
++        sync_elapsed_ms: Option<u64>,
+     ) -> Result<SoundInstanceHandle, DecodeError> {
+         if self.sounds.len() < Self::MAX_SOUNDS {
+             let handle = audio.start_substream(stream_data, stream_info)?;
+@@ -631,6 +677,9 @@ impl<'gc> AudioManager<'gc> {
+                 avm1_object: None,
+                 avm2_object: None,
+                 stream_start_frame: None,
++                sync_start_ms: sync_elapsed_ms,
++                sync_loop_ms: None,
++                sync_total_ms: None,
+             };
+             audio.set_sound_transform(handle, self.transform_for_sound(&instance));
+             self.sounds.push(instance);
+@@ -872,6 +921,40 @@ pub struct SoundInstance<'gc> {
+     avm2_object: Option<SoundChannelObject<'gc>>,
+ 
+     stream_start_frame: Option<u16>,
++
++    /// Deterministic frame-clock start time (milliseconds) in sync mode.
++    #[collect(require_static)]
++    sync_start_ms: Option<u64>,
++
++    /// Duration of one loop of an event sound in milliseconds (sync mode).
++    #[collect(require_static)]
++    sync_loop_ms: Option<f64>,
++
++    /// Total duration including loops in milliseconds (sync mode); None for streams.
++    #[collect(require_static)]
++    sync_total_ms: Option<f64>,
++}
++
++impl<'gc> SoundInstance<'gc> {
++    fn position(&self, audio: &dyn AudioBackend, sync_elapsed_ms: Option<u64>) -> Option<f64> {
++        if let Some(now) = sync_elapsed_ms {
++            let start = self.sync_start_ms?;
++            let elapsed = now.saturating_sub(start) as f64;
++            if let Some(total) = self.sync_total_ms {
++                if elapsed >= total {
++                    return None;
++                }
++                if let Some(loop_ms) = self.sync_loop_ms
++                    && loop_ms > 0.0
++                {
++                    return Some(elapsed % loop_ms);
++                }
++                return Some(elapsed);
++            }
++            return Some(elapsed);
++        }
++        audio.get_sound_position(self.instance)
++    }
+ }
+ 
+ /// A sound transform for a playing sound, for use by audio backends.
+diff --git a/core/src/backend/locale.rs b/core/src/backend/locale.rs
+index 75683045..29805dbf 100644
+--- a/core/src/backend/locale.rs
++++ b/core/src/backend/locale.rs
+@@ -1,4 +1,6 @@
+ use chrono::{DateTime, FixedOffset, Local, Offset, TimeZone, Utc};
++use std::sync::Arc;
++use std::sync::atomic::{AtomicU64, Ordering};
+ 
+ /// Provides locale-specific environment data.
+ pub trait LocaleBackend {
+@@ -68,3 +70,30 @@ impl Default for DeterministicLocaleBackend {
+         )
+     }
+ }
++
++
++/// A `LocaleBackend` whose date/time advances by the player's deterministic frame clock.
++/// Every peer in a frame-sync room sees the same epoch and the same elapsed microseconds.
++pub struct SyncLocaleBackend {
++    epoch_ms: i64,
++    offset_seconds: i32,
++    elapsed_us: Arc<AtomicU64>,
++}
++
++impl SyncLocaleBackend {
++    pub fn new(epoch_ms: i64, offset_seconds: i32, elapsed_us: Arc<AtomicU64>) -> Self {
++        Self { epoch_ms, offset_seconds, elapsed_us }
++    }
++}
++
++impl LocaleBackend for SyncLocaleBackend {
++    fn get_current_date_time(&self) -> DateTime<Utc> {
++        let elapsed_ms = (self.elapsed_us.load(Ordering::Relaxed) / 1000) as i64;
++        DateTime::<Utc>::from_timestamp_millis(self.epoch_ms.saturating_add(elapsed_ms))
++            .unwrap_or_default()
++    }
++
++    fn get_timezone(&self) -> FixedOffset {
++        FixedOffset::east_opt(self.offset_seconds).unwrap_or_else(|| FixedOffset::east_opt(0).unwrap())
++    }
++}
+diff --git a/core/src/bitmap/operations.rs b/core/src/bitmap/operations.rs
+index 0bc7421e..3f6ec928 100644
+--- a/core/src/bitmap/operations.rs
++++ b/core/src/bitmap/operations.rs
+@@ -1483,6 +1483,7 @@ pub fn draw<'gc>(
+         is_offscreen: true,
+         use_bitmap_cache: false,
+         stage: context.stage,
++        sync_time_ms: context.sync_elapsed_ms,
+     };
+ 
+     // Make the screen opacity match the opacity of this bitmap
+diff --git a/core/src/context.rs b/core/src/context.rs
+index 4e114f5b..a6609385 100644
+--- a/core/src/context.rs
++++ b/core/src/context.rs
+@@ -126,6 +126,15 @@ pub struct UpdateContext<'gc> {
+     /// The locale backend.
+     pub locale: &'gc mut dyn LocaleBackend,
+ 
++    /// Elapsed milliseconds of a deterministic frame-sync clock, when sync mode is enabled.
++    pub sync_elapsed_ms: Option<u64>,
++
++    /// Deterministic action budget consumed in the current frame (sync mode execution-timeout).
++    pub sync_actions_this_frame: &'gc mut u64,
++
++    /// Deterministic random state for `flash.crypto.generateRandomBytes` in sync mode.
++    pub sync_rng_state: &'gc mut u64,
++
+     /// The RNG, used by the AVM `RandomNumber` opcode, `Math.random(),` and `random()`.
+     pub rng: &'gc mut AvmRng,
+ 
+@@ -296,8 +305,15 @@ impl<'gc> UpdateContext<'gc> {
+         owner: Option<DisplayObject<'gc>>,
+         avm1_object: Option<Avm1Object<'gc>>,
+     ) -> Option<SoundInstanceHandle> {
+-        self.audio_manager
+-            .start_sound(self.audio, sound, settings, transform, owner, avm1_object)
++        self.audio_manager.start_sound(
++            self.audio,
++            sound,
++            settings,
++            transform,
++            owner,
++            avm1_object,
++            self.sync_elapsed_ms,
++        )
+     }
+ 
+     pub fn attach_avm2_sound_channel(
+@@ -336,6 +352,23 @@ impl<'gc> UpdateContext<'gc> {
+         self.audio_manager.is_sound_playing(sound)
+     }
+ 
++    /// Deterministic sound position in sync mode, backend position otherwise.
++    pub fn sound_position(&self, sound: SoundInstanceHandle) -> Option<f64> {
++        self.audio_manager
++            .sound_position(self.audio, self.sync_elapsed_ms, sound)
++    }
++
++    /// Wall-clock timeout normally; a deterministic action budget in sync mode so slow peers never diverge.
++    pub fn check_execution_timeout(&mut self, ops: u64) -> bool {
++        if self.sync_elapsed_ms.is_some() {
++            *self.sync_actions_this_frame = self.sync_actions_this_frame.saturating_add(ops);
++            let budget = (self.max_execution_duration.as_secs_f64() * 5_000_000.0) as u64;
++            *self.sync_actions_this_frame > budget.max(10_000_000)
++        } else {
++            self.update_start.elapsed() >= self.max_execution_duration
++        }
++    }
++
+     pub fn is_sound_playing_with_handle(&self, sound: SoundHandle) -> bool {
+         self.audio_manager.is_sound_playing_with_handle(sound)
+     }
+@@ -347,8 +380,14 @@ impl<'gc> UpdateContext<'gc> {
+         data: SwfSlice,
+         stream_info: &swf::SoundStreamHead,
+     ) -> Option<SoundInstanceHandle> {
+-        self.audio_manager
+-            .start_stream(self.audio, movie_clip, frame, data, stream_info)
++        self.audio_manager.start_stream(
++            self.audio,
++            movie_clip,
++            frame,
++            data,
++            stream_info,
++            self.sync_elapsed_ms,
++        )
+     }
+ 
+     pub fn set_sound_transforms_dirty(&mut self) {
+@@ -603,6 +642,9 @@ pub struct RenderContext<'a, 'gc> {
+ 
+     /// The current player's stage (including all loaded levels)
+     pub stage: Stage<'gc>,
++
++    /// Deterministic frame-sync time in milliseconds, when rendering in sync mode.
++    pub sync_time_ms: Option<u64>,
+ }
+ 
+ impl<'gc> RenderContext<'_, 'gc> {
+diff --git a/core/src/display_object.rs b/core/src/display_object.rs
+index 24250068..c4a9f85c 100644
+--- a/core/src/display_object.rs
++++ b/core/src/display_object.rs
+@@ -1104,6 +1104,7 @@ pub fn render_base<'gc>(
+                 is_offscreen: true,
+                 use_bitmap_cache: true,
+                 stage: context.stage,
++                sync_time_ms: context.sync_time_ms,
+             };
+             this.render_self(&mut offscreen_context);
+             offscreen_context.cache_draws.push(BitmapCacheEntry {
+diff --git a/core/src/display_object/edit_text.rs b/core/src/display_object/edit_text.rs
+index 2d279f26..6b10f056 100644
+--- a/core/src/display_object/edit_text.rs
++++ b/core/src/display_object/edit_text.rs
+@@ -1067,12 +1067,12 @@ impl<'gc> EditText<'gc> {
+     }
+ 
+     /// Returns the selection, but takes into account whether the selection should be rendered.
+-    fn visible_selection(self) -> Option<TextSelection> {
++    fn visible_selection(self, sync_time_ms: Option<u64>) -> Option<TextSelection> {
+         let selection = self.0.selection.get()?;
+         if selection.is_caret() {
+             if self.has_focus()
+                 && !self.0.flags.get().contains(EditTextFlag::READ_ONLY)
+-                && !selection.blinks_now()
++                && !selection.blinks_now(sync_time_ms)
+             {
+                 Some(selection)
+             } else {
+@@ -1143,7 +1143,7 @@ impl<'gc> EditText<'gc> {
+ 
+     /// Render the black selection background.
+     fn render_selection_background(self, context: &mut RenderContext<'_, 'gc>) {
+-        let Some(selection) = self.visible_selection() else {
++        let Some(selection) = self.visible_selection(context.sync_time_ms) else {
+             return;
+         };
+         if selection.is_caret() {
+@@ -1249,7 +1249,7 @@ impl<'gc> EditText<'gc> {
+             ..Default::default()
+         });
+ 
+-        let visible_selection = self.visible_selection();
++        let visible_selection = self.visible_selection(context.sync_time_ms);
+ 
+         let caret = if let LayoutContent::Text { start, end, .. } = &lbox.content()
+             && let Some(visible_selection) = visible_selection
+@@ -3389,7 +3389,12 @@ impl TextSelection {
+     }
+ 
+     /// Returns true if the caret should not be visible now due to blinking.
+-    pub fn blinks_now(&self) -> bool {
++    /// Inside a frame-sync room the caret stays visible: its blink is purely visual, and reading wall time here
++    /// would make two peers render different caret phases.
++    pub fn blinks_now(&self, sync_time_ms: Option<u64>) -> bool {
++        if sync_time_ms.is_some() {
++            return false;
++        }
+         let millis = (Utc::now() - self.blink_epoch).num_milliseconds() as u32;
+         2 * (millis % Self::BLINK_CYCLE_DURATION_MS) >= Self::BLINK_CYCLE_DURATION_MS
+     }
+diff --git a/core/src/display_object/movie_clip.rs b/core/src/display_object/movie_clip.rs
+index efde9c2d..4f310ce6 100644
+--- a/core/src/display_object/movie_clip.rs
++++ b/core/src/display_object/movie_clip.rs
+@@ -4026,17 +4026,18 @@ impl<'gc, 'a> MovieClipShared<'gc> {
+             return;
+         };
+ 
+-        let exported_from_importer = importer_library
++        // PropertyMap already iterates in Flash insertion order (deterministic across peers).
++        let exported_from_importer: Vec<_> = importer_library
+             .export_characters()
+             .iter()
+             .map(|(name, id)| {
+                 let character = importer_library.character_by_id(*id).unwrap();
+-                (name, (*id, character))
++                (name, *id, character)
+             })
+-            .collect::<HashMap<AvmString<'gc>, (CharacterId, Character<'gc>)>>();
++            .collect();
+ 
+         let self_library = self.library_mut(context);
+-        for (name, (id, character)) in exported_from_importer {
++        for (name, id, character) in exported_from_importer {
+             if self_library.character_by_id(id).is_none() {
+                 self_library.register_character(id, character);
+                 self_library.register_export(id, name);
+diff --git a/core/src/input.rs b/core/src/input.rs
+index 922d13ea..8ed97d15 100644
+--- a/core/src/input.rs
++++ b/core/src/input.rs
+@@ -2,7 +2,7 @@ use crate::events::{
+     GamepadButton, ImeEvent, KeyCode, KeyDescriptor, KeyLocation, LogicalKey, MouseButton,
+     MouseWheelDelta, NamedKey, PhysicalKey, PlayerEvent, TextControlCode,
+ };
+-use chrono::{DateTime, TimeDelta, Utc};
++use chrono::Utc;
+ use enumset::EnumSet;
+ use std::collections::{HashMap, HashSet};
+ 
+@@ -60,7 +60,8 @@ pub enum InputEvent {
+ struct ClickEventData {
+     x: f64,
+     y: f64,
+-    time: DateTime<Utc>,
++    /// Milliseconds; wall clock normally, deterministic frame clock in sync mode.
++    time: i64,
+     index: usize,
+ }
+ 
+@@ -133,7 +134,11 @@ impl InputManager {
+         }
+     }
+ 
+-    pub fn process_event(&mut self, event: PlayerEvent) -> Option<InputEvent> {
++    pub fn process_event(
++        &mut self,
++        event: PlayerEvent,
++        sync_time_ms: Option<u64>,
++    ) -> Option<InputEvent> {
+         let event = match event {
+             // Optionally transform gamepad button events into key events.
+             PlayerEvent::GamepadButtonDown { button } => {
+@@ -217,7 +222,7 @@ impl InputManager {
+                 x,
+                 y,
+                 button,
+-                index: self.update_last_click(x, y, index),
++                index: self.update_last_click(x, y, index, sync_time_ms),
+             },
+             PlayerEvent::MouseLeave => InputEvent::MouseLeave,
+             PlayerEvent::MouseWheel { delta } => InputEvent::MouseWheel { delta },
+@@ -280,15 +285,25 @@ impl InputManager {
+         }
+     }
+ 
+-    fn update_last_click(&mut self, x: f64, y: f64, index: Option<usize>) -> usize {
+-        let time = Utc::now();
++    fn update_last_click(
++        &mut self,
++        x: f64,
++        y: f64,
++        index: Option<usize>,
++        sync_time_ms: Option<u64>,
++    ) -> usize {
++        // Frame-sync rooms must not read the host wall clock for double-click detection.
++        let time = match sync_time_ms {
++            Some(ms) => ms as i64,
++            None => Utc::now().timestamp_millis(),
++        };
+         let index = index.unwrap_or_else(|| {
+             let Some(last_click) = self.last_click.as_ref() else {
+                 return 0;
+             };
+ 
+             // TODO Make this configurable as "double click delay" and "double click distance"
+-            if (time - last_click.time).abs() < TimeDelta::milliseconds(500)
++            if (time - last_click.time).abs() < 500
+                 && last_click.distance_squared_to(x, y) < 4.0
+             {
+                 last_click.index + 1
+diff --git a/core/src/limits.rs b/core/src/limits.rs
+index cb52d134..4d7a0c13 100644
+--- a/core/src/limits.rs
++++ b/core/src/limits.rs
+@@ -76,7 +76,12 @@ impl ExecutionLimit {
+             *oplimit = oplimit.saturating_sub(ops);
+ 
+             if *oplimit == 0 {
+-                if context.update_start.elapsed() >= self.time_limit {
++                let timed_out = if context.sync_elapsed_ms.is_some() {
++                    context.check_execution_timeout(ops as u64)
++                } else {
++                    context.update_start.elapsed() >= self.time_limit
++                };
++                if timed_out {
+                     return true;
+                 }
+ 
+diff --git a/core/src/loader.rs b/core/src/loader.rs
+index 4abb8398..438c7001 100644
+--- a/core/src/loader.rs
++++ b/core/src/loader.rs
+@@ -934,7 +934,10 @@ pub fn load_root_movie<'gc>(
+     let player = uc.player_handle();
+ 
+     Box::pin(async move {
+-        let fetch = player.lock().unwrap().fetch(request, FetchReason::LoadSwf);
++        let fetch = player
++            .lock()
++            .unwrap()
++            .fetch_root_movie_request(request, FetchReason::LoadSwf);
+         let response = fetch.await.map_err(|error| {
+             player
+                 .lock()
+diff --git a/core/src/player.rs b/core/src/player.rs
+index 5566a440..c325ec61 100644
+--- a/core/src/player.rs
++++ b/core/src/player.rs
+@@ -77,6 +77,7 @@ use std::fmt;
+ use std::ops::{Deref, DerefMut};
+ use std::rc::{Rc, Weak as RcWeak};
+ use std::str::FromStr;
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex, Weak};
+ use std::time::Duration;
+ use tracing::instrument;
+@@ -346,6 +347,15 @@ pub struct Player {
+     video: Box<dyn VideoBackend>,
+     locale: Box<dyn LocaleBackend>,
+ 
++    /// Deterministic elapsed microseconds shared by the sync clock and time-based ActionScript APIs.
++    sync_clock: Option<Arc<AtomicU64>>,
++
++    /// Deterministic action budget consumed in the current sync frame (replaces wall-clock script timeouts).
++    sync_actions_this_frame: u64,
++
++    /// Deterministic PRNG state for `flash.crypto.generateRandomBytes` in sync mode.
++    sync_rng_state: u64,
++
+     transform_stack: TransformStack,
+ 
+     rng: AvmRng,
+@@ -620,6 +630,49 @@ impl Player {
+         self.audio.tick();
+     }
+ 
++    /// Advances the movie by exactly one fixed-length frame for deterministic frame-sync rooms.
++    /// It ignores the wall-clock accumulator and audio skew so every peer runs the same frames at the same ticks.
++    pub fn step_sync(&mut self) {
++        let dt = self.frame_duration();
++        self.frame_accumulator = FloatDuration::ZERO;
++        self.run_frame();
++        self.time_offset = 0;
++        if let Some(clock) = &self.sync_clock {
++            clock.fetch_add((dt.as_millis() * 1000.0).round() as u64, Ordering::Relaxed);
++        }
++        self.update_timers(dt);
++        self.update(|context| {
++            StreamManager::tick(context, dt);
++        });
++        self.audio.tick();
++        self.needs_render = true;
++    }
++
++    /// Digest of deterministic player state for frame-sync hash checks: frame clock, RNG, audio positions and
++    /// the full display tree (transforms, visibility, text, current frames) in render order.
++    pub fn state_hash(&self) -> String {
++        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
++        self.enter_arena(|_, gc_root, this| {
++            let sync_now = this
++                .sync_clock
++                .as_ref()
++                .map(|clock| clock.load(Ordering::Relaxed) / 1000);
++            mix_hash(&mut hash, sync_now.unwrap_or(u64::MAX));
++            mix_hash(&mut hash, this.frame_rate.to_bits());
++            mix_hash(&mut hash, this.rng.state() as u64);
++            mix_hash(&mut hash, this.sync_rng_state);
++            mix_hash(&mut hash, this.instance_counter as u64);
++            mix_hash(&mut hash, gc_root.timers.cur_time_hash());
++            mix_hash(&mut hash, gc_root.timers.count() as u64);
++            mix_hash(
++                &mut hash,
++                gc_root.audio_manager.state_hash(&*this.audio, sync_now),
++            );
++            hash_display_object(gc_root.stage.root_clip().map(Into::into), &mut hash, 0);
++        });
++        format!("{hash:016x}")
++    }
++
+     pub fn time_til_next_timer(&self) -> Option<f64> {
+         self.time_til_next_timer
+     }
+@@ -1103,7 +1156,11 @@ impl Player {
+     fn handle_input_event(&mut self, event: PlayerEvent) -> bool {
+         let mut player_event_handled = false;
+         let prev_mouse_buttons = self.input.get_mouse_down_buttons();
+-        let Some(event) = self.input.process_event(event) else {
++        let sync_time_ms = self
++            .sync_clock
++            .as_ref()
++            .map(|clock| clock.load(Ordering::Relaxed) / 1000);
++        let Some(event) = self.input.process_event(event, sync_time_ms) else {
+             return false;
+         };
+ 
+@@ -1993,6 +2050,7 @@ impl Player {
+ 
+     #[instrument(level = "debug", skip_all)]
+     pub fn run_frame(&mut self) {
++        self.sync_actions_this_frame = 0;
+         let frame_time = self.frame_time(750_000_000.0);
+         let frame_time = Duration::from_nanos(frame_time as u64);
+         let (mut execution_limit, may_execute_while_streaming) = match self.load_behavior {
+@@ -2057,6 +2115,10 @@ impl Player {
+                 is_offscreen: false,
+                 use_bitmap_cache: true,
+                 stage,
++                sync_time_ms: this
++                    .sync_clock
++                    .as_ref()
++                    .map(|clock| clock.load(Ordering::Relaxed) / 1000),
+             };
+ 
+             stage.render_viewport(&mut render_context);
+@@ -2289,6 +2351,12 @@ impl Player {
+                 log: this.log.deref_mut(),
+                 video: this.video.deref_mut(),
+                 locale: this.locale.deref_mut(),
++                sync_elapsed_ms: this
++                    .sync_clock
++                    .as_ref()
++                    .map(|clock| clock.load(Ordering::Relaxed) / 1000),
++                sync_actions_this_frame: &mut this.sync_actions_this_frame,
++                sync_rng_state: &mut this.sync_rng_state,
+                 avm1_shared_objects,
+                 avm2_shared_objects,
+                 unbound_text_fields,
+@@ -2521,10 +2589,44 @@ impl Player {
+     }
+ 
+     pub fn fetch(
++        &self,
++        request: Request,
++        fetch_reason: FetchReason,
++    ) -> OwnedFuture<Box<dyn SuccessResponse>, ErrorResponse> {
++        self.fetch_with_sync_policy(request, fetch_reason, false)
++    }
++
++    /// Fetches the root movie even in deterministic frame-sync mode, where every ActionScript network request is
++    /// rejected immediately. Without this exception a sync room loaded from a `/flash/*.swf` URL could never start.
++    pub fn fetch_root_movie_request(
++        &self,
++        request: Request,
++        fetch_reason: FetchReason,
++    ) -> OwnedFuture<Box<dyn SuccessResponse>, ErrorResponse> {
++        self.fetch_with_sync_policy(request, fetch_reason, true)
++    }
++
++    fn fetch_with_sync_policy(
+         &self,
+         mut request: Request,
+         fetch_reason: FetchReason,
++        allow_in_sync: bool,
+     ) -> OwnedFuture<Box<dyn SuccessResponse>, ErrorResponse> {
++        // Deterministic frame-sync rooms cannot tolerate wall-clock network completions (e.g. an external loadMovie
++        // ad request finishing on tick 0 for one peer and tick 29 for another): reject every non-root network fetch
++        // immediately instead of letting real network timing mutate the shared state.
++        if self.sync_clock.is_some() && !allow_in_sync {
++            let url = request.url().to_string();
++            tracing::warn!("Blocked network request to {url} in deterministic frame-sync mode");
++            return Box::pin(async move {
++                Err(ErrorResponse {
++                    url,
++                    error: crate::loader::Error::FetchError(
++                        "Network access is disabled in deterministic frame-sync mode".to_string(),
++                    ),
++                })
++            });
++        }
+         match self.compatibility_rules.block_or_rewrite_swf_url(
+             request.url().into(),
+             UrlRewriteStage::BeforeRequest,
+@@ -2585,6 +2687,7 @@ pub struct PlayerBuilder {
+     ui: Option<Box<dyn UiBackend>>,
+     video: Option<Box<dyn VideoBackend>>,
+     locale: Option<Box<dyn LocaleBackend>>,
++    sync_clock: Option<(i64, i32)>,
+ 
+     // Notifications
+     notification_sender: Option<Sender<PlayerNotification>>,
+@@ -2641,6 +2744,7 @@ impl PlayerBuilder {
+             ui: None,
+             video: None,
+             locale: None,
++            sync_clock: None,
+ 
+             notification_sender: None,
+ 
+@@ -2760,6 +2864,14 @@ impl PlayerBuilder {
+         self
+     }
+ 
++    /// Enables the deterministic frame-sync clock: Date/locale time and ActionScript timers start at
++    /// `epoch_ms` (UTC+offset_seconds) and advance only through `Player::step_sync`.
++    #[inline]
++    pub fn with_sync_clock(mut self, epoch_ms: i64, offset_seconds: i32) -> Self {
++        self.sync_clock = Some((epoch_ms, offset_seconds));
++        self
++    }
++
+     /// Sets the channel for player notifications.
+     #[inline]
+     pub fn with_notification_sender(mut self, sender: Sender<PlayerNotification>) -> Self {
+@@ -3020,9 +3132,22 @@ impl PlayerBuilder {
+         let video = self
+             .video
+             .unwrap_or_else(|| Box::new(null::NullVideoBackend::new()));
+-        let locale = self
+-            .locale
+-            .unwrap_or_else(|| Box::new(locale::DefaultLocaleBackend::new()));
++        let (locale, sync_clock) = match self.sync_clock {
++            Some((epoch_ms, offset_seconds)) => {
++                let clock = Arc::new(AtomicU64::new(0));
++                let locale: Box<dyn LocaleBackend> = Box::new(locale::SyncLocaleBackend::new(
++                    epoch_ms,
++                    offset_seconds,
++                    clock.clone(),
++                ));
++                (locale, Some(clock))
++            }
++            None => (
++                self.locale
++                    .unwrap_or_else(|| Box::new(locale::DefaultLocaleBackend::new())),
++                None,
++            ),
++        };
+ 
+         let player_version = self.player_version.unwrap_or(DEFAULT_PLAYER_VERSION);
+         let language = ui.language();
+@@ -3041,6 +3166,9 @@ impl PlayerBuilder {
+                 ui,
+                 video,
+                 locale,
++                sync_clock,
++                sync_actions_this_frame: 0,
++                sync_rng_state: 0x5858_4348_414f_3236,
+ 
+                 // SWF info
+                 current_frame: None,
+@@ -3290,3 +3418,81 @@ pub enum PlayerMode {
+     /// Represents the debug version of Flash Player, i.e. flashplayerdebugger.
+     Debug,
+ }
++
++
++fn mix_hash(hash: &mut u64, value: u64) {
++    *hash ^= value;
++    *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
++}
++
++fn mix_bytes(hash: &mut u64, bytes: &[u8]) {
++    mix_hash(hash, bytes.len() as u64);
++    for chunk in bytes.chunks(8) {
++        let mut buf = [0u8; 8];
++        buf[..chunk.len()].copy_from_slice(chunk);
++        mix_hash(hash, u64::from_le_bytes(buf));
++    }
++}
++
++fn hash_display_object<'gc>(
++    object: Option<crate::display_object::DisplayObject<'gc>>,
++    hash: &mut u64,
++    depth: u32,
++) {
++    use crate::display_object::{TDisplayObject, TDisplayObjectContainer};
++    let Some(object) = object else { return };
++    if depth > 512 {
++        return;
++    }
++    let kind = match object {
++        crate::display_object::DisplayObject::Stage(_) => 1u64,
++        crate::display_object::DisplayObject::Bitmap(_) => 2,
++        crate::display_object::DisplayObject::Avm1Button(_) => 3,
++        crate::display_object::DisplayObject::Avm2Button(_) => 4,
++        crate::display_object::DisplayObject::EditText(_) => 5,
++        crate::display_object::DisplayObject::TextLine(_) => 6,
++        crate::display_object::DisplayObject::Graphic(_) => 7,
++        crate::display_object::DisplayObject::MorphShape(_) => 8,
++        crate::display_object::DisplayObject::MovieClip(_) => 9,
++        crate::display_object::DisplayObject::Text(_) => 10,
++        crate::display_object::DisplayObject::Video(_) => 11,
++        crate::display_object::DisplayObject::LoaderDisplay(_) => 12,
++    };
++    mix_hash(hash, kind);
++    mix_hash(hash, object.depth() as u64);
++    mix_hash(hash, object.place_frame() as u64);
++    mix_hash(hash, u64::from(object.visible()));
++    mix_hash(hash, object.alpha().to_bits());
++    let base = object.base();
++    let matrix = base.matrix();
++    mix_hash(hash, u64::from(matrix.a.to_bits()));
++    mix_hash(hash, u64::from(matrix.b.to_bits()));
++    mix_hash(hash, u64::from(matrix.c.to_bits()));
++    mix_hash(hash, u64::from(matrix.d.to_bits()));
++    mix_hash(hash, matrix.tx.to_pixels().to_bits());
++    mix_hash(hash, matrix.ty.to_pixels().to_bits());
++    let color = base.color_transform();
++    mix_hash(hash, color.r_multiply.to_f64().to_bits());
++    mix_hash(hash, color.g_multiply.to_f64().to_bits());
++    mix_hash(hash, color.b_multiply.to_f64().to_bits());
++    mix_hash(hash, color.a_multiply.to_f64().to_bits());
++    mix_hash(hash, color.r_add as u64);
++    mix_hash(hash, color.g_add as u64);
++    mix_hash(hash, color.b_add as u64);
++    mix_hash(hash, color.a_add as u64);
++    if let Some(name) = object.name() {
++        mix_bytes(hash, name.as_wstr().to_utf8_lossy().as_bytes());
++    }
++    if let Some(clip) = object.as_movie_clip() {
++        mix_hash(hash, clip.current_frame() as u64);
++        mix_hash(hash, u64::from(clip.playing()));
++    }
++    if let Some(text) = object.as_edit_text() {
++        mix_bytes(hash, text.text().to_utf8_lossy().as_bytes());
++    }
++    if let Some(container) = object.as_container() {
++        for child in container.iter_render_list() {
++            hash_display_object(Some(child), hash, depth + 1);
++        }
++    }
++}
+diff --git a/core/src/streams.rs b/core/src/streams.rs
+index 44a8988f..3940ebbf 100644
+--- a/core/src/streams.rs
++++ b/core/src/streams.rs
+@@ -792,7 +792,7 @@ impl<'gc> NetStream<'gc> {
+         sound: Option<SoundInstanceHandle>,
+     ) -> bool {
+         sound
+-            .map(|si| context.audio.is_sound_playing(si))
++            .map(|si| context.is_sound_playing(si))
+             .unwrap_or(false)
+     }
+ 
+@@ -830,6 +830,7 @@ impl<'gc> NetStream<'gc> {
+                     substream.clone(),
+                     mc,
+                     sound_stream_head,
++                    context.sync_elapsed_ms,
+                 )?
+             } else {
+                 context
+diff --git a/core/src/timer.rs b/core/src/timer.rs
+index abb1160f..dbbb4afc 100644
+--- a/core/src/timer.rs
++++ b/core/src/timer.rs
+@@ -34,6 +34,14 @@ pub struct Timers<'gc> {
+ 
+ impl<'gc> Timers<'gc> {
+     /// Ticks all timers and runs necessary callbacks.
++    pub fn cur_time_hash(&self) -> u64 {
++        self.cur_time
++    }
++
++    pub fn count(&self) -> usize {
++        self.timers.len()
++    }
++
+     pub fn update_timers(context: &mut UpdateContext<'gc>, dt: FloatDuration) -> Option<f64> {
+         context.timers.cur_time = context
+             .timers
+diff --git a/web/packages/core/src/internal/builder.ts b/web/packages/core/src/internal/builder.ts
+index 927f6066..2f79f288 100644
+--- a/web/packages/core/src/internal/builder.ts
++++ b/web/packages/core/src/internal/builder.ts
+@@ -148,6 +148,10 @@ export function configureBuilder(
+     if (isExplicit(config.deviceFontRenderer)) {
+         builder.setDeviceFontRenderer(config.deviceFontRenderer);
+     }
++
++    if (isExplicit(config.xiaochaoSync)) {
++        builder.setXiaochaoSyncMode(config.xiaochaoSync);
++    }
+ }
+ 
+ /**
+diff --git a/web/packages/core/src/internal/player/impl_v1.ts b/web/packages/core/src/internal/player/impl_v1.ts
+index e31718e9..732cb7bc 100644
+--- a/web/packages/core/src/internal/player/impl_v1.ts
++++ b/web/packages/core/src/internal/player/impl_v1.ts
+@@ -107,4 +107,22 @@ export class PlayerV1Impl implements PlayerV1 {
+     callExternalInterface(name: string, ...args: unknown[]): unknown {
+         return this.#inner.callExternalInterface(name, args);
+     }
++
++    xiaochaoStep(frames: number = 1): void {
++        this.#inner.xiaochaoStep(frames);
++    }
++
++    xiaochaoKey(code: string, key: string, down: boolean): void {
++        this.#inner.xiaochaoKey(code, key, down);
++    }
++
++    xiaochaoPointer(action: string, x: number, y: number, button: number = 0): void {
++        this.#inner.xiaochaoPointer(action, x, y, button);
++    }
++
++    xiaochaoHash(): string {
++        return this.#inner.xiaochaoHash();
++    }
++
++
+ }
+diff --git a/web/packages/core/src/internal/player/inner.tsx b/web/packages/core/src/internal/player/inner.tsx
+index ceaf4749..e6744ef0 100644
+--- a/web/packages/core/src/internal/player/inner.tsx
++++ b/web/packages/core/src/internal/player/inner.tsx
+@@ -471,6 +471,9 @@ export class InnerPlayer {
+             if (!this.instance) {
+                 return;
+             }
++            if ((this.loadedConfig as { xiaochaoSync?: boolean } | undefined)?.xiaochaoSync) {
++                return;
++            }
+             const mode =
+                 this.loadedConfig?.backgroundExecutionMode ??
+                 BackgroundExecutionMode.None;
+@@ -743,6 +746,13 @@ export class InnerPlayer {
+ 
+         this.rendererDebugInfo = this.instance!.renderer_debug_info();
+ 
++        if ((this.loadedConfig as { xiaochaoSync?: boolean } | undefined)?.xiaochaoSync) {
++            this.instance!.enable_background_tick_mode();
++            this.unmuteAudioContext();
++            this.play();
++            return;
++        }
++
+         if (this.rendererDebugInfo.includes("Adapter Device Type: Cpu")) {
+             this.container.addEventListener(
+                 "mouseover",
+@@ -1017,6 +1027,37 @@ export class InnerPlayer {
+         }
+     }
+ 
++    /** Deterministic frame-sync stepping: advances exactly `frames` movie frames. */
++    xiaochaoStep(frames: number = 1): void {
++        if (this.instance) {
++            this.instance.step_sync(Math.max(1, Math.floor(frames)));
++        }
++    }
++
++    /** Deterministic frame-sync keyboard input, bypassing DOM focus checks. */
++    xiaochaoKey(code: string, key: string, down: boolean): void {
++        if (this.instance) {
++            this.instance.sync_key(code, key, down);
++        }
++    }
++
++    /** Deterministic frame-sync pointer input in canvas CSS pixels. */
++    xiaochaoPointer(action: string, x: number, y: number, button: number = 0): void {
++        if (this.instance) {
++            this.instance.sync_pointer(action, x, y, button);
++        }
++    }
++
++    /** Deterministic player state digest for frame-sync hash checks. */
++    xiaochaoHash(): string {
++        if (this.instance) {
++            return this.instance.xiaochao_hash();
++        }
++        return "";
++    }
++
++
++
+     /**
+      * Plays or resumes the movie.
+      */
+diff --git a/web/packages/core/src/public/config/default.ts b/web/packages/core/src/public/config/default.ts
+index 5b970172..aa4aa611 100644
+--- a/web/packages/core/src/public/config/default.ts
++++ b/web/packages/core/src/public/config/default.ts
+@@ -60,4 +60,5 @@ export const DEFAULT_CONFIG: Required<BaseLoadOptions> = {
+     scrollingBehavior: ScrollingBehavior.Smart,
+     deviceFontRenderer: DeviceFontRenderer.Embedded,
+     backgroundExecutionMode: BackgroundExecutionMode.MainThread,
++    xiaochaoSync: false,
+ };
+diff --git a/web/packages/core/src/public/config/load-options.ts b/web/packages/core/src/public/config/load-options.ts
+index 617d53c1..9ec7111a 100644
+--- a/web/packages/core/src/public/config/load-options.ts
++++ b/web/packages/core/src/public/config/load-options.ts
+@@ -812,6 +812,13 @@ export interface BaseLoadOptions {
+      * @default BackgroundExecutionMode.MainThread
+      */
+     backgroundExecutionMode?: BackgroundExecutionMode;
++
++    /**
++     * Deterministic frame-sync mode: fixed clock/random seed, no automatic animation frames and manual stepping
++     * through the Ruffle player API.
++     * @ignore
++     */
++    xiaochaoSync?: boolean;
+ }
+ 
+ /**
+diff --git a/web/packages/core/src/public/player/v1.ts b/web/packages/core/src/public/player/v1.ts
+index 0162a4b5..2239ebd4 100644
+--- a/web/packages/core/src/public/player/v1.ts
++++ b/web/packages/core/src/public/player/v1.ts
+@@ -189,4 +189,16 @@ export interface PlayerV1 {
+      * @returns Any value returned by the callback.
+      */
+     callExternalInterface(name: string, ...args: unknown[]): unknown;
++
++    /** Deterministic frame-sync stepping: advances exactly `frames` SWF frames. */
++    xiaochaoStep?(frames?: number): void;
++
++    /** Deterministic frame-sync keyboard input. */
++    xiaochaoKey?(code: string, key: string, down: boolean): void;
++
++    /** Deterministic frame-sync pointer input in canvas CSS pixels. */
++    xiaochaoPointer?(action: string, x: number, y: number, button?: number): void;
++
++    /** Deterministic player state digest for periodic frame-sync checks. */
++    xiaochaoHash?(): string;
+ }
+diff --git a/web/src/builder.rs b/web/src/builder.rs
+index e65a4205..c303fcd2 100644
+--- a/web/src/builder.rs
++++ b/web/src/builder.rs
+@@ -13,7 +13,7 @@ use ruffle_core::config::{Letterbox, NetworkingAccessMode};
+ use ruffle_core::events::{GamepadButton, KeyCode};
+ use ruffle_core::font::{DefaultFont, FontFileData};
+ use ruffle_core::ttf_parser;
+-use ruffle_core::{Color, Player, PlayerBuilder, PlayerRuntime, StageAlign, StageScaleMode, swf};
++use ruffle_core::{Color, LoadBehavior, Player, PlayerBuilder, PlayerRuntime, StageAlign, StageScaleMode, swf};
+ use ruffle_render::backend::RenderBackend;
+ use ruffle_render::quality::StageQuality;
+ use ruffle_video_external::backend::ExternalVideoBackend;
+@@ -66,6 +66,7 @@ pub struct RuffleInstanceBuilder {
+     pub(crate) url_rewrite_rules: Vec<(RegExp, String)>,
+     pub(crate) scrolling_behavior: ScrollingBehavior,
+     pub(crate) device_font_renderer: DeviceFontRenderer,
++    pub(crate) sync_mode: bool,
+ }
+ 
+ impl Default for RuffleInstanceBuilder {
+@@ -106,6 +107,7 @@ impl Default for RuffleInstanceBuilder {
+             url_rewrite_rules: vec![],
+             scrolling_behavior: ScrollingBehavior::Smart,
+             device_font_renderer: DeviceFontRenderer::Embedded,
++            sync_mode: false,
+         }
+     }
+ }
+@@ -117,6 +119,12 @@ impl RuffleInstanceBuilder {
+         Self::default()
+     }
+ 
++    /// Enables the deterministic frame-sync clock and disables wall-clock-driven ticking.
++    #[wasm_bindgen(js_name = "setXiaochaoSyncMode")]
++    pub fn set_xiaochao_sync_mode(&mut self, enabled: bool) {
++        self.sync_mode = enabled;
++    }
++
+     #[wasm_bindgen(js_name = "setAllowScriptAccess")]
+     pub fn set_allow_script_access(&mut self, value: bool) {
+         self.allow_script_access = value;
+@@ -640,11 +648,12 @@ impl RuffleInstanceBuilder {
+ 
+     pub fn create_navigator(
+         &self,
++        allow_networking: NetworkingAccessMode,
+         log_subscriber: Arc<Layered<WASMLayer, Registry>>,
+     ) -> WebNavigatorBackend {
+         WebNavigatorBackend::new(
+             self.allow_script_access,
+-            self.allow_networking,
++            allow_networking,
+             self.upgrade_to_https,
+             self.url_rewrite_rules.clone(),
+             self.base_url.clone(),
+@@ -674,11 +683,26 @@ impl RuffleInstanceBuilder {
+ 
+         let (renderer, canvas) = self.create_renderer().await?;
+ 
++        // Sync rooms disable all ActionScript networking: external requests would complete on wall-clock ticks that
++        // differ between peers and make deterministic state hashes diverge.
++        let effective_networking = if self.sync_mode {
++            NetworkingAccessMode::None
++        } else {
++            self.allow_networking
++        };
+         let mut builder = PlayerBuilder::new()
+             .with_boxed_renderer(renderer)
+             .with_boxed_audio(self.create_audio_backend(log_subscriber.clone()))
+-            .with_navigator(self.create_navigator(log_subscriber.clone()))
++            .with_navigator(self.create_navigator(effective_networking, log_subscriber.clone()))
+             .with_storage(self.create_storage_backend());
++        if self.sync_mode {
++            // Deterministic frame-sync rooms: fixed epoch/UTC clock, blocking preload for identical startup, and the
++            // player is allowed to step frames through `step_sync` without wall-clock animation frames.
++            builder = builder
++                .with_sync_clock(946_684_800_000, 0)
++                .with_autoplay(true)
++                .with_load_behavior(LoadBehavior::Blocking);
++        }
+ 
+         // Create the external interface.
+         if self.allow_script_access && self.allow_networking == NetworkingAccessMode::All {
+@@ -706,7 +730,7 @@ impl RuffleInstanceBuilder {
+             .with_max_execution_duration(self.max_execution_duration)
+             .with_player_version(self.player_version)
+             .with_player_runtime(self.player_runtime)
+-            .with_allow_networking(self.allow_networking)
++            .with_allow_networking(effective_networking)
+             .with_compatibility_rules(self.compatibility_rules.clone())
+             .with_quality(self.quality)
+             .with_align(self.stage_align, self.force_align)
+diff --git a/web/src/input.rs b/web/src/input.rs
+index 8fec0b3f..e0dea50f 100644
+--- a/web/src/input.rs
++++ b/web/src/input.rs
+@@ -3,6 +3,15 @@ use ruffle_core::events::{
+ };
+ use web_sys::KeyboardEvent;
+ 
++/// Builds the same key descriptor as a browser KeyboardEvent from its `code` and `key` fields.
++pub fn key_descriptor_from_parts(code: &str, key: &str) -> KeyDescriptor {
++    KeyDescriptor {
++        physical_key: map_physical_key(code),
++        logical_key: map_logical_key(key),
++        key_location: KeyLocation::Standard,
++    }
++}
++
+ pub fn web_input_to_ruffle_key_descriptor(event: &KeyboardEvent) -> KeyDescriptor {
+     let physical_key = map_physical_key(&event.code());
+     let logical_key = map_logical_key(&event.key());
+diff --git a/web/src/lib.rs b/web/src/lib.rs
+index b2e5d037..50752342 100644
+--- a/web/src/lib.rs
++++ b/web/src/lib.rs
+@@ -13,7 +13,7 @@ mod zip;
+ 
+ use crate::builder::RuffleInstanceBuilder;
+ use external_interface::{external_to_js_value, js_to_external_value};
+-use input::{web_input_to_ruffle_key_descriptor, web_to_ruffle_text_control};
++use input::{key_descriptor_from_parts, web_input_to_ruffle_key_descriptor, web_to_ruffle_text_control};
+ use js_sys::{Error as JsError, Uint8Array};
+ use ruffle_core::context::UpdateContext;
+ use ruffle_core::context_menu::ContextMenuCallback;
+@@ -126,6 +126,7 @@ struct RuffleInstance {
+     animation_handler: Option<AnimationHandler>, // requestAnimationFrame callback
+     animation_handler_id: Option<NonZeroI32>,    // requestAnimationFrame id
+     background_tick_mode: bool,
++    sync_mode: bool,
+     mouse_move_callback: Option<JsCallback<PointerEvent>>,
+     mouse_enter_callback: Option<JsCallback<PointerEvent>>,
+     mouse_leave_callback: Option<JsCallback<PointerEvent>>,
+@@ -355,6 +356,109 @@ impl RuffleHandle {
+         self.tick(timestamp);
+     }
+ 
++    /// Applies canvas CSS/DOM-size changes to the renderer viewport. Normal players do this from the animation frame
++    /// `tick`; sync mode never runs `tick`, so without this a player created before its final layout keeps a stale
++    /// viewport matrix (and maps pointer coordinates differently from its peer).
++    fn sync_canvas_viewport(&self) {
++        let mut new_dimensions = None;
++        let _ = self.with_instance_mut(|instance| {
++            let canvas_width = instance.canvas.client_width();
++            let canvas_height = instance.canvas.client_height();
++            let device_pixel_ratio = instance.window.device_pixel_ratio();
++            if instance.canvas_width != canvas_width
++                || instance.canvas_height != canvas_height
++                || (instance.device_pixel_ratio - device_pixel_ratio).abs() >= f64::EPSILON
++            {
++                instance.canvas_width = canvas_width;
++                instance.canvas_height = canvas_height;
++                instance.device_pixel_ratio = device_pixel_ratio;
++                let viewport_width = (f64::from(canvas_width) * device_pixel_ratio) as u32;
++                let viewport_height = (f64::from(canvas_height) * device_pixel_ratio) as u32;
++                new_dimensions = Some((
++                    instance.canvas.clone(),
++                    viewport_width,
++                    viewport_height,
++                    device_pixel_ratio,
++                ));
++            }
++        });
++        if let Some((canvas, viewport_width, viewport_height, device_pixel_ratio)) = new_dimensions {
++            canvas.set_width(viewport_width);
++            canvas.set_height(viewport_height);
++            let _ = self.with_core_mut(|core| {
++                core.set_viewport_dimensions(ViewportDimensions {
++                    width: viewport_width,
++                    height: viewport_height,
++                    scale_factor: device_pixel_ratio,
++                });
++            });
++        }
++    }
++
++    /// Deterministic frame-sync stepping: runs exactly `frames` fixed-length movie frames and renders.
++    pub fn step_sync(&self, frames: u32) {
++        self.sync_canvas_viewport();
++        let count = frames.clamp(1, 240);
++        let _ = self.with_core_mut(|core| {
++            for _ in 0..count {
++                core.step_sync();
++                if core.needs_render() {
++                    core.render();
++                }
++            }
++        });
++    }
++
++    /// Deterministic frame-sync keyboard input, bypassing DOM focus checks.
++    pub fn sync_key(&self, code: &str, key: &str, down: bool) {
++        let descriptor = key_descriptor_from_parts(code, key);
++        let _ = self.with_core_mut(|core| {
++            if down {
++                core.handle_event(PlayerEvent::KeyDown { key: descriptor });
++                let shift = matches!(key, k if k.len() == 1 && k.chars().next().is_some_and(|c| c.is_ascii_uppercase()));
++                if let Some(control_code) = web_to_ruffle_text_control(key, code, false, shift) {
++                    if control_code != TextControlCode::Paste {
++                        core.handle_event(PlayerEvent::TextControl { code: control_code });
++                    }
++                } else if let Some(codepoint) = descriptor.logical_key.character() {
++                    core.handle_event(PlayerEvent::TextInput { codepoint });
++                }
++            } else {
++                core.handle_event(PlayerEvent::KeyUp { key: descriptor });
++            }
++        });
++    }
++
++    /// Deterministic frame-sync pointer input in canvas CSS pixels, with a normalized button index.
++    pub fn sync_pointer(&self, action: &str, x: f64, y: f64, button: i32) {
++        self.sync_canvas_viewport();
++        let mouse_button = match button {
++            1 => MouseButton::Middle,
++            2 => MouseButton::Right,
++            _ => MouseButton::Left,
++        };
++        let _ = self.with_instance(|instance| {
++            let x = x * instance.device_pixel_ratio;
++            let y = y * instance.device_pixel_ratio;
++            let _ = instance.with_core_mut(|core| {
++                core.set_mouse_in_stage(true);
++                let event = match action {
++                    "move" => PlayerEvent::MouseMove { x, y },
++                    "down" => PlayerEvent::MouseDown { x, y, button: mouse_button, index: None },
++                    _ => PlayerEvent::MouseUp { x, y, button: mouse_button },
++                };
++                core.handle_event(event);
++            });
++        });
++    }
++
++    /// Deterministic state digest for periodic frame-sync hash checks.
++    pub fn xiaochao_hash(&self) -> String {
++        self.with_core(|core| core.state_hash()).unwrap_or_default()
++    }
++
++
++
+     pub fn has_focus(&self) -> bool {
+         self.with_instance(|instance| instance.has_focus)
+             .unwrap_or_default()
+@@ -553,6 +657,7 @@ impl RuffleHandle {
+             animation_handler: None,
+             animation_handler_id: None,
+             background_tick_mode: false,
++            sync_mode: config.sync_mode,
+             mouse_move_callback: None,
+             mouse_enter_callback: None,
+             mouse_leave_callback: None,
+@@ -604,6 +709,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: PointerEvent| {
+                     let _ = ruffle.with_instance(move |instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         let event = PlayerEvent::MouseMove {
+                             x: js_event.offset_x() * instance.device_pixel_ratio,
+                             y: js_event.offset_y() * instance.device_pixel_ratio,
+@@ -625,6 +733,9 @@ impl RuffleHandle {
+                 false,
+                 move |_js_event: PointerEvent| {
+                     let _ = ruffle.with_instance(move |instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         let _ = instance.with_core_mut(|core| {
+                             core.set_mouse_in_stage(true);
+                         });
+@@ -639,6 +750,9 @@ impl RuffleHandle {
+                 false,
+                 move |_js_event: PointerEvent| {
+                     let _ = ruffle.with_instance(move |instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         let _ = instance.with_core_mut(|core| {
+                             core.set_mouse_in_stage(false);
+                             core.handle_event(PlayerEvent::MouseLeave);
+@@ -656,6 +770,9 @@ impl RuffleHandle {
+                 move |js_event: PointerEvent| {
+                     let js_player_callback = js_player_callback.clone();
+                     let _ = ruffle.with_instance(move |instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if let Some(target) = js_event.current_target() {
+                             let _ = target
+                                 .unchecked_ref::<Element>()
+@@ -695,6 +812,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: PointerEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if let Some(target) = js_event.current_target() {
+                             let _ = target
+                                 .unchecked_ref::<Element>()
+@@ -728,6 +848,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: WheelEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         let delta = match js_event.delta_mode() {
+                             WheelEvent::DOM_DELTA_LINE => {
+                                 MouseWheelDelta::Lines(-js_event.delta_y())
+@@ -771,6 +894,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: KeyboardEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if instance.has_focus {
+                             let mut paste_event = false;
+                             let _ = instance.with_core_mut(|core| {
+@@ -812,6 +938,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: ClipboardEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if instance.has_focus {
+                             let _ = instance.with_core_mut(|core| {
+                                 let clipboard_content =
+@@ -840,6 +969,9 @@ impl RuffleHandle {
+                 false,
+                 move |js_event: KeyboardEvent| {
+                     let _ = ruffle.with_instance(|instance| {
++                        if instance.sync_mode {
++                            return;
++                        }
+                         if instance.has_focus {
+                             let _ = instance.with_core_mut(|core| {
+                                 let key = web_input_to_ruffle_key_descriptor(&js_event);
+@@ -1202,8 +1334,8 @@ impl RuffleHandle {
+                 }
+             }
+ 
+-            // Request next animation frame (skipped in background tick mode).
+-            if !instance.background_tick_mode {
++            // Request next animation frame (skipped in background tick mode and deterministic frame-sync mode).
++            if !instance.background_tick_mode && !instance.sync_mode {
+                 if let Some(handler) = &instance.animation_handler {
+                     let id = instance
+                         .window
+diff --git a/web/src/navigator.rs b/web/src/navigator.rs
+index 8438d174..09bf5eb3 100644
+--- a/web/src/navigator.rs
++++ b/web/src/navigator.rs
+@@ -501,6 +501,14 @@ impl NavigatorBackend for WebNavigatorBackend {
+         receiver: Receiver<Vec<u8>>,
+         sender: Sender<SocketAction>,
+     ) {
++        if self.allow_networking != NetworkingAccessMode::All {
++            tracing::warn!("SWF tried to connect to a socket, but networking is disabled");
++            sender
++                .try_send(SocketAction::Connect(handle, ConnectionState::Failed))
++                .expect("working channel send");
++            return;
++        }
++
+         let Some(proxy) = self
+             .socket_proxies
+             .iter()

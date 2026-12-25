@@ -1,0 +1,252 @@
+.saveCenter {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+.saveCenterIntro {
+  display: grid;
+  gap: 6px;
+}
+.saveCenterIntro h2 {
+  margin: 0;
+}
+.saveCenterToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.saveCenterToolbar .adm-button {
+  min-height: 44px !important;
+}
+.saveCenterFile {
+  display: none;
+}
+.saveCenterError,
+.saveCenterNotice {
+  padding: 9px 12px;
+  border-radius: var(--ui-radius-md);
+}
+.saveCenterError {
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 42%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-danger) 12%, var(--ui-surface));
+}
+.saveCenterNotice {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 36%, var(--ui-border));
+  background: var(--ui-accent-soft);
+}
+.saveCenterPreview,
+.saveCenterGame {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface);
+}
+.saveCenterPreviewList {
+  display: grid;
+  gap: 4px;
+}
+.saveCenterPreviewActions,
+.saveCenterToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.saveCenterEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 38px 16px;
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  color: var(--ui-muted);
+  text-align: center;
+}
+.saveCenterEmpty svg {
+  width: 34px;
+  height: 34px;
+}
+/* One game, one card: artwork + name + slot count, actions stay on the right. */
+.saveCenterGameHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.saveCenterGameArt {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--art-radius);
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font-size: 18px;
+  font-weight: 800;
+}
+.saveCenterGameArt img { width: 100%; height: 100%; object-fit: cover; }
+.saveCenterGameId { display: grid; gap: 2px; min-width: 0; }
+.saveCenterGameName {
+  overflow: hidden;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 750;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .saveCenterGameName:hover { color: var(--ui-accent); }
+}
+.saveCenterGameId small { color: var(--ui-muted); font-size: 12px; }
+.saveCenterGroupExport { flex: none; }
+
+/* A slot: kind + time on one line, size/files underneath, quiet actions on the right. */
+.saveCenterRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.saveCenterRow:last-child { border-bottom: 0; }
+.saveCenterInfo { display: grid; gap: 3px; min-width: 0; }
+.saveCenterSlot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.saveCenterSlot b { font-size: 14px; font-weight: 700; }
+.saveCenterSlot span { color: var(--ui-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.saveCenterSlot em { color: var(--ui-accent); font-size: 11px; font-style: normal; font-weight: 700; }
+.saveCenterSlot em.saveCenterTag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ui-accent-soft);
+}
+.saveCenterInfo small { color: var(--ui-muted); font-size: 12px; }
+/* Slot actions are one bordered control, not four loose labels: each segment answers hover and press. */
+.saveCenterActions {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface);
+}
+.saveCenterActions .adm-button {
+  min-height: 34px !important;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  --border-radius: 0;
+  color: var(--ui-text);
+  font-weight: 600;
+  transition: background var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard);
+}
+.saveCenterActions .adm-button + .adm-button { border-left: 1px solid var(--ui-border); }
+.saveCenterActions .adm-button:active:not(.adm-button-disabled) { background: var(--ui-raised); transform: none; }
+.saveCenterRestore { background: var(--ui-accent-soft) !important; color: var(--ui-accent) !important; font-weight: 750; }
+.saveCenterAction { color: var(--ui-muted) !important; }
+.saveCenterAction.adm-button-danger { color: var(--ui-danger) !important; }
+@media (hover: hover) and (pointer: fine) {
+  .saveCenterActions .adm-button:hover { background: var(--ui-raised); color: var(--ui-text); }
+  .saveCenterActions .saveCenterRestore:hover { background: color-mix(in srgb, var(--ui-accent) 20%, var(--ui-surface)) !important; }
+  .saveCenterActions .adm-button-danger:hover { background: color-mix(in srgb, var(--ui-danger) 10%, var(--ui-surface)); color: var(--ui-danger) !important; }
+}
+@media (max-width: 480px) {
+  .saveCenterRow { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .saveCenterActions { justify-content: flex-start; align-self: flex-start; }
+}
+/* Lobby entry: a small module above the library toolbar, not a fifth header button (no crowding at 320px). */
+.saveCenterEntry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  text-decoration: none;
+}
+.saveCenterEntry:active {
+  background: var(--ui-raised);
+}
+.saveCenterEntryIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.saveCenterEntryIcon svg {
+  width: 20px;
+  height: 20px;
+}
+.saveCenterEntryText {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* Home 「继续游戏」: the newest save of the current tab, above the save-centre entry. */
+.continuePlaying {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.continuePlayingHead,
+.continuePlayingActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.continuePlayingActions {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+.continuePlayingActions .adm-button {
+  min-height: 36px;
+}
+
+/* Deep links inside the save centre keep the row's typography. */
+.saveCenterGameHead a,
+.saveCenterInfo a { color: inherit; text-decoration: none; }
+
+/* Small root-page links next to the save-centre entry. */
+.libraryQuickLinks {
+  display: flex;
+  gap: 14px;
+  margin: -2px 0 10px;
+}
+.libraryQuickLinks a {
+  color: var(--ui-muted);
+  font-size: var(--ui-font-meta-size);
+  text-decoration: none;
+}
+.libraryQuickLinks a:active {
+  color: var(--ui-accent);
+}
+
+/* A slot whose game file is gone stays usable: the warning is a marker, not a dead end. */
+.saveCenterGame.isOrphan { border-style: dashed; }
+.saveCenterGame.isOrphan .saveCenterGameHead { border-bottom-style: dashed; }
+.saveCenterGameHead .adm-button { min-height: 44px; }

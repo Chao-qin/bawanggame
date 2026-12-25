@@ -61,3 +61,87 @@ test('one bad game does not stop the others and is reported', async () => {
   assert.equal(result.failed.length, 1)
   assert.deepEqual(added, ['b.jar'])
 })
+
+test('a console ROM backup carries the ROM file and restores it through the local ROM store', async () => {
+  const rom = new Blob([new Uint8Array([0x4e, 0x45, 0x53, 0x1a, 1, 2])])
+  const added = []
+  const text = await exportGames('libretro', {
+    listRoms: async () => ({
+      records: [{
+        id: 'rom-1', filename: 'demo.nes', name: '演示卡带', developer: '作者', description: '说明', license: 'MIT',
+        source: 'homebrew', sourceUrl: 'https://example.test/demo.nes', slug: 'demo', storeFile: 'demo.nes',
+        coverUrl: 'https://example.test/demo.png', dedupeKey: 'homebrew:demo:demo.nes', sha256: 'abc', system: 'nes', data: rom,
+      }],
+    }),
+  })
+  const backup = JSON.parse(text)
+  assert.equal(backup.kind, 'libretro')
+  assert.equal(backup.games[0].filename, 'demo.nes')
+  const result = await importGames('libretro', text, {
+    addRomGame: async (record) => {
+      added.push({ filename: record.filename, name: record.name, source: record.source, dedupeKey: record.dedupeKey, size: record.blob.size })
+    },
+  })
+  assert.deepEqual(result, { added: 1, duplicates: 0, failed: [], total: 1 })
+  assert.deepEqual(added, [{ filename: 'demo.nes', name: '演示卡带', source: 'homebrew', dedupeKey: 'homebrew:demo:demo.nes', size: 6 }])
+})
+
+
+test('a null or non-object backup entry fails alone and later games still restore', async () => {
+  const text = JSON.stringify({
+    format: BACKUP_FORMAT, version: 1, kind: 'flash', games: [
+      null,
+      { file: 'a.swf', name: 'A', data: btoa(String.fromCharCode(1, 2)), source: 'file', dedupeKey: 'backup:a' },
+    ],
+  })
+  const added = []
+  const result = await importGames('flash', text, { addFlashGame: async (record) => { added.push(record.name) } })
+  assert.equal(result.added, 1)
+  assert.equal(result.duplicates, 0)
+  assert.equal(result.failed.length, 1)
+  assert.match(result.failed[0], /^\?：游戏数据已损坏$/)
+  assert.deepEqual(added, ['A'])
+})
+
+test('a console backup can be limited to the system whose tab exported it', async () => {
+  const records = [
+    { id: 'n1', filename: 'a.nes', name: 'NES', source: 'file', dedupeKey: 'k1', system: 'nes', data: new Blob([new Uint8Array([1])]) },
+    { id: 'g1', filename: 'b.gb', name: 'GB', source: 'file', dedupeKey: 'k2', system: 'gb', data: new Blob([new Uint8Array([2])]) },
+  ]
+  const listRoms = async () => ({ records })
+  const nesBackup = JSON.parse(await exportGames('libretro', { listRoms, system: 'nes' }))
+  assert.deepEqual(nesBackup.games.map((game) => game.filename), ['a.nes'])
+  const allBackup = JSON.parse(await exportGames('libretro', { listRoms }))
+  assert.deepEqual(allBackup.games.map((game) => game.filename), ['a.nes', 'b.gb'])
+})
+
+
+test('an export that would exceed the import limit is refused before encoding the games', async () => {
+  const big = new Blob([new Uint8Array(64)])
+  await assert.rejects(
+    () => exportGames('libretro', {
+      listRoms: async () => ({ records: [{ id: 'r1', filename: 'a.nes', name: 'A', system: 'nes', dedupeKey: 'k', data: big }] }),
+      maxBytes: 80,
+    }),
+    /备份文件过大.*分批备份/,
+  )
+  const text = await exportGames('libretro', {
+    listRoms: async () => ({ records: [{ id: 'r1', filename: 'a.nes', name: 'A', system: 'nes', dedupeKey: 'k', data: big }] }),
+    maxBytes: 8192,
+  })
+  assert.ok(text.length <= 8192)
+})
+
+test('a developer error while restoring one backup entry becomes a Chinese failure and does not expose raw text', async () => {
+  const text = JSON.stringify({
+    format: BACKUP_FORMAT, version: 1, kind: 'flash',
+    games: [{ file: 'bad.swf', name: 'Bad', data: btoa(String.fromCharCode(1)), source: 'file', dedupeKey: 'backup:bad' }],
+  })
+  const result = await importGames('flash', text, {
+    addFlashGame: async () => { throw new Error('not a zip') },
+  })
+  assert.equal(result.added, 0)
+  assert.equal(result.failed.length, 1)
+  assert.match(result.failed[0], /^Bad：导入失败$/)
+  assert.doesNotMatch(result.failed[0], /not a zip/)
+})

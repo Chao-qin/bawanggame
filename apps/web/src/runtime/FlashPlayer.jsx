@@ -2,14 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { reportError } from '../error-reporting.js'
 import { before, RUNTIME_NAMES } from '../names.js'
 import { readable } from '../readable.js'
-import { createRuntimeSession, loadClassic, versioned } from './loadScript.js'
+import { createRuntimeSession, loadClassic } from './loadScript.js'
+import { flashFontOptions } from './flash-fonts.js'
 import { observeResize } from './observe-resize.js'
 import { RuntimeFailure, RuntimeLoading } from './RuntimeStatus.jsx'
 import { get as getLocalFlash } from '../localFlash.js'
 import { FlashKeypad } from './FlashKeypad.jsx'
+import { FrameSyncPanel } from './FrameSyncPanel.jsx'
+import { useFlashSync } from './useFlashSync.js'
 import { useKeypadPrefs, useViewportOrientation } from './RuntimeKeypad.jsx'
 import { effectiveLayout, effectiveOpacity, effectivePlacement } from './keypad-prefs.js'
-import { flashPlayerBox } from './flash-player-box.js'
+import { flashDisplayBox } from './display-host.js'
+import { useRuntimeHost } from './use-runtime-host.js'
+import { createControllerInputBridge } from './input-host.js'
 import { clearBlobSaveArea, localFlashName } from './flash-saves.js'
 import { IME_BLUR_COOLDOWN_MS, IME_TAP_WINDOW_MS, shouldBlurImeFocus, tapAllowsIme } from './flash-ime.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
@@ -111,11 +116,19 @@ function guardVirtualKeyboard(player, covered) {
   }
 }
 
-const DEFAULT_FONT_SLOTS = ['sans', 'serif', 'typewriter', 'japaneseGothic', 'japaneseGothicMono', 'japaneseMincho']
-
 /** `covered`: a sheet or question is open over the game and has the keyboard. `screenPlace`: the 画面方案 (screen-place.js). */
 export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit }) {
   const hostRef = useRef(null)
+  const keypadInput = useRef(null)
+  if (!keypadInput.current) keypadInput.current = createControllerInputBridge()
+  const sync = useFlashSync({ game })
+  const syncActiveRef = useRef(false)
+  syncActiveRef.current = sync.active
+  const syncAttachRef = useRef(null)
+  const syncDetachRef = useRef(null)
+  syncAttachRef.current = sync.attachPlayer
+  syncDetachRef.current = sync.detachPlayer
+  const runtimeHost = useRuntimeHost({ runtime: 'flash', game, containerRef: hostRef, input: keypadInput.current, autoDisplay: false })
   const [playerElement, setPlayerElement] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -141,32 +154,43 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     if (!host || !playerElement) return undefined
     const place = () => {
       const rect = host.getBoundingClientRect()
-      const box = flashPlayerBox(keypadPrefs.fit, rect, movie, screenPlace)
+      const box = flashDisplayBox(keypadPrefs.fit, rect, movie, screenPlace)
       const style = playerElement.style
       if (!box) {
         Object.assign(style, { left: '0px', top: '0px', width: '100%', height: '100%' })
+        runtimeHost.current?.setDisplay({ left: 0, top: 0, width: rect.width, height: rect.height, container: { width: rect.width, height: rect.height } })
         return
       }
       Object.assign(style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
+      runtimeHost.current?.setDisplay({ ...box, container: { width: rect.width, height: rect.height }, content: movie ? { width: movie.width, height: movie.height } : undefined })
     }
     place()
     return observeResize(host, place, { win: window })
-  }, [playerElement, movie, keypadPrefs.fit, screenPlace])
+  }, [playerElement, movie, keypadPrefs.fit, screenPlace, runtimeHost])
 
   useEffect(() => {
+    setLoading(true)
+    setError('')
     let alive = true
     let player = null
     let cleaned = false
     let input = null
     let failures = null
+    let syncAttached = false
     const session = createRuntimeSession()
     const cleanup = () => {
       if (cleaned) return
       cleaned = true
       alive = false
       session.invalidate()
+      // Release anything a keypad still holds before the controller goes away; the bridge is reused by the next game.
+      keypadInput.current?.flush?.()
       resetInput()
       failures?.disconnect()
+      if (syncAttached) {
+        syncAttached = false
+        syncDetachRef.current?.(player)
+      }
       player?.shadowRoot?.__xiaochaoKeyboardGuardCleanup?.()
       player?.remove()
       player = null
@@ -207,12 +231,12 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           forceAlign: true,
           // 播放器自带的启动标志和右键菜单会露出播放器的名字。
           splashScreen: false,
+          // Canvas rendering keeps the picture readable for shared control; the WebGL surface is not reliably readable
+          // after a frame is composited.
+          preferredRenderer: 'canvas',
           contextMenu: 'off',
-          // Ruffle 自带的默认字体只有拉丁字形，使用设备字体（_sans、宋体等）的中文文本会整段不显示。
-          // 附带中文字体并把默认字体都指向它；未知字体名在 Ruffle 里回退到 _sans，同样用这份字体。
-          // 不改用 deviceFontRenderer: 'canvas'：Ruffle 在该模式下不应用 defaultFonts，_sans 仍无中文。
-          fontSources: [versioned('/ruffle/fonts/NotoSansSC-Regular-subset.otf')],
-          defaultFonts: Object.fromEntries(DEFAULT_FONT_SLOTS.map((slot) => [slot, ['Noto Sans SC']])),
+          // Apply the same device font metrics to bundled and imported movies.
+          ...flashFontOptions(),
         }
         if (!window.RufflePlayer.newest) await loadClassic('/ruffle/ruffle.js', session)
         ensureActive()
@@ -249,9 +273,13 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           ensureActive()
           // Play from data with a stable virtual movie URL. A blob: URL has a random id each launch, and Ruffle keys
           // the game's own shared objects by that URL: the game would start with a fresh, empty save area every time.
-          await loading.ruffle().load({ data, swfFileName: localFlashName(game.file) })
+          await loading.ruffle().load({
+            data, swfFileName: localFlashName(game.file), ...(syncActiveRef.current ? { xiaochaoSync: true } : {}),
+          })
         } else {
-          await loading.ruffle().load('/flash/' + encodeURIComponent(game.file))
+          await loading.ruffle().load({
+            url: '/flash/' + encodeURIComponent(game.file), ...(syncActiveRef.current ? { xiaochaoSync: true } : {}),
+          })
         }
         if (!alive || !session.active) destroyDetachedPlayer(loading)
         ensureActive()
@@ -278,6 +306,26 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
           window.__XIAOCHAO_INPUT_CONTROLLER__ = input
           window.__XIAOCHAO_INPUT_RESET__ = resetInput
         }
+        if (syncActiveRef.current) {
+          // Wait for the SWF metadata (stage size and frame rate) before the deterministic loop starts.
+          if (!player.ruffle?.()?.metadata) {
+            await new Promise((resolve) => {
+              let done = false
+              const finish = () => {
+                if (done) return
+                done = true
+                player?.removeEventListener('loadedmetadata', finish)
+                resolve()
+              }
+              player?.addEventListener('loadedmetadata', finish)
+              setTimeout(finish, 1500)
+            })
+          }
+          ensureActive()
+          const metadata = player.ruffle?.()?.metadata
+          syncAttachRef.current?.(player, metadata?.frameRate || 24)
+          syncAttached = true
+        }
         setLoading(false)
       } catch (cause) {
         if (session.active) fail(cause)
@@ -287,7 +335,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     return () => {
       cleanup()
     }
-  }, [game.file, game.local, onCleanupReady])
+  }, [game.file, game.local, onCleanupReady, sync.active, sync.epoch])
 
   // Ruffle reads the keyboard only while it has the focus. It takes none until its own splash is gone, some time after the
   // movie has loaded: asked until it does, unless something else on the page has it.
@@ -320,7 +368,8 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     {loading && !error ? <RuntimeLoading label="正在启动游戏…" /> : null}
     {error ? <RuntimeFailure message={error} onAction={canReturn ? onExit : undefined} actionLabel={canReturn ? before('返回', RUNTIME_NAMES.flash) : undefined} /> : null}
     <div ref={hostRef} className="flashRuffleHost" />
-    <FlashKeypad target={playerElement} visible={keypadPrefs.visible} layout={layout}
+    {playerElement && !error && <FrameSyncPanel game={game} sync={sync} />}
+    <FlashKeypad input={keypadInput.current} target={playerElement} visible={keypadPrefs.visible} layout={layout}
       opacity={effectiveOpacity(keypadPrefs, 'flash')} prefs={keypadPrefs} update={updateKeypadPrefs} />
   </div>
 }

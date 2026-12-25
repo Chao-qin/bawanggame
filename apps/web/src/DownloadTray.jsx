@@ -321,11 +321,13 @@ export function DownloadTray() {
     : active.length ? 'accent' : 'ready'
   const BallIcon = ballTone === 'danger' || ballTone === 'warn' ? DownloadBallAlertIcon
     : ballTone === 'ready' ? DownloadBallDoneIcon : DownloadBallIcon
-  // A percentage only reads when the ball is whole; the docked half shows waves instead, and its ring carries the
-  // percentage across the visible semicircle.
+  // A percentage only reads when the ball is whole; the docked half shows a centred state icon and its ring carries
+  // the percentage across the visible semicircle.
   const showPercent = !docked && ballTone === 'accent' && percent !== null
   // No total yet: the ring reports "still working" in both the whole and the docked half.
   const indeterminate = percent === null && active.some((job) => job.status === DOWNLOAD_STATUS.downloading)
+  // A queued-only docked ball has no arc yet; its icon breathes so the edge still reads as active work.
+  const breathIcon = indeterminate || (docked && ballTone === 'accent' && active.length > 0 && percent === 0)
 
   const bump = () => setNudge((value) => value + 1)
   const flash = (text, failed = false) => {
@@ -534,7 +536,7 @@ export function DownloadTray() {
   return <>
     <div ref={dockRef} className={`downloadBallDock ${position.side}${docked ? ' docked' : ''}${open ? ' open' : ''}${peek ? ' peek' : ''}`}
       style={{ '--ball-top': `${top}px` }} data-count={visible.length}>
-      <button ref={ballRef} type="button" className={'downloadBall' + (indeterminate ? ' downloadBallSpinning' : '')}
+      <button ref={ballRef} type="button" className={'downloadBall' + (breathIcon ? ' downloadBallSpinning' : '')}
         data-tone={ballTone} aria-label={`下载中心，${summary}`} aria-expanded={open} onClick={onBallClick}
         onPointerDown={onBallPointerDown} onPointerMove={onBallPointerMove} onPointerUp={onBallPointerUp} onPointerCancel={onBallPointerUp}
         onLostPointerCapture={onBallPointerUp}>
@@ -542,22 +544,12 @@ export function DownloadTray() {
           style={percent === null ? undefined : { '--ball-progress': `${percent * 3.6}deg`, '--ball-progress-half': `${percent * 1.8}deg` }}
           aria-hidden="true" />
         <span className="downloadBallCore" aria-hidden="true">
-          {docked
-            // Only half the ball is on screen: a mark whose centre sits off screen reads as a cropped, ugly icon.
-            // Overlapping liquid waves carry the tone and the "working" motion instead.
-            ? <span className="downloadBallWaves">
-              {[0, 1, 2].map((index) => <i key={index}>
-                <svg viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="M0 13 Q3 5 6 13 T12 13 T18 13 T24 13 T30 13 T36 13 T42 13 T48 13 T54 13 T60 13 T66 13 T72 13 T78 13 T84 13 T90 13 T96 13 V24 H0 Z" />
-                </svg>
-              </i>)}
+          {showPercent
+            ? <span className="downloadBallReadout">
+              <span className="downloadBallReadoutIcon"><DownloadBallIcon /></span>
+              <span className="downloadBallPercent">{percent}<span className="downloadBallPercentSign">%</span></span>
             </span>
-            : showPercent
-              ? <span className="downloadBallReadout">
-                <span className="downloadBallReadoutIcon"><DownloadBallIcon /></span>
-                <span className="downloadBallPercent">{percent}<span className="downloadBallPercentSign">%</span></span>
-              </span>
-              : <span className="downloadBallIcon"><BallIcon /></span>}
+            : <span className={`downloadBallIcon${docked ? ' downloadBallDockedIcon' : ''}`}><BallIcon /></span>}
         </span>
         {visible.length > 1 && <span className="downloadBallCount" aria-hidden="true">{visible.length}</span>}
         {(attention.length > 0 || installable.length > 0) && <span className="downloadBallAlert" aria-hidden="true" />}

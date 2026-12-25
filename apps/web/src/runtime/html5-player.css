@@ -1,0 +1,27 @@
+.html5Stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: stretch;
+  background: #0b1119;
+}
+.html5Frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #0b1119;
+}
+.html5Notice {
+  position: absolute;
+  inset-inline: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--ui-radius-md, 12px);
+  background: color-mix(in srgb, var(--ui-raised, #1a2432) 88%, transparent);
+  color: var(--ui-danger, #ff7b7b);
+  font-size: var(--ui-font-meta-size, 12px);
+  text-align: center;
+  pointer-events: none;
+}

@@ -1,0 +1,70 @@
+.flashShareStart {
+  position: absolute;
+  z-index: 8;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  top: max(10px, env(safe-area-inset-top, 0px));
+  padding: 8px 14px;
+  border: 1px solid var(--ui-border, #2a3a4c);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-raised, #182433) 88%, transparent);
+  color: var(--ui-text, #e8eef5);
+  font: inherit;
+  font-size: var(--ui-font-meta-size, 12px);
+  backdrop-filter: blur(10px);
+}
+.flashSharePanel {
+  position: absolute;
+  z-index: 9;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+  top: max(10px, env(safe-area-inset-top, 0px));
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border, #2a3a4c);
+  border-radius: var(--ui-radius-md, 12px);
+  background: color-mix(in srgb, var(--ui-raised, #182433) 92%, transparent);
+  color: var(--ui-text, #e8eef5);
+  font-size: var(--ui-font-meta-size, 12px);
+  backdrop-filter: blur(12px);
+  max-height: 60%;
+  overflow: auto;
+}
+.flashShareMini {
+  position: absolute;
+  z-index: 9;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  top: max(10px, env(safe-area-inset-top, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-border, #2a3a4c);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-raised, #182433) 90%, transparent);
+  color: var(--ui-text, #e8eef5);
+  font: inherit;
+  font-size: var(--ui-font-meta-size, 12px);
+  backdrop-filter: blur(12px);
+}
+.flashShareMini b { color: var(--ui-accent, #6ee7ff); font-size: 11px; }
+.flashShareActions { display: inline-flex; align-items: center; gap: 5px; }
+.flashSharePanel header,
+.flashShareRequest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.flashSharePanel p { margin: 0; }
+.flashShareRoom b { color: var(--ui-accent, #6ee7ff); letter-spacing: 0.12em; }
+.flashShareRequest > span:last-child { display: flex; gap: 5px; }
+.flashShareHint,
+.flashShareError { color: var(--ui-muted, #9fb0c3); }
+.flashShareError { color: var(--ui-danger, #ff7b7b); }
+.flashShareKey { color: var(--ui-accent, #6ee7ff); }
+
+
+.flashShareRoom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.flashSharePanel .adm-button { min-height: 44px; }

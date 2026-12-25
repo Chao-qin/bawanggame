@@ -66,6 +66,6 @@
 
 生产地址从开发机无法连通，以下几项未验证：
 
-1. 生产 `https://frp-net.com:59352/collect` 是否由本服务处理（`OPTIONS` 应返回 204 和 `Access-Control-Allow-Origin: *`），TLS 证书是否有效（WebView 拒绝无效证书）。
+1. 生产 `https://frp-net.com:59352/collect` 是否由本服务处理（`OPTIONS` 应返回 204 和 `Access-Control-Allow-Origin: *`），TLS 证书是否有效（WebView 拒绝无效证书）。域名迁移后默认地址已是 `https://bawanggame.asia/collect`，该域名已实测返回 204 和 `Access-Control-Allow-Origin: *`。
 2. 生产服务端的飞书变量是否齐全（启动日志不应出现「Feishu sync is off」），`LOG_DIR/pending` 是否有积压。
 3. 在开发表做一次多行追加和会话行「追加 → 更新」，回读确认行数、位置与 `updatedRange` 解析。

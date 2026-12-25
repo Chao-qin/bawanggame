@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 
@@ -29,7 +30,11 @@ if (!fs.existsSync(generatedSite)) {
 fs.rmSync(target, { recursive: true, force: true })
 fs.cpSync(generatedSite, target, { recursive: true })
 const revision = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim()
-fs.writeFileSync(path.join(target, 'mobile-resource-version'), `${revision}\n`, 'utf8')
+// The marker hashes the built page, which names every asset (JS and CSS): a rebuild of the same commit with different
+// assets must still reach the phone, or an installed app keeps serving the copy it unpacked last time.
+const page = fs.readFileSync(path.join(target, 'index.html'))
+const bundle = createHash('sha256').update(page).digest('hex').slice(0, 10)
+fs.writeFileSync(path.join(target, 'mobile-resource-version'), `${revision}-${bundle}\n`, 'utf8')
 const jarRoot = path.join(target, 'jar')
 const jarReader = { Blob, TextDecoder, DecompressionStream, Response }
 runInNewContext(fs.readFileSync(path.join(repoRoot, 'runtime/j2me/config/localjars.js'), 'utf8'), jarReader)

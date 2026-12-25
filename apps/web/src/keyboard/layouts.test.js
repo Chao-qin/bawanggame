@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { keyUnits } from './hit-test.js'
-import { cornerClearance, cornerIconLayout, FLASH_FOUR_LANDSCAPE, FLASH_FOUR_PORTRAIT, FLASH_LANDSCAPE, FLASH_PORTRAIT, FLASH_SIX_LANDSCAPE, FLASH_SIX_PORTRAIT, getLayout, KEYBOARD_LAYOUTS, layoutGroup, T9_LANDSCAPE, T9_PORTRAIT, T9_PORTRAIT_DIGITS } from './layouts.js'
+import { cornerClearance, cornerIconLayout, FLASH_FOUR_LANDSCAPE, FLASH_FOUR_PORTRAIT, FLASH_LANDSCAPE, FLASH_PORTRAIT, FLASH_SIX_LANDSCAPE, FLASH_SIX_PORTRAIT, getLayout, KEYBOARD_LAYOUTS, layoutGroup, RETRO_GB_LANDSCAPE, RETRO_GB_PORTRAIT, RETRO_GBA_LANDSCAPE, RETRO_GBA_PORTRAIT, RETRO_NES_LANDSCAPE, RETRO_NES_PORTRAIT, RETRO_SIX_LANDSCAPE, RETRO_SIX_PORTRAIT, T9_LANDSCAPE, T9_PORTRAIT, T9_PORTRAIT_DIGITS } from './layouts.js'
 
 test('exports every keyboard layout with required key counts', () => {
-  assert.deepEqual(KEYBOARD_LAYOUTS.map(({ id }) => id), ['full-size', 'tkl', '75-percent', '60-percent', 'dpad-abxy', 'numpad', 't9-portrait', 't9-landscape', 'flash-portrait', 'flash-landscape', 'flash-four-portrait', 'flash-four-landscape', 'flash-six-portrait', 'flash-six-landscape'])
-  assert.deepEqual(KEYBOARD_LAYOUTS.map(({ keys }) => keys.length), [104, 87, 82, 61, 8, 17, 17, 17, 3, 3, 5, 5, 7, 7])
+  assert.deepEqual(KEYBOARD_LAYOUTS.map(({ id }) => id), [
+    'full-size', 'tkl', '75-percent', '60-percent', 'dpad-abxy', 'numpad',
+    't9-portrait', 't9-landscape', 'flash-portrait', 'flash-landscape', 'flash-four-portrait', 'flash-four-landscape',
+    'flash-six-portrait', 'flash-six-landscape',
+    'retro-nes-portrait', 'retro-nes-landscape', 'retro-gb-portrait', 'retro-gb-landscape',
+    'retro-gba-portrait', 'retro-gba-landscape', 'retro-six-portrait', 'retro-six-landscape',
+  ])
+  assert.deepEqual(KEYBOARD_LAYOUTS.map(({ keys }) => keys.length), [
+    104, 87, 82, 61, 8, 17, 17, 17, 3, 3, 5, 5, 7, 7,
+    8, 8, 8, 8, 10, 10, 12, 12,
+  ])
 })
 
 const RUNTIME_ACTIONS = ['up', 'down', 'left', 'right', 'ok', 'choice', 'back', 'ret', 'clear', 'star', 'pound',
@@ -296,6 +305,38 @@ test('the four-key gamepad adds a non-overlapping A / B / X / Y diamond', () => 
       for (const b of layout.keys.slice(index + 1)) assert.ok(!solidOverlap(a, b), `${id}: ${a.id} overlaps ${b.id}`)
     }
   }
+})
+
+test('classic-console pads cover NES, GB / GBC, GBA and a six-button pad without overlaps', () => {
+  const expected = {
+    [RETRO_NES_PORTRAIT]: { nav: 4, actions: 4, values: ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'Enter', 'KeyV', 'KeyX', 'KeyZ'] },
+    [RETRO_GB_PORTRAIT]: { nav: 4, actions: 4, values: ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'Enter', 'KeyV', 'KeyX', 'KeyZ'] },
+    [RETRO_GBA_PORTRAIT]: { nav: 5, actions: 5, values: ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'Enter', 'KeyE', 'KeyQ', 'KeyV', 'KeyX', 'KeyZ'] },
+    [RETRO_SIX_PORTRAIT]: { nav: 5, actions: 7, values: ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'Enter', 'KeyA', 'KeyE', 'KeyQ', 'KeyS', 'KeyV', 'KeyX', 'KeyZ'] },
+  }
+  for (const [portraitId, rule] of Object.entries(expected)) {
+    const landscapeId = portraitId.replace('-portrait', '-landscape')
+    const layout = getLayout(portraitId)
+    assert.equal(getLayout(landscapeId).keys, layout.keys, `${landscapeId} reuses the console pad`)
+    assert.equal(layout.type, 'controller')
+    const nav = layoutGroup(layout, 'nav').keys
+    const actions = layoutGroup(layout, 'actions').keys
+    assert.equal(nav.length, rule.nav, `${portraitId} nav keys`)
+    assert.equal(actions.length, rule.actions, `${portraitId} action keys`)
+    assert.deepEqual(layout.keys.map(({ value }) => value).sort(), rule.values)
+    assert.deepEqual(nav.filter(({ id }) => id.startsWith('console-')).map(({ value }) => value).sort(),
+      ['ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowUp'], `${portraitId}: four direction keys`)
+    assert.ok(layout.keys.some(({ id }) => id === 'gamepad-select'), `${portraitId} has Select`)
+    assert.ok(layout.keys.some(({ id }) => id === 'gamepad-start'), `${portraitId} has Start`)
+    for (const [index, a] of layout.keys.entries()) {
+      for (const b of layout.keys.slice(index + 1)) assert.ok(!solidOverlap(a, b), `${portraitId}: ${a.id} overlaps ${b.id}`)
+    }
+  }
+  const gba = getLayout(RETRO_GBA_PORTRAIT)
+  assert.deepEqual(['gamepad-l', 'gamepad-r'].map((id) => gba.keys.find((key) => key.id === id).value), ['KeyQ', 'KeyE'])
+  const six = getLayout(RETRO_SIX_PORTRAIT)
+  assert.deepEqual(['gamepad-x', 'gamepad-y', 'flash-a', 'flash-b'].map((id) => six.keys.find((key) => key.id === id).value), ['KeyS', 'KeyA', 'KeyZ', 'KeyX'])
+  assert.equal(getLayout(RETRO_GB_PORTRAIT).keys.some(({ id }) => id === 'gamepad-l'), false, 'GB / GBC has no shoulder buttons')
 })
 
 test('the six-key gamepad adds start and select above the diamond', () => {

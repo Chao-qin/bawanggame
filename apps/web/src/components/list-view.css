@@ -1,4 +1,4 @@
-/* The one list of the game pages (ListView.jsx): heading, search row, cards, their states and paging. */
+/* The one list of the game pages (ListView.jsx): heading, search row, cards, their states and the bottom of the list. */
 .listHeadingText { color: var(--ui-muted); font-size: 14px; }
 .listHeadingSide { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
 /* The search stays at hand while a long list scrolls; opaque to its own edges so cards pass behind it. */
@@ -23,17 +23,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   margin-block: 0 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--ui-border);
-  border-left: 4px solid var(--listBanner-tone, var(--ui-muted));
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-surface);
-  color: var(--listBanner-tone, var(--ui-muted));
-  font-size: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--listBanner-tone, var(--ui-muted)) 32%, var(--ui-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--listBanner-tone, var(--ui-muted)) 8%, var(--ui-surface));
+  color: var(--ui-text);
+  font-size: 13px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
+.listBanner::before {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--listBanner-tone, var(--ui-muted));
+  content: "";
+}
+.listBanner > span { flex: 1; min-width: 0; }
 .listBanner-error { --listBanner-tone: var(--ui-danger); }
 .listBanner-success { --listBanner-tone: var(--ui-success); }
 .listBanner .adm-button { flex: none; }
@@ -43,9 +52,12 @@
   display: grid;
   justify-items: center;
   gap: 6px;
-  padding: 36px 16px 32px;
-  border: 1px dashed var(--ui-border);
-  border-radius: var(--ui-radius-lg);
+  padding: 32px 16px 28px;
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 120% at 50% 0%, var(--ui-accent-soft) 0%, transparent 62%),
+    var(--ui-surface);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -91,64 +103,39 @@
 .storeGrid .skeletonCard { min-height: 86px; }
 @keyframes skeleton-pulse { 50% { opacity: 0.7; } }
 
-.pagination {
+/* The bottom of an infinite list: loading, retry and the end line. */
+.listMore {
   display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-top: 18px;
-  color: var(--ui-muted);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.paginationStatus { white-space: nowrap; }
-.paginationPages {
-  display: flex;
-  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  max-width: calc(100% + 8px);
-  padding: 4px;
-  margin: -4px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  gap: 8px;
+  min-height: 48px;
+  margin-top: 18px;
+  color: var(--ui-muted);
+  font-size: 13px;
 }
-.paginationPages::-webkit-scrollbar { display: none; }
-.pagination .adm-button {
-  --text-color: var(--ui-text);
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  min-width: var(--ui-control-size);
-  padding: 0 8px;
-  font-size: 15px;
-  white-space: nowrap;
+.listMore .adm-dot-loading { flex: none; }
+.listMore-error {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-left: 4px solid var(--ui-danger);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-danger);
+  text-align: left;
 }
-.paginationGap {
-  flex: 0 0 auto;
-  padding-inline: 2px;
-  text-align: center;
+.listMore-error span { flex: 1 1 220px; overflow-wrap: anywhere; }
+.listMore-error .adm-button { flex: none; }
+.listMore-end {
+  gap: 12px;
+  min-height: 36px;
+  margin-top: 18px;
+  padding-top: 4px;
+  font-size: 12px;
 }
-.pagination .adm-button[aria-current="page"] { --text-color: var(--ui-accent); background: var(--ui-accent-soft); font-weight: 700; }
-@media (max-width: 767px) {
-  .pagination {
-    flex-direction: column;
-    justify-content: center;
-    gap: 8px;
-  }
-}
-@media (max-width: 479px) {
-  .paginationPages { gap: 2px; }
-  .pagination .adm-button {
-    min-width: clamp(34px, 9.5vw, 44px);
-    padding: 0 4px;
-    font-size: 14px;
-  }
-  .paginationGap {
-    padding-inline: 1px;
-    font-size: 13px;
-  }
-}
-.pagination .adm-button[aria-disabled] { opacity: 0.4; cursor: default; }
+.listMore-end::before,
+.listMore-end::after { content: ""; flex: 1; height: 1px; background: var(--ui-border); }
+.listMore .adm-button { min-height: 44px; }

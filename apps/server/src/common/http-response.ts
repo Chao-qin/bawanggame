@@ -4,7 +4,17 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 const logger = new Logger('Http')
 
 export function requestUrl(req: IncomingMessage) {
-  return new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
+  // Callers only read pathname/searchParams, so the base never has to be the request's own host. A malformed Host
+  // (nginx 1.22 forwards a non-numeric port it stripped for matching) must not turn every route into a 500.
+  try {
+    return new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
+  } catch {
+    try {
+      return new URL(req.url ?? '/', 'http://localhost')
+    } catch {
+      return new URL('/', 'http://localhost')
+    }
+  }
 }
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])

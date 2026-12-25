@@ -5,7 +5,10 @@ services:
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
     environment:
+      # The relay is the optional `turn` service below; this web container only signs short-lived credentials.
       TURN: "0"
+      TURN_URL: "${TURN_URL:-}"
+      TURN_SECRET: "${TURN_SECRET:-}"
       SITE_URL: "${SITE_URL:-}"
       # Retired public hosts that explain the move instead of loading the app.
       LEGACY_HOSTS: "${LEGACY_HOSTS:-}"
@@ -30,6 +33,7 @@ services:
       - reporting-logs:/app/.data/reporting
       - notices:/app/.data/notices
       - share-links:/app/.data/share-links
+      - cloud-backups:/app/.data/cloud-backups
       - type: bind
         source: ./games/jar
         target: /app/games/jar
@@ -37,7 +41,33 @@ services:
         bind:
           create_host_path: false
 
+  # Self-hosted relay. Enable with: docker compose --profile turn up -d
+  # Set TURN_IP to the host's public address and TURN_URL to turn:<TURN_IP>:3478,turn:<TURN_IP>:3478?transport=tcp
+  turn:
+    image: coturn/coturn:4.6.2
+    profiles: ["turn"]
+    restart: unless-stopped
+    ports:
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+      - "49160-49200:49160-49200/udp"
+    command:
+      - "-n"
+      - "--log-file=stdout"
+      - "--fingerprint"
+      - "--use-auth-secret"
+      - "--static-auth-secret=${TURN_SECRET:?set TURN_SECRET}"
+      - "--realm=${TURN_REALM:-xiaochao}"
+      - "--external-ip=${TURN_IP:?set TURN_IP to the host public address}"
+      - "--min-port=49160"
+      - "--max-port=49200"
+      - "--no-tls"
+      - "--no-dtls"
+      - "--no-cli"
+      - "--total-quota=100"
+
 volumes:
   reporting-logs:
   notices:
   share-links:
+  cloud-backups:

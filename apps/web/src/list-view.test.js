@@ -39,3 +39,12 @@ test('the skeleton artwork keeps the responsive .gameArtwork sizing', () => {
   // Without the shared class the artwork collapses to a fixed size and the boxes diverge at wide viewports.
   assert.match(read('./components/ListView.jsx'), /className="gameArtwork skeletonArtwork"/)
 })
+
+
+test('the list banner uses a soft rounded status surface without the old left bar', () => {
+  const banner = block(read('./components/list-view.css'), '.listBanner')
+  assert.doesNotMatch(banner, /border-left/)
+  assert.match(banner, /border:\s*1px solid color-mix\(/)
+  assert.match(banner, /background:\s*color-mix\(/)
+  assert.match(banner, /border-radius:\s*14px/)
+})

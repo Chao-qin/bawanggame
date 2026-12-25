@@ -5,23 +5,24 @@ import { applyTheme, installTheme, readGlass, readTheme, GLASS_KEY, THEME_KEY, T
 
 const css = readFileSync(new URL('./mobile-ui.css', import.meta.url), 'utf8')
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
-const PALETTES = ['dark', 'light', 'retro']
+const PALETTES = ['dark', 'light', 'retro', 'amoled', 'contrast']
 
 function palette(id) {
   const block = css.match(new RegExp(`\\[data-app-theme="${id}"\\] \\{([^}]*)\\}`))[1]
   return Object.fromEntries([...block.matchAll(/--ui-([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]))
 }
 
-function fakeWindow({ stored = {}, light = false, throws = false, parent } = {}) {
+function fakeWindow({ stored = {}, light = false, transparency = false, throws = false, parent } = {}) {
   const target = new EventTarget()
   const media = Object.assign(new EventTarget(), { matches: light })
+  const lowTransparency = Object.assign(new EventTarget(), { matches: transparency })
   const meta = { content: '', setAttribute(_, value) { this.content = value } }
   const root = { dataset: {} }
   const win = {
     meta, media, stored, CustomEvent: Event,
     document: { documentElement: root, querySelector: () => meta },
     getComputedStyle: () => ({ getPropertyValue: () => ` ${palette(root.dataset.appTheme).background}` }),
-    matchMedia: () => media,
+    matchMedia: (query = '') => (query.includes('reduced-transparency') ? lowTransparency : media),
     addEventListener: target.addEventListener.bind(target),
     removeEventListener: target.removeEventListener.bind(target),
     dispatchEvent: target.dispatchEvent.bind(target),
@@ -31,6 +32,7 @@ function fakeWindow({ stored = {}, light = false, throws = false, parent } = {})
     },
   }
   win.parent = parent || win
+  win.transparency = lowTransparency
   return win
 }
 const shown = (win) => win.document.documentElement.dataset.appTheme
@@ -74,6 +76,17 @@ test('without storage the choice still applies, and the runtime frame takes it f
   const frame = fakeWindow({ throws: true, parent: app })
   installTheme(frame)
   assert.equal(shown(frame), 'light')
+})
+
+test('the system reduce-transparency preference keeps glass off', () => {
+  const win = fakeWindow({ light: true, transparency: true })
+  installTheme(win)
+  writeGlass(true, win)
+  assert.equal(readGlass(win), true)
+  assert.equal(win.document.documentElement.dataset.glass, 'off')
+  win.transparency.matches = false
+  win.transparency.dispatchEvent(new Event('change'))
+  assert.equal(win.document.documentElement.dataset.glass, 'on')
 })
 
 test('glass is on by default and can be turned off without changing the theme', () => {

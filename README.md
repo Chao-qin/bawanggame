@@ -29,7 +29,7 @@ pnpm build
 pnpm start
 ```
 
-Open http://localhost:8080. Put local JAR files into `games/jar/` or add them from the React lobby; browser-added games are stored locally.
+Open http://localhost:8080. Put local JAR files into `games/jar/` or add them from the React lobby; browser-added games are stored locally. `games/jar/` is gitignored, so a new Git worktree starts with an empty directory: copy the JARs there or start the server with `JARS_DIR=/path/to/games/jar` to reuse an existing folder. Bundled Flash games live in `games/flash/` and are staged into `public/flash/` by both dev and build.
 
 ### React Native mobile host
 
@@ -86,7 +86,22 @@ docker compose logs -f web
 docker compose down
 ```
 
-Inside the image nginx listens on `PORT` and serves the built site and runtime files itself (immutable caching for hashed files, ETag revalidation for the rest, pre-compressed gzip); the Node server listens on `127.0.0.1:3000` behind it and keeps the API, WebSocket routes and catalogs. Anything nginx cannot find on disk is passed to Node. Running `pnpm start` or `deploy.sh` does not use nginx. Render builds the same Dockerfile and supplies the container's `PORT` at runtime. Compose and Render run the Web service without publishing TURN ports. For direct Docker runs, set `TURN=0` to run just the Node service.
+Inside the image nginx listens on `PORT` and serves the built site and runtime files itself (immutable caching for hashed files, ETag revalidation for the rest, pre-compressed gzip); the Node server listens on `127.0.0.1:3000` behind it and keeps the API, WebSocket routes and catalogs. Anything nginx cannot find on disk is passed to Node. Running `pnpm start` or `deploy.sh` does not use nginx. Render builds the same Dockerfile and supplies the container's `PORT` at runtime. Render does not publish TURN ports; use the optional Compose `turn` service or a separate coturn host for relay. For direct Docker runs without a relay, set `TURN=0`.
+
+### Self-hosted TURN relay
+
+`compose.yaml` includes an optional coturn service. It signs the same short-lived credentials `/__ice` hands to browsers, so the static secret never reaches a client.
+
+```bash
+TURN_SECRET="$(openssl rand -hex 32)" \
+TURN_IP=203.0.113.10 \
+TURN_URL="turn:203.0.113.10:3478,turn:203.0.113.10:3478?transport=tcp" \
+docker compose --profile turn up -d --build
+```
+
+Allow `3478/tcp`, `3478/udp` and `49160-49200/udp` through the host firewall/NAT.
+
+After deployment, prove data really relays (not just that `/__ice` signs): `VERIFY_BASE_URL=https://your.host/ pnpm verify:turn`. It must print `localType: relay`, `remoteType: relay` and `message: relay-ok`. The full device/host checklist is in `docs/superpowers/specs/2026-12-16-real-device-turn-runbook.md`. `TURN_IP` must be the address players can reach (the host's public IPv4); coturn maps its relay candidates to it. For TLS/DTLS, terminate on a separate coturn deployment with certificates and point `TURN_URL` at `turns:`.
 
 Run `node scripts/verify-web-docker.mjs` with Node.js 22 to test the image in an isolated Compose project. The test checks the built lobby and runtime assets, the read-only JAR mount, and 52java preflight without contacting the upstream catalog.
 
@@ -98,7 +113,15 @@ The React Native app continues to package its local site through `pnpm mobile:pr
 |---|---|
 | `PORT` | HTTP port (default 8080) |
 | `TURN_URL` | external TURN, comma-separated: `turn:host:3478,turn:host:3478?transport=tcp` |
-| `TURN_SECRET` | shared TURN secret (`use-auth-secret` in coturn) |
+| `TURN_SECRET` | shared TURN secret (`use-auth-secret` in coturn); `/__ice` signs short-lived WebRTC credentials with it |
+| `TURN_TTL_SECONDS` | lifetime of the signed TURN credential (60-86400, default 600) |
+| `ICE_SERVERS` | full WebRTC ICE JSON list, overrides `TURN_URL` when set |
+| `SYNC_DIR` | cloud-backup directory (default `.data/cloud-backups`); mount a persistent volume in production |
+| `SYNC_MAX_BACKUPS` | backups kept per sync code (default 3) |
+| `SYNC_MAX_BYTES` | maximum package size (default 16 MiB; nginx raises its body limit to 17 MiB on `/__sync`) |
+| `SYNC_ACCOUNT_BYTES` | total bytes kept per sync code (default `SYNC_MAX_BACKUPS × SYNC_MAX_BYTES`) |
+| `SYNC_TOTAL_BYTES` | total bytes across all sync codes (default 2 GiB; guards the shared data disk) |
+| `SYNC_TTL_DAYS` | cloud-backup lifetime in days (default 90) |
 | `52JAVA_BASE_URL` | 52java origin used by the in-app store (default `https://java.52emu.cn`) |
 | `52JAVA_MAX_BYTES` | Maximum accepted game archive size (default 64 MiB) |
 | `TURN_IP` | external IP for the built-in coturn if auto-detection is wrong |

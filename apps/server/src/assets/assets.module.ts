@@ -4,9 +4,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 import { createGzip } from 'node:zlib'
 import { requestUrl } from '../common/http-response.js'
-import { J2ME_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
+import { HTML5_ROOT, J2ME_ROOT, LIBRETRO_ROOT, JARS_ROOT, MRP_ROOT, MRP_RUNTIME_ROOT, WEB_ROOT } from '../common/project-paths.js'
 import { configuredOrigin } from '../common/site-origin.js'
-import { isLegacyHost, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
+import { html5FallbackCsp } from '../html5/csp.js'
+import { isLegacyHost, isMigrationTarget, legacyHosts, migrationNoticeHtml, redirectSeconds } from '../legacy/legacy-notice.js'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -24,11 +25,13 @@ function safeWebPath(urlPath: string) {
 
 function mappedPath(urlPath: string) {
   const path = decodeURIComponent(urlPath.split('?')[0]).replace(/^\/+/, '')
+  if (path === 'html5/bridge.js') return join(HTML5_ROOT, 'bridge.js')
   const aliases: Array<[string, string]> = [
     ['bld/', join(J2ME_ROOT, 'bld') + sep], ['config/', join(J2ME_ROOT, 'config') + sep],
     ['java/', join(J2ME_ROOT, 'java') + sep], ['libs/', join(J2ME_ROOT, 'libs') + sep],
     ['style/', join(J2ME_ROOT, 'style') + sep], ['jar/', JARS_ROOT + sep],
     ['maopao/', MRP_ROOT + sep], ['runtime/j2me/', J2ME_ROOT + sep], ['runtime/mrp/', MRP_RUNTIME_ROOT + sep],
+    ['html5-games/', HTML5_ROOT + sep], ['libretro-games/', LIBRETRO_ROOT + sep],
   ]
   for (const [prefix, base] of aliases) {
     if (path.startsWith(prefix)) {
@@ -78,6 +81,12 @@ function parseRange(header: string | undefined, size: number) {
 // A retired domain answers the document with a countdown to SITE_URL instead of the app. Assets keep being served, so
 // the notice needs no external request, and the redirect keeps the query string and hash the visitor arrived with.
 const DOCUMENT = join(WEB_ROOT, 'index.html')
+const HTML5_BASE = resolve(HTML5_ROOT)
+
+/** Same-origin HTML5 fallback still gets the game policy; its sandboxed document has an opaque origin. */
+function isHtml5Asset(target: string) {
+  return target === join(HTML5_BASE, 'bridge.js') || target.startsWith(HTML5_BASE + sep)
+}
 
 @Injectable()
 export class AssetsService {
@@ -105,6 +114,8 @@ export class AssetsService {
     if (!isLegacyHost(req.headers.host, legacyHosts())) return false
     const origin = configuredOrigin()
     if (!origin) return false
+    // A canonical host listed in LEGACY_HOSTS by mistake would redirect to the page it is already on, forever.
+    if (isMigrationTarget(req.headers.host, origin)) return false
     const body = migrationNoticeHtml({ target: origin, seconds: redirectSeconds() })
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
@@ -129,6 +140,14 @@ export class AssetsService {
         'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
         ETag: etag,
         Vary: 'Accept-Encoding',
+      }
+      if (isHtml5Asset(target)) {
+        headers['X-Content-Type-Options'] = 'nosniff'
+        headers['Referrer-Policy'] = 'no-referrer'
+        // Never reflect the request Host into a policy. Deployments that want the same-origin fallback isolated set
+        // SITE_URL (or use HTML5_PORT/HTML5_ORIGIN); without it the sandbox still isolates the frame.
+        const siteOrigin = configuredOrigin()
+        if (siteOrigin) headers['Content-Security-Policy'] = html5FallbackCsp(siteOrigin)
       }
       if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, headers).end()

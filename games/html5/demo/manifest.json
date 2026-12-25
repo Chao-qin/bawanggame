@@ -1,0 +1,6 @@
+{
+  "name": "像素计数器",
+  "description": "V2 平台的沙箱示例：画布、键盘、指针和存档桥。",
+  "icon": "icon.svg",
+  "orientation": "any"
+}

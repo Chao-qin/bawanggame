@@ -28,6 +28,14 @@ describe('report protocol and Feishu sink', () => {
     for (const sent_at of [undefined, 1.5, '5000']) expect(parseReports({ ...envelope, sent_at })[0].sent_at).toBeUndefined()
   })
 
+  it('accepts the V2 browser platforms as game kinds', () => {
+    for (const kind of ['html5', 'libretro']) {
+      const [record] = parseReports({ ...envelope, events: [{ ...event, type: 'game_start', play_id: 'play-1', game: { kind, file: 'demo', name: 'Demo' } }] })
+      expect(record.game).toMatchObject({ kind, file: 'demo' })
+    }
+    expect(() => parseReports({ ...envelope, events: [{ ...event, type: 'game_start', play_id: 'play-1', game: { kind: 'other', file: 'x', name: 'X' } }] })).toThrow()
+  })
+
   it('redacts credentials, circular values and URL queries', () => {
     vi.stubEnv('FEISHU_APP_SECRET', 'test-credential-123')
     const message = redact(new Error('test-credential-123 Bearer abc https://example.com/a?token=123'))

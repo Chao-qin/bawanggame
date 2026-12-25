@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import { CheckOutline, CloseOutline, DownOutline, LeftOutline, MinusOutline, RightOutline, UndoOutline, UpOutline } from 'antd-mobile-icons'
 import { RuntimeKeypad, useKeypadPrefs, useKeypadStage } from './RuntimeKeypad.jsx'
 import { keyHaptic } from './haptics.js'
+import { useDisplayHostStage } from './use-display-host-stage.js'
 
 function KeyIcon({ as: Icon }) {
   return <Icon className="keypadIcon" aria-hidden="true" />
@@ -26,6 +27,7 @@ const classicPulse = (duration) => keyHaptic({ pointerType: 'touch' }, duration)
 export function PhoneMarkup({ mrp = false }) {
   const [keypadPrefs] = useKeypadPrefs()
   useKeypadStage(keypadPrefs, { mrp })
+  useDisplayHostStage({ fit: keypadPrefs.fit, mrp })
   // The classic keypad (touchpad.js) pulses through the same channel as the T9 keypad, once per press; it has
   // already filtered out mouse and pen, merged a diagonal into one pulse and worked out the duration.
   useEffect(() => {

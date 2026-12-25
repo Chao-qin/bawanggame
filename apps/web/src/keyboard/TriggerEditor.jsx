@@ -24,6 +24,12 @@ const PHONE_GROUPS = [
   { id: 'soft', label: '功能键', actions: ['ok', 'choice', 'back', 'ret', 'clear'] },
   { id: 'digits', label: '数字键', actions: ['star', 'pound', ...Array.from({ length: 10 }, (_, digit) => `num${digit}`)], fold: true },
 ]
+const CONSOLE_GROUPS = [
+  { id: 'dpad', label: '方向键', actions: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] },
+  { id: 'actions', label: '动作键', actions: ['KeyZ', 'KeyX', 'KeyS', 'KeyA'] },
+  { id: 'shoulder', label: '肩键', actions: ['KeyQ', 'KeyE'] },
+  { id: 'system', label: '功能键', actions: ['KeyV', 'Enter'] },
+]
 
 /** One action's row: the key the game receives, what presses it, and + / ×. */
 function ActionRow({ action, label, triggers, names, capturing, disabled, runtime, onCapture, onRemove }) {
@@ -59,17 +65,19 @@ export function TriggerEditor({ runtime, triggers, names, capturing = '', disabl
   const family = familyForRuntime(runtime)
   const targets = targetFilter || triggerTargets(runtime, triggers)
   const [adding, setAdding] = useState(false)
-  const groups = family.actions
-    ? (() => {
-      // A new action this file does not know about still gets a row, in 「其他」 rather than nowhere.
-      const known = new Set(PHONE_GROUPS.flatMap((group) => group.actions))
-      const rest = targets.filter((action) => !known.has(action))
-      return [
-        ...PHONE_GROUPS.map((group) => ({ ...group, items: group.actions.filter((action) => targets.includes(action)) })),
-        { id: 'other', label: '其他', items: rest },
-      ].filter((group) => group.items.length)
-    })()
-    : [{ id: 'all', label: '', items: targets }]
+  const groups = family.id === 'libretro'
+    ? CONSOLE_GROUPS.map((group) => ({ ...group, items: group.actions.filter((action) => targets.includes(action)) })).filter((group) => group.items.length)
+    : family.actions
+      ? (() => {
+        // A new action this file does not know about still gets a row, in 「其他」 rather than nowhere.
+        const known = new Set(PHONE_GROUPS.flatMap((group) => group.actions))
+        const rest = targets.filter((action) => !known.has(action))
+        return [
+          ...PHONE_GROUPS.map((group) => ({ ...group, items: group.actions.filter((action) => targets.includes(action)) })),
+          { id: 'other', label: '其他', items: rest },
+        ].filter((group) => group.items.length)
+      })()
+      : [{ id: 'all', label: '', items: targets }]
   const rows = (items) => <ul className="triggerEditor">
     {items.map((action) => <ActionRow key={action} action={action} label={targetLabel(family.id, action)} triggers={triggers} names={names}
       capturing={capturing} disabled={disabled} runtime={runtime} onCapture={onCapture} onRemove={onRemove} />)}

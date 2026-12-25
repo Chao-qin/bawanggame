@@ -3,11 +3,12 @@
 // player search the store again.
 import { downloads } from './downloads.js'
 import { installJar, installSwf } from './game-install.js'
+import { addFromHomebrew } from './localRoms.js'
 
 const DUPLICATE = new Set(['already_installed', 'already_exists'])
 
 export function canInstall(job) {
-  return job?.installer?.type === 'j2me' || job?.installer?.type === 'flash'
+  return job?.installer?.type === 'j2me' || job?.installer?.type === 'flash' || job?.installer?.type === 'libretro-homebrew'
 }
 
 function notifyLocalChange() {
@@ -24,6 +25,8 @@ export async function installDownloaded(job, queue = downloads()) {
   try {
     if (installer.type === 'j2me') {
       await installJar({ id: installer.id, name: installer.name || job.label, iconUrl: installer.iconUrl, blob })
+    } else if (installer.type === 'libretro-homebrew') {
+      await addFromHomebrew({ ...installer, name: installer.name || job.label }, blob)
     } else {
       await installSwf({ name: installer.name || job.label, sourceUrl: installer.sourceUrl, coverUrl: installer.coverUrl, blob, description: installer.description, artwork: installer.artwork })
     }

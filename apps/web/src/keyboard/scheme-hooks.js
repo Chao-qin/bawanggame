@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { migrateLegacyBindings, resolveScheme, SCHEMES_EVENT, SCHEMES_KEY } from './schemes.js'
 import { connectedPads, familyForRuntime, gamepadWindows } from './system.js'
+import { LIBRETRO_DEFAULT_TRIGGERS } from './libretro-input.js'
 
 /** A number that changes with the stored schemes, in this document or another one (the runtime frame, another tab). */
 export function useSchemesVersion() {
@@ -73,7 +74,7 @@ export function useActiveScheme({ runtime, game, gameName, orientation, onError 
   const scheme = useMemo(() => (family ? resolveScheme({ runtime, game, orientation }) : null), [version, family, runtime, game, orientation])
   // The defaults are read once the controller is in state: a render that saw the engine's script arrive by itself would
   // not be a pure function of state, and React drops the effects of such a render.
-  const applied = JSON.stringify(scheme?.triggers || (scheme && controller ? engineDefaults(family).triggers : null))
+  const applied = JSON.stringify(scheme?.triggers || (scheme && runtime === 'libretro' ? LIBRETRO_DEFAULT_TRIGGERS : scheme && controller ? engineDefaults(family).triggers : null))
   const triggers = useMemo(() => JSON.parse(applied), [applied])
 
   useLayoutEffect(() => {

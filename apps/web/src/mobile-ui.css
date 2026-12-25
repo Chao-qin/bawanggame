@@ -6,6 +6,13 @@
   --ui-space-3: 12px;
   --ui-space-4: 16px;
   --ui-radius-sm: 8px;
+  /* Press feedback: one set of numbers for every control (see docs/superpowers/specs/2026-12-18-ui-interaction.md). */
+  --ui-press-scale: .97;
+  --ui-ripple-alpha: .22;
+  --ui-ripple-duration: calc(var(--ui-motion-slow) * 2.5);
+  /* Cover art is drawn at this radius: the 512px icon set already paints a 22% rounded square, so any other value
+     leaves the card's own background visible at the four corners. */
+  --art-radius: 21.9%;
   --ui-radius-md: 12px;
   --ui-radius-lg: 16px;
   /* Heavy sans, next to the drawn wordmark; every platform has one of these, and CJK never falls back to Latin. */
@@ -22,6 +29,15 @@
   --ui-field-gap: 8px;
   --ui-action-padding: 8px;
   --ui-menu-width: 560px;
+}
+/* A denser list for players who want more on screen; controls keep their 44px hit box. */
+:root[data-density="compact"] {
+  --ui-space-1: 3px;
+  --ui-space-2: 6px;
+  --ui-space-3: 9px;
+  --ui-space-4: 12px;
+  --ui-section-gap: 16px;
+  --ui-header-row: 52px;
 }
 /* The palettes (theme.js, brand/README.md). Every text colour meets AA on every ground it is used on (theme.test.js). */
 /* 夜潮 */
@@ -47,6 +63,9 @@
   --ui-stage-glow: #1d5566;
   --ui-stage-tide: #2b8f93;
   --ui-stage-text: #b9c8da;
+  --ui-bg-glow-a: rgb(47 224 194 / .12);
+  --ui-bg-glow-b: rgb(100 84 232 / .12);
+  --ui-bg-dot: rgb(185 235 230 / .08);
 }
 /* 晴滩 */
 [data-app-theme="light"] {
@@ -70,6 +89,61 @@
   --ui-stage-glow: #fff8e6;
   --ui-stage-tide: #7fb5a6;
   --ui-stage-text: #4c4a3c;
+  --ui-bg-glow-a: rgb(47 224 194 / .17);
+  --ui-bg-glow-b: rgb(255 209 102 / .20);
+  --ui-bg-dot: rgb(21 34 38 / .09);
+}
+/* 纯黑 AMOLED */
+[data-app-theme="amoled"] {
+  color-scheme: dark;
+  --ui-background: #000000;
+  --ui-surface: #090909;
+  --ui-raised: #141414;
+  --ui-border: #2a2a2a;
+  --ui-text: #f7f7f7;
+  --ui-muted: #b9b9b9;
+  --ui-accent: #2fe0c2;
+  --ui-accent-ink: #04221d;
+  --ui-accent-soft: #0d2b28;
+  --ui-danger: #ff8f86;
+  --ui-warning: #f4c76b;
+  --ui-success: #6be3a2;
+  --ui-focus: #9ff5e3;
+  --ui-overlay: rgb(0 0 0 / 0.72);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 0.7);
+  --ui-stage: #000000;
+  --ui-stage-glow: #103b3a;
+  --ui-stage-tide: #1b6d69;
+  --ui-stage-text: #c9d3d2;
+  --ui-bg-glow-a: transparent;
+  --ui-bg-glow-b: transparent;
+  --ui-bg-dot: transparent;
+}
+/* 高对比：纯黑底与黄强调，强制关闭玻璃 */
+[data-app-theme="contrast"] {
+  color-scheme: dark;
+  --ui-background: #000000;
+  --ui-surface: #0b0b0b;
+  --ui-raised: #161616;
+  --ui-border: #ffffff;
+  --ui-text: #ffffff;
+  --ui-muted: #e8e8e8;
+  --ui-accent: #ffe600;
+  --ui-accent-ink: #000000;
+  --ui-accent-soft: #2b2600;
+  --ui-danger: #ff6b6b;
+  --ui-warning: #ffe600;
+  --ui-success: #5cff9d;
+  --ui-focus: #ffffff;
+  --ui-overlay: rgb(0 0 0 / 0.8);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 0.8);
+  --ui-stage: #000000;
+  --ui-stage-glow: #3a3500;
+  --ui-stage-tide: #6b6300;
+  --ui-stage-text: #ffffff;
+  --ui-bg-glow-a: transparent;
+  --ui-bg-glow-b: transparent;
+  --ui-bg-dot: transparent;
 }
 /* 复古掌机 */
 [data-app-theme="retro"] {
@@ -94,10 +168,18 @@
   --ui-stage-tide: #b2602f;
   --ui-stage-text: #dcbb94;
   --brand-coral: #2fe0c2;
+  --ui-bg-glow-a: rgb(255 138 92 / .15);
+  --ui-bg-glow-b: rgb(255 200 97 / .12);
+  --ui-bg-dot: rgb(255 233 199 / .07);
 }
 
 body {
-  background: var(--ui-background);
+  /* Full-viewport atmosphere: two theme-tinted glows stay seamless even when the V2 shell caps its width. */
+  background-color: var(--ui-background);
+  background-image:
+    radial-gradient(120% 80% at 100% 0%, var(--ui-bg-glow-a), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, var(--ui-bg-glow-b), transparent 55%);
+  background-repeat: no-repeat;
   color: var(--ui-text);
 }
 /* 应用界面不是文档：长按不选字、不弹系统菜单；输入控件保留选择和粘贴。JS 兜底见 selection-guard.js。
@@ -114,6 +196,12 @@ body {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
+  touch-action: manipulation;
+}
+/* 控件是“点”的，不是“缩放”的面：轮播、胶囊栏这类容器会声明自己的 touch-action，浏览器按最近的声明取交集，
+   底部按钮因此有机会重新拿回双击缩放。控件本身再声明一次 manipulation，把双击缩放关死（游戏画面/键盘各自
+   声明的 none 取交集后仍是 none，不受影响）。 */
+:where(button, [role="button"], a[href], summary) {
   touch-action: manipulation;
 }
 /* 根容器和运行时外壳再显式声明一次：user-select 不继承，只写在 html/body 上时，个别内核（夸克/UC 系）
@@ -196,7 +284,9 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .main {
   flex: 1 1 0;
   min-height: 0;
-  padding: 0 calc(var(--ui-column-right) - var(--ui-scrollbar)) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
+  /* A narrow window still owes the content a real right gutter: subtracting the scrollbar must never shrink it
+     below the phone gutter, or rows sit 6px from the edge on the left 16px on the right. */
+  padding: 0 max(var(--ui-gutter), calc(var(--ui-column-right) - var(--ui-scrollbar))) calc(28px + var(--safe-area-bottom, 0px)) var(--ui-column-left);
   overflow: hidden auto;
   overscroll-behavior: none;
   outline: none;
@@ -224,6 +314,16 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .routeFailure p { margin: 0; color: var(--ui-muted); }
 .routeFailure > div { display: flex; gap: 12px; }
 .routeFailure .adm-button { min-height: 44px; }
+.routeFailure button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink, #fff);
+  font-weight: 700;
+  cursor: pointer;
+}
 .runtimeFrame {
   position: fixed;
   inset: 0;
@@ -371,8 +471,8 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   min-height: var(--ui-header-row);
   white-space: nowrap;
 }
-.brand .brandMark { width: 36px; height: 36px; }
-.brand h1 .brandWordmark { height: 23px; }
+.brand .brandMark { width: 40px; height: 40px; }
+.brand h1 .brandWordmark { height: 27px; }
 .brandTagline { display: none; margin-top: 5px; color: var(--ui-muted); font-size: 11px; line-height: 1; letter-spacing: 0.12em; }
 @media (min-width: 1024px) and (min-height: 600px) {
   .brandTagline { display: block; }
@@ -381,7 +481,9 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   display: grid;
   flex: 1 1 auto;
   order: 1;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--ui-space-1);
   max-width: 620px;
 }
@@ -449,11 +551,11 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   min-width: 0;
 }
 .search .adm-input { --font-size: 16px; }
-:is(.appShell, .subPage, .optionSheet, .exitBox) .adm-button {
+:is(.appShell, .subPage, .optionSheet, .exitBox, .bplusGameDetail, .bplusSearchPage) .adm-button {
   --border-radius: var(--ui-radius-md);
   min-height: var(--ui-control-size);
 }
-:is(.appShell, .subPage, .optionSheet, .installShortcutMessage, .player) .adm-button-primary:not(.adm-button-fill-outline, .adm-button-fill-none) {
+:is(.appShell, .subPage, .optionSheet, .installShortcutMessage, .player, .bplusGameDetail, .bplusSearchPage) .adm-button-primary:not(.adm-button-fill-outline, .adm-button-fill-none) {
   background-color: var(--ui-accent);
   color: var(--ui-accent-ink);
   font-weight: 700;
@@ -463,6 +565,65 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
 .appShell .adm-button:focus-visible, .optionSheet .adm-button:focus-visible, .player .adm-button:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
+}
+
+/* ── Interaction feedback ──────────────────────────────────────────────────────────────────────────────────
+   Every control answers a press, not only the ones that happened to get a hover rule. Colour/transition only, so
+   card artwork keeps its own lift; hover is limited to pointers that can actually hover. */
+.adm-button { transition: transform var(--ui-motion-fast) var(--ui-ease-standard), filter var(--ui-motion-base) var(--ui-ease-standard), opacity var(--ui-motion-base) var(--ui-ease-standard); }
+.adm-button:not(.adm-button-disabled):active { transform: scale(.97); filter: brightness(.95); }
+.adm-button-disabled { opacity: .5; filter: saturate(.55); }
+.adm-button.adm-button-primary.adm-button-disabled {
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  border: 1px solid var(--ui-border);
+  filter: none;
+  opacity: 1;
+}
+button:not(.adm-button):not(:disabled):active,
+[role="button"]:active { opacity: .7; }
+a:active { opacity: .72; }
+/* Zero-specificity fallback: components that already draw their own focus ring keep it. */
+:where(button, a, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .adm-button:not(.adm-button-disabled):hover { filter: brightness(1.05); }
+  button:not(.adm-button):not(:disabled):hover { transition: opacity var(--ui-motion-base) var(--ui-ease-standard), color var(--ui-motion-base) var(--ui-ease-standard); }
+}
+
+
+/* ── Ripple ────────────────────────────────────────────────────────────────────────────────────────────────
+   Installed once by ui/ripple.js through a delegated pointerdown handler; the host only gains this class while a
+   ripple is alive, so a control that positions children itself is never permanently clipped. */
+[data-ripple-host] { position: relative; overflow: hidden; contain: paint; }
+/* Scoped to the marked host and more specific than component `> *` rules (the hero sets `position: relative` on its
+   children): the ripple must stay out of flow, otherwise it becomes a grid/flex item and shifts the card's content. */
+[data-ripple-host] > .uiRipple {
+  position: absolute;
+  z-index: 3;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(.2);
+  pointer-events: none;
+  animation: uiRippleIn var(--ui-ripple-duration) var(--ui-ease-standard) forwards;
+  will-change: opacity, transform;
+}
+@keyframes uiRippleIn {
+  0% { opacity: var(--ui-ripple-alpha); transform: scale(.2); }
+  100% { opacity: 0; transform: scale(1); }
+}
+/* Reduced motion: the press still answers, with a tint instead of a growing circle. */
+.uiRippleStatic {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: inherit;
+  opacity: .14;
+  transform: none;
+  animation: none;
 }
 .appShell .upload {
   max-width: 100%;
@@ -554,6 +715,7 @@ body.keyboard-open .appShell { height: var(--visual-viewport-height, 100dvh); }
   font-size: 21px;
   font-weight: 800;
 }
+.gameArtwork { border-radius: var(--art-radius); }
 .gameArtwork img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .gameArtwork.artworkFill { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .storeCard .gameArtwork img, .gameArtwork.artworkFill img { object-fit: cover; }
@@ -898,6 +1060,30 @@ body.viewport-landscape .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
   transform: translateX(-50%);
 }
 
+/* Desktop and tablet landscape: the toolbar floats over the stage as a translucent glass bar instead of reserving a
+   row above the game. It is out of flow, so the stage keeps the whole player and the game runs under the blur. */
+@media (min-width: 768px) {
+  body.viewport-landscape:not(.fullscreen-active) .player .runtimeToolbar:not(.runtimeToolbarCollapsed) {
+    position: absolute;
+    z-index: 220;
+    top: var(--safe-area-top, 0px);
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    transform: none;
+    border-width: 0 0 1px;
+    border-color: color-mix(in srgb, var(--ui-text) 10%, transparent);
+    border-radius: 0 0 18px 18px;
+    background: color-mix(in srgb, var(--ui-surface) 52%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--ui-text) 10%, transparent);
+    padding: 8px 16px;
+  }
+  body.viewport-landscape:not(.fullscreen-active) .player .runtimeToolbarContent { flex: 1 1 auto; }
+}
+
 /* Fullscreen: the toolbar has no room of its own, and the stage takes the whole screen, cutout included. Only what is
    pressed or read (the toolbar, the keys) keeps clear of the safe area. */
 body.fullscreen-active {
@@ -1110,6 +1296,19 @@ body.runtime-active .runtimeSheet * { touch-action: pan-y !important; }
 .flashRuntimeView[data-orientation="portrait"][data-keypad-style="gamepad-6"] .flashKeypadFull {
   aspect-ratio: 8.6 / 5.8;
 }
+/* Classic-console pads: each docked box matches its own key bounds (keyboard/layouts.js) so the keys fill the width. */
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="retro-nes"] .flashKeypadFull {
+  aspect-ratio: 8.55 / 2.4;
+}
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="retro-gb"] .flashKeypadFull {
+  aspect-ratio: 8.5 / 2.95;
+}
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="retro-gba"] .flashKeypadFull {
+  aspect-ratio: 8.9 / 3.45;
+}
+.flashRuntimeView[data-orientation="portrait"][data-keypad-style="retro-six"] .flashKeypadFull {
+  aspect-ratio: 8.9 / 4.35;
+}
 .flashRuntimeView[data-orientation="landscape"] { flex-direction: row; }
 .flashRuntimeView[data-orientation="landscape"] :is(.flashKeypadNav, .flashKeypadActions) {
   align-self: center;
@@ -1240,9 +1439,9 @@ body.fullscreen-active .flashRuntimeView[data-orientation="landscape"][data-halv
     gap: 0 8px;
     padding-inline: max(8px, var(--safe-area-left, 0px)) max(8px, var(--safe-area-right, 0px));
   }
-  .brand { gap: 6px; }
-  .brand .brandMark { width: 28px; height: 28px; }
-  .brand h1 .brandWordmark { height: 19px; }
+  .brand { gap: 8px; }
+  .brand .brandMark { width: 32px; height: 32px; }
+  .brand h1 .brandWordmark { height: 21px; }
 }
 
 /* 「主题」 menu (components/ThemeMenu.jsx): an antd-mobile action sheet, centred on a wide screen. The popupClassName
@@ -1423,7 +1622,7 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
 
 /* The ball is a small sphere: a tinted core, a rim in the state colour and a progress ring that takes its colour
    from the same state (accent while downloading, amber for a stopped task, red for a failure, green when the bytes
-   are ready to install). The docked half shows animated waves instead of a cropped mark; see the wave rules below. */
+   are ready to install). The docked half slides the state icon into the visible half; see the docked icon rules below. */
 .downloadBall {
   --ball-tone: var(--ui-accent);
   position: relative;
@@ -1545,50 +1744,10 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   color: var(--ui-text);
 }
 .downloadBallPercentSign { font-size: 9px; font-weight: 700; color: var(--ball-tone); }
-/* A docked half has no room for a centred mark: what would show is a cropped icon. Three overlapping sine bands
-   move through the visible half instead, so the half still reads as downloading work. */
-.downloadBallWaves {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-}
-/* Three sine bands, each a 200%-wide track moving half its width (two whole periods, so the loop is seamless). The
-   bands sit at different heights, speeds and directions and overlap at the edges. */
-.downloadBallWaves i {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  display: block;
-  width: 200%;
-  height: 22px;
-  opacity: 0.6;
-  animation: downloadBallWaveMove var(--ui-motion-wave) var(--ui-ease-constant) infinite;
-}
-.downloadBallWaves i svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-/* The bands mix the state tone with --ui-text, which is dark on light themes and light on dark ones: unlike white
-   or tint-on-tint bands, they stay visible on the sphere in every palette. */
-.downloadBallWaves i path { fill: color-mix(in srgb, var(--ball-tone) 45%, var(--ui-text)); }
-.downloadBallWaves i:nth-child(2) {
-  bottom: 3px;
-  opacity: 0.5;
-  animation-duration: var(--ui-motion-wave-slow);
-  animation-direction: reverse;
-}
-.downloadBallWaves i:nth-child(2) path { fill: color-mix(in srgb, var(--ball-tone) 25%, var(--ui-text)); }
-.downloadBallWaves i:nth-child(3) {
-  bottom: 6px;
-  opacity: 0.45;
-  animation-duration: var(--ui-motion-wave-fast);
-}
-.downloadBallWaves i:nth-child(3) path { fill: color-mix(in srgb, var(--ball-tone) 65%, var(--ui-text)); }
-/* The docked centre is off screen: keep the waves in the visible half. */
-.downloadBallDock.right.docked .downloadBallWaves { translate: -13px 0; }
-.downloadBallDock.left.docked .downloadBallWaves { translate: 13px 0; }
+/* A docked half keeps the state icon whole by sliding it from the off-screen centre into the visible half. */
+.downloadBallDockedIcon { font-size: 20px; }
+.downloadBallDock.right.docked .downloadBallDockedIcon { transform: translateX(-13px); }
+.downloadBallDock.left.docked .downloadBallDockedIcon { transform: translateX(13px); }
 
 .downloadBallSpinning .downloadBallIcon { animation: downloadBallBreathe var(--ui-motion-loop) var(--ui-ease-in-out) infinite; }
 .downloadBallDock.peek .downloadBallCore { animation: downloadBallArrive var(--ui-motion-slow) var(--ui-ease-standard); }
@@ -1667,11 +1826,6 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   from { transform: scale(1.14); }
   to { transform: scale(1); }
 }
-@keyframes downloadBallWaveMove {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-
 .downloadCenter {
   position: fixed;
   z-index: 710;
@@ -2128,8 +2282,7 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   --ui-glass-shadow: 0 18px 40px rgb(62 48 20 / 0.16);
   --ui-glass-scrim: rgb(255 252 245 / 0.94);
 }
-[data-app-theme="dark"],
-[data-app-theme="retro"] {
+[data-app-theme="dark"] {
   --ui-glass-tint: rgb(19 28 46 / 0.68);
   --ui-glass-tint-strong: rgb(19 28 46 / 0.84);
   --ui-glass-border: rgb(255 255 255 / 0.16);
@@ -2137,6 +2290,28 @@ html[data-forced-rotation='cw'] #root:is(:fullscreen, :-webkit-full-screen) .pla
   --ui-glass-highlight: linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 40%);
   --ui-glass-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
   --ui-glass-scrim: rgb(19 28 46 / 0.92);
+}
+[data-app-theme="retro"] {
+  --ui-glass-tint: rgb(38 26 18 / 0.74);
+  --ui-glass-tint-strong: rgb(38 26 18 / 0.88);
+  --ui-glass-border: rgb(255 233 199 / 0.18);
+  --ui-glass-shadow: 0 18px 40px rgb(0 0 0 / 0.5);
+  --ui-glass-scrim: rgb(38 26 18 / 0.94);
+}
+[data-app-theme="amoled"] {
+  --ui-glass-tint: rgb(0 0 0 / 0.76);
+  --ui-glass-tint-strong: rgb(0 0 0 / 0.9);
+  --ui-glass-border: rgb(255 255 255 / 0.14);
+  --ui-glass-shadow: 0 18px 40px rgb(0 0 0 / 0.7);
+  --ui-glass-scrim: rgb(0 0 0 / 0.95);
+}
+/* High contrast is opaque by definition: black chrome, white edge, no cream glass. */
+[data-app-theme="contrast"] {
+  --ui-glass-tint: #000000;
+  --ui-glass-tint-strong: #000000;
+  --ui-glass-border: #ffffff;
+  --ui-glass-shadow: 0 18px 40px rgb(0 0 0 / 0.8);
+  --ui-glass-scrim: #000000;
 }
 [data-glass] .header,
 [data-glass] .headerBar {
@@ -2228,5 +2403,72 @@ html[data-glass="on"] body[data-popup-open="true"] .tabs {
   }
   @media (max-width: 767px), (pointer: coarse) and (max-height: 599px) {
     [data-glass] .tabs { background: var(--ui-background); }
+  }
+}
+
+/* A Text child inside a filled button must inherit the button's ink, not paint the page text colour on top of it. */
+.adm-button-primary .uiText,
+.adm-button-danger .uiText { color: inherit; }
+
+.runtimeToolbarNotice {
+  position: absolute;
+  z-index: 145;
+  inset: auto max(12px, var(--safe-area-right, 0px)) max(12px, var(--safe-area-bottom, 0px)) max(12px, var(--safe-area-left, 0px));
+  width: fit-content;
+  max-width: min(24rem, 90%);
+  margin-inline: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-size: var(--ui-font-meta-size, 13px);
+  pointer-events: none;
+}
+
+/* PC / tablet: bottom sheets float as centered dialogs instead of docking to the bottom edge. Phones keep the bottom
+   sheet gesture; the tablet/desktop dialog is detached from every edge with all-round corners and a soft shadow. */
+@media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (pointer: coarse) and (min-height: 600px) {
+  html body .adm-popup-body.adm-popup-body-position-bottom {
+    --floating-sheet-max: 560px;
+    top: 50%;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: min(calc(100vw - 48px), var(--floating-sheet-max));
+    max-width: min(calc(100vw - 48px), var(--floating-sheet-max));
+    max-height: calc(var(--visual-viewport-height, 100dvh) - 48px);
+    translate: 0 -50%;
+    border: 1px solid var(--ui-border);
+    border-radius: 22px;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  }
+  html body .adm-popup .optionSheet {
+    --floating-sheet-max: 520px;
+    border-bottom: 1px solid var(--ui-border);
+    border-radius: 22px;
+    max-height: calc(var(--visual-viewport-height, 100vh) - 48px);
+  }
+  html body .adm-popup .runtimeSheet {
+    --floating-sheet-max: 560px;
+    border-radius: 22px;
+    max-height: min(85dvh, calc(var(--visual-viewport-height, 100vh) - 48px));
+  }
+  html body .adm-popup.themeActionSheet .adm-popup-body,
+  html body .adm-popup.keypadActionSheet .adm-popup-body {
+    --floating-sheet-max: 420px;
+    border-radius: 22px;
+  }
+  html body .adm-popup.keypadActionSheet .adm-popup-body {
+    max-height: calc(var(--visual-viewport-height, 100dvh) - 48px);
+  }
+  html body .adm-popup.pickerPopup .adm-popup-body {
+    --floating-sheet-max: 520px;
+    border-radius: 22px;
+    max-height: min(420px, calc(var(--visual-viewport-height, 100dvh) - 48px));
+  }
+  html body .adm-popup-body.adm-popup-body-position-bottom:has(> .installShortcutMessage) {
+    --floating-sheet-max: 420px;
   }
 }

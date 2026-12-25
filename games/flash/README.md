@@ -45,3 +45,12 @@ Source and license for the compiler API file: <https://github.com/nexussays/play
 
 Ruffle is separately licensed under MIT or Apache-2.0. Its license files are
 copied into the packaged site with its runtime distribution.
+
+## Determinism
+
+Ruffle 0.8.0 exposes no frame stepping, fixed clock/random seed, or state
+snapshot API; two fresh loads of `sample-game.swf` already differ because the
+game calls `Math.random()`. Flash netplay therefore stays on host-streamed
+shared control rather than deterministic frame sync; see
+`docs/superpowers/specs/2026-12-24-classic-console-frame-sync.md` for the
+probe evidence and conditions needed to revisit this.

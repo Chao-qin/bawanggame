@@ -4,11 +4,14 @@
   "version": "1.8.0",
   "packageManager": "pnpm@10.20.0",
   "scripts": {
-    "dev": "pnpm --parallel --filter @xiaochao/web --filter @xiaochao/server dev",
+    "dev": "node scripts/dev.mjs",
+    "dev:relay": "go -C apps/relay run -buildvcs=false .",
     "build": "pnpm --filter @xiaochao/web build",
+    "build:relay": "go -C apps/relay build -buildvcs=false -o relay .",
     "start": "pnpm --filter @xiaochao/server start",
-    "test": "pnpm --filter @xiaochao/server test --maxWorkers=4 --minWorkers=1 && pnpm test:web",
-    "test:web": "node --test --test-concurrency=4 apps/web/src/*.test.js apps/web/src/keyboard/*.test.js apps/web/src/runtime/*.test.js runtime/j2me/*.test.mjs",
+    "test": "pnpm test:relay && pnpm --filter @xiaochao/server test --maxWorkers=4 --minWorkers=1 && pnpm test:web",
+    "test:relay": "go -C apps/relay test ./...",
+    "test:web": "node --test --test-concurrency=4 apps/web/src/*.test.js apps/web/src/ui/*.test.js apps/web/src/keyboard/*.test.js apps/web/src/runtime/*.test.js runtime/j2me/*.test.mjs",
     "verify:app-contract": "node apps/web/verify-app-contract.mjs",
     "verify:runtime-sheets": "node apps/web/verify-runtime-sheets.mjs",
     "verify:runtime-saves": "node apps/web/verify-runtime-saves.mjs",
@@ -27,9 +30,15 @@
     "release:version": "changeset version && node scripts/sync-root-version.mjs && pnpm install --lockfile-only",
     "release:check": "node scripts/check-release-version.mjs",
     "verify:downloads": "node apps/web/verify-downloads.mjs",
-    "verify:direct-links": "node apps/web/verify-direct-links.mjs"
+    "verify:direct-links": "node apps/web/verify-direct-links.mjs",
+    "verify:libretro-core": "node apps/web/verify-libretro-core.mjs",
+    "verify:homebrew": "node apps/web/verify-homebrew.mjs",
+    "verify:lobby": "node apps/web/verify-lobby.mjs",
+    "verify:turn": "node apps/web/verify-turn.mjs"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.29.7"
+    "@changesets/cli": "^2.29.7",
+    "romdev-core-fceumm": "0.13.2",
+    "romdev-core-host": "0.14.1"
   }
 }

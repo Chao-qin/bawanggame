@@ -7,6 +7,8 @@ import '@unocss/reset/tailwind.css'
 import 'virtual:uno.css'
 import './mobile-ui.css'
 import './motion.css'
+import './components/ui-components.css'
+import './bplus.css'
 import { isRuntimeFrame } from './App.jsx'
 import { createApplicationRouter } from './router.jsx'
 import { installSelectionGuard } from './selection-guard.js'
@@ -16,6 +18,7 @@ import { installAnalytics } from './analytics.js'
 import { isEmbeddedHost } from './online.js'
 import { installErrorReporting } from './error-reporting.js'
 import { installRumble } from './runtime/rumble.js'
+import { installRipple } from './ui/ripple.js'
 import { installTheme } from './theme.js'
 import { requestPersistentStorage } from './storage-persistence.js'
 
@@ -31,6 +34,8 @@ const endpoint = configuredEndpoint === 'off' ? '' : configuredEndpoint || (new 
 if (!runtimeFrame) installAnalytics(endpoint)
 installErrorReporting()
 installRumble(window)
+// One delegated press effect for every control, so no component has to re-implement a pressed state.
+installRipple(window)
 // The J2ME / MRP frame turns itself (its own #root) and reaches the app host through the parent's bridge.
 installOrientationController()
 // While the page is turned, a sheet's scroller takes the finger itself; see rotated-scroll.js.

@@ -24,7 +24,7 @@ export async function installJar({ id, name, iconUrl, blob }) {
 export async function installSwf({ name, sourceUrl, coverUrl, blob, description = '', artwork }) {
   if (!blob?.size) throw new Error('下载文件为空')
   const cover = artwork instanceof Blob && artwork.size ? artwork : await artworkOf(coverUrl)
-  const record = await addFromUrl(sourceUrl, { name, description, artwork: cover }, async () => blob)
+  const record = await addFromUrl(sourceUrl, { name, description, artwork: cover, coverUrl: coverUrl || '' }, async () => blob)
   requestPersistentStorage()
   return record
 }

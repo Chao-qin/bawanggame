@@ -5,25 +5,43 @@ import { connect as tlsConnect } from 'node:tls'
 import { WebSocketServer, WebSocket } from 'ws'
 import { clientAddress } from '../common/http-response.js'
 
+// Bluetooth rooms (/__bt) and the TCP tunnel (/__proxy) stay in the Node process. Flash shared control
+// (/__play) and the public lobby directory (/__lobby) are served by the Go relay in apps/relay.
 export function createWebSocketRuntime() {
   const wss = new WebSocketServer({ noServer: true })
+  const aliveClients = new WeakSet<WebSocket>()
   function handleUpgrade(req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) {
     const path = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname
     if (path === '/__proxy' || path === '/__bt') {
       wss.handleUpgrade(req, socket, head, ws => handleSocket(path, req, ws))
     } else socket.destroy()
   }
+  // Application-level liveness for every socket: a half-open connection must not keep a room slot occupied.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!aliveClients.has(ws)) { try { ws.terminate() } catch {} ; continue }
+      aliveClients.delete(ws)
+      try { ws.ping() } catch { try { ws.terminate() } catch {} }
+    }
+  }, 30_000)
+  heartbeat.unref?.()
 
   type Radio = { ws: WebSocket; addr: string; name: string; services: Map<string, string>; links: Set<number>; room: string }
-  const rooms = new Map<string, { pass: string; net: string; peers: Map<string, Radio> }>()
+  const rooms = new Map<string, { pass: string; net: string; createdAt: number; peers: Map<string, Radio> }>()
   const links = new Map<number, [Radio, Radio]>()
   let nextLink = 0
   const proxySockets = new Set<import('node:net').Socket>()
 
   function send(r: Radio, message: object) { if (r.ws.readyState === WebSocket.OPEN) r.ws.send(JSON.stringify(message)) }
+  /** Tells the client why it cannot enter before closing: a silent close looks like a dead button in the UI. */
+  function btFail(ws: WebSocket, msg: string) {
+    try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'err', msg })) } catch {}
+    try { ws.close() } catch {}
+  }
   function notifyPeers(room: { peers: Map<string, Radio> }) {
     const list = [...room.peers.keys()]
-    for (const peer of room.peers.values()) send(peer, { t: 'peers', n: list.length, list })
+    const names = Object.fromEntries([...room.peers.entries()].map(([addr, peer]) => [addr, String(peer.name || '').slice(0, 24)]))
+    for (const peer of room.peers.values()) send(peer, { t: 'peers', n: list.length, list, names })
   }
 
   function handleBt(req: IncomingMessage, ws: WebSocket) {
@@ -33,12 +51,14 @@ export function createWebSocketRuntime() {
     const pass = url.searchParams.get('pass') ?? ''
     let room = rooms.get(roomKey)
     if (!room) {
-      if (mode === 'join') { ws.send(JSON.stringify({ t: 'err', msg: 'notfound' })); return ws.close() }
-      room = { pass, net: url.searchParams.get('net') === 'turn' ? 'turn' : 'auto', peers: new Map() }
+      if (mode === 'join') return btFail(ws, 'notfound')
+      room = { pass, net: url.searchParams.get('net') === 'turn' ? 'turn' : 'auto', createdAt: Date.now(), peers: new Map() }
       rooms.set(roomKey, room)
-    } else if (mode === 'create') return ws.close()
-    else if (room.pass !== pass) return ws.close()
-    if (room.peers.size >= 8) return ws.close()
+    // Keep the keys the shipped J2ME client already translates (`taken`/`badpass`): an installed APK cannot be
+    // updated with the server.
+    } else if (mode === 'create') return btFail(ws, 'taken')
+    else if (room.pass !== pass) return btFail(ws, 'badpass')
+    if (room.peers.size >= 8) return btFail(ws, 'full')
     let addr = (url.searchParams.get('addr') ?? '').toUpperCase()
     if (!/^[0-9A-F]{12}$/.test(addr) || room.peers.has(addr)) addr = crypto.randomBytes(6).toString('hex').toUpperCase()
     const radio: Radio = { ws, addr, name: url.searchParams.get('name') || `J2ME-${addr.slice(-4)}`, services: new Map(), links: new Set(), room: roomKey }
@@ -61,7 +81,8 @@ export function createWebSocketRuntime() {
     const room = rooms.get(r.room); if (!room) return
     room.peers.delete(r.addr)
     for (const link of r.links) { const pair = links.get(link); if (!pair) continue; const other = pair[0] === r ? pair[1] : pair[0]; other.links.delete(link); send(other, { t: 'close', link, gone: 1 }); links.delete(link) }
-    if (!room.peers.size) rooms.delete(r.room); else notifyPeers(room)
+    if (!room.peers.size) rooms.delete(r.room)
+    else notifyPeers(room)
   }
 
   function btControl(r: Radio, m: any) {
@@ -84,7 +105,10 @@ export function createWebSocketRuntime() {
   }
 
   function handleSocket(path: string, req: IncomingMessage, ws: WebSocket) {
-    ws.on('error', () => ws.terminate())
+    aliveClients.add(ws)
+    ws.on('pong', () => aliveClients.add(ws))
+    ws.on('close', () => aliveClients.delete(ws))
+    ws.on('error', () => { aliveClients.delete(ws); ws.terminate() })
     if (path === '/__bt') {
       handleBt(req, ws)
       return
@@ -106,6 +130,7 @@ export function createWebSocketRuntime() {
   return {
     handleUpgrade,
     close() {
+      clearInterval(heartbeat)
       for (const client of wss.clients) client.terminate()
       for (const socket of proxySockets) socket.destroy()
       proxySockets.clear()

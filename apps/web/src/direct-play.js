@@ -2,13 +2,14 @@
 // Flash store code, or a SWF address); this module downloads and installs the game through the same queue and
 // installers the stores use, then hands back the local game to play. Links without a source are never downloaded:
 // the caller shows a clear message instead of a runtime failure.
-import { fetchArtwork } from './artwork.js'
+import { fetchArtwork, validArtwork } from './artwork.js'
 import { downloads } from './downloads.js'
 import { bundledFlashForStoreCode, localCopyOfBundled, matchesBundledFlash } from './flash-games.js'
 import { installJar } from './game-install.js'
 import { readBlob, withIdleWatch } from './idle.js'
 import { localJarName } from './lobby-data.js'
-import { addFromUrl, list as listLocalFlash, normalizedSwfUrl } from './localFlash.js'
+import { addFromUrl, fillArtwork, list as listLocalFlash, normalizedSwfUrl } from './localFlash.js'
+import { gameFromRecord, get as getLocalRom } from './localRoms.js'
 import { onlineFetch, onlineMode, onlineSourceUrl } from './online.js'
 import { directSource, flashStoreCode } from './share-links.js'
 
@@ -153,6 +154,32 @@ async function ensureStoreJar(game, phase) {
   return installedJar(game, record)
 }
 
+/** The catalogue card carries the store cover; the detail response often has none. */
+async function flashStoreCover(code, name) {
+  try {
+    const query = new URLSearchParams({ query: String(name || code || '').slice(0, 120), page: '1' })
+    const response = await onlineFetch('/__flash/catalog?' + query.toString())
+    if (!response.ok) return ''
+    const body = await response.json()
+    const match = (body?.games || []).find((item) => item?.code === code && typeof item.coverUrl === 'string')
+    return match?.coverUrl || ''
+  } catch (_) {
+    return ''
+  }
+}
+
+async function ensureFlashArtwork(record, coverUrl) {
+  if (validArtwork(record.artwork) || !record.id) return record
+  const cover = await fetchArtwork(coverUrl).catch(() => undefined)
+  if (!validArtwork(cover)) return record
+  try {
+    await fillArtwork(record.id, cover)
+    return { ...record, artwork: cover }
+  } catch (_) {
+    return record
+  }
+}
+
 /** A Flash store game: the stable download address is its dedupe key, so an installed copy is recognized first. */
 async function ensureFlashStore(game, phase) {
   const code = String(game.storeCode || flashStoreCode(game.sourceUrl)).toUpperCase()
@@ -174,20 +201,29 @@ async function ensureFlashStore(game, phase) {
   } else {
     installed = await findLocalFlash(dedupeKey)
   }
-  if (installed) return installedFlash(game, installed)
+  const catalogCover = String(game.iconUrl || game.coverUrl || '')
+  if (installed) {
+    const cover = installed.coverUrl || catalogCover || await flashStoreCover(code, game.name || installed.name)
+    const healed = await ensureFlashArtwork(installed, cover)
+    if (healed !== installed) notifyLocalChange()
+    return installedFlash(game, healed)
+  }
   if (bundled) {
     phase({ label: `正在打开内置游戏「${bundled.name}」…` })
     return { ...game, kind: 'flash', file: bundled.file, name: bundled.name, local: false, sourceUrl: '', dedupeKey: '' }
   }
 
-  let detail = { name: game.name || code, coverUrl: '' }
+  let detail = { name: game.name || code, coverUrl: catalogCover }
   try {
     const response = await onlineFetch('/__flash/detail/' + encodeURIComponent(code))
     if (response.ok) {
       const body = await response.json()
       if (body?.game?.name) detail = { ...detail, ...body.game }
+      if (!detail.coverUrl) detail.coverUrl = catalogCover
     }
   } catch (_) {}
+  const cover = detail.coverUrl || catalogCover || await flashStoreCover(code, detail.name || game.name)
+  detail.coverUrl = cover
   const jobId = `store:flash:${code}`
   const host = onlineMode() === 'host'
   phase(host ? { label: '正在下载游戏…' } : { label: '正在下载游戏…', jobId })
@@ -206,11 +242,13 @@ async function ensureFlashStore(game, phase) {
     })
   let record
   try {
-    record = await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(detail.coverUrl).catch(() => undefined) }, fetchBlob)
+    record = await addFromUrl(downloadUrl, { name: detail.name, artwork: await fetchArtwork(cover).catch(() => undefined), coverUrl: cover }, fetchBlob)
   } catch (error) {
     if (error?.code !== 'already_exists') throw error
     record = await findLocalFlash(dedupeKey)
     if (!record) throw error
+    const healed = await ensureFlashArtwork(record, cover)
+    if (healed !== record) record = healed
   }
   if (!host) await downloads().ack(jobId).catch(() => {})
   notifyLocalChange()
@@ -264,6 +302,14 @@ async function ensureLocalGame(game) {
     if (!record) throw directError('direct_link_missing')
     return installedFlash(game, record)
   }
+  if (game.kind === 'libretro' && game.local) {
+    try {
+      const record = await getLocalRom(game.file)
+      return { ...game, ...gameFromRecord(record), name: record.name || game.name }
+    } catch (_) {
+      throw directError('direct_link_missing')
+    }
+  }
   return game
 }
 
@@ -294,6 +340,10 @@ export async function ensureDirectGame(game, { phase = () => {} } = {}) {
       return ensureDirectSwf(game, notify)
     case 'local':
       return ensureLocalGame(game)
+    case 'html5':
+    case 'libretro':
+      // A browser platform the library already ships: a copied address only needs the route fields.
+      return game
     default:
       throw directError('direct_link_invalid', '这个链接不完整，无法确认游戏。')
   }

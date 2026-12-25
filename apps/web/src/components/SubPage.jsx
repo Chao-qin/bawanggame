@@ -18,6 +18,7 @@ export function SubPage({ title, actions, tabs, hidden = false, scrollKey, onBac
   useNativeBack(!hidden, onBack)
   useLayoutEffect(() => {
     if (hidden) return
+    if (!page.current || !body.current) return
     if (scroll.current.key !== scrollKey) scroll.current = { key: scrollKey, top: 0 }
     body.current.scrollTop = scroll.current.top
     // The page scrolls in here, not in the body: without the focus, page and arrow keys would scroll nothing. What had it
@@ -27,7 +28,7 @@ export function SubPage({ title, actions, tabs, hidden = false, scrollKey, onBac
     const target = last?.isConnected && page.current.contains(last) ? last : body.current
     target.focus({ preventScroll: true })
   }, [hidden, scrollKey])
-  return <ActionBarContext.Provider value={actionsHost}><section ref={page} className="subPage" hidden={hidden} aria-label={title} onFocus={(event) => { if (page.current.contains(event.target)) focused.current = event.target }}>
+  return <ActionBarContext.Provider value={actionsHost}><section ref={page} className="subPage" hidden={hidden} aria-label={title} onFocus={(event) => { if (page.current?.contains(event.target)) focused.current = event.target }}>
     <PageBar title={title} onBack={onBack} actions={actions} />
     {tabs && <div className="subPageTabs">{tabs}</div>}
     <main ref={body} className="subPageBody" tabIndex={-1}

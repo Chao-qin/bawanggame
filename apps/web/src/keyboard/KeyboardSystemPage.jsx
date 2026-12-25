@@ -7,6 +7,7 @@ import { GamepadPanel } from './GamepadPanel.jsx'
 import { useSchemesVersion } from './scheme-hooks.js'
 import { NewSchemeSheet, SchemeManager } from './SchemeManager.jsx'
 import { SchemePage } from './SchemePage.jsx'
+import { SchemeMarket } from './SchemeMarket.jsx'
 import { getScheme, selectScheme } from './schemes.js'
 import { INPUT_ENGINE_URL, KEYBOARD_FAMILIES } from './system.js'
 import './schemes.css'
@@ -33,7 +34,7 @@ function useEngineDefaults() {
 }
 
 // A scheme groups screen and physical inputs for a runtime; connected gamepads remain a hardware view.
-const VIEW_OPTIONS = [{ label: '操作方案', value: 'schemes' }, { label: '实体手柄', value: 'gamepad' }]
+const VIEW_OPTIONS = [{ label: '操作方案', value: 'schemes' }, { label: '方案市场', value: 'market' }, { label: '实体手柄', value: 'gamepad' }]
 // Short enough for a 320px screen: 「Java 游戏、冒泡游戏」 becomes 「Java、冒泡」.
 /** 「操作」: every input scheme and connected gamepad. `scheme`: the id of the one open in a page of its
  *  own, over this one. Display and per-game touch layouts live in a game's 设置. */
@@ -67,6 +68,7 @@ export function KeyboardSystemPage({ scheme: openId, onOpen, onBack }) {
       tabs={<div className="keyboardSystem"><Segmented block options={VIEW_OPTIONS} value={view} onChange={setView} /></div>}>
       <div className="keyboardSystem">
         {view === 'schemes' && (ready ? <SchemeManager filter={filter} onFilter={setFilter} error={error} onOpen={onOpen} onNew={setNewRuntime} /> : waiting)}
+        {view === 'market' && (ready ? <SchemeMarket defaults={engine.families} onOpen={onOpen} /> : waiting)}
         {view === 'gamepad' && <GamepadPanel />}
       </div>
     </SubPage>

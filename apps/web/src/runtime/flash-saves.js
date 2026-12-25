@@ -153,8 +153,38 @@ export function savedSize(entries) {
   return Object.entries(entries || {}).reduce((total, [key, value]) => total + key.length + String(value).length, 0)
 }
 
+/** Strips this page's host so a slot can move to another device; keys from another host are kept as they are. */
+export function relativeEntries(entries, location = globalThis.location) {
+  const host = hostOf(location)
+  const prefix = host ? `${host}/` : ''
+  const out = {}
+  for (const [key, value] of Object.entries(entries || {})) {
+    if (typeof value !== 'string') continue
+    out[key.startsWith(prefix) ? key.slice(prefix.length) : key] = value
+  }
+  return out
+}
+
+/** Puts a portable slot back under this page's host. */
+export function hostEntries(entries, location = globalThis.location) {
+  const host = hostOf(location)
+  const prefix = host ? `${host}/` : ''
+  const out = {}
+  for (const [key, value] of Object.entries(entries || {})) {
+    if (typeof value !== 'string') continue
+    out[key.startsWith(`${host}/`) ? key : `${prefix}${key}`] = value
+  }
+  return out
+}
+
 export async function listFlashSaves(gameId) {
   const rows = await run('readonly', (store) => store.index('game').getAll(gameId))
+  return (rows || []).filter((slot) => slot && slot.format === FLASH_SAVE_FORMAT).sort((a, b) => b.at - a.at)
+}
+
+/** Every Flash slot in this origin, for the save centre. */
+export async function listAllFlashSaves() {
+  const rows = await run('readonly', (store) => store.getAll())
   return (rows || []).filter((slot) => slot && slot.format === FLASH_SAVE_FORMAT).sort((a, b) => b.at - a.at)
 }
 
@@ -163,29 +193,90 @@ export async function saveFlashSaves(gameId, name, { storage = globalThis.localS
   if (!Object.keys(entries).length) throw new Error('这个游戏还没有写入存档数据，先玩到游戏内存档后再试')
   const size = savedSize(entries)
   if (size > MAX_SLOT_BYTES) throw new Error('游戏存档过大，无法保存')
+  const slot = await makeSlot(gameId, name, entries, size)
+  await run('readwrite', (store) => store.put(slot))
+  return slot
+}
+
+async function makeSlot(gameId, name, entries, size = savedSize(entries), { replace = false, at = Date.now() } = {}) {
   const slots = await listFlashSaves(gameId)
   const taken = new Set(slots.map((slot) => slot.name))
   const base = String(name || '').trim().slice(0, 40) || '存档'
   let chosen = base
-  for (let index = 2; taken.has(chosen) && index < 1000; index += 1) chosen = `${base} (${index})`
-  const slot = {
+  if (!replace) {
+    for (let index = 2; taken.has(chosen) && index < 1000; index += 1) chosen = `${base} (${index})`
+  }
+  return {
     format: FLASH_SAVE_FORMAT,
     version: 1,
     key: `${gameId}\n${chosen}`,
     game: gameId,
     name: chosen,
-    at: Date.now(),
+    at,
     size,
     entries,
   }
+}
+
+/** A slot as a portable record: the host prefix is stripped, so another device's host can put it back. */
+export async function exportFlashSlot(key, { location = globalThis.location } = {}) {
+  const slot = await run('readonly', (store) => store.get(key))
+  if (!slot || slot.format !== FLASH_SAVE_FORMAT) throw new Error('存档不存在')
+  return {
+    format: FLASH_SAVE_FORMAT,
+    version: 1,
+    game: slot.game,
+    name: slot.name,
+    at: slot.at,
+    entries: relativeEntries(slot.entries, location),
+  }
+}
+
+/** Puts a portable slot back under this page's host. It creates a slot, it does not overwrite the live save area. */
+export async function importFlashSlot(payload, { gameId, location = globalThis.location, name, replace = false } = {}) {
+  if (!payload || payload.format !== FLASH_SAVE_FORMAT || !payload.entries || typeof payload.entries !== 'object') {
+    throw new Error('不是 Flash 存档')
+  }
+  if (!gameId) throw new Error('缺少游戏标识')
+  const entries = hostEntries(payload.entries, location)
+  const scope = flashScopeOfSlot(entries, location)
+  const file = String(gameId).replace(/^flash:/, '')
+  if (scope && scope !== file && scope !== localFlashName(file)) throw new Error('存档与游戏不匹配')
+  const size = savedSize(entries)
+  if (!Object.keys(entries).length) throw new Error('存档没有数据')
+  if (size > MAX_SLOT_BYTES) throw new Error('游戏存档过大，无法导入')
+  const slot = await makeSlot(gameId, name || payload.name, entries, size, { replace, at: payload.at || Date.now() })
   await run('readwrite', (store) => store.put(slot))
   return slot
+}
+
+export async function copyFlashSlot(key, name) {
+  const slot = await run('readonly', (store) => store.get(key))
+  if (!slot || slot.format !== FLASH_SAVE_FORMAT) throw new Error('存档不存在')
+  const copy = await makeSlot(slot.game, name || slot.name, { ...slot.entries })
+  await run('readwrite', (store) => store.put(copy))
+  return copy
+}
+
+/** The SWF segment inside a slot's keys: restoring must replace one game, never the whole host's save area. */
+export function flashScopeOfSlot(entries, location = globalThis.location) {
+  const host = hostOf(location)
+  if (!host) return ''
+  for (const key of Object.keys(entries || {})) {
+    if (!key.startsWith(`${host}/`)) continue
+    const match = key.split('/').find((part) => /\.swf$/i.test(part))
+    if (match) return match
+  }
+  return ''
 }
 
 export async function restoreFlashSaves(key, { storage = globalThis.localStorage, location = globalThis.location, scope = '' } = {}) {
   const slot = await run('readonly', (store) => store.get(key))
   if (!slot || slot.format !== FLASH_SAVE_FORMAT) throw new Error('存档不存在')
-  if (!writeSaveArea(storage, location, slot.entries, scope)) throw new Error('本机存储不可用')
+  // An empty scope means "every key on this host", which would delete every other Flash game's saves.
+  const own = scope || flashScopeOfSlot(slot.entries, location)
+  if (!own) throw new Error('无法确定这个存档的游戏范围')
+  if (!writeSaveArea(storage, location, slot.entries, own)) throw new Error('本机存储不可用')
   return slot
 }
 

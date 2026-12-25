@@ -1,50 +1,42 @@
+import { SYSTEMS } from '../platform-tabs.js'
 import { Button } from 'antd-mobile'
 import { CloseOutline } from 'antd-mobile-icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { copyText, copyTextDeferred } from '../clipboard.js'
 import { fetchPopular, fetchRecent, recordPlay } from '../cloud.js'
-import { bundledFlashWithoutCopies } from '../flash-games.js'
+import { FLASH_GAMES, bundledFlashWithoutCopies } from '../flash-games.js'
 import { canCreateGameShortcut, createGameShortcut } from '../game-shortcut.js'
-import { filterGames } from '../list.js'
+import { PAGE_SIZE } from '../list.js'
 import { absolutePlayUrl, shareRoute, shareSource, shortcutRoute } from '../share-links.js'
 import { copyShareLink, warmShortLink } from '../short-links.js'
-import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useServerGames } from '../lobby-data.js'
-import { importGames } from '../local-backup.js'
+import { gameKey, uninstallLocalGame, useLocalFlash, useLocalJars, useLocalRoms, useServerGames } from '../lobby-data.js'
+import { backupFileName, exportGames, saveText } from '../local-backup.js'
 import { before, TAB_NAMES } from '../names.js'
 import { useNativeBack } from '../native-back.js'
 import { explain } from '../readable.js'
 import { useRefresher } from '../refresher.js'
-import { useRemembered } from '../remembered.js'
+import { NoticeToast } from './NoticeToast.jsx'
 import { FilePicker } from './FilePicker.jsx'
 import { focusPage, Sheet } from './Sheet.jsx'
 import { useConfirm } from './use-confirm.js'
-import { GameArtwork, LibraryGameEntry, placeLabel, RecentGameEntry } from './GameEntry.jsx'
-import { ListHeading, ListView, SearchField, StatusBanner, usePaging } from './ListView.jsx'
+import { GameArtwork, LibraryGameEntry, placeLabel } from './GameEntry.jsx'
+import { ListHeading, ListView, StatusBanner, useInfiniteItems } from './ListView.jsx'
+import { Text } from './Text.js'
+import { createSaveLibraryCatalog } from '../runtime/save-adapters.js'
+import { formatImportReport, importGameFiles, UNIFIED_IMPORT_ACCEPT } from '../unified-import.js'
 
 const HISTORY_ROW_SIZE = 12
-// The libraries games can be added to, from which files and from which store.
-const INSTALL_FILES = { j2me: '.jar', flash: '.swf' }
-const INSTALL_ACCEPT = { j2me: '.jar,.json,application/json', flash: '.swf,.json,application/x-shockwave-flash,application/json' }
+const SAVE_PLATFORM = { j2me: 'j2me', maopao: 'mrp', flash: 'flash', html5: 'html5', libretro: 'libretro' }
+// The libraries that keep games on this device; every tab shares the same multi-format import action.
+const LOCAL_KINDS = new Set(['j2me', 'flash', 'libretro'])
 const STORE_OF = { j2me: 'store', flash: 'flash-store' }
+const BACKUPABLE = new Set(['j2me', 'flash', 'libretro'])
+const IMPORT_HINT = '.jar / .swf / .nes / .gb / .gbc / .gba'
 /** Where a page puts actions that stay below the list (App.jsx). */
 export const SHELL_ACTIONS_ID = 'app-shell-actions'
 
-function GameRow({ title, items, onOpen }) {
-  if (!items || items.length === 0) return null
-  return (
-    <section className="row">
-      <h2 className="rowTitle">{title}</h2>
-      <div className="rowScroll">
-        {items.map((it) => (
-          <RecentGameEntry key={gameKey(it)} game={it} onOpen={onOpen} />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, shareable, shortcut, onClose }) {
+function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, onDetail, shareable, shortcut, onClose }) {
   return <Sheet open={Boolean(game)} label="游戏选项" className="gameMenu" onClose={onClose}>
     {game && <>
       <div className="optionHead">
@@ -54,6 +46,7 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, shar
       </div>
       <div className="optionBody">
         <Button className="optionButton" color="primary" onClick={() => { onStart(game); onClose() }}>启动</Button>
+        <Button className="optionButton" onClick={() => { onDetail(game); onClose() }}>详情</Button>
         {shareable && <Button className="optionButton" onClick={() => { onShare(game); onClose() }}>复制链接</Button>}
         {shortcut && <Button className="optionButton" onClick={() => { onShortcut(game); onClose() }}>添加到桌面</Button>}
         {game.local && <Button className="optionButton" onClick={() => { onSelect(game); onClose() }}>选择</Button>}
@@ -65,12 +58,15 @@ function GameMenu({ game, onStart, onSelect, onRemove, onShare, onShortcut, shar
 
 /** One game type's library. `active`: its tab is the one on screen (a tab that was opened stays mounted). `localVersion`
  *  changes when any page installs or removes a game, which this page reports with `onLocalChange`. */
-export function Library({ kind, active, localVersion, onLocalChange, onPlay, onOpenStore, refresher }) {
-  // 三个 hook 无条件调用，保证 hooks 顺序稳定；未命中的运行时返回空列表
-  const server = useServerGames(kind)
+export function Library({ kind: platform, active, localVersion, onLocalChange, onPlay, onOpenStore, refresher }) {
+  const consoleFilter = SYSTEMS[platform] ? platform : 'all'
+  const kind = consoleFilter === 'all' ? platform : 'libretro'
   const localFlash = useLocalFlash(kind === 'flash', localVersion)
   const local = useLocalJars(kind === 'j2me', localVersion)
-  const [query, setQuery] = useRemembered(`${kind}.query`, '')
+  const localRoms = useLocalRoms(kind === 'libretro', localVersion)
+  const serverKind = kind === 'j2me' || kind === 'maopao' || kind === 'html5' || kind === 'libretro' ? kind : null
+  const server = useServerGames(serverKind)
+
   const [busy, setBusy] = useState(false)
   const [recent, setRecent] = useState([])
   const [popular, setPopular] = useState([])
@@ -79,16 +75,30 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   const [picked, setPicked] = useState(() => new Set())
   const [removing, setRemoving] = useState(false)
   const [notice, setNotice] = useState(null)
+  const [saveCount, setSaveCount] = useState(null)
   const confirm = useConfirm(active)
-  const loading = server.loading || local.loading || localFlash.loading
-  const failed = [server, local, localFlash].filter((source) => source.error)
+  const loading = local.loading || localFlash.loading || localRoms.loading || server.loading
+  const savePlatform = SAVE_PLATFORM[kind]
+  useEffect(() => {
+    let alive = true
+    if (!savePlatform) { setSaveCount(null); return undefined }
+    createSaveLibraryCatalog().list({ platform: savePlatform }).then((list) => { if (alive) setSaveCount(list.length) }).catch(() => { if (alive) setSaveCount(null) })
+    return () => { alive = false }
+  }, [savePlatform, localVersion])
+  // First paint waits for this tab's local and server records before showing the library in one go.
+  const [firstReady, setFirstReady] = useState(() => !loading)
+  useEffect(() => {
+    if (firstReady || loading) return
+    setFirstReady(true)
+  }, [firstReady, loading])
+  const failed = [local, localFlash, localRoms, server].filter((source) => source.error)
   const settled = useRef(false)
   const shareRun = useRef(0)
   if (!loading) settled.current = true
   const javaGames = useMemo(() => {
     if (kind !== 'j2me') return []
     const groups = new Map()
-    for (const game of [...local.games, ...server.games]) {
+    for (const game of [...local.games, ...(kind === 'libretro' ? localRoms.games : []), ...server.games]) {
       const identity = window.LocalJars?.identity?.(game) || gameKey(game)
       const group = groups.get(identity)
       if (!group) groups.set(identity, { ...game, identity, localFiles: game.local ? [game.file] : [] })
@@ -96,16 +106,21 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     }
     return [...groups.values()]
   }, [kind, local.games, server.games])
-  const installable = Boolean(INSTALL_FILES[kind])
-  const localGames = kind === 'flash' ? localFlash.games : javaGames.filter((game) => game.local)
+  const importable = LOCAL_KINDS.has(kind)
+  const backupable = BACKUPABLE.has(kind)
+  const storeTab = kind === 'libretro' ? platform : STORE_OF[kind]
+  const storeName = kind === 'libretro' ? `${SYSTEMS[platform]} 商城` : TAB_NAMES[storeTab]
+  const localGames = kind === 'flash' ? localFlash.games
+    : kind === 'libretro' ? localRoms.games.filter((game) => consoleFilter === 'all' || game.system === consoleFilter)
+      : javaGames.filter((game) => game.local)
   const historySources = useMemo(() => {
     const entries = new Map()
-    for (const game of [...local.games, ...server.games]) {
+    for (const game of [...local.games, ...(kind === 'libretro' ? localRoms.games : []), ...server.games]) {
       const key = `${game.kind}:${game.local ? 'local' : 'server'}:${game.file}`
-      if (!entries.has(key)) entries.set(key, game)
+      if ((consoleFilter === 'all' || game.system === consoleFilter) && !entries.has(key)) entries.set(key, game)
     }
     return entries
-  }, [local.games, server.games])
+  }, [local.games, localRoms.games, server.games, consoleFilter, kind])
   // Play history only records what was opened; the game itself comes from this tab's library, which says where it
   // lives (a browser-installed JAR is not on the server). Records of other tabs and of games no longer in the library
   // (uninstalled, or older records the library cannot place) are left out instead of opening a game that fails to load.
@@ -135,16 +150,32 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   useEffect(refreshHistory, [kind])
   async function refresh() {
     refreshHistory()
-    const results = await Promise.all([server, local, localFlash].map((source) => source.refresh()))
+    const sources = [local, localFlash, ...(kind === 'libretro' ? [localRoms] : []), ...(serverKind ? [server] : [])]
+    const results = await Promise.all(sources.map((source) => source.refresh()))
     return results.every(Boolean)
   }
-  useRefresher(refresher, kind, refresh)
+  useRefresher(refresher, platform, refresh)
   // A tab that is not on screen has nothing open over it.
   useEffect(() => {
     if (active) return
     setMenuGame(null)
     if (!removing) exitSelection()
   }, [active, removing])
+
+  async function backupLocalGames() {
+    if (busy || !localGames.length) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const text = await exportGames(kind, kind === 'libretro' && consoleFilter !== 'all' ? { system: consoleFilter } : undefined)
+      await saveText(text, backupFileName(kind))
+      setNotice({ text: `已备份 ${localGames.length} 款本机游戏；用「添加」导入同一个文件即可恢复` })
+    } catch (error) {
+      setNotice({ text: `备份失败：${explain(error, '无法保存备份文件', 'backup')}`, failed: true })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function handlePlay(g) {
     onPlay(g)
@@ -167,13 +198,13 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     if (removing) return
     if (!selectMode) {
       if (game.kind === 'j2me') {
-        const original = (game.local ? local.games : server.games).find((entry) => entry.file === game.file)
+        const original = (game.local ? local.games : FLASH_GAMES).find((entry) => entry.file === game.file)
         const identity = original && window.LocalJars?.identity?.(original)
         game = javaGames.find((entry) => entry.identity === identity) || game
       }
       // Prepare the short link while the menu is open. Copying is then one clipboard write inside the tap, which is
       // what iOS and WebViews require; asking after the tap only lets them keep the long link.
-      const share = shareRoute(game, kind)
+      const share = shareRoute(game, platform)
       if (share) void warmShortLink(share)
       setMenuGame(game)
       return
@@ -218,12 +249,12 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     // A second share must win over a slower answer for the first one; otherwise the clipboard and notice can end up
     // describing the game the player shared before.
     const run = ++shareRun.current
-    const route = shareRoute(game, kind)
+    const route = shareRoute(game, platform)
     if (!route) {
       setNotice({ text: '这款游戏没有在线来源，无法生成可恢复的链接。', failed: true })
       return
     }
-    setNotice({ text: `正在为「${game.name}」生成短链接…` })
+    setNotice({ text: `正在为「${game.name}」生成短链接…`, duration: 1200 })
     try {
       const result = await copyShareLink(route, {
         longUrl: absolutePlayUrl(route),
@@ -245,7 +276,7 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
     setBusy(true)
     setNotice(null)
     try {
-      const result = await createGameShortcut(game, shortcutRoute(game, kind))
+      const result = await createGameShortcut(game, shortcutRoute(game, platform))
       setNotice({ text: result?.pinned === false
         ? '已加入应用长按菜单的快捷方式（当前桌面不支持直接放置图标）。'
         : result?.pinned === true
@@ -259,53 +290,28 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
   }
 
   const all = useMemo(
-    () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games) : kind === 'j2me' ? javaGames : server.games),
-    [kind, server.games, javaGames, localFlash.games],
+    () => (kind === 'flash' ? bundledFlashWithoutCopies(localFlash.games).concat(localFlash.games)
+      : kind === 'j2me' ? javaGames
+        : kind === 'libretro' ? [...localRoms.games, ...server.games]
+          : serverKind ? server.games : []),
+    [kind, javaGames, localFlash.games, localRoms.games, server.games, serverKind],
   )
-  const games = useMemo(() => filterGames(all, query), [all, query])
-  const searching = query.trim()
-  const paging = usePaging(games, searching, kind)
+  const games = useMemo(() => {
+    return kind === 'libretro' && consoleFilter !== 'all' ? all.filter((game) => game.system === consoleFilter) : all
+  }, [all, kind, consoleFilter])
+  const listKey = `${kind}|${consoleFilter}`
+  const paging = useInfiniteItems(games, listKey, consoleFilter !== 'all' ? '' : `library:${kind}`)
 
   function handleUpload(e) {
     const files = Array.from(e.target.files || [])
     e.target.value = ''
-    if (!files.length) return
-    // A backup is one JSON file; game files are added as before. They are never mixed in one pick.
-    const backups = files.filter((file) => /\.json$/i.test(file.name))
-    if (backups.length) {
-      if (files.length > 1) {
-        setNotice({ text: '备份文件请单独导入', failed: true })
-        return
-      }
-      if (!installable) {
-        setNotice({ text: '这个分类没有本机游戏备份', failed: true })
-        return
-      }
-      setBusy(true)
-      setNotice(null)
-      backups[0].text()
-        .then((text) => importGames(kind, text))
-        .then(({ added, duplicates, failed: failures }) => {
-          setNotice({
-            text: [`已恢复 ${added} 款`, duplicates && `${duplicates} 款已安装过`, failures.length && `${failures.length} 款失败（${failures.slice(0, 2).join('；')}）`].filter(Boolean).join('，'),
-            failed: failures.length > 0,
-          })
-          if (added) onLocalChange()
-        })
-        .catch((error) => setNotice({ text: `恢复失败：${explain(error, '不是有效的游戏备份', 'restore')}`, failed: true }))
-        .finally(() => setBusy(false))
-      return
-    }
+    if (!files.length || busy) return
     setBusy(true)
     setNotice(null)
-    const source = kind === 'flash' ? localFlash : local
-    source.addFiles(files)
-      .then(({ added, duplicates, failed }) => {
-        setNotice({
-          text: [`已导入 ${added} 款`, duplicates && `${duplicates} 款已安装过`, failed.length && `${failed.length} 个失败（${failed.slice(0, 3).join('；')}）`].filter(Boolean).join('，'),
-          failed: failed.length,
-        })
-        if (added) onLocalChange()
+    importGameFiles(files)
+      .then((report) => {
+        setNotice({ text: formatImportReport(report), failed: report.failed.length > 0 })
+        if (report.added) onLocalChange()
       })
       .catch((error) => setNotice({ text: `导入失败：${explain(error, '本机存储不可用', 'import')}`, failed: true }))
       .finally(() => setBusy(false))
@@ -313,31 +319,43 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
 
   return (
     <section className="library">
-      <ListHeading title={TAB_NAMES[kind]} />
-      <div className={installable ? 'toolbar libraryToolbar' : 'toolbar'}>
-        <SearchField placeholder="搜索游戏名或厂商" value={query} onChange={setQuery} />
-        {installable && (
-          <FilePicker fill="outline" accept={INSTALL_ACCEPT[kind]} multiple data-library={kind} onChange={handleUpload} disabled={busy || selectMode || removing}>
+      <nav className="libraryQuickLinks" aria-label="更多">
+        <a href="#/settings">设置</a>
+        <a href="#/me">我的</a>
+        <a href="#/notices">公告</a>
+        <a href="#/downloads">下载</a>
+        <a href="#/netplay">联机</a>
+        <a href="#/flash-room">Flash 共享</a>
+      </nav>
+      <div className="libraryToolbar">
+        <div className="libraryToolbarMeta">
+          <Text size="meta" tone="muted" className="libraryCounts" role="status">
+            {firstReady ? `${games.length} 款` : '正在读取游戏…'}
+            {consoleFilter === 'all' && saveCount > 0 ? ` · ${saveCount} 个存档` : ''}
+          </Text>
+          <div className="libraryToolbarActions">
+          {backupable && <Button size="small" fill="outline" disabled={busy || !localGames.length} onClick={backupLocalGames}>备份</Button>}
+          <FilePicker fill="outline" accept={UNIFIED_IMPORT_ACCEPT} multiple data-library={kind} onChange={handleUpload} disabled={busy || selectMode || removing}>
             {busy ? '导入中' : '添加'}
           </FilePicker>
-        )}
-        {installable && (
-          <Button size="small" fill="outline" disabled={busy || removing || (!selectMode && !localGames.length)} onClick={() => {
+          {importable && <Button size="small" fill="outline" disabled={busy || removing || (!selectMode && !localGames.length)} onClick={() => {
             if (selectMode) exitSelection()
             else setSelectMode(true)
-          }}>{selectMode ? '取消' : '卸载'}</Button>
-        )}
+          }}>{selectMode ? '取消' : '卸载'}</Button>}
+          </div>
+        </div>
       </div>
-      {notice && <StatusBanner tone={notice.failed ? 'error' : 'success'}>{notice.text}</StatusBanner>}
-      {!selectMode && kind !== 'flash' && <GameRow title="🔥 大家都在玩" items={historyGames(popular)} onOpen={openGame} />}
-      {!selectMode && kind !== 'flash' && <GameRow title="🕘 最近在玩" items={historyGames(recent)} onOpen={openGame} />}
-      <ListView loading={loading} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
-        items={paging.items} total={all.length} pager={paging.pager}
-        empty={searching
-          ? { title: `没有找到「${searching}」`, hint: '换个游戏名或厂商再试。', action: { label: '清除搜索', onClick: () => setQuery('') } }
-          : installable
-            ? { title: '还没有游戏', hint: `点「添加」导入 ${INSTALL_FILES[kind]} 文件或之前的备份（.json），${before('或到', TAB_NAMES[STORE_OF[kind]])}下载。`, action: { label: before('去', TAB_NAMES[STORE_OF[kind]]), onClick: () => onOpenStore(STORE_OF[kind]) } }
-            : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
+      {notice?.failed && <StatusBanner tone="error">{notice.text}</StatusBanner>}
+      <NoticeToast notice={notice} />
+      <ListView grid="gameGrid libraryCompactGrid" loading={!firstReady} error={failed.map((source) => source.error).join('；')} onRetry={() => failed.forEach((source) => source.refresh())}
+        items={firstReady ? paging.items : []} total={firstReady ? paging.total : 0} resetKey={listKey}
+        hasMore={firstReady && paging.hasMore} loadingMore={firstReady && paging.loadingMore} onLoadMore={paging.loadMore}
+        endText={games.length > PAGE_SIZE ? `已显示全部 ${games.length} 款` : ''}
+        empty={importable
+            ? { title: '还没有游戏', hint: `点「添加」导入游戏文件（${IMPORT_HINT}）或备份（.json）${onOpenStore ? `，${before('或到', storeName)}下载` : ''}。`, action: onOpenStore ? { label: before('去', storeName), onClick: () => onOpenStore(storeTab) } : undefined }
+            : serverKind
+              ? { title: '目录暂时没有游戏', hint: `在线目录可能暂时为空，刷新后会重新读取。也可以点「添加」导入游戏文件（${IMPORT_HINT}）。`, action: { label: '刷新目录', onClick: refresh } }
+              : { title: '还没有游戏', hint: '稍后刷新再看看。', action: { label: '刷新', onClick: refresh } }}>
         {(g) => (
           <LibraryGameEntry
             key={gameKey(g)}
@@ -363,9 +381,18 @@ export function Library({ kind, active, localVersion, onLocalChange, onPlay, onO
         shareable={Boolean(shareSource(menuGame))}
         shortcut={canCreateGameShortcut()}
         onShare={shareGame}
+        onDetail={(game) => {
+          const params = new URLSearchParams({ name: game.name || game.file, tab: platform })
+          if (game.vendor) params.set('vendor', game.vendor)
+          if (game.desc) params.set('desc', game.desc)
+          if (game.size) params.set('size', String(game.size))
+          if (game.iconUrl) params.set('icon', game.iconUrl)
+          if (game.local) params.set('local', '1')
+          window.location.hash = `#/game/${encodeURIComponent(game.kind)}/${encodeURIComponent(game.file)}?${params}`
+        }}
         onShortcut={pinGame}
         onSelect={selectGame}
-        onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : game.kind === 'flash' ? `卸载「${game.name}」及其存档？` : `卸载「${game.name}」？这会删除本机副本。`)}
+        onRemove={(game) => removeGames([game], game.kind === 'j2me' ? `卸载「${game.name}」的全部本机副本及存档？` : game.kind === 'flash' ? `卸载「${game.name}」及其存档？` : game.kind === 'libretro' ? `卸载「${game.name}」？这会删除本机 ROM 及其存档。` : `卸载「${game.name}」？这会删除本机副本。`)}
         onClose={() => setMenuGame(null)}
       />
     </section>

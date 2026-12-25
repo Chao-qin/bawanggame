@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Popup } from 'antd-mobile'
+import { keepTab, question } from '../components/Sheet.jsx'
 import { ActionBarContext } from '../components/ActionBar.jsx'
 import { useNativeBack } from '../native-back.js'
 import { usePopupOpen } from '../popup-open.js'
@@ -17,12 +18,26 @@ export function RuntimeSheet({ visible, onClose, title, getContainer, children, 
   const [actionsHost, setActionsHost] = useState(null)
   useNativeBack(visible, onClose, { escape: true })
   usePopupOpen(visible)
+  const opener = useRef(null)
   useEffect(() => {
-    if (visible && !panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true })
+    if (!visible) return undefined
+    const original = document.activeElement
+    if (original?.isConnected && !original.closest('.adm-popup') && original !== document.body) opener.current = original
+    const sheet = panel.current
+    const handleTab = (event) => { if (!question.open) keepTab(event, sheet) }
+    if (!sheet?.contains(document.activeElement)) sheet?.focus({ preventScroll: true })
+    window.addEventListener('keydown', handleTab)
+    return () => {
+      window.removeEventListener('keydown', handleTab)
+      const at = document.activeElement
+      const target = opener.current
+      if (!question.open && target?.isConnected && (at === document.body || sheet?.contains(at))) {
+        target.focus({ preventScroll: true })
+      }
+    }
   }, [visible])
   return <Popup
     visible={visible}
-    onMaskClick={onClose}
     onClose={onClose}
     closeOnMaskClick
     getContainer={getContainer}
@@ -30,11 +45,12 @@ export function RuntimeSheet({ visible, onClose, title, getContainer, children, 
     position="bottom"
     maskClassName="runtimeSheetMask"
     bodyClassName="runtimeSheet"
-    afterShow={() => { if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true }) }}
+    afterShow={() => { if (visible && !question.open && !panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true }) }}
   >
-    <ActionBarContext.Provider value={actionsHost}><section ref={panel} className="runtimeSheetPanel" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} data-open={visible}>
+    <ActionBarContext.Provider value={actionsHost}><section ref={panel} className="runtimeSheetPanel" role="dialog" aria-modal={visible || undefined} aria-hidden={!visible || undefined}
+      aria-label={title} tabIndex={-1} inert={visible ? undefined : ''} data-open={visible}>
       <header className="runtimeSheetHeader">
-        <strong>{title}</strong>
+        <h2>{title}</h2>
         <Button size="small" fill="none" onClick={onClose}>关闭</Button>
       </header>
       {children}

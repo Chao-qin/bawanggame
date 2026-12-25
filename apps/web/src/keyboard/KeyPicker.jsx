@@ -5,7 +5,8 @@ import { CONTROL_GROUPS, placeKeys, targetGroups } from './native-keys.js'
 import { controlName, targetLabel } from './system.js'
 import './key-picker.css'
 
-const capOf = (key, family, names) => (/^(button|axis):/.test(key) ? controlName(key, names) : targetLabel(/^[a-z]/.test(key) ? 'phone' : 'flash', key, { cap: true }))
+const capOf = (key, family, names) => (/^(button|axis):/.test(key) ? controlName(key, names)
+  : targetLabel(/^[a-z]/.test(key) ? 'phone' : family === 'libretro' ? 'libretro' : 'flash', key, { cap: true }))
 
 /** One native keyboard as key caps. `valueOf(key)`: what the key is picked as, null for one that cannot be. */
 function NativeKeyboard({ group, family, names, current, valueOf, onPick }) {
@@ -53,7 +54,7 @@ function KeyPicker({ open, title, hint, groups, family, names, current = null, v
 /** Picks the key of the game that something presses. `bindings`: a phone's keyboard defaults, which say what each key of a
  *  computer keyboard is on a phone. */
 export function TargetPicker({ family, bindings, hint, ...rest }) {
-  const valueOf = (key) => (family === 'flash' || /^[a-z]/.test(key) ? key : bindings[key] || null)
+  const valueOf = (key) => (family === 'flash' || family === 'libretro' || /^[a-z]/.test(key) ? key : bindings[key] || null)
   return <KeyPicker {...rest} family={family} groups={targetGroups(family)} valueOf={valueOf}
     hint={hint || (family === 'phone' ? 'Java 游戏和冒泡游戏只认九宫格上的键；其他键盘的键会换成对应的那一个，灰色的键它收不到。' : '')} />
 }

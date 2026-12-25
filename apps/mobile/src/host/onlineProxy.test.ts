@@ -112,6 +112,34 @@ describe('handleOnlineRequest', () => {
     expect(requested).toEqual(['https://flash.homes/flash?q=a&page=2'])
   })
 
+  it('answers the Homebrew Hub catalogue and saves a validated ROM', async () => {
+    const gb = [0, 0, 0, 0, ...Array(0x10c).fill(0)]
+    gb[0x104] = 0xce; gb[0x105] = 0xed; gb[0x106] = 0x66; gb[0x107] = 0x66
+    const catalog = { results: 5, page_total: 1, page_current: 1, entries: [{ slug: 'demo', title: 'Demo', platform: 'GB', basepath: 'database-gb', developer: 'Maker', files: [{ filename: 'Demo.gb', playable: true, default: true }], screenshots: ['cover.png'] }] }
+    const entry = { slug: 'demo', title: 'Demo', platform: 'GB', basepath: 'database-gb', files: [{ filename: 'Demo.gb', playable: true, default: true }] }
+    const { value, written, requested } = deps({
+      'https://hh3.gbdev.io/api/search?platform=GB&page=1&q=dem': { body: JSON.stringify(catalog) },
+      'https://hh3.gbdev.io/api/entry/demo.json': { body: JSON.stringify(entry) },
+      'https://hh3.gbdev.io/static/database-gb/entries/demo/Demo.gb': { bytes: gb },
+    })
+    const listed = await handleOnlineRequest('/__homebrew/catalog?platform=GB&query=dem', value)
+    expect(listed).toMatchObject({ status: 200, body: { total: 5, games: [{ id: 'demo', name: 'Demo', file: 'Demo.gb', system: 'gb', core: 'mgba' }] } })
+    const saved = await handleOnlineRequest('/__homebrew/download?slug=demo&file=Demo.gb', value)
+    expect(saved).toEqual({ status: 200, file: '/__downloads/rom-demo-Demo.gb', body: { name: 'Demo' } })
+    expect(written['/data/web/__downloads/rom-demo-Demo.gb']).toHaveLength(gb.length)
+
+    const invalid = deps({
+      'https://hh3.gbdev.io/api/entry/demo.json': { body: JSON.stringify(entry) },
+      'https://hh3.gbdev.io/static/database-gb/entries/demo/Demo.gb': { bytes: [0, 0, 0, 0] },
+    })
+    expect(await handleOnlineRequest('/__homebrew/download?slug=demo&file=Demo.gb', invalid.value)).toEqual({ status: 415, body: { error: 'not_a_rom' } })
+    expect(invalid.unlinked).toEqual(['/data/web/__downloads/rom-demo-Demo.gb'])
+    expect((await handleOnlineRequest('/__homebrew/catalog?platform=SNES', value)).status).toBe(400)
+    expect((await handleOnlineRequest('/__homebrew/download?slug=../x&file=Demo.gb', value)).status).toBe(400)
+    expect(requested.filter((item) => item.includes('/api/entry/')))
+      .toEqual(['https://hh3.gbdev.io/api/entry/demo.json'])
+  })
+
   it('reports an upstream failure as 502 and an unknown path as 404', async () => {
     const { value } = deps({ 'https://flash.homes/flash': { status: 503 } })
     expect(await handleOnlineRequest('/__flash/catalog', value)).toEqual({ status: 502, body: { error: 'HTTP 503' } })
