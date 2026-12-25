@@ -32,6 +32,12 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/relay/go.mod
+          cache-dependency-path: apps/relay/go.sum
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -42,8 +48,15 @@ jobs:
       - name: Build web
         run: pnpm build
 
-      - name: Test server and web
+      - name: Test server, web and Go relay
         run: pnpm test
+
+      - name: Vet and build Go relay
+        run: |
+          cd apps/relay
+          go vet ./...
+          go test ./...
+          go build ./...
 
       - name: Typecheck and build server
         run: |

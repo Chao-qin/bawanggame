@@ -42,6 +42,14 @@ RUN git clone --filter=blob:none --no-checkout https://github.com/vmrp/vmrp.gith
 COPY maopao-revival/hall/manifest.json /catalog/manifest.json
 RUN node -e "const fs=require('fs');const games=JSON.parse(fs.readFileSync('/catalog/manifest.json','utf8')).map((game)=>({...game,bundled:false}));fs.writeFileSync('/catalog/manifest.json',JSON.stringify(games))"
 
+FROM golang:1.23-bookworm AS relay-build
+
+WORKDIR /relay
+COPY apps/relay/go.mod apps/relay/go.sum ./
+RUN go mod download
+COPY apps/relay/ ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /relay-bin .
+
 FROM node:22-bookworm-slim AS runtime
 
 RUN apt-get update \
@@ -57,6 +65,7 @@ COPY --from=production-dependencies /app/apps/server/node_modules/ apps/server/n
 COPY --from=build /app/apps/server/package.json apps/server/
 # The server resolves asset paths relative to its entrypoint.
 COPY --from=build /app/apps/server/dist/src/ apps/server/dist/src/
+COPY --from=relay-build /relay-bin /app/relay
 COPY runtime/ runtime/
 COPY games/html5/ games/html5/
 COPY games/libretro/ games/libretro/

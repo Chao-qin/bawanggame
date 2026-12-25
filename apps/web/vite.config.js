@@ -10,6 +10,7 @@ const appVersion = JSON.parse(readFileSync(new URL('../../package.json', import.
 const buildTime = new Date().toISOString()
 
 const apiTarget = `http://127.0.0.1:${process.env.API_PORT || process.env.PORT || 8080}`
+const relayTarget = `http://127.0.0.1:${process.env.RELAY_PORT || 8097}`
 
 // 构建产物部署到小潮霸王项目根目录，由 Node 服务直接提供 React PWA 首页。
 // 模拟器内核资源在站点根路径，开发时代理到 8080。
@@ -89,8 +90,8 @@ export default defineConfig({
     proxy: {
       ...Object.fromEntries(proxyTargets.filter((p) => p !== '/dasong').map((p) => [p, apiTarget])),
       '/__bt': { target: apiTarget, ws: true },
-      '/__play': { target: apiTarget, ws: true },
-      '/__lobby': { target: apiTarget, ws: true },
+      '/__play': { target: relayTarget, ws: true },
+      '/__lobby': { target: relayTarget, ws: true },
       '/dasong': {target: 'http://127.0.0.1:8091', changeOrigin: true, rewrite: (path) => path.replace(/^\/dasong/, '')},
     },
   },
