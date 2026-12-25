@@ -11,7 +11,12 @@ stock `@ruffle-rs/ruffle` npm package). It is built from upstream Ruffle `v0.8.0
   deterministic frame clock when sync mode is active,
 - sound positions/completions (AVM1/AVM2 `Sound`/`SoundChannel`, timeline streams) are computed from the fixed frame
   clock instead of wall-clock/audio-device playback, and `flash.crypto.generateRandomBytes` uses a deterministic stream,
-- `xiaochaoHash()` returns a digest of the frame clock, RNG, audio state and display tree for periodic frame-sync checks.
+- `xiaochaoHash()` returns a digest of the frame clock, RNG, audio state and display tree for periodic frame-sync checks,
+- ActionScript networking is disabled in sync mode (`NetworkingAccessMode::None` plus an immediate fetch rejection for
+  every non-root request), so external `loadMovie`/URL/XML/sound requests fail deterministically on both peers while
+  the root SWF still loads from `data` or `/flash/*.swf`; non-sync single-player keeps full networking,
+- sync mode re-checks the canvas viewport on each step and pointer input (the animation-frame `tick` never runs in sync
+  mode), keeping both peers' canvas backing size and pointer coordinate mapping identical after layout changes.
 
 Build (from a checkout of `ruffle-rs/ruffle` at tag `v0.8.0`, after applying `ruffle-sync.patch`):
 

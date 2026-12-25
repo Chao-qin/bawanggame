@@ -606,8 +606,24 @@ index cb52d134..4d7a0c13 100644
                      return true;
                  }
  
+diff --git a/core/src/loader.rs b/core/src/loader.rs
+index 4abb8398..438c7001 100644
+--- a/core/src/loader.rs
++++ b/core/src/loader.rs
+@@ -934,7 +934,10 @@ pub fn load_root_movie<'gc>(
+     let player = uc.player_handle();
+ 
+     Box::pin(async move {
+-        let fetch = player.lock().unwrap().fetch(request, FetchReason::LoadSwf);
++        let fetch = player
++            .lock()
++            .unwrap()
++            .fetch_root_movie_request(request, FetchReason::LoadSwf);
+         let response = fetch.await.map_err(|error| {
+             player
+                 .lock()
 diff --git a/core/src/player.rs b/core/src/player.rs
-index 5566a440..afbb92da 100644
+index 5566a440..c325ec61 100644
 --- a/core/src/player.rs
 +++ b/core/src/player.rs
 @@ -77,6 +77,7 @@ use std::fmt;
@@ -729,7 +745,52 @@ index 5566a440..afbb92da 100644
                  avm1_shared_objects,
                  avm2_shared_objects,
                  unbound_text_fields,
-@@ -2585,6 +2653,7 @@ pub struct PlayerBuilder {
+@@ -2521,10 +2589,44 @@ impl Player {
+     }
+ 
+     pub fn fetch(
++        &self,
++        request: Request,
++        fetch_reason: FetchReason,
++    ) -> OwnedFuture<Box<dyn SuccessResponse>, ErrorResponse> {
++        self.fetch_with_sync_policy(request, fetch_reason, false)
++    }
++
++    /// Fetches the root movie even in deterministic frame-sync mode, where every ActionScript network request is
++    /// rejected immediately. Without this exception a sync room loaded from a `/flash/*.swf` URL could never start.
++    pub fn fetch_root_movie_request(
++        &self,
++        request: Request,
++        fetch_reason: FetchReason,
++    ) -> OwnedFuture<Box<dyn SuccessResponse>, ErrorResponse> {
++        self.fetch_with_sync_policy(request, fetch_reason, true)
++    }
++
++    fn fetch_with_sync_policy(
+         &self,
+         mut request: Request,
+         fetch_reason: FetchReason,
++        allow_in_sync: bool,
+     ) -> OwnedFuture<Box<dyn SuccessResponse>, ErrorResponse> {
++        // Deterministic frame-sync rooms cannot tolerate wall-clock network completions (e.g. an external loadMovie
++        // ad request finishing on tick 0 for one peer and tick 29 for another): reject every non-root network fetch
++        // immediately instead of letting real network timing mutate the shared state.
++        if self.sync_clock.is_some() && !allow_in_sync {
++            let url = request.url().to_string();
++            tracing::warn!("Blocked network request to {url} in deterministic frame-sync mode");
++            return Box::pin(async move {
++                Err(ErrorResponse {
++                    url,
++                    error: crate::loader::Error::FetchError(
++                        "Network access is disabled in deterministic frame-sync mode".to_string(),
++                    ),
++                })
++            });
++        }
+         match self.compatibility_rules.block_or_rewrite_swf_url(
+             request.url().into(),
+             UrlRewriteStage::BeforeRequest,
+@@ -2585,6 +2687,7 @@ pub struct PlayerBuilder {
      ui: Option<Box<dyn UiBackend>>,
      video: Option<Box<dyn VideoBackend>>,
      locale: Option<Box<dyn LocaleBackend>>,
@@ -737,7 +798,7 @@ index 5566a440..afbb92da 100644
  
      // Notifications
      notification_sender: Option<Sender<PlayerNotification>>,
-@@ -2641,6 +2710,7 @@ impl PlayerBuilder {
+@@ -2641,6 +2744,7 @@ impl PlayerBuilder {
              ui: None,
              video: None,
              locale: None,
@@ -745,7 +806,7 @@ index 5566a440..afbb92da 100644
  
              notification_sender: None,
  
-@@ -2760,6 +2830,14 @@ impl PlayerBuilder {
+@@ -2760,6 +2864,14 @@ impl PlayerBuilder {
          self
      }
  
@@ -760,7 +821,7 @@ index 5566a440..afbb92da 100644
      /// Sets the channel for player notifications.
      #[inline]
      pub fn with_notification_sender(mut self, sender: Sender<PlayerNotification>) -> Self {
-@@ -3020,9 +3098,22 @@ impl PlayerBuilder {
+@@ -3020,9 +3132,22 @@ impl PlayerBuilder {
          let video = self
              .video
              .unwrap_or_else(|| Box::new(null::NullVideoBackend::new()));
@@ -786,7 +847,7 @@ index 5566a440..afbb92da 100644
  
          let player_version = self.player_version.unwrap_or(DEFAULT_PLAYER_VERSION);
          let language = ui.language();
-@@ -3041,6 +3132,9 @@ impl PlayerBuilder {
+@@ -3041,6 +3166,9 @@ impl PlayerBuilder {
                  ui,
                  video,
                  locale,
@@ -796,7 +857,7 @@ index 5566a440..afbb92da 100644
  
                  // SWF info
                  current_frame: None,
-@@ -3290,3 +3384,81 @@ pub enum PlayerMode {
+@@ -3290,3 +3418,81 @@ pub enum PlayerMode {
      /// Represents the debug version of Flash Player, i.e. flashplayerdebugger.
      Debug,
  }
@@ -934,10 +995,10 @@ index 927f6066..2f79f288 100644
  
  /**
 diff --git a/web/packages/core/src/internal/player/impl_v1.ts b/web/packages/core/src/internal/player/impl_v1.ts
-index e31718e9..c34c368a 100644
+index e31718e9..732cb7bc 100644
 --- a/web/packages/core/src/internal/player/impl_v1.ts
 +++ b/web/packages/core/src/internal/player/impl_v1.ts
-@@ -107,4 +107,20 @@ export class PlayerV1Impl implements PlayerV1 {
+@@ -107,4 +107,22 @@ export class PlayerV1Impl implements PlayerV1 {
      callExternalInterface(name: string, ...args: unknown[]): unknown {
          return this.#inner.callExternalInterface(name, args);
      }
@@ -957,9 +1018,11 @@ index e31718e9..c34c368a 100644
 +    xiaochaoHash(): string {
 +        return this.#inner.xiaochaoHash();
 +    }
++
++
  }
 diff --git a/web/packages/core/src/internal/player/inner.tsx b/web/packages/core/src/internal/player/inner.tsx
-index ceaf4749..02b16033 100644
+index ceaf4749..e6744ef0 100644
 --- a/web/packages/core/src/internal/player/inner.tsx
 +++ b/web/packages/core/src/internal/player/inner.tsx
 @@ -471,6 +471,9 @@ export class InnerPlayer {
@@ -986,7 +1049,7 @@ index ceaf4749..02b16033 100644
          if (this.rendererDebugInfo.includes("Adapter Device Type: Cpu")) {
              this.container.addEventListener(
                  "mouseover",
-@@ -1017,6 +1027,35 @@ export class InnerPlayer {
+@@ -1017,6 +1027,37 @@ export class InnerPlayer {
          }
      }
  
@@ -1018,6 +1081,8 @@ index ceaf4749..02b16033 100644
 +        }
 +        return "";
 +    }
++
++
 +
      /**
       * Plays or resumes the movie.
@@ -1072,7 +1137,7 @@ index 0162a4b5..2239ebd4 100644
 +    xiaochaoHash?(): string;
  }
 diff --git a/web/src/builder.rs b/web/src/builder.rs
-index e65a4205..e166c35a 100644
+index e65a4205..c303fcd2 100644
 --- a/web/src/builder.rs
 +++ b/web/src/builder.rs
 @@ -13,7 +13,7 @@ use ruffle_core::config::{Letterbox, NetworkingAccessMode};
@@ -1113,9 +1178,36 @@ index e65a4205..e166c35a 100644
      #[wasm_bindgen(js_name = "setAllowScriptAccess")]
      pub fn set_allow_script_access(&mut self, value: bool) {
          self.allow_script_access = value;
-@@ -679,6 +687,14 @@ impl RuffleInstanceBuilder {
+@@ -640,11 +648,12 @@ impl RuffleInstanceBuilder {
+ 
+     pub fn create_navigator(
+         &self,
++        allow_networking: NetworkingAccessMode,
+         log_subscriber: Arc<Layered<WASMLayer, Registry>>,
+     ) -> WebNavigatorBackend {
+         WebNavigatorBackend::new(
+             self.allow_script_access,
+-            self.allow_networking,
++            allow_networking,
+             self.upgrade_to_https,
+             self.url_rewrite_rules.clone(),
+             self.base_url.clone(),
+@@ -674,11 +683,26 @@ impl RuffleInstanceBuilder {
+ 
+         let (renderer, canvas) = self.create_renderer().await?;
+ 
++        // Sync rooms disable all ActionScript networking: external requests would complete on wall-clock ticks that
++        // differ between peers and make deterministic state hashes diverge.
++        let effective_networking = if self.sync_mode {
++            NetworkingAccessMode::None
++        } else {
++            self.allow_networking
++        };
+         let mut builder = PlayerBuilder::new()
+             .with_boxed_renderer(renderer)
              .with_boxed_audio(self.create_audio_backend(log_subscriber.clone()))
-             .with_navigator(self.create_navigator(log_subscriber.clone()))
+-            .with_navigator(self.create_navigator(log_subscriber.clone()))
++            .with_navigator(self.create_navigator(effective_networking, log_subscriber.clone()))
              .with_storage(self.create_storage_backend());
 +        if self.sync_mode {
 +            // Deterministic frame-sync rooms: fixed epoch/UTC clock, blocking preload for identical startup, and the
@@ -1128,6 +1220,15 @@ index e65a4205..e166c35a 100644
  
          // Create the external interface.
          if self.allow_script_access && self.allow_networking == NetworkingAccessMode::All {
+@@ -706,7 +730,7 @@ impl RuffleInstanceBuilder {
+             .with_max_execution_duration(self.max_execution_duration)
+             .with_player_version(self.player_version)
+             .with_player_runtime(self.player_runtime)
+-            .with_allow_networking(self.allow_networking)
++            .with_allow_networking(effective_networking)
+             .with_compatibility_rules(self.compatibility_rules.clone())
+             .with_quality(self.quality)
+             .with_align(self.stage_align, self.force_align)
 diff --git a/web/src/input.rs b/web/src/input.rs
 index 8fec0b3f..e0dea50f 100644
 --- a/web/src/input.rs
@@ -1149,7 +1250,7 @@ index 8fec0b3f..e0dea50f 100644
      let physical_key = map_physical_key(&event.code());
      let logical_key = map_logical_key(&event.key());
 diff --git a/web/src/lib.rs b/web/src/lib.rs
-index b2e5d037..55e4dc0a 100644
+index b2e5d037..50752342 100644
 --- a/web/src/lib.rs
 +++ b/web/src/lib.rs
 @@ -13,7 +13,7 @@ mod zip;
@@ -1169,12 +1270,52 @@ index b2e5d037..55e4dc0a 100644
      mouse_move_callback: Option<JsCallback<PointerEvent>>,
      mouse_enter_callback: Option<JsCallback<PointerEvent>>,
      mouse_leave_callback: Option<JsCallback<PointerEvent>>,
-@@ -355,6 +356,66 @@ impl RuffleHandle {
+@@ -355,6 +356,109 @@ impl RuffleHandle {
          self.tick(timestamp);
      }
  
++    /// Applies canvas CSS/DOM-size changes to the renderer viewport. Normal players do this from the animation frame
++    /// `tick`; sync mode never runs `tick`, so without this a player created before its final layout keeps a stale
++    /// viewport matrix (and maps pointer coordinates differently from its peer).
++    fn sync_canvas_viewport(&self) {
++        let mut new_dimensions = None;
++        let _ = self.with_instance_mut(|instance| {
++            let canvas_width = instance.canvas.client_width();
++            let canvas_height = instance.canvas.client_height();
++            let device_pixel_ratio = instance.window.device_pixel_ratio();
++            if instance.canvas_width != canvas_width
++                || instance.canvas_height != canvas_height
++                || (instance.device_pixel_ratio - device_pixel_ratio).abs() >= f64::EPSILON
++            {
++                instance.canvas_width = canvas_width;
++                instance.canvas_height = canvas_height;
++                instance.device_pixel_ratio = device_pixel_ratio;
++                let viewport_width = (f64::from(canvas_width) * device_pixel_ratio) as u32;
++                let viewport_height = (f64::from(canvas_height) * device_pixel_ratio) as u32;
++                new_dimensions = Some((
++                    instance.canvas.clone(),
++                    viewport_width,
++                    viewport_height,
++                    device_pixel_ratio,
++                ));
++            }
++        });
++        if let Some((canvas, viewport_width, viewport_height, device_pixel_ratio)) = new_dimensions {
++            canvas.set_width(viewport_width);
++            canvas.set_height(viewport_height);
++            let _ = self.with_core_mut(|core| {
++                core.set_viewport_dimensions(ViewportDimensions {
++                    width: viewport_width,
++                    height: viewport_height,
++                    scale_factor: device_pixel_ratio,
++                });
++            });
++        }
++    }
++
 +    /// Deterministic frame-sync stepping: runs exactly `frames` fixed-length movie frames and renders.
 +    pub fn step_sync(&self, frames: u32) {
++        self.sync_canvas_viewport();
 +        let count = frames.clamp(1, 240);
 +        let _ = self.with_core_mut(|core| {
 +            for _ in 0..count {
@@ -1208,6 +1349,7 @@ index b2e5d037..55e4dc0a 100644
 +
 +    /// Deterministic frame-sync pointer input in canvas CSS pixels, with a normalized button index.
 +    pub fn sync_pointer(&self, action: &str, x: f64, y: f64, button: i32) {
++        self.sync_canvas_viewport();
 +        let mouse_button = match button {
 +            1 => MouseButton::Middle,
 +            2 => MouseButton::Right,
@@ -1233,10 +1375,12 @@ index b2e5d037..55e4dc0a 100644
 +        self.with_core(|core| core.state_hash()).unwrap_or_default()
 +    }
 +
++
++
      pub fn has_focus(&self) -> bool {
          self.with_instance(|instance| instance.has_focus)
              .unwrap_or_default()
-@@ -553,6 +614,7 @@ impl RuffleHandle {
+@@ -553,6 +657,7 @@ impl RuffleHandle {
              animation_handler: None,
              animation_handler_id: None,
              background_tick_mode: false,
@@ -1244,7 +1388,7 @@ index b2e5d037..55e4dc0a 100644
              mouse_move_callback: None,
              mouse_enter_callback: None,
              mouse_leave_callback: None,
-@@ -604,6 +666,9 @@ impl RuffleHandle {
+@@ -604,6 +709,9 @@ impl RuffleHandle {
                  false,
                  move |js_event: PointerEvent| {
                      let _ = ruffle.with_instance(move |instance| {
@@ -1254,7 +1398,7 @@ index b2e5d037..55e4dc0a 100644
                          let event = PlayerEvent::MouseMove {
                              x: js_event.offset_x() * instance.device_pixel_ratio,
                              y: js_event.offset_y() * instance.device_pixel_ratio,
-@@ -625,6 +690,9 @@ impl RuffleHandle {
+@@ -625,6 +733,9 @@ impl RuffleHandle {
                  false,
                  move |_js_event: PointerEvent| {
                      let _ = ruffle.with_instance(move |instance| {
@@ -1264,7 +1408,7 @@ index b2e5d037..55e4dc0a 100644
                          let _ = instance.with_core_mut(|core| {
                              core.set_mouse_in_stage(true);
                          });
-@@ -639,6 +707,9 @@ impl RuffleHandle {
+@@ -639,6 +750,9 @@ impl RuffleHandle {
                  false,
                  move |_js_event: PointerEvent| {
                      let _ = ruffle.with_instance(move |instance| {
@@ -1274,7 +1418,7 @@ index b2e5d037..55e4dc0a 100644
                          let _ = instance.with_core_mut(|core| {
                              core.set_mouse_in_stage(false);
                              core.handle_event(PlayerEvent::MouseLeave);
-@@ -656,6 +727,9 @@ impl RuffleHandle {
+@@ -656,6 +770,9 @@ impl RuffleHandle {
                  move |js_event: PointerEvent| {
                      let js_player_callback = js_player_callback.clone();
                      let _ = ruffle.with_instance(move |instance| {
@@ -1284,7 +1428,7 @@ index b2e5d037..55e4dc0a 100644
                          if let Some(target) = js_event.current_target() {
                              let _ = target
                                  .unchecked_ref::<Element>()
-@@ -695,6 +769,9 @@ impl RuffleHandle {
+@@ -695,6 +812,9 @@ impl RuffleHandle {
                  false,
                  move |js_event: PointerEvent| {
                      let _ = ruffle.with_instance(|instance| {
@@ -1294,7 +1438,7 @@ index b2e5d037..55e4dc0a 100644
                          if let Some(target) = js_event.current_target() {
                              let _ = target
                                  .unchecked_ref::<Element>()
-@@ -728,6 +805,9 @@ impl RuffleHandle {
+@@ -728,6 +848,9 @@ impl RuffleHandle {
                  false,
                  move |js_event: WheelEvent| {
                      let _ = ruffle.with_instance(|instance| {
@@ -1304,7 +1448,7 @@ index b2e5d037..55e4dc0a 100644
                          let delta = match js_event.delta_mode() {
                              WheelEvent::DOM_DELTA_LINE => {
                                  MouseWheelDelta::Lines(-js_event.delta_y())
-@@ -771,6 +851,9 @@ impl RuffleHandle {
+@@ -771,6 +894,9 @@ impl RuffleHandle {
                  false,
                  move |js_event: KeyboardEvent| {
                      let _ = ruffle.with_instance(|instance| {
@@ -1314,7 +1458,7 @@ index b2e5d037..55e4dc0a 100644
                          if instance.has_focus {
                              let mut paste_event = false;
                              let _ = instance.with_core_mut(|core| {
-@@ -812,6 +895,9 @@ impl RuffleHandle {
+@@ -812,6 +938,9 @@ impl RuffleHandle {
                  false,
                  move |js_event: ClipboardEvent| {
                      let _ = ruffle.with_instance(|instance| {
@@ -1324,7 +1468,7 @@ index b2e5d037..55e4dc0a 100644
                          if instance.has_focus {
                              let _ = instance.with_core_mut(|core| {
                                  let clipboard_content =
-@@ -840,6 +926,9 @@ impl RuffleHandle {
+@@ -840,6 +969,9 @@ impl RuffleHandle {
                  false,
                  move |js_event: KeyboardEvent| {
                      let _ = ruffle.with_instance(|instance| {
@@ -1334,7 +1478,7 @@ index b2e5d037..55e4dc0a 100644
                          if instance.has_focus {
                              let _ = instance.with_core_mut(|core| {
                                  let key = web_input_to_ruffle_key_descriptor(&js_event);
-@@ -1202,8 +1291,8 @@ impl RuffleHandle {
+@@ -1202,8 +1334,8 @@ impl RuffleHandle {
                  }
              }
  
@@ -1345,3 +1489,22 @@ index b2e5d037..55e4dc0a 100644
                  if let Some(handler) = &instance.animation_handler {
                      let id = instance
                          .window
+diff --git a/web/src/navigator.rs b/web/src/navigator.rs
+index 8438d174..09bf5eb3 100644
+--- a/web/src/navigator.rs
++++ b/web/src/navigator.rs
+@@ -501,6 +501,14 @@ impl NavigatorBackend for WebNavigatorBackend {
+         receiver: Receiver<Vec<u8>>,
+         sender: Sender<SocketAction>,
+     ) {
++        if self.allow_networking != NetworkingAccessMode::All {
++            tracing::warn!("SWF tried to connect to a socket, but networking is disabled");
++            sender
++                .try_send(SocketAction::Connect(handle, ConnectionState::Failed))
++                .expect("working channel send");
++            return;
++        }
++
+         let Some(proxy) = self
+             .socket_proxies
+             .iter()

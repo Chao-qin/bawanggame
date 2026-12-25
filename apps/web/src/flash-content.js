@@ -8,7 +8,7 @@ import { flashStoreCode } from './share-links.js'
 
 export const FLASH_SYNC_CORE = 'ruffle'
 export const FLASH_SYNC_RUNTIME = '0.8.0'
-export const FLASH_SYNC_BUILD = 'xiaochao-ruffle-0.8.0-sync-2'
+export const FLASH_SYNC_BUILD = 'xiaochao-ruffle-0.8.0-sync-3'
 
 const hashCache = new Map()
 

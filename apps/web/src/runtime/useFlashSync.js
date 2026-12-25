@@ -10,7 +10,9 @@ import { keyOfCode } from '../keyboard/native-keys.js'
 
 const FPS_MIN = 12
 const FPS_MAX = 120
-const MAX_PENDING_EVENTS = 64
+// The WS input frame carries at most 32 events (flash-sync-buffer.js and the server's playFlashEvents reject >32),
+// so queueing more would silently drop a whole input tick and force a desync/resync on a fast click/touch burst.
+const MAX_PENDING_EVENTS = 32
 const MISSING_INPUT_TIMEOUT_MS = 1800
 const RESYNC_WINDOW_MS = 30_000
 const MAX_RESYNCS_PER_WINDOW = 4

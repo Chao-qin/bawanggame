@@ -35,7 +35,7 @@
 - 同步模式下声音位置与播放完成改由帧时钟推算（`Sound`/`SoundChannel.position`、AVM1 `onSoundComplete`、时间轴音频流），不再读取 WebAudio/AudioContext 实际播放位置；`flash.crypto.generateRandomBytes` 使用玩家持有的确定性 SplitMix64 流而非 `SysRng` 系统熵。
 - 暴露 `xiaochaoStep(frames)`（一次推进固定数量 SWF 帧并渲染）、`xiaochaoKey(code, key, down)`、`xiaochaoPointer(action, x, y, button)` 与 `xiaochaoHash()`，输入直接交给核心，绕过 DOM 焦点和 shadow root 监听器。
 - 同步循环在 `useFlashSync` 中按电影帧率（`metadata.frameRate`，常见 24/30/60）锁步：所有成员的键盘边缘事件与归一化到 SWF 舞台坐标的鼠标/触摸事件按帧收集，延迟 `FLASH_SYNC_DELAY = 4` 帧广播（`input` 消息携带 `events`，服务端校验数量/键码/坐标/指针 id 并限流中继）；每个 tick 按成员 id 稳定排序合并所有人事件后调用 `xiaochaoStep(1)`，因此房主和客人的键鼠/触摸都能控制同一款游戏。
-- Flash 房间内容签名复用 `schema|flash|ruffle|0.8.0|xiaochao-ruffle-0.8.0-sync-2|<swfSha256>`；房间页 `resolveFlashRoomGame` 先用本机 SHA-256 匹配，内置游戏直接用 `/flash/<file>`，商店游戏按 `storeCode` 通过既有 direct-play 下载安装，再校验签名；不一致在房间页阶段即失败。
+- Flash 房间内容签名复用 `schema|flash|ruffle|0.8.0|xiaochao-ruffle-0.8.0-sync-3|<swfSha256>`；房间页 `resolveFlashRoomGame` 先用本机 SHA-256 匹配，内置游戏直接用 `/flash/<file>`，商店游戏按 `storeCode` 通过既有 direct-play 下载安装，再校验签名；不一致在房间页阶段即失败。
 - Flash 房主在游戏内「联机」面板创建房间时立刻把本机 Ruffle 重载为同步模式并停在 tick 0 等待；客人经房间页审批后自动跳到同一 `/play/flash/...` 路由并接管仍打开的 `/__play` WebSocket，两端都 `ready` 后房主发 `start` 进入锁步。旧的视频流共享控制页面不再由应用路由使用（服务端 `stream` 模式保留兼容与旧测试）。
 - Flash 与经典主机共用 `hash / desync / resync` 协议：每 30 帧调用 `xiaochaoHash()`（覆盖帧时钟、帧率、AVM 随机数状态、crypto 随机状态、定时器、确定性声音位置，以及按渲染顺序遍历的整个显示树：类型/深度/矩阵/颜色变换/可见性/名称/当前帧/文本），双方同 tick 哈希不一致即触发分叉恢复。房主在最近一致的 tick 递增 `round` 广播 `resync`，双方以新 `epoch` 重新挂载一份全新的同步 Ruffle 实例，按历史事件记录从 tick 0 重放到 `resumeTick`（每 60 帧让出事件循环），然后重新铺排 `FLASH_SYNC_DELAY` 输入窗口回到实时锁步；旧 `round` 的输入/哈希/`desync` 被丢弃，重同步 12 秒超时。
 
