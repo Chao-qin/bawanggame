@@ -5,7 +5,7 @@ import { readProfile } from '../profile.js'
 import { flashRoomDetails } from '../flash-content.js'
 import { hasFrameRoomSession, takeFrameRoomSession } from '../frame-room-session.js'
 import { allPeersReady } from '../netplay-frames.js'
-import { createFlashSyncBuffer, FLASH_SYNC_DELAY } from '../flash-sync-buffer.js'
+import { createFlashSyncBuffer, FLASH_SYNC_DELAY, FLASH_SYNC_HASH_INTERVAL } from '../flash-sync-buffer.js'
 import { keyOfCode } from '../keyboard/native-keys.js'
 
 const FPS_MIN = 12
@@ -62,6 +62,7 @@ export function useFlashSync({ game }) {
   const [active, setActive] = useState(() => hasFrameRoomSession(game))
   const [handedOff, setHandedOff] = useState(false)
   const [selfIdState, setSelfIdState] = useState('')
+  const [epoch, setEpoch] = useState(0)
 
   const generation = useRef(0)
   const socket = useRef(null)
@@ -83,6 +84,15 @@ export function useFlashSync({ game }) {
   const pendingEventsRef = useRef([])
   const loopRef = useRef({ token: 0, running: false })
   const captureCleanupRef = useRef(null)
+  const roundRef = useRef(0)
+  const lastAgreedRef = useRef(-1)
+  const historyRef = useRef([])
+  const resyncingRef = useRef(false)
+  const replayingRef = useRef(false)
+  const replayTickRef = useRef(-1)
+  const replayTokenRef = useRef(0)
+  const resyncTimer = useRef(0)
+  const hostResyncTimer = useRef(0)
 
   const setPhaseSafe = useCallback((value) => { phaseRef.current = value; setPhase(value) }, [])
   const setActiveSafe = useCallback((value) => { activeRef.current = value; setActive(value) }, [])
@@ -97,12 +107,23 @@ export function useFlashSync({ game }) {
     return false
   }, [])
 
+  const clearSyncTimers = useCallback(() => {
+    clearTimeout(resyncTimer.current)
+    resyncTimer.current = 0
+    clearTimeout(hostResyncTimer.current)
+    hostResyncTimer.current = 0
+  }, [])
+
   const stopLoop = useCallback(() => {
     loopRef.current.running = false
     loopRef.current.token += 1
     bufferRef.current = null
     startedRef.current = false
-  }, [])
+    clearSyncTimers()
+    resyncingRef.current = false
+    replayingRef.current = false
+    replayTokenRef.current += 1
+  }, [clearSyncTimers])
 
   const removeCapture = useCallback(() => {
     captureCleanupRef.current?.()
@@ -121,6 +142,10 @@ export function useFlashSync({ game }) {
     bufferRef.current = null
     nextTickRef.current = 0
     pendingEventsRef.current = []
+    roundRef.current = 0
+    lastAgreedRef.current = -1
+    replayTickRef.current = -1
+    historyRef.current = []
     setSelfIdState('')
     setRequests([])
     setReadyList([])
@@ -194,6 +219,136 @@ export function useFlashSync({ game }) {
     }
   }, [])
 
+  const presendEmpty = useCallback((buffer, startTick) => {
+    for (let offset = 0; offset < buffer.delay; offset += 1) {
+      const target = startTick + offset
+      buffer.schedule(target, [])
+      if (!send({ t: 'input', tick: target, events: [], round: roundRef.current })) {
+        failSession('房间连接已断开。')
+        return false
+      }
+    }
+    return true
+  }, [failSession, send])
+
+  const beginReplay = useCallback((resumeTick, round) => {
+    if (!activeRef.current) return
+    clearSyncTimers()
+    resyncingRef.current = true
+    replayingRef.current = true
+    replayTickRef.current = Number.isInteger(resumeTick) && resumeTick >= -1 ? resumeTick : -1
+    replayTokenRef.current += 1
+    if (Number.isInteger(round)) roundRef.current = round
+    resyncTimer.current = setTimeout(() => {
+      resyncTimer.current = 0
+      if (resyncingRef.current) failSession('自动恢复同步超时，请重新联机')
+    }, 12_000)
+    loopRef.current.running = false
+    loopRef.current.token += 1
+    startedRef.current = false
+    removeCapture()
+    const startTick = replayTickRef.current + 1
+    const list = peersRef.current.map((peer) => peer.id).filter(Boolean)
+    const buffer = createFlashSyncBuffer({ localId: selfId.current, peers: list, delay: FLASH_SYNC_DELAY })
+    buffer.reset(startTick, [])
+    bufferRef.current = buffer
+    nextTickRef.current = startTick
+    pendingEventsRef.current = []
+    setPhaseSafe('resyncing')
+    // Reload a fresh deterministic SWF instance; the new player replays the agreed event history.
+    setEpoch((value) => value + 1)
+  }, [clearSyncTimers, failSession, removeCapture, setPhaseSafe])
+
+  const hostResync = useCallback(() => {
+    if (roleRef.current !== 'host' || !resyncingRef.current) return
+    const resumeTick = lastAgreedRef.current
+    const round = roundRef.current + 1
+    roundRef.current = round
+    send({ t: 'resync', tick: resumeTick, round })
+    beginReplay(resumeTick, round)
+  }, [beginReplay, send])
+
+  const triggerDesync = useCallback((desyncTick, announce = true) => {
+    if (!startedRef.current || resyncingRef.current) return
+    resyncingRef.current = true
+    loopRef.current.running = false
+    loopRef.current.token += 1
+    startedRef.current = false
+    removeCapture()
+    setPhaseSafe('resyncing')
+    // Only a locally detected divergence is announced; a peer's desync is already paired with the host's resync.
+    if (announce) send({ t: 'desync', tick: desyncTick, round: roundRef.current })
+    if (roleRef.current === 'host') {
+      if (!hostResyncTimer.current) {
+        hostResyncTimer.current = setTimeout(() => { hostResyncTimer.current = 0; hostResync() }, 160)
+      }
+    } else if (!resyncTimer.current) {
+      resyncTimer.current = setTimeout(() => {
+        resyncTimer.current = 0
+        if (resyncingRef.current) failSession('自动恢复同步超时，请重新联机')
+      }, 12_000)
+    }
+  }, [failSession, hostResync, removeCapture, send, setPhaseSafe])
+
+  const checkHash = useCallback((buffer, hashTick) => {
+    if (!buffer) return
+    const status = buffer.hashStatus(hashTick)
+    if (status.status === 'agree') lastAgreedRef.current = Math.max(lastAgreedRef.current, hashTick)
+    else if (status.status === 'mismatch') triggerDesync(hashTick)
+  }, [triggerDesync])
+
+  const runTicks = useCallback((token) => {
+    const fps = Math.min(FPS_MAX, Math.max(FPS_MIN, Number(frameRateRef.current) || 24))
+    const tickMs = 1000 / fps
+    ;(async () => {
+      let nextAt = performance.now()
+      while (loopRef.current.running && loopRef.current.token === token) {
+        if (resyncingRef.current) break
+        const activeBuffer = bufferRef.current
+        if (!activeBuffer) break
+        const tick = nextTickRef.current
+        const merged = activeBuffer.eventsAt(tick)
+        if (!merged) { await sleep(2); continue }
+        const orderedIds = Object.keys(merged).sort()
+        for (const id of orderedIds) {
+          for (const event of merged[id] || []) applyEvent(event)
+        }
+        const api = playerRef.current?.ruffle?.()
+        if (!api || typeof api.xiaochaoStep !== 'function') { failSession('游戏核心不支持联机模式'); break }
+        try { api.xiaochaoStep(1) } catch (_) { failSession('联机中断：游戏核心没有响应'); break }
+        const flat = []
+        for (const id of orderedIds) {
+          for (const event of merged[id] || []) flat.push(event)
+        }
+        historyRef.current[tick] = flat
+        activeBuffer.tick = tick + 1
+        nextTickRef.current = tick + 1
+        const outgoing = pendingEventsRef.current.splice(0, pendingEventsRef.current.length)
+        const target = tick + activeBuffer.delay
+        activeBuffer.schedule(target, outgoing)
+        if (!send({ t: 'input', tick: target, events: outgoing, round: roundRef.current })) {
+          failSession('房间连接已断开。')
+          break
+        }
+        if ((tick + 1) % FLASH_SYNC_HASH_INTERVAL === 0) {
+          const hashRound = roundRef.current
+          let hash = ''
+          try { hash = typeof api.xiaochaoHash === 'function' ? String(api.xiaochaoHash() || '') : '' } catch (_) { hash = '' }
+          if (hash) {
+            activeBuffer.recordHash(tick, selfId.current, hash, 0)
+            send({ t: 'hash', tick, hash, len: 0, round: hashRound })
+            checkHash(activeBuffer, tick)
+            if (!loopRef.current.running || resyncingRef.current) break
+          }
+        }
+        const now = performance.now()
+        nextAt += tickMs
+        if (nextAt < now - 100) nextAt = now
+        if (nextAt > now) await sleep(nextAt - now)
+      }
+    })()
+  }, [applyEvent, checkHash, failSession, send])
+
   const startLoop = useCallback(() => {
     const localId = selfId.current
     const peerList = peersRef.current.map((peer) => peer.id).filter(Boolean)
@@ -201,48 +356,163 @@ export function useFlashSync({ game }) {
       failSession('游戏还没有准备好，请重新创建房间')
       return
     }
+    clearSyncTimers()
+    resyncingRef.current = false
+    replayingRef.current = false
     const buffer = createFlashSyncBuffer({ localId, peers: peerList, delay: FLASH_SYNC_DELAY })
     buffer.reset(0, [])
     bufferRef.current = buffer
     nextTickRef.current = 0
     pendingEventsRef.current = []
+    historyRef.current = []
+    lastAgreedRef.current = -1
+    roundRef.current = 0
     const token = ++loopRef.current.token
     loopRef.current.running = true
     startedRef.current = true
-    for (let tick = 0; tick < buffer.delay; tick += 1) {
-      buffer.schedule(tick, [])
-      if (!send({ t: 'input', tick, events: [], round: 0 })) { failSession('房间连接已断开。'); return }
-    }
-    const fps = Math.min(FPS_MAX, Math.max(FPS_MIN, Number(frameRateRef.current) || 24))
-    const tickMs = 1000 / fps
     setPhaseSafe('running')
-    ;(async () => {
-      let nextAt = performance.now()
-      while (loopRef.current.running && loopRef.current.token === token) {
-        const activeBuffer = bufferRef.current
-        if (!activeBuffer) break
-        const tick = nextTickRef.current
-        const merged = activeBuffer.eventsAt(tick)
-        if (!merged) { await sleep(2); continue }
-        for (const id of Object.keys(merged).sort()) {
-          for (const event of merged[id]) applyEvent(event)
-        }
-        const api = playerRef.current?.ruffle?.()
-        if (!api || typeof api.xiaochaoStep !== 'function') { failSession('游戏核心不支持联机模式'); break }
-        try { api.xiaochaoStep(1) } catch (_) { failSession('联机中断：游戏核心没有响应'); break }
-        activeBuffer.tick = tick + 1
-        nextTickRef.current = tick + 1
-        const outgoing = pendingEventsRef.current.splice(0, pendingEventsRef.current.length)
-        const target = tick + activeBuffer.delay
-        activeBuffer.schedule(target, outgoing)
-        if (!send({ t: 'input', tick: target, events: outgoing, round: 0 })) { failSession('房间连接已断开。'); break }
-        const now = performance.now()
-        nextAt += tickMs
-        if (nextAt < now - 100) nextAt = now
-        if (nextAt > now) await sleep(nextAt - now)
+    if (!presendEmpty(buffer, 0)) return
+    runTicks(token)
+  }, [clearSyncTimers, failSession, presendEmpty, runTicks, setPhaseSafe])
+
+  const installCapture = useCallback((player) => {
+    removeCapture()
+    if (typeof window === 'undefined') return
+    const queueEvent = (event) => {
+      if (!startedRef.current || resyncingRef.current) return
+      const pending = pendingEventsRef.current
+      if (event.k === 'pointer' && event.a === 'move') {
+        const index = pending.findIndex((item) => item.k === 'pointer' && item.a === 'move' && item.id === event.id)
+        if (index >= 0) { pending[index] = event; return }
       }
-    })()
-  }, [applyEvent, failSession, send, setPhaseSafe])
+      if (pending.length >= MAX_PENDING_EVENTS) {
+        const moveIndex = pending.findIndex((item) => item.k === 'pointer' && item.a === 'move')
+        if (moveIndex >= 0) pending.splice(moveIndex, 1)
+        else return
+      }
+      pending.push(event)
+    }
+    const onKey = (event) => {
+      if (!activeRef.current || typingTarget(event.target)) return
+      if (event.metaKey || event.ctrlKey || event.altKey || event.key === 'Escape' || event.key === 'Tab' || /^F\d{1,2}$/.test(event.key)) return
+      if (!event.code) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (!startedRef.current || resyncingRef.current || event.repeat) return
+      queueEvent({ k: 'key', a: event.type === 'keydown' ? 'down' : 'up', c: event.code })
+    }
+    const inPlayer = (event) => {
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : []
+      return path.includes(player) || path.includes(ruffleCanvasFor(player))
+    }
+    const pointerIds = new Map()
+    let nextPointerId = 1
+    const onPointer = (action) => (event) => {
+      if (!activeRef.current || !inPlayer(event)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (!startedRef.current || resyncingRef.current) return
+      if (action === 'down' && event.pointerType === 'mouse' && event.button !== 0) return
+      const box = stageBox(player)
+      if (!box) return
+      const x = clamp01((event.clientX - box.left) / box.width)
+      const y = clamp01((event.clientY - box.top) / box.height)
+      let id = pointerIds.get(event.pointerId)
+      if (id === undefined) {
+        id = nextPointerId
+        nextPointerId = nextPointerId >= 60 ? 1 : nextPointerId + 1
+        pointerIds.set(event.pointerId, id)
+      }
+      if (action === 'up' || action === 'cancel') pointerIds.delete(event.pointerId)
+      queueEvent({ k: 'pointer', a: action, x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, id })
+    }
+    const pointerDown = onPointer('down')
+    const pointerMove = onPointer('move')
+    const pointerUp = onPointer('up')
+    const pointerCancel = onPointer('cancel')
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keyup', onKey, true)
+    window.addEventListener('pointerdown', pointerDown, { capture: true, passive: false })
+    window.addEventListener('pointermove', pointerMove, { capture: true, passive: false })
+    window.addEventListener('pointerup', pointerUp, { capture: true, passive: false })
+    window.addEventListener('pointercancel', pointerCancel, { capture: true, passive: false })
+    captureCleanupRef.current = () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('keyup', onKey, true)
+      window.removeEventListener('pointerdown', pointerDown, true)
+      window.removeEventListener('pointermove', pointerMove, true)
+      window.removeEventListener('pointerup', pointerUp, true)
+      window.removeEventListener('pointercancel', pointerCancel, true)
+    }
+  }, [removeCapture])
+
+  const runReplay = useCallback(async (player) => {
+    const token = replayTokenRef.current
+    const resumeTick = replayTickRef.current
+    const api = player?.ruffle?.()
+    if (!api || typeof api.xiaochaoStep !== 'function') {
+      failSession('游戏核心不支持联机模式')
+      return
+    }
+    try {
+      for (let tick = 0; tick <= resumeTick; tick += 1) {
+        if (token !== replayTokenRef.current || !activeRef.current) return
+        const events = historyRef.current[tick] || []
+        for (const event of events) applyEvent(event)
+        api.xiaochaoStep(1)
+        if (tick % 60 === 59) await sleep(0)
+      }
+      if (token !== replayTokenRef.current || !activeRef.current) return
+      const startTick = resumeTick + 1
+      const buffer = bufferRef.current
+      if (!buffer) return
+      historyRef.current.length = Math.max(0, startTick)
+      nextTickRef.current = startTick
+      pendingEventsRef.current = []
+      clearSyncTimers()
+      resyncingRef.current = false
+      replayingRef.current = false
+      startedRef.current = true
+      setPhaseSafe('running')
+      if (!presendEmpty(buffer, startTick)) return
+      const loopToken = ++loopRef.current.token
+      loopRef.current.running = true
+      runTicks(loopToken)
+    } catch (why) {
+      if (token === replayTokenRef.current) failSession(`同步失败：${why?.message || '无法重放输入'}`)
+    }
+  }, [applyEvent, clearSyncTimers, failSession, presendEmpty, runTicks, setPhaseSafe])
+
+  const attachPlayer = useCallback((player, frameRate = 0) => {
+    if (!player) return
+    playerRef.current = player
+    let meta = null
+    try { meta = player.ruffle?.()?.metadata || null } catch (_) { meta = null }
+    const rate = Number(frameRate) || Number(meta?.frameRate) || 24
+    frameRateRef.current = Math.min(FPS_MAX, Math.max(FPS_MIN, rate))
+    if (activeRef.current) installCapture(player)
+    if (resyncingRef.current && replayingRef.current) {
+      void runReplay(player)
+      return
+    }
+    maybeSendReady()
+  }, [installCapture, maybeSendReady, runReplay])
+
+  const detachPlayer = useCallback((player) => {
+    if (playerRef.current !== player) return
+    removeCapture()
+    playerRef.current = null
+  }, [removeCapture])
+
+  const approve = useCallback((id) => {
+    send({ t: 'approve', id })
+    setRequests((list) => list.filter((item) => item.id !== id))
+  }, [send])
+  const reject = useCallback((id) => {
+    send({ t: 'reject', id })
+    setRequests((list) => list.filter((item) => item.id !== id))
+  }, [send])
+  const kick = useCallback((id) => { send({ t: 'kick', id }) }, [send])
 
   const connect = useCallback(async (mode, options = {}) => {
     const token = ++generation.current
@@ -359,8 +629,26 @@ export function useFlashSync({ game }) {
         return
       }
       if (message.type === 'input') {
-        if (!Array.isArray(message.events) || message.round !== 0) return
+        if (!Array.isArray(message.events) || message.round !== roundRef.current) return
         bufferRef.current?.receiveInput(message.from, message.tick, message.events)
+        return
+      }
+      if (message.type === 'hash') {
+        if (resyncingRef.current || message.round !== roundRef.current) return
+        const buffer = bufferRef.current
+        if (!buffer) return
+        buffer.recordHash(message.tick, message.from, message.hash, message.len)
+        checkHash(buffer, message.tick)
+        return
+      }
+      if (message.type === 'desync') {
+        if (resyncingRef.current || message.round !== roundRef.current) return
+        triggerDesync(message.tick, false)
+        return
+      }
+      if (message.type === 'resync') {
+        if (message.round !== undefined && Number(message.round) < roundRef.current) return
+        beginReplay(message.tick, message.round)
         return
       }
       if (message.type === 'sync-abort') { failSession('房间成员已离开，联机已暂停'); return }
@@ -373,108 +661,10 @@ export function useFlashSync({ game }) {
       failSession('房间连接已断开。')
     }
     if (adopted) maybeSendReady()
-  }, [clearRoomState, failSession, game, maybeSendReady, maybeStartHost, removeCapture, setActiveSafe, setPhaseSafe, setReadyListSafe, setRoleSafe, setRoomSafe, setPeersSafe, startLoop, stopLoop])
+  }, [beginReplay, checkHash, clearRoomState, failSession, game, maybeSendReady, maybeStartHost, removeCapture, setActiveSafe, setPhaseSafe, setReadyListSafe, setRoleSafe, setRoomSafe, setPeersSafe, startLoop, stopLoop, triggerDesync])
 
   const create = useCallback((options = {}) => connect('create', options), [connect])
   const join = useCallback((options = {}) => connect('join', options), [connect])
-
-  const installCapture = useCallback((player) => {
-    removeCapture()
-    if (typeof window === 'undefined') return
-    const queueEvent = (event) => {
-      if (!startedRef.current) return
-      const pending = pendingEventsRef.current
-      if (event.k === 'pointer' && event.a === 'move') {
-        const index = pending.findIndex((item) => item.k === 'pointer' && item.a === 'move' && item.id === event.id)
-        if (index >= 0) { pending[index] = event; return }
-      }
-      if (pending.length >= MAX_PENDING_EVENTS) {
-        const moveIndex = pending.findIndex((item) => item.k === 'pointer' && item.a === 'move')
-        if (moveIndex >= 0) pending.splice(moveIndex, 1)
-        else return
-      }
-      pending.push(event)
-    }
-    const onKey = (event) => {
-      if (!activeRef.current || typingTarget(event.target)) return
-      if (event.metaKey || event.ctrlKey || event.altKey || event.key === 'Escape' || event.key === 'Tab' || /^F\d{1,2}$/.test(event.key)) return
-      if (!event.code) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      if (!startedRef.current || event.repeat) return
-      queueEvent({ k: 'key', a: event.type === 'keydown' ? 'down' : 'up', c: event.code })
-    }
-    const inPlayer = (event) => {
-      const path = typeof event.composedPath === 'function' ? event.composedPath() : []
-      return path.includes(player) || path.includes(ruffleCanvasFor(player))
-    }
-    const pointerIds = new Map()
-    let nextPointerId = 1
-    const onPointer = (action) => (event) => {
-      if (!activeRef.current || !inPlayer(event)) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      if (!startedRef.current) return
-      if (action === 'down' && event.pointerType === 'mouse' && event.button !== 0) return
-      const box = stageBox(player)
-      if (!box) return
-      const x = clamp01((event.clientX - box.left) / box.width)
-      const y = clamp01((event.clientY - box.top) / box.height)
-      let id = pointerIds.get(event.pointerId)
-      if (id === undefined) {
-        id = nextPointerId
-        nextPointerId = nextPointerId >= 60 ? 1 : nextPointerId + 1
-        pointerIds.set(event.pointerId, id)
-      }
-      if (action === 'up' || action === 'cancel') pointerIds.delete(event.pointerId)
-      queueEvent({ k: 'pointer', a: action, x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, id })
-    }
-    const pointerDown = onPointer('down')
-    const pointerMove = onPointer('move')
-    const pointerUp = onPointer('up')
-    const pointerCancel = onPointer('cancel')
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('keyup', onKey, true)
-    window.addEventListener('pointerdown', pointerDown, { capture: true, passive: false })
-    window.addEventListener('pointermove', pointerMove, { capture: true, passive: false })
-    window.addEventListener('pointerup', pointerUp, { capture: true, passive: false })
-    window.addEventListener('pointercancel', pointerCancel, { capture: true, passive: false })
-    captureCleanupRef.current = () => {
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('keyup', onKey, true)
-      window.removeEventListener('pointerdown', pointerDown, true)
-      window.removeEventListener('pointermove', pointerMove, true)
-      window.removeEventListener('pointerup', pointerUp, true)
-      window.removeEventListener('pointercancel', pointerCancel, true)
-    }
-  }, [removeCapture])
-
-  const attachPlayer = useCallback((player, frameRate = 0) => {
-    if (!player) return
-    playerRef.current = player
-    let meta = null
-    try { meta = player.ruffle?.()?.metadata || null } catch (_) { meta = null }
-    const rate = Number(frameRate) || Number(meta?.frameRate) || 24
-    frameRateRef.current = Math.min(FPS_MAX, Math.max(FPS_MIN, rate))
-    if (activeRef.current) installCapture(player)
-    maybeSendReady()
-  }, [installCapture, maybeSendReady])
-
-  const detachPlayer = useCallback((player) => {
-    if (playerRef.current !== player) return
-    removeCapture()
-    playerRef.current = null
-  }, [removeCapture])
-
-  const approve = useCallback((id) => {
-    send({ t: 'approve', id })
-    setRequests((list) => list.filter((item) => item.id !== id))
-  }, [send])
-  const reject = useCallback((id) => {
-    send({ t: 'reject', id })
-    setRequests((list) => list.filter((item) => item.id !== id))
-  }, [send])
-  const kick = useCallback((id) => { send({ t: 'kick', id }) }, [send])
 
   // A guest approved on the room page is handed this already-open socket and game route.
   const adopted = useRef(false)
@@ -497,7 +687,7 @@ export function useFlashSync({ game }) {
   }, [removeCapture, stopLoop])
 
   return {
-    active, phase, room, role, peers, requests, readyList, error, selfId: selfIdState, handedOff,
+    active, phase, room, role, peers, requests, readyList, error, selfId: selfIdState, handedOff, epoch,
     create, join, stop, approve, reject, kick, attachPlayer, detachPlayer,
   }
 }

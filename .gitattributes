@@ -5,3 +5,4 @@
 *.wasm binary
 *.png binary
 *.otf binary
+apps/web/vendor/ruffle/ruffle-sync.patch whitespace=-blank-at-eol

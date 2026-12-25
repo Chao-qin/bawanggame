@@ -335,7 +335,7 @@ export function FlashPlayer({ game, covered, screenPlace, onCleanupReady, onExit
     return () => {
       cleanup()
     }
-  }, [game.file, game.local, onCleanupReady, sync.active])
+  }, [game.file, game.local, onCleanupReady, sync.active, sync.epoch])
 
   // Ruffle reads the keyboard only while it has the focus. It takes none until its own splash is gone, some time after the
   // movie has loaded: asked until it does, unless something else on the page has it.

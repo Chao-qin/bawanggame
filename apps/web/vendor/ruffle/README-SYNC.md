@@ -7,7 +7,11 @@ stock `@ruffle-rs/ruffle` npm package). It is built from upstream Ruffle `v0.8.0
 - `step_sync(frames)` to advance exactly N SWF frames without wall-clock/audio-skew drift,
 - `sync_key(code, key, down)` and `sync_pointer(action, x, y, button)` to feed shared-control input directly into the
   core (bypassing DOM focus/shadow-root listeners), while regular DOM input remains disabled in sync mode,
-- `getTimer` (AVM1/AVM2) and Date/locale read the deterministic frame clock when sync mode is active.
+- `getTimer` (AVM1/AVM2), Date/locale, double-click timing, script execution budgets and caret blinking read the
+  deterministic frame clock when sync mode is active,
+- sound positions/completions (AVM1/AVM2 `Sound`/`SoundChannel`, timeline streams) are computed from the fixed frame
+  clock instead of wall-clock/audio-device playback, and `flash.crypto.generateRandomBytes` uses a deterministic stream,
+- `xiaochaoHash()` returns a digest of the frame clock, RNG, audio state and display tree for periodic frame-sync checks.
 
 Build (from a checkout of `ruffle-rs/ruffle` at tag `v0.8.0`, after applying `ruffle-sync.patch`):
 

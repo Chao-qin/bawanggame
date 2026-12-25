@@ -31,12 +31,13 @@
 ### Flash 确定性帧同步与定制 Ruffle
 
 - 上游 Ruffle 0.8.0 原版没有逐帧步进、固定随机种子或确定性时钟（实测同一 SWF 两个实例随机数不同）；本仓库在 `apps/web/vendor/ruffle/` 维护由 `ruffle-rs/ruffle v0.8.0` 打补丁构建的版本（补丁见 `apps/web/vendor/ruffle/ruffle-sync.patch`、构建说明见 `README-SYNC.md`），`apps/web/scripts/stage-flash-assets.mjs` 优先分发该构建。
-- 定制 Ruffle 增加 `xiaochaoSync` 加载选项：关闭自动 `requestAnimationFrame` 播放与 DOM 输入监听，启用固定纪元（2000-01-01 UTC）的步进时钟和确定性随机种子；AVM1/AVM2 `getTimer`、`Date`/locale 与定时器读取确定性帧时钟，避免墙钟差异导致分叉。
-- 暴露 `xiaochaoStep(frames)`（一次推进固定数量 SWF 帧并渲染）、`xiaochaoKey(code, key, down)` 与 `xiaochaoPointer(action, x, y, button)`，输入直接交给核心，绕过 DOM 焦点和 shadow root 监听器。
+- 定制 Ruffle 增加 `xiaochaoSync` 加载选项：关闭自动 `requestAnimationFrame` 播放与 DOM 输入监听，启用固定纪元（2000-01-01 UTC）的步进时钟和确定性随机种子；AVM1/AVM2 `getTimer`、`Date`/locale、`Timer`/`setInterval` 定时器、双击判定（`MouseEvent.detail`/`clickCount`）、脚本执行超时预算（由墙钟改为固定指令预算）与可编辑文本光标闪烁都读取确定性帧时钟/规则，避免墙钟差异导致分叉。
+- 同步模式下声音位置与播放完成改由帧时钟推算（`Sound`/`SoundChannel.position`、AVM1 `onSoundComplete`、时间轴音频流），不再读取 WebAudio/AudioContext 实际播放位置；`flash.crypto.generateRandomBytes` 使用玩家持有的确定性 SplitMix64 流而非 `SysRng` 系统熵。
+- 暴露 `xiaochaoStep(frames)`（一次推进固定数量 SWF 帧并渲染）、`xiaochaoKey(code, key, down)`、`xiaochaoPointer(action, x, y, button)` 与 `xiaochaoHash()`，输入直接交给核心，绕过 DOM 焦点和 shadow root 监听器。
 - 同步循环在 `useFlashSync` 中按电影帧率（`metadata.frameRate`，常见 24/30/60）锁步：所有成员的键盘边缘事件与归一化到 SWF 舞台坐标的鼠标/触摸事件按帧收集，延迟 `FLASH_SYNC_DELAY = 4` 帧广播（`input` 消息携带 `events`，服务端校验数量/键码/坐标/指针 id 并限流中继）；每个 tick 按成员 id 稳定排序合并所有人事件后调用 `xiaochaoStep(1)`，因此房主和客人的键鼠/触摸都能控制同一款游戏。
-- Flash 房间内容签名复用 `schema|flash|ruffle|0.8.0|xiaochao-ruffle-0.8.0-sync-1|<swfSha256>`；房间页 `resolveFlashRoomGame` 先用本机 SHA-256 匹配，内置游戏直接用 `/flash/<file>`，商店游戏按 `storeCode` 通过既有 direct-play 下载安装，再校验签名；不一致在房间页阶段即失败。
+- Flash 房间内容签名复用 `schema|flash|ruffle|0.8.0|xiaochao-ruffle-0.8.0-sync-2|<swfSha256>`；房间页 `resolveFlashRoomGame` 先用本机 SHA-256 匹配，内置游戏直接用 `/flash/<file>`，商店游戏按 `storeCode` 通过既有 direct-play 下载安装，再校验签名；不一致在房间页阶段即失败。
 - Flash 房主在游戏内「联机」面板创建房间时立刻把本机 Ruffle 重载为同步模式并停在 tick 0 等待；客人经房间页审批后自动跳到同一 `/play/flash/...` 路由并接管仍打开的 `/__play` WebSocket，两端都 `ready` 后房主发 `start` 进入锁步。旧的视频流共享控制页面不再由应用路由使用（服务端 `stream` 模式保留兼容与旧测试）。
-- Flash 当前未做周期性状态哈希/分叉重放（经典主机保留该机制）；确定性依赖相同 SWF/Ruffle 构建、固定时钟与随机种子、逐帧同步输入。若后续观测到分叉，可在定制 Ruffle 中暴露状态摘要后复用 `hash/desync/resync` 协议。
+- Flash 与经典主机共用 `hash / desync / resync` 协议：每 30 帧调用 `xiaochaoHash()`（覆盖帧时钟、帧率、AVM 随机数状态、crypto 随机状态、定时器、确定性声音位置，以及按渲染顺序遍历的整个显示树：类型/深度/矩阵/颜色变换/可见性/名称/当前帧/文本），双方同 tick 哈希不一致即触发分叉恢复。房主在最近一致的 tick 递增 `round` 广播 `resync`，双方以新 `epoch` 重新挂载一份全新的同步 Ruffle 实例，按历史事件记录从 tick 0 重放到 `resumeTick`（每 60 帧让出事件循环），然后重新铺排 `FLASH_SYNC_DELAY` 输入窗口回到实时锁步；旧 `round` 的输入/哈希/`desync` 被丢弃，重同步 12 秒超时。
 
 ### 状态哈希与分叉恢复（经典主机）
 
@@ -59,7 +60,7 @@
 ## Flash 确定性结论
 
 - 上游 Ruffle 0.8.0 原版实测：公开 API 没有逐帧步进与确定性时钟/随机种子，同一 SWF 两个实例加载后画面随机位置不同，无法直接做帧同步。
-- 本仓库通过定制 Ruffle 0.8.0 构建解决该问题（`apps/web/vendor/ruffle/`，补丁与构建说明随包提交）：同步模式下固定纪元时钟、确定性随机种子、手动逐帧步进与直接输入 API，DOM 输入在同步模式被关闭以避免绕过锁步。
+- 本仓库通过定制 Ruffle 0.8.0 构建解决该问题（`apps/web/vendor/ruffle/`，补丁与构建说明随包提交）：同步模式下固定纪元时钟、确定性随机种子、手动逐帧步进、直接输入 API 与状态摘要 API，DOM 输入在同步模式被关闭以避免绕过锁步；原先的墙钟入口（音频位置/播放完成、双击计时、脚本超时、光标闪烁、`flash.crypto` 系统熵）均已替换为确定性来源，并接入周期状态哈希与重放重同步。
 - 旧视频流共享控制（WebRTC/WS JPEG 画面 + 主机注入）不再用于新 Flash 房间；源码中仍保留旧 `stream` 协议与兼容测试，便于旧客户端/服务端测试回退。
 - Ruffle 的输入监听器位于 shadow root 的 `<canvas>` 上（若未来恢复流式注入，指针事件必须派发到该 canvas，不能派发到 `<ruffle-player>` 宿主）。
 
@@ -72,4 +73,5 @@
 - 双 Chrome 浏览器验证（1280×820，`input-save-demo.nes`）：建房/加入/审批 → 双端载入 `sync=1` → 锁定推进与首轮哈希一致 → 人为让客人额外步进 1 帧 → 检测分叉、重载并重放 90 帧 → 持续锁定推进至 400+ 帧无重复重同步、无 WASM OOB、无未捕获错误；宿主真实按下/松开 A 键时，两端核心都在同一 tick 收到 `simulateInput(0, 8, 1/0)` 且哈希继续保持一致；双方单机先写入不同的 2048 字节电池存档后进入帧同步，同步核心 `/data/saves` 中不存在旧存档、首轮哈希仍一致且无重同步。客人真实按下/松开 A 键时，宿主核心在同一 tick 收到 `simulateInput(1, 8, 1/0)`（客人作为 2 号手柄），两端画面与锁步哈希保持一致；客人屏幕键盘通过输入控制器按下 A 键时同样作为 2 号手柄送入宿主核心；房间页移交（`/frame-room` → 自动进入游戏 → 隐藏面板小条）下同样验证通过。单人 ROM 不读取 2 号手柄属于主机游戏本身的行为，联机界面按真实多手柄语义映射。
 - Flash 确定性帧同步验证：定制 Ruffle API 隔离测试中两个同步实例加载 `sample-game.swf` 后同一帧像素哈希一致（固定随机种子生效）、连续步进保持像素一致、同一指针点击让两实例同步改分；双 Chrome 1280×900 跑通「房主游戏内建房 → 大厅房间号加入 → 房间页校验/审批 → 客人自动进入同一 `/play/flash/...` 路由 → 双端本地 `ruffle-player` 运行（无 video 流）」，双端首帧像素/星星位置一致，客人点击星星后双方星星位置与得分完全一致；Fruit Madness 中客人点击开始并按住右方向键让主机画面飞船右移、房主按左方向键让飞船左移，双方保持「联机中」且无未捕获错误。
 - 搜索样式浏览器验证：`/search` 查询 `mario`（6 个商城组，含 3 个空结果组）在 1280×900 为 3 列网格、390×844 为单列，无横向溢出；空结果行弱化、数量徽标、药丸「去商城 ›」、清除按钮 34×34 视觉尺寸（伪元素扩展到 44px 命中区）距右 13px。
-- 残余风险：Flash 帧同步目前没有周期状态哈希/分叉自动重放，依赖相同内容签名与确定性步进；使用真实墙钟（如音频位置）驱动逻辑的极少数 Flash 游戏可能不同步。经典主机验证以 NES 测试 ROM 为主；GB/GBC/GBA（mGBA）核心、真实移动端 WebView/iOS、跨设备网络抖动与长时间对局未做真机/长时验证。定制 Ruffle 基于 0.8.0，仅以桌面无头 Chrome 验证。
+- Flash 状态哈希与重同步验证：定制 Ruffle 隔离测试中两个同步实例加载 `sample-game.swf` 后初始状态哈希、连续步进后的状态哈希、指针点击后的状态哈希均完全一致；双 Chrome 1280×900 在锁步中人为让客人核心额外步进 1 帧制造真实状态分叉，双方通过 `hash` 发现后用新 `epoch` 重载同款 SWF 并从历史事件重放到一致哈希 tick（约 1 秒），随后持续超过一个哈希周期无再次重载，第二次分叉同样自动恢复；正常游戏输入、画面与「联机中」状态保持一致且无未捕获错误。
+- 残余风险：Flash 确定性覆盖所有已知墙钟/系统熵入口与显示树、随机数、定时器、音频位置等状态，但状态摘要不是完整 VM 堆快照（纯脚本内部且不影响画面/音频/定时器的隐藏变量不在摘要内，若之后影响可见状态会在下一次哈希被发现并重放）；使用外部网络加载、摄像头/麦克风、NetStream 直播或依赖设备字体/系统能力差异的 Flash 内容仍可能跨设备不一致。经典主机验证以 NES 测试 ROM 为主；GB/GBC/GBA（mGBA）核心、真实移动端 WebView/iOS、跨设备网络抖动与长时间对局未做真机/长时验证。定制 Ruffle 基于 0.8.0，仅以桌面无头 Chrome 验证。

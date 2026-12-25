@@ -56,6 +56,25 @@ test('flash lockstep buffer waits for every peer and orders by peer id', () => {
   assert.equal(buffer.receiveInput('guest', 1, []), true)
   assert.deepEqual(buffer.eventsAt(1), { host: [], guest: [] })
   assert.equal(buffer.eventsAt(2), null)
+  buffer.recordHash(30, 'host', 'abc123', 0)
+  assert.equal(buffer.hashStatus(30).status, 'wait')
+  buffer.recordHash(30, 'guest', 'abc123', 0)
+  assert.equal(buffer.hashStatus(30).status, 'agree')
+  buffer.recordHash(30, 'guest', 'different', 0)
+  assert.equal(buffer.hashStatus(30).status, 'mismatch')
+})
+
+test('the Flash player wires periodic state hashes and full replay resync', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+  const hook = read('./runtime/useFlashSync.js')
+  assert.match(hook, /api\.xiaochaoHash\(\)/)
+  assert.match(hook, /recordHash\(tick, selfId\.current, hash, 0\)/)
+  assert.match(hook, /t: 'resync'/)
+  assert.match(hook, /setEpoch\(\(value\) => value \+ 1\)/)
+  assert.match(hook, /runReplay/)
+  assert.match(hook, /historyRef\.current\[tick\]/)
+  const player = read('./runtime/FlashPlayer.jsx')
+  assert.match(player, /sync\.epoch/)
 })
 
 test('the Flash player wires deterministic sync instead of video streaming', () => {
